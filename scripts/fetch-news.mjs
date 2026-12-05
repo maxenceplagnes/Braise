@@ -95,4 +95,9 @@ if (!keep.length && fs.existsSync(OUT)) {
   const byTheme = {};
   for (const a of keep) byTheme[a.theme || 'autre'] = (byTheme[a.theme || 'autre'] || 0) + 1;
   console.log('thèmes :', JSON.stringify(byTheme));
+  // aperçu (contrôle de l'extraction dans les logs)
+  for (const a of keep.slice(0, 2)) {
+    console.log(`--- ${a.title} (${a.words} mots, ${a.paragraphs.length} §)`);
+    for (const p of [...a.paragraphs.slice(0, 3), '…', ...a.paragraphs.slice(-3)]) console.log('   ', p.slice(0, 120));
+  }
 }
