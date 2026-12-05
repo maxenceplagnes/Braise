@@ -46,7 +46,7 @@ export function InstallPrompt({ variant = 'card', onDismiss }) {
     <>
       {variant === 'card' ? (
         <div class="card install-card rise">
-          <img src="icon-192.png" alt="" width="52" height="52" style={{ borderRadius: 14 }} />
+          <img src="braise-icon-192.png" alt="" width="52" height="52" style={{ borderRadius: 14 }} />
           <div class="grow">
             <b>Installe Braise sur ton téléphone</b>
             <div class="small muted">Une icône sur l’écran d’accueil, en plein écran, même hors-ligne.</div>

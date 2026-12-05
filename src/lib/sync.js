@@ -145,6 +145,7 @@ export function mergeKv(a = {}, b = {}) {
     deletedDocs: union(a.deletedDocs, b.deletedDocs),
     userCards: mergeById(a.userCards, b.userCards),
     cardEdits: mergeMap(a.cardEdits, b.cardEdits),
+    colles: mergeById(a.colles, b.colles),
   };
 }
 

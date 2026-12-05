@@ -1,9 +1,12 @@
-# Publie automatiquement Braise sur GitHub Pages à chaque push sur main.
+# Publie automatiquement Braise sur GitHub Pages à chaque push sur main,
+# et chaque matin pour rafraîchir les articles d'actualité (colles d'anglais).
 name: Déployer sur GitHub Pages
 on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * *'
 permissions:
   contents: read
   pages: write
@@ -21,6 +24,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Articles d'actualité
+        run: node scripts/fetch-news.mjs || true
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

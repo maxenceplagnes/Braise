@@ -11,6 +11,8 @@ import { Stats } from './screens/Stats.jsx';
 import { Cards, Deck, Review } from './screens/Cards.jsx';
 import { Settings } from './screens/Settings.jsx';
 import { Reader } from './screens/Reader.jsx';
+import { English } from './screens/English.jsx';
+import { Colle } from './screens/Colle.jsx';
 
 function useRoute() {
   const read = () => {
@@ -30,8 +32,9 @@ const TABS = [
   ['', 'home', 'Aujourd’hui'],
   ['library', 'book', 'Fiches'],
   ['cards', 'cards', 'Cartes'],
+  ['english', 'globe', 'Anglais'],
   ['stats', 'chart', 'Stats'],
-  ['settings', 'gear', 'Réglages'],
+  ['settings', 'gear', 'Réglages', 'desk-only'],
 ];
 
 export function App() {
@@ -56,17 +59,19 @@ export function App() {
     case 'deck': screen = <Deck subjectId={arg} />; break;
     case 'review': screen = <Review subjectId={arg} query={query} key={location.hash} />; break;
     case 'settings': screen = <Settings />; break;
+    case 'english': screen = <English query={query} />; break;
+    case 'colle': screen = <Colle articleId={arg} query={query} key={arg} />; break;
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />;
   }
-  const activeTab = ['chapter', 'read'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : top === 'progress' ? 'stats' : top || '';
+  const activeTab = ['chapter', 'read'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? (arg === 'anglais' ? 'english' : 'cards') : top === 'colle' ? 'english' : top === 'progress' ? 'stats' : top || '';
 
   return (
     <div class="app">
       <nav class="nav">
         <div class="brand"><img src="./logo-mark.png" alt="" width="30" height="30" /> Braise <Flame streak={Math.max(1, streak)} size={20} animate={false} /></div>
-        {TABS.map(([path, icon, label]) => (
-          <a href={`#/${path}`} class={activeTab === path ? 'on' : ''}>
+        {TABS.map(([path, icon, label, cls = '']) => (
+          <a href={`#/${path}`} class={`${cls} ${activeTab === path ? 'on' : ''}`}>
             <Icon name={icon} size={23} stroke={activeTab === path ? 2.4 : 2} />
             {label}
           </a>

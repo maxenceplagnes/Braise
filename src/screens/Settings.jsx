@@ -56,7 +56,17 @@ export function Settings() {
       </div>
 
       <div class="section-title"><h2>Appli sur l’écran d’accueil</h2></div>
-      <div class="card"><InstallPrompt variant="row" /></div>
+      <div class="card">
+        <InstallPrompt variant="row" />
+        <details class="help">
+          <summary>L’icône sur l’écran d’accueil n’a pas changé ?</summary>
+          <ol class="small muted">
+            <li>Chrome met l’icône à jour tout seul, au plus une fois par jour : ouvre Braise depuis l’écran d’accueil, avec internet, puis réessaie le lendemain.</li>
+            <li>Pour l’avoir tout de suite : <b>exporte d’abord une sauvegarde</b> (en bas de cette page, par prudence), appuie longuement sur l’icône → <i>Désinstaller</i> ou <i>Retirer</i>, puis ouvre <b>maxenceplagnes.github.io/Braise</b> dans Chrome → menu ⋮ → <i>Installer l’application</i>. Tes données restent dans Chrome.</li>
+            <li>Sur Xiaomi : si l’icône n’apparaît pas, autorise Chrome à créer des raccourcis (Paramètres → Applications → Chrome → Autorisations → <i>Raccourcis sur l’écran d’accueil</i>).</li>
+          </ol>
+        </details>
+      </div>
 
       <div class="section-title"><h2>Rythme</h2></div>
       <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
@@ -136,7 +146,7 @@ export function Settings() {
           <Icon name="trash" size={16} /> Tout effacer sur cet appareil
         </button>
       </div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.2 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.3 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }

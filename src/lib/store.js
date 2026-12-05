@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, sha256, uid } from './db.js';
 import { loadPdfFromBuffer, makeTrimmer, forgetPdf, OPS } from './pdf.js';
 import { parsePdf, PARSER_VERSION } from './parser.js';
-import { buildLibrary, DEFAULT_SUBJECTS, exerciseId, diff5, chapterKey } from './library.js';
+import { buildLibrary, DEFAULT_SUBJECTS, SUBJECT_PRESETS, exerciseId, diff5, chapterKey } from './library.js';
 import { replay, nextInterval, statusOf, CARD_PARAMS } from './srs.js';
 import { computeGame, freezesToApply, badgeStats, unlockedBadges, xpFor, BADGES, isCard } from './game.js';
 import { dayKey } from './dates.js';
@@ -15,7 +15,8 @@ let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {} },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [] },
+  news: null, // articles d'actualité (news.json)
   plan: null,
   library: { chapters: [], chapterMap: new Map(), exercises: new Map(), cards: new Map() },
   cards: new Map(), // toutes les cartes actives (auto + perso), par id
@@ -80,6 +81,11 @@ function derive(partial = {}) {
   }
   for (const u of s.kv.userCards || []) {
     if (u.deleted) continue;
+    if (u.kind === 'vocab') {
+      // un mot = deux cartes : anglais → français et français → anglais
+      for (const dir of ['ef', 'fe']) cards.set(`${u.id}:${dir}`, { ...u, id: `${u.id}:${dir}`, wordId: u.id, dir, vocab: true, auto: false, chapterKey: null, order: u.createdAt + (dir === 'fe' ? 0.5 : 0) });
+      continue;
+    }
     const chKey = u.chapter != null && u.chapter !== '' ? chapterKey(u.subjectId, u.chapter) : null;
     cards.set(u.id, { ...u, auto: false, chapterKey: chKey, order: u.createdAt });
   }
@@ -97,7 +103,7 @@ function recompute(partial) {
 
 // ---------------- Initialisation ----------------
 export async function init() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -108,6 +114,9 @@ export async function init() {
     db.get('kv', 'plan'),
     db.get('kv', 'userCards'),
     db.get('kv', 'cardEdits'),
+    db.get('kv', 'colles'),
+    db.get('kv', 'myArticles'),
+    db.get('kv', 'newsCache'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -117,10 +126,13 @@ export async function init() {
     settingsUpdatedAt: settingsUpdatedAt || 0,
     userCards: userCards || [],
     cardEdits: cardEdits || {},
+    colles: colles || [],
+    myArticles: myArticles || [],
   };
   // la matière « Physique » devient « Physique-chimie »
   kv.subjects = kv.subjects.map((x) => (x.id === 'physique' && x.name === 'Physique' ? { ...x, name: 'Physique-chimie' } : x));
-  recompute({ docs, logs, kv, plan: plan || null, ready: true });
+  recompute({ docs, logs, kv, plan: plan || null, ready: true, news: newsCache || null });
+  loadNews();
   upgradeDocs();
   applyFreezes();
   applyTheme();
@@ -396,7 +408,7 @@ export function deckStats(subjectId, chKey = null) {
     const st = statusOf(state.cardSrs.get(card.id), today);
     c[st]++;
   }
-  const newOk = list.filter((x) => !state.cardSrs.has(x.id) && cardChapterActive(x)).length;
+  const newOk = list.filter((x) => !state.cardSrs.has(x.id) && cardChapterActive(x) && (!x.vocab || x.dir === 'ef' || (state.cardSrs.get(`${x.wordId}:ef`)?.first || '9') < today)).length;
   const budget = chKey ? Infinity : Math.max(0, (state.kv.settings.newCardsPerDay ?? 10) - newCardsSeenToday(subjectId));
   c.newAvail = Math.min(newOk, budget);
   c.todo = c.due + c.newAvail;
@@ -409,8 +421,14 @@ export function cardQueue(subjectId, { chKey = null, all = false } = {}) {
   const list = deckCards(subjectId, chKey);
   const due = list.filter((c) => { const s = state.cardSrs.get(c.id); return s && s.due <= today; })
     .sort((a, b) => state.cardSrs.get(a.id).due.localeCompare(state.cardSrs.get(b.id).due));
-  const fresh = list.filter((c) => !state.cardSrs.has(c.id) && (chKey || cardChapterActive(c)))
-    .sort((a, b) => (a.chapterKey || '').localeCompare(b.chapterKey || '', 'fr', { numeric: true }) || a.order - b.order);
+  // vocabulaire : le sens français → anglais n'arrive que le lendemain du premier passage dans l'autre sens
+  const siblingReady = (c) => {
+    if (!c.vocab || c.dir !== 'fe') return true;
+    const sib = state.cardSrs.get(`${c.wordId}:ef`);
+    return sib && sib.first < today;
+  };
+  const fresh = list.filter((c) => !state.cardSrs.has(c.id) && (chKey || cardChapterActive(c)) && siblingReady(c))
+    .sort((a, b) => (a.chapterKey || '').localeCompare(b.chapterKey || '', 'fr', { numeric: true }) || (b.dir === 'fe') - (a.dir === 'fe') || a.order - b.order);
   const { newAvail } = deckStats(subjectId, chKey);
   let ids = [...due, ...fresh.slice(0, all ? fresh.length : newAvail)].map((c) => c.id);
   if (all && !ids.length) ids = list.map((c) => c.id); // révision libre
@@ -456,6 +474,84 @@ export function editAutoCard(id, patch) {
   saveKv({ cardEdits: { ...state.kv.cardEdits, [id]: { ...cur, ...patch, updatedAt: Date.now() } } });
 }
 
+// ---------------- Anglais : vocabulaire ----------------
+export const normWord = (w) => String(w || '').toLowerCase().replace(/^(a|an|the|to)\s+/, '').replace(/[^a-z' -]/g, '').trim();
+
+function ensureEnglish(kvPatch = {}) {
+  if (state.kv.subjects.some((x) => x.id === 'anglais')) return kvPatch;
+  return { ...kvPatch, subjects: [...state.kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')] };
+}
+
+export function vocabWords() {
+  return (state.kv.userCards || []).filter((c) => c.kind === 'vocab' && !c.deleted);
+}
+
+export function hasWord(en) {
+  const n = normWord(en);
+  return vocabWords().some((w) => normWord(w.en) === n);
+}
+
+/** Ajoute des mots ({ en, fr, example?, theme? }) ; les doublons sont ignorés. Renvoie le nombre ajouté. */
+export function addVocab(items) {
+  const now = Date.now();
+  const known = new Set(vocabWords().map((w) => normWord(w.en)));
+  const fresh = [];
+  for (const it of items) {
+    const en = String(it.en || '').trim(), fr = String(it.fr || '').trim();
+    if (!en || !fr || known.has(normWord(en))) continue;
+    known.add(normWord(en));
+    fresh.push({ id: `ucard:${uid()}`, kind: 'vocab', subjectId: 'anglais', en, fr, example: it.example?.trim() || '', theme: it.theme || null, source: it.source || null, createdAt: now + fresh.length, updatedAt: now });
+  }
+  if (fresh.length) saveKv(ensureEnglish({ userCards: [...(state.kv.userCards || []), ...fresh] }));
+  return fresh.length;
+}
+
+export function updateVocab(id, patch) {
+  saveKv({ userCards: (state.kv.userCards || []).map((c) => (c.id === id ? { ...c, ...patch, updatedAt: Date.now() } : c)) });
+}
+
+// ---------------- Anglais : actualité et colles ----------------
+export async function loadNews() {
+  try {
+    const res = await fetch('./news.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status);
+    const news = await res.json();
+    if (!news?.articles?.length) return;
+    db.put('kv', news, 'newsCache');
+    set({ news });
+  } catch { /* hors ligne : on garde la copie locale */ }
+}
+
+export function saveMyArticle(article) {
+  const now = Date.now();
+  const list = state.kv.myArticles || [];
+  const value = { id: article.id || `mine:${uid()}`, source: 'Article collé', ...article, mine: true, addedAt: article.addedAt || now };
+  saveKv({ myArticles: [value, ...list.filter((a) => a.id !== value.id)].slice(0, 40) });
+  return value;
+}
+
+export function deleteMyArticle(id) {
+  saveKv({ myArticles: (state.kv.myArticles || []).filter((a) => a.id !== id) });
+}
+
+export function findArticle(id) {
+  return (state.kv.myArticles || []).find((a) => a.id === id) || state.news?.articles?.find((a) => a.id === id) || null;
+}
+
+export function saveColle(colle) {
+  const now = Date.now();
+  const list = [...(state.kv.colles || [])];
+  const i = list.findIndex((c) => c.id === colle.id);
+  const value = { ...(i >= 0 ? list[i] : { id: `colle:${uid()}`, createdAt: now }), ...colle, updatedAt: now };
+  if (i >= 0) list[i] = value; else list.push(value);
+  saveKv({ colles: list });
+  return value;
+}
+
+export function deleteColle(id) {
+  saveKv({ colles: (state.kv.colles || []).map((c) => (c.id === id ? { id, deleted: true, updatedAt: Date.now() } : c)) });
+}
+
 export function exerciseStatus(exId) {
   return statusOf(state.srs.get(exId), dayKey());
 }
@@ -495,6 +591,7 @@ export async function syncNow() {
     await db.put('kv', res.lastPull, 'lastPull');
     // kv
     for (const [k, v] of Object.entries(res.kv)) await db.put('kv', v, k);
+    res.kv = { ...state.kv, ...res.kv }; // les clés non synchronisées (articles collés) restent
     // documents supprimés ailleurs
     let docs = state.docs.filter((d) => !res.deleted.includes(d.id));
     for (const d of state.docs) if (res.deleted.includes(d.id)) { await db.del('docs', d.id); await db.del('blobs', d.id); }
@@ -547,7 +644,7 @@ export async function importBackup(file) {
   const known = new Set(state.logs.map((l) => l.id));
   const logs = [...state.logs, ...data.logs.filter((l) => !known.has(l.id)).map((l) => ({ ...l, synced: false }))];
   await db.putMany('logs', logs);
-  const kv = sync.mergeKv(state.kv, data.kv);
+  const kv = { ...state.kv, ...sync.mergeKv(state.kv, data.kv) };
   for (const [k, v] of Object.entries(kv)) await db.put('kv', v, k);
   let docs = state.docs;
   for (const { meta, data: b64 } of data.docs) {

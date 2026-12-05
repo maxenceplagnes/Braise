@@ -50,6 +50,7 @@ export function Home() {
           <span class="freeze-pill" title="Gels de série : protègent ta flamme si tu rates un jour">
             <Icon name="snow" size={16} /> {game.freezes}
           </span>
+          <a class="btn icon theme-btn mobile-only" href="#/settings" aria-label="Réglages" title="Réglages"><Icon name="gear" size={19} /></a>
           <button class="btn icon theme-btn" onClick={toggleTheme} aria-label={dark ? 'Passer en thème clair' : 'Passer en thème sombre'} title={dark ? 'Thème clair' : 'Thème sombre'}>
             <Icon name={dark ? 'sun' : 'moon'} size={19} />
           </button>
@@ -103,6 +104,7 @@ export function Home() {
             <div><b>3</b><span>Dis comment ça s’est passé : il te les reproposera au bon moment.</span></div>
           </div>
           <a class="btn primary big" href="#/library?import=1"><Icon name="upload" size={20} /> Importer mes fiches</a>
+          <a class="btn outline" style={{ marginTop: 10 }} href="#/english"><Icon name="globe" size={18} /> Ou commencer par l’anglais : colles et vocabulaire</a>
         </div>
       ) : (
         <>
@@ -142,6 +144,21 @@ export function Home() {
               </div>
             </>
           )}
+
+          {s.news?.articles?.length > 0 && (() => {
+            const done = new Set((kv.colles || []).map((c) => c.articleId));
+            const a = s.news.articles.find((x) => !done.has(x.id)) || s.news.articles[0];
+            return (
+              <>
+                <div class="section-title"><h2>Article du jour</h2><a class="small" href="#/english">Anglais</a></div>
+                <a class="card click art-day" href={`#/colle/${encodeURIComponent(a.id)}`}>
+                  <div class="tiny faint">🇬🇧 {a.source} · {a.words} mots · {Math.max(1, Math.round(a.words / 200))} min</div>
+                  <div class="art-day-t">{a.title}</div>
+                  <div class="small" style={{ color: 'var(--primary)', fontWeight: 800, marginTop: 6 }}>Lire et préparer la colle →</div>
+                </a>
+              </>
+            );
+          })()}
 
           {plan.items.length > 0 && (
             <>

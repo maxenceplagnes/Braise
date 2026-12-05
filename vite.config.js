@@ -9,9 +9,9 @@ export default defineConfig({
     preact(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon-64.png', 'apple-touch-icon.png', 'logo-mark.png'],
+      includeAssets: ['favicon-64.png', 'braise-apple-touch-icon.png', 'logo-mark.png'],
       manifest: {
-        name: 'Braise — exos de prépa',
+        name: 'Braise — prépa',
         short_name: 'Braise',
         description: 'Tes exercices de prépa, un peu chaque jour, au bon moment.',
         lang: 'fr',
@@ -23,14 +23,14 @@ export default defineConfig({
         id: './',
         categories: ['education', 'productivity'],
         shortcuts: [
-          { name: 'Séance du jour', short_name: 'Séance', url: './#/session', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
-          { name: 'Réviser mes cartes', short_name: 'Cartes', url: './#/cards', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
-          { name: 'Importer des fiches', short_name: 'Importer', url: './#/library?import=1', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+          { name: 'Séance du jour', short_name: 'Séance', url: './#/session', icons: [{ src: 'braise-icon-192.png', sizes: '192x192' }] },
+          { name: 'Réviser mes cartes', short_name: 'Cartes', url: './#/cards', icons: [{ src: 'braise-icon-192.png', sizes: '192x192' }] },
+          { name: 'Importer des fiches', short_name: 'Importer', url: './#/library?import=1', icons: [{ src: 'braise-icon-192.png', sizes: '192x192' }] },
         ],
         icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'braise-icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'braise-icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'braise-icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

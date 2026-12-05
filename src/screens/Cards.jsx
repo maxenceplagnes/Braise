@@ -11,6 +11,9 @@ import { Crop } from '../components/Crop.jsx';
 import { MathText } from '../components/MathText.jsx';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { Flame } from '../components/Flame.jsx';
+import { SpeakBtn, WordEditor } from './English.jsx';
+import { speak } from '../lib/speech.js';
+import { THEME_BY_ID } from '../data/vocab.js';
 
 const STATUS = { new: ['new', 'Nouvelle'], due: ['due', 'À revoir'], learning: ['learning', 'En cours'], mastered: ['mastered', 'Sue'] };
 
@@ -25,6 +28,7 @@ export function promptFor(card) {
 
 /** Titre court d'une carte (listes). */
 export function cardTitle(card) {
+  if (card.vocab) return card.dir === 'ef' ? `${card.en} → ${card.fr}` : `${card.fr} → ${card.en}`;
   if (!card.auto) return (card.front || '').replace(/\$+/g, '').split('\n')[0].slice(0, 90) || 'Carte';
   if (card.front) return card.front.replace(/\$+/g, '').slice(0, 90);
   return [card.label, card.title].filter(Boolean).join(' · ');
@@ -32,7 +36,34 @@ export function cardTitle(card) {
 
 const unmark = (t) => (t || '').replace(/^(?:[IVX]{1,4}|\d{1,2}|[a-hA-H])[.)/]\s*/, '');
 
+function VocabFront({ card }) {
+  const ef = card.dir === 'ef';
+  return (
+    <div class="flash-front">
+      <div class="eyebrow">{ef ? '🇬🇧 Anglais → français 🇫🇷' : '🇫🇷 Français → anglais 🇬🇧'}</div>
+      <div class="flash-q vocab-q">{ef ? card.en : card.fr}</div>
+      {ef && <div style={{ marginTop: 8 }}><SpeakBtn text={card.en} size={20} /></div>}
+      <div class="flash-prompt">{ef ? 'Traduis en français' : 'Comment le dire en anglais ?'}</div>
+    </div>
+  );
+}
+
+function VocabBack({ card }) {
+  const ef = card.dir === 'ef';
+  return (
+    <div class="flash-back vocab-back">
+      <div class="row" style={{ gap: 8 }}>
+        <div class="vocab-a grow">{ef ? card.fr : card.en}</div>
+        {!ef && <SpeakBtn text={card.en} size={20} />}
+      </div>
+      {card.example && <p class="small muted" style={{ fontStyle: 'italic', marginTop: 8 }}>{card.example}</p>}
+      {card.theme && THEME_BY_ID[card.theme] && <div class="tiny faint" style={{ marginTop: 8 }}>{THEME_BY_ID[card.theme].emoji} {THEME_BY_ID[card.theme].name}</div>}
+    </div>
+  );
+}
+
 function CardFront({ card }) {
+  if (card.vocab) return <VocabFront card={card} />;
   if (!card.auto || card.front) {
     return (
       <div class="flash-front">
@@ -52,6 +83,7 @@ function CardFront({ card }) {
 }
 
 function CardBack({ card }) {
+  if (card.vocab) return <VocabBack card={card} />;
   if (card.auto) return <Crop part={card.part} />;
   return <div class="flash-back"><MathText text={card.back || ''} /></div>;
 }
@@ -129,13 +161,13 @@ function CardSheet({ card, onClose, onEdit }) {
       <div class="card tint" style={{ marginTop: 12 }}><CardFront card={card} /></div>
       <div style={{ marginTop: 10 }}><CardBack card={card} /></div>
       <div class="row wrap" style={{ marginTop: 16, gap: 8 }}>
-        <button class="btn small outline" onClick={onEdit}><Icon name="edit" size={16} /> {card.auto ? 'Changer la question' : 'Modifier'}</button>
+        <button class="btn small outline" onClick={onEdit}><Icon name="edit" size={16} /> {card.auto ? 'Changer la question' : card.vocab ? 'Modifier le mot' : 'Modifier'}</button>
         {card.auto ? (
           <button class="btn small outline danger" onClick={() => { editAutoCard(card.id, { off: true }); onClose(); toast({ icon: '🙈', title: 'Carte masquée', text: 'Elle ne sera plus proposée.' }); }}>
             <Icon name="eyeoff" size={16} /> Ne plus proposer
           </button>
         ) : (
-          <button class="btn small outline danger" onClick={() => { if (confirm('Supprimer cette carte ?')) { deleteUserCard(card.id); onClose(); } }}>
+          <button class="btn small outline danger" onClick={() => { if (confirm(card.vocab ? 'Supprimer ce mot (ses deux cartes) ?' : 'Supprimer cette carte ?')) { deleteUserCard(card.wordId || card.id); onClose(); } }}>
             <Icon name="trash" size={16} /> Supprimer
           </button>
         )}
@@ -179,7 +211,7 @@ export function Cards() {
               <span class="deck-ic" style={{ background: `color-mix(in srgb, ${subj.color} 22%, var(--surface))`, color: subj.color }}><Icon name="cards" size={22} /></span>
               <div class="grow">
                 <h3 style={{ fontSize: 19 }}>{subj.name}</h3>
-                <div class="small muted">{c.total ? `${c.total} cartes · ${c.mastered} sues` : 'Paquet vide'}</div>
+                <div class="small muted">{c.total ? `${c.total} cartes · ${c.mastered} sues` : 'Paquet vide'}{subj.id === 'anglais' ? ' · vocabulaire dans les deux sens' : ''}</div>
               </div>
               {c.todo > 0 && <span class="chip due">{c.todo} à revoir</span>}
             </div>
@@ -197,7 +229,7 @@ export function Cards() {
         ))}
       </div>
       <p class="tiny faint center" style={{ marginTop: 18 }}>🔥 Réviser {CARDS_FOR_DAY} cartes suffit aussi à garder ta flamme allumée.</p>
-      {editor && <CardEditor subjectId={editor} onClose={() => setEditor(null)} />}
+      {editor === 'anglais' ? <WordEditor onClose={() => setEditor(null)} /> : editor && <CardEditor subjectId={editor} onClose={() => setEditor(null)} />}
     </div>
   );
 }
@@ -219,8 +251,14 @@ export function Deck({ subjectId }) {
     const list = shown.filter((x) => x.chapterKey === ch.key);
     if (list.length) groups.push({ key: ch.key, name: `${ch.label}${ch.title ? ` — ${ch.title}` : ''}`, list });
   }
-  const loose = shown.filter((x) => !x.chapterKey);
+  const loose = shown.filter((x) => !x.chapterKey && !x.vocab);
   if (loose.length) groups.push({ key: '', name: 'Mes cartes sans chapitre', list: loose });
+  const vocab = shown.filter((x) => x.vocab);
+  const vThemes = [...new Set(vocab.map((x) => x.theme || ''))];
+  for (const t of vThemes) {
+    const list = vocab.filter((x) => (x.theme || '') === t).sort((a, b) => b.order - a.order);
+    groups.push({ key: `v:${t}`, name: t && THEME_BY_ID[t] ? `${THEME_BY_ID[t].emoji} ${THEME_BY_ID[t].name}` : 'Vocabulaire', list });
+  }
   const c = deckStats(subjectId, chKey || null);
   const openCard = open && s.cards.get(open);
 
@@ -260,7 +298,7 @@ export function Deck({ subjectId }) {
                 const [cls, label] = STATUS[statusOf(st, s.today)];
                 return (
                   <button class="list-item as-btn" onClick={() => setOpen(card.id)}>
-                    <span class="card-mini"><Icon name={card.auto ? 'doc' : 'edit'} size={15} /></span>
+                    <span class="card-mini">{card.vocab ? (card.dir === 'ef' ? '🇬🇧' : '🇫🇷') : <Icon name={card.auto ? 'doc' : 'edit'} size={15} />}</span>
                     <div class="grow" style={{ textAlign: 'left' }}>
                       <div class="small" style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cardTitle(card)}</div>
                       {card.auto && card.context && <div class="tiny faint" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.context}</div>}
@@ -284,7 +322,9 @@ export function Deck({ subjectId }) {
         </div>
       )}
       {openCard && <CardSheet card={openCard} onClose={() => setOpen(null)} onEdit={() => { setEditor({ card: openCard }); setOpen(null); }} />}
-      {editor && <CardEditor subjectId={subjectId} card={editor.card} chapterKey={chKey || null} onClose={() => setEditor(null)} />}
+      {editor && (editor.card?.vocab || (subjectId === 'anglais' && !editor.card)
+        ? <WordEditor word={editor.card ? s.kv.userCards.find((u) => u.id === editor.card.wordId) : null} onClose={() => setEditor(null)} />
+        : <CardEditor subjectId={subjectId} card={editor.card} chapterKey={chKey || null} onClose={() => setEditor(null)} />)}
     </div>
   );
 }
@@ -332,7 +372,7 @@ export function Review({ subjectId, query }) {
   useEffect(() => {
     const onKey = (e) => {
       if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
-      if (!shown && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setShown(true); return; }
+      if (!shown && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setShown(true); if (card?.vocab && card.dir === 'fe') speak(card.en); return; }
       if (shown && ['1', '2', '3', '4'].includes(e.key)) rate(Number(e.key) - 1);
     };
     window.addEventListener('keydown', onKey);
@@ -385,7 +425,7 @@ export function Review({ subjectId, query }) {
         <CardFront card={card} />
       </div>
       {!shown ? (
-        <button class="btn primary big" style={{ marginTop: 16 }} onClick={() => setShown(true)}><Icon name="flip" size={19} /> Afficher la réponse</button>
+        <button class="btn primary big" style={{ marginTop: 16 }} onClick={() => { setShown(true); if (card.vocab && card.dir === 'fe') speak(card.en); }}><Icon name="flip" size={19} /> Afficher la réponse</button>
       ) : (
         <>
           <div class="rise" style={{ marginTop: 14 }}><CardBack card={card} /></div>
