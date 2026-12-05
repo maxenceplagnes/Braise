@@ -1,0 +1,135 @@
+import { useState } from 'preact/hooks';
+import { useStore, isChapterActive, setChapterActive, deleteDoc, reparseDoc, setStarsOverride } from '../lib/store.js';
+import { statusOf } from '../lib/srs.js';
+import { prettyDay } from '../lib/dates.js';
+import { Stars } from '../components/Stars.jsx';
+import { Icon } from '../components/Icon.jsx';
+import { Sheet } from '../components/Toasts.jsx';
+import { chapterProgress, ProgressBar } from './Library.jsx';
+
+const STATUS = {
+  new: ['new', 'Nouveau'],
+  due: ['due', 'À revoir'],
+  learning: ['learning', 'En cours'],
+  mastered: ['mastered', 'Maîtrisé'],
+};
+const KIND_LABEL = { td: 'Fiche de TD', correction: 'Corrigé', hints: 'Indications' };
+
+function DocSheet({ doc, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const counts = { statement: 0, hint: 0, correction: 0 };
+  for (const it of doc.parsed?.items || []) counts[it.role]++;
+  return (
+    <Sheet onClose={onClose}>
+      <h2 style={{ wordBreak: 'break-word' }}>{doc.name}</h2>
+      <p class="small muted">{doc.parsed?.pages} pages · {(doc.size / 1024).toFixed(0)} Ko · {counts.statement} énoncés, {counts.hint} indications, {counts.correction} corrections</p>
+      <div class="set-row">
+        <span>Type de document</span>
+        <div class="seg">
+          {Object.entries(KIND_LABEL).map(([k, l]) => (
+            <button class={doc.kind === k ? 'on' : ''} disabled={busy} onClick={async () => { setBusy(true); await reparseDoc(doc.id, k); setBusy(false); }}>{l.replace('Fiche de ', '')}</button>
+          ))}
+        </div>
+      </div>
+      <div class="stack" style={{ marginTop: 16 }}>
+        <a class="btn outline" href={`#/read/${doc.id}`}><Icon name="read" size={18} /> Ouvrir le PDF</a>
+        <button class="btn danger outline" onClick={() => { if (confirm('Supprimer ce document ? Ton historique est conservé.')) { deleteDoc(doc.id); onClose(); } }}>
+          <Icon name="trash" size={18} /> Supprimer
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+export function Chapter({ chapterKey }) {
+  const s = useStore();
+  const ch = s.library.chapterMap.get(chapterKey);
+  const [docSheet, setDocSheet] = useState(null);
+  const [edit, setEdit] = useState(false);
+  if (!ch) return <div><a class="btn ghost" href="#/library"><Icon name="back" /> Bibliothèque</a><p class="muted">Chapitre introuvable.</p></div>;
+  const active = isChapterActive(ch.key);
+  const c = chapterProgress(ch, s.srs, s.today);
+  const td = ch.docs.find((d) => d.kind === 'td');
+
+  // regroupement par section
+  const groups = [];
+  for (const ex of ch.exercises) {
+    const sec = ex.section || 'Exercices';
+    let g = groups[groups.length - 1];
+    if (!g || g.name !== sec) groups.push((g = { name: sec, items: [] }));
+    g.items.push(ex);
+  }
+
+  return (
+    <div>
+      <a class="btn ghost small" href="#/library" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Bibliothèque</a>
+      <div class="page-head" style={{ marginTop: 4 }}>
+        <div>
+          <div class="eyebrow">Chapitre {ch.num}</div>
+          <h1>{ch.title || 'Sans titre'}</h1>
+        </div>
+      </div>
+
+      <div class="card">
+        <ProgressBar c={c} />
+        <div class="row between wrap" style={{ marginTop: 12, gap: 12 }}>
+          <span class="small muted">{c.total} exercices · {c.mastered} maîtrisés · {c.new} jamais faits</span>
+          <label class="row small" style={{ gap: 8, fontWeight: 700 }}>
+            <span class="muted">Au programme</span>
+            <button class={`switch ${active ? 'on' : ''}`} onClick={() => setChapterActive(ch.key, !active)} aria-pressed={active} />
+          </label>
+        </div>
+        <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
+          {td && <a class="btn small" href={`#/read/${td.id}`}><Icon name="read" size={16} /> Lire le cours</a>}
+          {ch.docs.map((d) => (
+            <button class="btn small outline" onClick={() => setDocSheet(d)}><Icon name="doc" size={16} /> {KIND_LABEL[d.kind]}</button>
+          ))}
+        </div>
+      </div>
+
+      <div class="row between" style={{ margin: '22px 2px 4px' }}>
+        <h2>Exercices</h2>
+        <button class="btn small ghost" onClick={() => setEdit(!edit)}>{edit ? 'Terminé' : 'Corriger les étoiles'}</button>
+      </div>
+      {groups.map((g) => (
+        <div>
+          <div class="section-title" style={{ marginTop: 18 }}><h3 class="muted" style={{ fontSize: 15 }}>{g.name}</h3></div>
+          <div class="card" style={{ padding: '4px 14px' }}>
+            <div class="list">
+              {g.items.map((ex) => {
+                const st = s.srs.get(ex.id);
+                const [cls, label] = STATUS[statusOf(st, s.today)];
+                return (
+                  <a class="list-item" href={ex.statement && !edit ? `#/ex/${encodeURIComponent(ex.id)}` : undefined}>
+                    <span class="ex-num">{ex.num}</span>
+                    <div class="grow">
+                      <div class="small" style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ex.title || (ex.statement ? '' : 'Énoncé manquant')}</div>
+                      {edit ? (
+                        <div class="stars" style={{ fontSize: 22, gap: 4 }}>
+                          {[1, 2, 3, 4, 5].map((i) => <span class={i <= (ex.stars || 0) ? '' : 'off'} style={{ cursor: 'pointer' }} onClick={() => setStarsOverride(ex.id, i)}>★</span>)}
+                        </div>
+                      ) : (
+                        <div class="row" style={{ gap: 8 }}>
+                          <Stars n={ex.stars} />
+                          <span class="icons-mini">
+                            <Icon name="bulb" size={13} class={ex.hint ? 'on' : ''} />
+                            <Icon name="key" size={13} class={ex.correction ? 'on2' : ''} />
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <span class={`chip ${cls}`}>{label}</span>
+                      {st && cls !== 'due' && <div class="tiny faint" style={{ marginTop: 3 }}>{prettyDay(st.due, s.today)}</div>}
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ))}
+      {docSheet && <DocSheet doc={s.docs.find((d) => d.id === docSheet.id) || docSheet} onClose={() => setDocSheet(null)} />}
+    </div>
+  );
+}

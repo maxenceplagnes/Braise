@@ -1,0 +1,149 @@
+import { useState } from 'preact/hooks';
+import { useStore, planStatus, addExtraToPlan, toggleTheme } from '../lib/store.js';
+import { InstallPrompt } from '../components/Install.jsx';
+import { useInstall } from '../lib/install.js';
+import { Flame } from '../components/Flame.jsx';
+import { Ring } from '../components/Ring.jsx';
+import { Stars } from '../components/Stars.jsx';
+import { Icon } from '../components/Icon.jsx';
+import { flameTier, FLAME_TIERS } from '../lib/game.js';
+import { addDays, dayKey, longToday, parseDay } from '../lib/dates.js';
+
+const LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 5) return 'Encore debout ?';
+  if (h < 12) return 'Bonjour';
+  if (h < 18) return 'Bon après-midi';
+  return 'Bonsoir';
+}
+
+export function Home() {
+  const s = useStore();
+  const { game, kv } = s;
+  const plan = planStatus();
+  const today = dayKey();
+  const tier = flameTier(game.streak);
+  const nextTier = FLAME_TIERS.find((t) => t.min > game.streak);
+  const frozen = new Set(kv.frozenDays);
+  const empty = s.library.exercises.size === 0;
+  const allDone = plan.total > 0 && plan.done >= plan.total;
+  const aliveToday = game.doneToday > 0;
+  const install = useInstall();
+  const [installHidden, setInstallHidden] = useState(() => localStorage.getItem('braise-install-later') === new Date().toDateString());
+  const dark = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark';
+
+  // semaine en cours (lundi → dimanche)
+  const dow = (parseDay(today).getDay() + 6) % 7;
+  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - dow));
+
+  return (
+    <div class="stack">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">{longToday()}</div>
+          <h1 class="greet">{greeting()}</h1>
+        </div>
+        <div class="row" style={{ gap: 8 }}>
+          <span class="freeze-pill" title="Gels de série : protègent ta flamme si tu rates un jour">
+            <Icon name="snow" size={16} /> {game.freezes}
+          </span>
+          <button class="btn icon theme-btn" onClick={toggleTheme} aria-label={dark ? 'Passer en thème clair' : 'Passer en thème sombre'} title={dark ? 'Thème clair' : 'Thème sombre'}>
+            <Icon name={dark ? 'sun' : 'moon'} size={19} />
+          </button>
+        </div>
+      </div>
+
+      <div class="hero rise">
+        <div class="hero-flame">
+          <Flame streak={game.streak} size={78} dim={!aliveToday && game.streak > 0} />
+          <div class="grow">
+            <div class="streak-num">{game.streak}</div>
+            <div class="streak-label">{game.streak > 1 ? 'jours d’affilée' : 'jour d’affilée'}</div>
+            <div class="small muted" style={{ marginTop: 4 }}>
+              {tier.name}
+              {nextTier && <> · {nextTier.name.toLowerCase()} dans {nextTier.min - game.streak}{'\u00a0'}j</>}
+            </div>
+          </div>
+        </div>
+        {!aliveToday && game.streak > 0 && (
+          <p class="small" style={{ margin: '14px 0 0', color: 'var(--primary)', fontWeight: 700 }}>
+            Fais un exercice aujourd’hui pour garder ta flamme allumée 🔥
+          </p>
+        )}
+        <div class="week">
+          {week.map((d) => {
+            const on = game.active.has(d), ice = frozen.has(d) && !on;
+            return (
+              <div class="d">
+                {LETTERS[parseDay(d).getDay()]}
+                <span class={`dot ${on ? 'on' : ''} ${ice ? 'ice' : ''} ${d === today ? 'today' : ''}`}>
+                  {on ? '🔥' : ice ? '❄' : ''}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {install !== 'installed' && !installHidden && (
+        <InstallPrompt variant="card" onDismiss={() => { localStorage.setItem('braise-install-later', new Date().toDateString()); setInstallHidden(true); }} />
+      )}
+
+      {empty ? (
+        <div class="card welcome rise">
+          <Flame streak={1} size={56} />
+          <h2>Allume ta première braise</h2>
+          <p class="muted">Ajoute la fiche de TD d’un chapitre (et son corrigé) : Braise découpe tout seul les exercices, les indications et les corrections.</p>
+          <div class="steps small">
+            <div><b>1</b><span>Importe le PDF du chapitre et celui du corrigé.</span></div>
+            <div><b>2</b><span>Chaque jour, Braise te propose quelques exercices.</span></div>
+            <div><b>3</b><span>Dis comment ça s’est passé : il te les reproposera au bon moment.</span></div>
+          </div>
+          <a class="btn primary big" href="#/library?import=1"><Icon name="upload" size={20} /> Importer mes fiches</a>
+        </div>
+      ) : (
+        <>
+          <div class="card goal-card rise">
+            <Ring value={plan.total ? plan.done / plan.total : 0}>
+              <span style={{ fontSize: 18 }}>{plan.done}/{plan.total}</span>
+            </Ring>
+            <div class="grow">
+              <h3>{allDone ? 'Séance terminée 🎉' : plan.done ? 'Continue sur ta lancée' : 'Ta séance du jour'}</h3>
+              <div class="small muted" style={{ margin: '2px 0 12px' }}>
+                {allDone ? 'Bravo ! Tu peux t’arrêter là… ou en faire un de plus.' : plan.total ? `${plan.total - plan.done} exercice${plan.total - plan.done > 1 ? 's' : ''} t’attend${plan.total - plan.done > 1 ? 'ent' : ''}` : 'Rien de prévu : active un chapitre dans la bibliothèque.'}
+              </div>
+              {allDone ? (
+                <button class="btn outline small" onClick={() => { if (addExtraToPlan(1)) location.hash = '#/session'; }}>
+                  <Icon name="plus" size={16} /> Encore un
+                </button>
+              ) : plan.total ? (
+                <a class="btn primary" href="#/session"><Icon name="play" size={18} fill stroke={0} /> {plan.done ? 'Continuer' : 'Commencer'}</a>
+              ) : null}
+            </div>
+          </div>
+
+          {plan.items.length > 0 && (
+            <>
+              <div class="section-title"><h2>Au programme</h2><span class="small faint">{kv.settings.dailyGoal} / jour</span></div>
+              <div>
+                {plan.items.map(({ ex, done, state }) => (
+                  <a class={`ex-row ${done ? 'done' : ''}`} href={done ? `#/ex/${encodeURIComponent(ex.id)}` : '#/session'}>
+                    <span class="ex-num">{ex.num}</span>
+                    <div class="grow">
+                      <div class="small" style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ex.title || ex.section || 'Exercice'}</div>
+                      <Stars n={ex.stars} />
+                    </div>
+                    {done ? <span class="check"><Icon name="check" size={16} stroke={3} /></span>
+                      : state ? <span class="chip due">Révision</span> : <span class="chip new">Nouveau</span>}
+                  </a>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

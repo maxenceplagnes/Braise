@@ -1,0 +1,205 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { useStore, importFiles, isChapterActive, setChapterActive, addSubject, getState } from '../lib/store.js';
+import { SUBJECT_PRESETS } from '../lib/library.js';
+import { statusOf } from '../lib/srs.js';
+import { Icon } from '../components/Icon.jsx';
+import { Sheet } from '../components/Toasts.jsx';
+import { dayKey } from '../lib/dates.js';
+
+const KIND_LABEL = { td: 'Fiche de TD', correction: 'Corrigé', hints: 'Indications' };
+const STATUS_COLORS = { mastered: 'var(--mint)', learning: 'var(--lilac)', due: 'var(--primary)', new: 'var(--surface-2)' };
+
+export function chapterProgress(ch, srs, today = dayKey()) {
+  const c = { new: 0, due: 0, learning: 0, mastered: 0, total: 0 };
+  for (const e of ch.exercises) {
+    if (!e.statement) continue;
+    c[statusOf(srs.get(e.id), today)]++;
+    c.total++;
+  }
+  return c;
+}
+
+export function ProgressBar({ c }) {
+  return (
+    <div class="bar">
+      {['mastered', 'learning', 'due'].map((k) => c[k] > 0 && <span style={{ width: `${(c[k] / c.total) * 100}%`, background: STATUS_COLORS[k] }} />)}
+    </div>
+  );
+}
+
+function ImportSheet({ subjectId, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const [reports, setReports] = useState(null);
+  const [over, setOver] = useState(false);
+  const input = useRef(null);
+  const subject = getState().kv.subjects.find((s) => s.id === subjectId);
+
+  const run = async (files) => {
+    const pdfs = [...files].filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+    if (!pdfs.length) return;
+    setBusy(true);
+    // les fiches de TD d'abord, puis les corrigés (plus lisible dans le rapport)
+    pdfs.sort((a, b) => /corrig/i.test(a.name) - /corrig/i.test(b.name));
+    const r = await importFiles(pdfs, { subjectId, onProgress: setProgress });
+    setReports(r);
+    setBusy(false);
+  };
+
+  return (
+    <Sheet onClose={busy ? null : onClose}>
+      <h2>Importer des fiches</h2>
+      <p class="small muted">Matière : <b>{subject?.name}</b>. Tu peux sélectionner plusieurs PDF à la fois (TD, corrigé, indications) : Braise reconnaît leur type et relie chaque exercice à son indication et à sa correction grâce à son numéro.</p>
+      {!reports && (
+        <div
+          class={`drop ${over ? 'over' : ''}`}
+          onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => { e.preventDefault(); setOver(false); run(e.dataTransfer.files); }}
+        >
+          {busy ? (
+            <div>
+              <div class="skeleton" style={{ height: 8, marginBottom: 14 }} />
+              <b>Découpage en cours…</b>
+              {progress && (
+                <div class="small muted">
+                  {progress.file} ({progress.index}/{progress.count}) — {progress.phase === 'read' ? 'lecture' : 'mise en page'} {progress.page}/{progress.total}
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              <Icon name="upload" size={34} />
+              <p style={{ margin: '8px 0 14px', fontWeight: 700 }}>Glisse tes PDF ici</p>
+              <button class="btn primary" onClick={() => input.current.click()}>Choisir des fichiers</button>
+              <input ref={input} type="file" accept="application/pdf,.pdf" multiple hidden onChange={(e) => run(e.target.files)} />
+            </>
+          )}
+        </div>
+      )}
+      {reports && (
+        <div class="stack" style={{ marginTop: 6 }}>
+          {reports.map((r) => (
+            <div class="card flat">
+              <div class="row">
+                <span style={{ fontSize: 22 }}>{r.status === 'ok' ? '✅' : r.status === 'duplicate' ? '♻️' : '⚠️'}</span>
+                <div class="grow">
+                  <b class="small" style={{ wordBreak: 'break-word' }}>{r.name}</b>
+                  {r.status === 'ok' && (
+                    <div class="small muted">
+                      {KIND_LABEL[r.kind]} · chapitre {r.chapter ?? '?'}{r.chapterTitle ? ` (${r.chapterTitle})` : ''}<br />
+                      {[r.counts.statement && `${r.counts.statement} énoncés`, r.counts.hint && `${r.counts.hint} indications`, r.counts.correction && `${r.counts.correction} corrections`].filter(Boolean).join(' · ') || 'Aucun exercice détecté'}
+                    </div>
+                  )}
+                  {r.status === 'duplicate' && <div class="small muted">Déjà importé.</div>}
+                  {r.status === 'error' && <div class="small" style={{ color: '#d64545' }}>{r.error}</div>}
+                </div>
+              </div>
+            </div>
+          ))}
+          <button class="btn primary big" onClick={onClose}>Parfait</button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function AddSubjectSheet({ onClose }) {
+  const subjects = useStore((s) => s.kv.subjects);
+  const [name, setName] = useState('');
+  const available = SUBJECT_PRESETS.filter((p) => !subjects.some((s) => s.id === p.id));
+  return (
+    <Sheet onClose={onClose}>
+      <h2>Ajouter une matière</h2>
+      <p class="small muted">Le découpage automatique repère les « Exercice n » : il marche avec toute fiche construite comme celles de maths.</p>
+      <div class="row wrap" style={{ margin: '14px 0' }}>
+        {available.map((p) => (
+          <button class="tab" onClick={() => { addSubject(p); onClose(p.id); }}><span class="sw" style={{ background: p.color }} />{p.name}</button>
+        ))}
+      </div>
+      <div class="row">
+        <input value={name} onInput={(e) => setName(e.target.value)} placeholder="Autre matière…" style={{ flex: 1, padding: '12px 16px', borderRadius: 999, border: '1.5px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', font: 'inherit' }} />
+        <button class="btn primary" disabled={!name.trim()} onClick={() => {
+          const id = name.trim().toLowerCase().normalize('NFD').replace(/[^\w]+/g, '-');
+          addSubject({ id, name: name.trim(), short: name.trim(), color: '#c9a7ff' });
+          onClose(id);
+        }}>Ajouter</button>
+      </div>
+    </Sheet>
+  );
+}
+
+export function Library({ query }) {
+  const s = useStore();
+  const [subject, setSubject] = useState(() => sessionStorage.getItem('subject') || 'maths');
+  const [importing, setImporting] = useState(false);
+  const [adding, setAdding] = useState(false);
+  useEffect(() => { if (query.get('import')) { setImporting(true); history.replaceState(null, '', '#/library'); } }, []);
+  useEffect(() => sessionStorage.setItem('subject', subject), [subject]);
+  const subj = s.kv.subjects.find((x) => x.id === subject) || s.kv.subjects[0];
+  const chapters = s.library.chapters.filter((c) => c.subjectId === subj.id);
+
+  return (
+    <div>
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">Bibliothèque</div>
+          <h1>Mes fiches</h1>
+        </div>
+        <button class="btn primary" onClick={() => setImporting(true)}><Icon name="plus" size={18} /> Importer</button>
+      </div>
+
+      <div class="tabs">
+        {s.kv.subjects.map((x) => (
+          <button class={`tab ${x.id === subj.id ? 'on' : ''}`} onClick={() => setSubject(x.id)}>
+            <span class="sw" style={{ background: x.color }} />{x.short || x.name}
+          </button>
+        ))}
+        <button class="tab" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Matière</button>
+      </div>
+
+      {chapters.length === 0 ? (
+        <div class="card welcome" style={{ marginTop: 12 }}>
+          <div style={{ fontSize: 40 }}>📄</div>
+          <h2>Aucune fiche en {subj.name.toLowerCase()}</h2>
+          <p class="muted small">Importe la feuille de TD d’un chapitre et son corrigé pour commencer.</p>
+          <button class="btn primary" onClick={() => setImporting(true)}><Icon name="upload" size={18} /> Importer des PDF</button>
+        </div>
+      ) : (
+        <div class="stack" style={{ marginTop: 12 }}>
+          {chapters.map((ch) => {
+            const c = chapterProgress(ch, s.srs, s.today);
+            const active = isChapterActive(ch.key);
+            const nHint = ch.exercises.filter((e) => e.hint).length, nCorr = ch.exercises.filter((e) => e.correction).length;
+            return (
+              <div class="card">
+                <a class="chapter-card" href={`#/chapter/${encodeURIComponent(ch.key)}`} style={{ textDecoration: 'none' }}>
+                  <span class="chapter-num" style={{ background: `linear-gradient(140deg, ${subj.color}, color-mix(in srgb, ${subj.color} 60%, #7d5cf0))` }}>{ch.num}</span>
+                  <div class="grow">
+                    <div class="eyebrow">Chapitre {ch.num}</div>
+                    <h3 style={{ fontSize: 19 }}>{ch.title || 'Sans titre'}</h3>
+                    <div class="small muted">{c.total} exercices · {nHint} indications · {nCorr} corrigés</div>
+                  </div>
+                </a>
+                <div style={{ marginTop: 14 }}><ProgressBar c={c} /></div>
+                <div class="legend" style={{ marginTop: 10 }}>
+                  <span><i style={{ background: 'var(--mint)' }} />{c.mastered} maîtrisés</span>
+                  <span><i style={{ background: 'var(--lilac)' }} />{c.learning} en cours</span>
+                  <span><i style={{ background: 'var(--primary)' }} />{c.due} à revoir</span>
+                  <span><i style={{ background: 'var(--line)' }} />{c.new} jamais faits</span>
+                </div>
+                <div class="row between" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line)' }} title="Les nouveaux exercices du jour sont tirés des chapitres au programme">
+                  <span class="small"><b>{active ? 'Au programme' : 'En pause'}</b> <span class="muted">{active ? '· nouveaux exos proposés' : '· révisions seulement'}</span></span>
+                  <button class={`switch ${active ? 'on' : ''}`} onClick={() => setChapterActive(ch.key, !active)} aria-pressed={active} aria-label="Au programme" />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {importing && <ImportSheet subjectId={subj.id} onClose={() => setImporting(false)} />}
+      {adding && <AddSubjectSheet onClose={(id) => { setAdding(false); if (id) setSubject(id); }} />}
+    </div>
+  );
+}
