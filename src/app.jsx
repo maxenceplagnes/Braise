@@ -18,6 +18,7 @@ import { Shop } from './screens/Shop.jsx';
 import { Colles, ProgrammePage } from './screens/Colles.jsx';
 import { SciColle } from './screens/SciColle.jsx';
 import { Exam } from './screens/Exam.jsx';
+import { Planning } from './screens/Planning.jsx';
 
 function useRoute() {
   const read = () => {
@@ -39,6 +40,7 @@ const TABS = [
   ['cards', 'cards', 'Cartes'],
   ['colles', 'mic', 'Colle'],
   ['stats', 'chart', 'Stats'],
+  ['planning', 'calendar', 'Planning', 'desk-only'],
   ['settings', 'gear', 'Réglages', 'desk-only'],
 ];
 
@@ -70,6 +72,7 @@ export function App() {
     case 'prog': screen = <ProgrammePage id={arg} key={arg} />; break;
     case 'sci': screen = <SciColle query={query} key={location.hash} />; break;
     case 'exam': screen = <Exam query={query} />; break;
+    case 'planning': screen = <Planning query={query} key={query.get('d') || ''} />; break;
     case 'colle': screen = <Colle articleId={arg} query={query} key={arg} />; break;
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />;

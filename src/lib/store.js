@@ -16,6 +16,7 @@ import { MATHS_PROGRAMMES } from '../data/colles-maths.js';
 import { guessChapters } from './sciColle.js';
 import { parseProgramme } from './programme.js';
 import { syncReminder, setBadge } from './reminder.js';
+import { parseColloscope } from './colloscope.js';
 
 export const DEFAULT_SETTINGS = { dailyGoal: 3, newCardsPerDay: 10, vocabLists: {}, grammarOff: {}, theme: 'auto', newOrder: 'easy', activeChapters: {}, overrides: {} };
 
@@ -23,7 +24,7 @@ let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [] },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [] },
   challenges: null,
   hx: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
@@ -168,7 +169,7 @@ const reminderDone = () => (state.game?.doneToday || 0) > 0;
 
 // ---------------- Initialisation ----------------
 export async function init() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -184,6 +185,9 @@ export async function init() {
     db.get('kv', 'newsCache'),
     db.get('kv', 'purchases'),
     db.get('kv', 'programmes'),
+    db.get('kv', 'events'),
+    db.get('kv', 'planningEdits'),
+    db.get('kv', 'colloscopes'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -197,6 +201,9 @@ export async function init() {
     myArticles: myArticles || [],
     purchases: purchases || [],
     programmes: programmes || [],
+    events: events || [],
+    planningEdits: planningEdits || [],
+    colloscopes: colloscopesKv || [],
   };
   // le paquet d'anglais (vocabulaire + grammaire) est toujours là
   if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
@@ -660,7 +667,26 @@ export function saveColle(colle) {
   return value;
 }
 
+/** Enregistrement audio d'une colle (gardé sur cet appareil seulement, pas synchronisé). */
+export async function saveColleAudio(colleId, blob) {
+  if (!blob) return;
+  await db.put('blobs', { type: blob.type, data: await blob.arrayBuffer() }, `audio:${colleId}`);
+  const c = (state.kv.colles || []).find((x) => x.id === colleId);
+  if (c) saveColle({ ...c, audio: true });
+}
+export async function loadColleAudio(colleId) {
+  const v = await db.get('blobs', `audio:${colleId}`);
+  if (!v) return null;
+  return v instanceof Blob ? v : new Blob([v.data], { type: v.type || 'audio/webm' });
+}
+export function deleteColleAudio(colleId) {
+  db.del('blobs', `audio:${colleId}`);
+  const c = (state.kv.colles || []).find((x) => x.id === colleId);
+  if (c) saveColle({ ...c, audio: false });
+}
+
 export function deleteColle(id) {
+  db.del('blobs', `audio:${id}`);
   saveKv({ colles: (state.kv.colles || []).map((c) => (c.id === id ? { id, deleted: true, updatedAt: Date.now() } : c)) });
 }
 
@@ -717,6 +743,56 @@ export async function importProgrammePdf(file, subject = null) {
   } finally {
     pdf.close();
   }
+}
+
+// ---------------- Planning ----------------
+const upsert = (key, value) => {
+  const list = [...(state.kv[key] || [])];
+  const i = list.findIndex((x) => x.id === value.id);
+  if (i >= 0) list[i] = value; else list.push(value);
+  saveKv({ [key]: list });
+  return value;
+};
+
+/** Ajoute ou modifie un événement perso. */
+export function saveEvent(ev) {
+  const cur = (state.kv.events || []).find((e) => e.id === ev.id);
+  return upsert('events', { ...(cur || { id: `ev:${uid()}`, createdAt: Date.now() }), ...ev, updatedAt: Date.now() });
+}
+
+/** Supprime un événement perso (toute la série, ou seulement l'occurrence d'un jour). */
+export function deleteEvent(id, onlyDate = null) {
+  const cur = (state.kv.events || []).find((e) => e.id === id);
+  if (!cur) return;
+  if (onlyDate && cur.repeat?.every) upsert('events', { ...cur, exdates: [...new Set([...(cur.exdates || []), onlyDate])], updatedAt: Date.now() });
+  else upsert('events', { id, deleted: true, updatedAt: Date.now() });
+}
+
+/** Retouche un événement du colloscope ou du planning des DS (patch vide = annuler les retouches). */
+export function editPlanningEvent(id, patch) {
+  if (!patch) return upsert('planningEdits', { id, updatedAt: Date.now() });
+  const cur = (state.kv.planningEdits || []).find((e) => e.id === id) || { id };
+  return upsert('planningEdits', { ...cur, ...patch, updatedAt: Date.now() });
+}
+
+/** Importe un colloscope en PDF (2e semestre…). */
+export async function importColloscopePdf(file) {
+  const buffer = await file.arrayBuffer();
+  const pdf = await loadPdfFromBuffer(buffer);
+  try {
+    const now = new Date();
+    const startYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+    const parsed = await parseColloscope(pdf, { startYear });
+    const first = parsed.weeks[0], last = parsed.weeks[parsed.weeks.length - 1];
+    const label = `Colloscope · semaines ${first.num} à ${last.num}`;
+    return upsert('colloscopes', { id: `coll:${uid()}`, label, fileName: file.name, importedAt: Date.now(), ...parsed, updatedAt: Date.now() });
+  } finally {
+    pdf.close();
+  }
+}
+
+export function deleteColloscope(id) {
+  upsert('colloscopes', { id, deleted: true, updatedAt: Date.now() });
 }
 
 // ---------------- Boutique ----------------

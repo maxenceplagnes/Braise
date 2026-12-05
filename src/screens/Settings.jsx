@@ -171,7 +171,7 @@ export function Settings() {
           <Icon name="trash" size={16} /> Tout effacer sur cet appareil
         </button>
       </div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.5 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.6 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }

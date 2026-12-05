@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
   useStore, addVocab, vocabWords, normWord, updateVocab, deleteUserCard, deckStats,
   saveMyArticle, deleteMyArticle, deleteColle, saveColle, updateSettings, toast,
+  loadColleAudio, deleteColleAudio,
 } from '../lib/store.js';
 import { THEMES, THEME_BY_ID } from '../data/vocab.js';
 import { DEFAULT_SHEET } from '../data/colle.js';
@@ -345,7 +346,7 @@ export function ColleHistory() {
                   <span class="card-mini"><Icon name={kindIcon(c)} size={15} /></span>
                   <div class="grow" style={{ minWidth: 0 }}>
                     <div class="small art-title">{c.title || 'Colle'}</div>
-                    <div class="tiny faint">{subjLabel(colleSubject(c), s)} · {prettyDay(c.date, s.today)} · {kindLabel(c)}{c.demo?.result != null ? ` · démo ${DEMO_RES[c.demo.result].toLowerCase()}` : ''}{c.problem ? ' · ' + c.problem.slice(0, 50) : ''}</div>
+                    <div class="tiny faint">{subjLabel(colleSubject(c), s)} · {prettyDay(c.date, s.today)} · {kindLabel(c)}{c.demo?.result != null ? ` · démo ${DEMO_RES[c.demo.result].toLowerCase()}` : ''}{c.problem ? ' · ' + c.problem.slice(0, 50) : ''}{c.audio ? ' · 🎧' : ''}</div>
                   </div>
                   {c.score20 != null && <span class={`chip ${c.score20 >= 14 ? 'mastered' : c.score20 >= 10 ? 'learning' : 'due'}`}>{String(c.score20).replace('.', ',')}/20</span>}
                 </button>
@@ -370,9 +371,20 @@ function usePhoto(id) {
   return url;
 }
 
+function useAudio(id, on) {
+  const [a, setA] = useState(null);
+  useEffect(() => {
+    let u = null;
+    if (on) loadColleAudio(id).then((b) => { if (b) { u = URL.createObjectURL(b); setA({ url: u, type: b.type }); } });
+    return () => u && URL.revokeObjectURL(u);
+  }, [id, on]);
+  return a;
+}
+
 function ColleSheet({ colle, onClose }) {
   const s = useStore();
   const photo = usePhoto(colle.id);
+  const audio = useAudio(colle.id, colle.audio);
   const sheet = colleSheet(s.kv.settings);
   return (
     <Sheet onClose={onClose}>
@@ -384,7 +396,7 @@ function ColleSheet({ colle, onClose }) {
       {colle.card && <p class="small"><b>Question de cours :</b> {colle.card.title} {colle.card.result != null && <span class={`chip ${['due', 'learning', 'mastered'][colle.card.result]}`}>{DEMO_RES[colle.card.result]}</span>}</p>}
       {colle.exercises?.length > 0 && (
         <div class="list">
-          {colle.exercises.map((e) => <div class="list-item"><span class="grow small">{e.label}</span>{e.rating != null && <b class="small">{['Pas trouvé', 'Avec aide', 'Réussi', 'Facile'][e.rating]}</b>}</div>)}
+          {colle.exercises.map((e) => <div class="list-item"><span class="grow small">{e.bank && /\$/.test(e.label) ? <MathText text={e.label} /> : e.label}</span>{e.rating != null && <b class="small">{['Pas trouvé', 'Avec aide', 'Réussi', 'Facile'][e.rating]}</b>}</div>)}
         </div>
       )}
       {colle.durations?.total != null && <p class="small muted">Durée : {fmt(colle.durations.total)}</p>}
@@ -399,6 +411,17 @@ function ColleSheet({ colle, onClose }) {
       {colle.advice && <div class="card tint" style={{ marginTop: 12 }}><div class="eyebrow">Recommandations du colleur</div><p class="small" style={{ whiteSpace: 'pre-wrap', marginTop: 6 }}>{colle.advice}</p></div>}
       {colle.notes && <div class="card tint" style={{ marginTop: 12 }}><div class="eyebrow">Mes notes</div><p class="small" style={{ whiteSpace: 'pre-wrap', marginTop: 6 }}>{colle.notes}</p></div>}
       {photo && <img src={photo} alt="Notes du colleur" style={{ width: '100%', borderRadius: 14, marginTop: 12 }} />}
+      {audio && (
+        <div class="card tint" style={{ marginTop: 12 }}>
+          <div class="row between"><div class="eyebrow">🎧 Mon enregistrement</div>
+            <span class="row" style={{ gap: 2 }}>
+              <a class="btn ghost small" href={audio.url} download={`colle-${colle.date}.${(audio.type || '').includes('mp4') ? 'm4a' : 'webm'}`} aria-label="Télécharger"><Icon name="download" size={15} /></a>
+              <button class="btn ghost small" onClick={() => { if (confirm('Supprimer l’enregistrement ?')) { deleteColleAudio(colle.id); onClose(); } }} aria-label="Supprimer l’enregistrement"><Icon name="trash" size={15} /></button>
+            </span>
+          </div>
+          <audio controls src={audio.url} style={{ width: '100%', marginTop: 6 }} />
+        </div>
+      )}
       <div class="row" style={{ marginTop: 16, gap: 8 }}>
         <button class="btn outline danger" onClick={() => { if (confirm('Supprimer cette colle ?')) { deleteColle(colle.id); db.del('blobs', `photo:${colle.id}`); onClose(); } }}><Icon name="trash" size={16} /></button>
         {colle.articleId && <a class="btn outline grow" href={`#/colle/${encodeURIComponent(colle.articleId)}`}>Revoir l’article</a>}

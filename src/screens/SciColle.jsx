@@ -1,7 +1,7 @@
 // Simulation d'une colle de sciences : question de cours (démonstration ou
 // encadré du cours) puis exercices, chronométrée, et auto-évaluation à la fin.
 import { useEffect, useState } from 'preact/hooks';
-import { useStore, getState, programmeById, programmeChapters, programmes, saveColle, logReview, logCard } from '../lib/store.js';
+import { useStore, getState, programmeById, programmeChapters, programmes, saveColle, saveColleAudio, logReview, logCard } from '../lib/store.js';
 import { pickDemo, pickExercises, pickBank, pickCourseCard, demoHistory } from '../lib/sciColle.js';
 import { RATINGS } from '../lib/srs.js';
 import { dayKey } from '../lib/dates.js';
@@ -12,9 +12,17 @@ import { Stars } from '../components/Stars.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { Flame } from '../components/Flame.jsx';
 import { DemoStatement, progName } from './Colles.jsx';
-import { useNow, useWakeLock, useHideTimer, TimeLabel, buzz } from './Colle.jsx';
+import { useNow, useWakeLock, useHideTimer, TimeLabel, buzz, useRecorder } from './Colle.jsx';
 import { fmt, subjLabel } from './English.jsx';
 import { promptFor, cardTitle } from './Cards.jsx';
+
+/** Début d'un énoncé (≤ 110 caractères) sans couper une formule $…$. */
+function shortMath(t) {
+  if (t.length <= 110) return t;
+  let cut = t.slice(0, 110);
+  if ((cut.match(/\$/g) || []).length % 2) cut = cut.slice(0, cut.lastIndexOf('$'));
+  return cut.replace(/\s+\S*$/, '') + '…';
+}
 
 const DEMO_RATES = [
   { v: 0, label: 'Pas sue', tone: 'rose' },
@@ -139,6 +147,8 @@ export function SciColle({ query }) {
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(null);
+  const [record, setRecord] = useState(() => localStorage.getItem('braise-sci-rec') === '1');
+  const rec = useRecorder();
   const now = useNow(step === 'run');
   const [hideT, toggleT] = useHideTimer();
   useWakeLock(step === 'run');
@@ -171,7 +181,7 @@ export function SciColle({ query }) {
       if (it.ex) {
         exList.push({ id: it.ex.id, label: `Exercice ${it.ex.num}${it.ex.title ? ` · ${it.ex.title}` : ''}`, rating: r ?? null });
         if (r != null) await logReview({ exId: it.ex.id, rating: r, usedHint: !!used[i]?.hint, usedCorrection: !!used[i]?.corr, durationSec: total / Math.max(1, items.length) });
-      } else exList.push({ id: it.b.id, bank: true, label: it.b.statement.replace(/\$+/g, '').slice(0, 80), rating: r ?? null });
+      } else exList.push({ id: it.b.id, bank: true, label: shortMath(it.b.statement), rating: r ?? null });
     }
     if (c.card && demoRes != null) await logCard({ cardId: c.card.id, rating: demoRes === 2 ? 2 : demoRes, durationSec: 60 });
     const n = parseFloat(String(note).replace(',', '.'));
@@ -182,6 +192,7 @@ export function SciColle({ query }) {
       problem: c.demo ? null : c.card ? cardTitle(c.card) : null,
       exercises: exList, score20: isNaN(n) ? null : Math.max(0, Math.min(20, n)), notes: notes.trim(), durations: { total },
     });
+    if (rec.blob) await saveColleAudio(value.id, rec.blob);
     setBusy(false);
     setSaved(value);
     window.scrollTo({ top: 0 });
@@ -194,8 +205,9 @@ export function SciColle({ query }) {
         <div class="pop"><Flame streak={getState().game.streak} size={96} /></div>
         <h1>Colle terminée !</h1>
         <p class="muted">{fmt(total)} au tableau · +10 HX{demoRes === 2 ? ' · démonstration sue 💪' : demoRes === 0 ? ' · la démo reviendra vite' : ''}</p>
+        {rec.url && <p class="tiny faint">🎧 Enregistrement gardé dans ton suivi (sur ce téléphone).</p>}
         <div class="stack" style={{ maxWidth: 360, margin: '18px auto 0' }}>
-          <button class="btn primary big" onClick={() => { setC(compose(query)); setStep('ready'); setSaved(null); setUsed({}); setRates({}); setDemoRes(null); setProof(false); setNote(''); setNotes(''); }}><Icon name="shuffle" size={18} /> Une autre colle</button>
+          <button class="btn primary big" onClick={() => { rec.reset(); setC(compose(query)); setStep('ready'); setSaved(null); setUsed({}); setRates({}); setDemoRes(null); setProof(false); setNote(''); setNotes(''); }}><Icon name="shuffle" size={18} /> Une autre colle</button>
           <a class="btn outline" href="#/colles?s=suivi">Voir mon suivi</a>
           <a class="btn ghost" href={back}>Retour</a>
         </div>
@@ -206,11 +218,13 @@ export function SciColle({ query }) {
   return (
     <div class="stack">
       <div class="session-top">
-        <a class="btn icon ghost" href={back} aria-label="Quitter"><Icon name="close" /></a>
+        <a class="btn icon ghost" href={back} aria-label="Quitter" onClick={() => rec.stop()}><Icon name="close" /></a>
         <div class="grow small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
+        {rec.on && <span class="rec-dot" title="Enregistrement en cours">● REC</span>}
         {step === 'run' && <TimeLabel hide={hideT} onToggle={toggleT} over={el > target}>{fmt(el)}</TimeLabel>}
       </div>
 
+      {rec.error && <p class="small" style={{ color: 'var(--st-due)', margin: 0 }}>{rec.error}</p>}
       {step === 'ready' && (
         <div class="card hero-en">
           <div class="eyebrow">{subjLabel(subject, s)} · simulation</div>
@@ -221,7 +235,8 @@ export function SciColle({ query }) {
             <li>Environ <b>{s.kv.settings.colleMin || 20} min</b>, comme au tableau. L’indication compte comme une « perche » du colleur.</li>
           </ul>
           <p class="tiny faint" style={{ marginTop: 8 }}>Conseil : énonce clairement ce que tu montres, annonce ton plan, écris les hypothèses quand tu les utilises.</p>
-          <button class="btn primary big" style={{ marginTop: 14, width: '100%' }} onClick={() => { setT0(Date.now()); setStep('run'); }}><Icon name="play" size={18} fill stroke={0} /> C’est parti</button>
+          <label class="check"><input type="checkbox" checked={record} onChange={(e) => { setRecord(e.target.checked); localStorage.setItem('braise-sci-rec', e.target.checked ? '1' : '0'); }} /> M’enregistrer au tableau pour me réécouter (l’audio reste sur le téléphone)</label>
+          <button class="btn primary big" style={{ marginTop: 14, width: '100%' }} onClick={() => { setT0(Date.now()); setStep('run'); if (record) rec.start(); }}><Icon name="play" size={18} fill stroke={0} /> C’est parti</button>
         </div>
       )}
 
@@ -235,7 +250,7 @@ export function SciColle({ query }) {
       )}
 
       {step === 'run' && (
-        <button class="btn primary big" onClick={() => { setTotal(Math.floor((Date.now() - t0) / 1000)); setStep('eval'); setTimeout(() => document.querySelector('.eval-card')?.scrollIntoView({ behavior: 'smooth' }), 50); }}>
+        <button class="btn primary big" onClick={() => { rec.stop(); setTotal(Math.floor((Date.now() - t0) / 1000)); setStep('eval'); setTimeout(() => document.querySelector('.eval-card')?.scrollIntoView({ behavior: 'smooth' }), 50); }}>
           <Icon name="check" size={18} /> J’ai fini, je m’évalue
         </button>
       )}
@@ -244,6 +259,14 @@ export function SciColle({ query }) {
         <div class="card eval-card">
           <h2>Auto-évaluation</h2>
           <p class="small muted">Sois honnête : Braise s’en sert pour reposer en priorité ce qui n’est pas encore acquis.</p>
+          {rec.url && (
+            <div class="card tint" style={{ marginTop: 10 }}>
+              <b class="small">🎧 Réécoute-toi</b>
+              <p class="tiny faint" style={{ margin: '2px 0 6px' }}>Clarté, hésitations, ce que tu annonces avant d’écrire : écoute un passage avant de te noter.</p>
+              <audio controls src={rec.url} style={{ width: '100%' }} />
+            </div>
+          )}
+
           {hasQ && (
             <>
               <h3 class="m-h">Question de cours</h3>

@@ -26,7 +26,7 @@ export default defineConfig({
           { name: 'Séance du jour', short_name: 'Séance', url: './#/session', icons: [{ src: 'braise-icon-192.png', sizes: '192x192' }] },
           { name: 'Réviser mes cartes', short_name: 'Cartes', url: './#/cards', icons: [{ src: 'braise-icon-192.png', sizes: '192x192' }] },
           { name: 'Colle de la semaine', short_name: 'Colle', url: './#/colles', icons: [{ src: 'braise-icon-192.png', sizes: '192x192' }] },
-          { name: 'Boutique', short_name: 'Boutique', url: './#/shop', icons: [{ src: 'braise-icon-192.png', sizes: '192x192' }] },
+          { name: 'Planning de la semaine', short_name: 'Planning', url: './#/planning', icons: [{ src: 'braise-icon-192.png', sizes: '192x192' }] },
         ],
         icons: [
           { src: 'braise-icon-192.png', sizes: '192x192', type: 'image/png' },

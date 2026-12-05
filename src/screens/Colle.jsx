@@ -1,6 +1,6 @@
 // Un article : texte (mots utiles surlignés), fiche de colle générée, simulation chronométrée.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { useStore, findArticle, addVocab, hasWord, saveColle, toast } from '../lib/store.js';
+import { useStore, findArticle, addVocab, hasWord, saveColle, saveColleAudio, toast } from '../lib/store.js';
 import { buildColle } from '../lib/colle.js';
 import { THEME_BY_ID } from '../data/vocab.js';
 import { dayKey } from '../lib/dates.js';
@@ -323,8 +323,9 @@ export function TimeLabel({ hide, onToggle, over, children }) {
   );
 }
 
-function useRecorder() {
-  const [state, setState] = useState({ on: false, url: null, error: null });
+/** Enregistreur (micro) : start/stop, puis `blob` et `url` pour réécouter. */
+export function useRecorder() {
+  const [state, setState] = useState({ on: false, url: null, blob: null, error: null });
   const rec = useRef(null);
   const start = async () => {
     try {
@@ -335,18 +336,19 @@ function useRecorder() {
       mr.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
-        setState({ on: false, url: URL.createObjectURL(blob), type: blob.type, error: null });
+        setState({ on: false, url: URL.createObjectURL(blob), blob, type: blob.type, error: null });
       };
       mr.start(1000);
       rec.current = mr;
-      setState({ on: true, url: null, error: null });
+      setState({ on: true, url: null, blob: null, error: null });
     } catch (e) {
-      setState({ on: false, url: null, error: 'Micro indisponible (autorise l’accès au micro pour t’enregistrer).' });
+      setState({ on: false, url: null, blob: null, error: 'Micro indisponible (autorise l’accès au micro pour t’enregistrer).' });
     }
   };
   const stop = () => { if (rec.current?.state === 'recording') rec.current.stop(); };
+  const reset = () => { stop(); setState({ on: false, url: null, blob: null, error: null }); };
   useEffect(() => () => stop(), []);
-  return { ...state, start, stop };
+  return { ...state, start, stop, reset };
 }
 
 function ColleRun({ article, built, onExit }) {
@@ -577,7 +579,9 @@ function Eval({ article, built, sheet, rec, notes, durations, saved, onSaved, on
         const maxes = Object.fromEntries(sheet.criteria.map((c) => [c.id, c.max]));
         const sc = Object.fromEntries(sheet.criteria.map((c) => [c.id, scoreOf(c)]));
         window.scrollTo({ top: 0 });
-        onSaved(saveColle({ kind: 'practice', date: dayKey(), articleId: article.id, title: article.title, source: article.source, problem, scores: sc, maxes, score20, durations, notes: [self.trim(), notes.trim() && `Notes de préparation :\n${notes.trim()}`].filter(Boolean).join('\n\n') }));
+        const value = saveColle({ kind: 'practice', date: dayKey(), articleId: article.id, title: article.title, source: article.source, problem, scores: sc, maxes, score20, durations, notes: [self.trim(), notes.trim() && `Notes de préparation :\n${notes.trim()}`].filter(Boolean).join('\n\n') });
+        if (rec.blob) saveColleAudio(value.id, rec.blob);
+        onSaved(value);
       }}>Enregistrer et voir le corrigé</button>
     </div>
   );

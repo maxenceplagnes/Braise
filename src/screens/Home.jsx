@@ -1,5 +1,7 @@
 import { useState } from 'preact/hooks';
-import { useStore, planStatus, addExtraToPlan, toggleTheme, deckStats, programmes } from '../lib/store.js';
+import { useStore, planStatus, addExtraToPlan, deckStats, programmes } from '../lib/store.js';
+import { UpcomingCard } from './Planning.jsx';
+import { planningEvents } from '../lib/planning.js';
 import { InstallPrompt } from '../components/Install.jsx';
 import { useInstall } from '../lib/install.js';
 import { Flame } from '../components/Flame.jsx';
@@ -36,7 +38,8 @@ export function Home() {
   const aliveToday = game.doneToday > 0;
   const install = useInstall();
   const [installHidden, setInstallHidden] = useState(() => localStorage.getItem('braise-install-later') === new Date().toDateString());
-  const dark = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark';
+  // événements du jour (colles, DS…) : petite pastille sur le bouton du planning
+  const todayCount = planningEvents(kv, today, today).filter((e) => e.kind === 'colle' || e.kind === 'ds' || e.kind === 'task').length;
 
   // semaine en cours (lundi → dimanche)
   const dow = (parseDay(today).getDay() + 6) % 7;
@@ -56,9 +59,10 @@ export function Home() {
             <Icon name="snow" size={16} /> {game.freezes}
           </a>
           <a class="btn icon theme-btn mobile-only" href="#/settings" aria-label="Réglages" title="Réglages"><Icon name="gear" size={19} /></a>
-          <button class="btn icon theme-btn" onClick={toggleTheme} aria-label={dark ? 'Passer en thème clair' : 'Passer en thème sombre'} title={dark ? 'Thème clair' : 'Thème sombre'}>
-            <Icon name={dark ? 'sun' : 'moon'} size={19} />
-          </button>
+          <a class="btn icon theme-btn cal-btn" href="#/planning" aria-label="Planning" title="Planning">
+            <Icon name="calendar" size={20} stroke={2.1} />
+            {todayCount > 0 && <span class="cal-dot">{todayCount}</span>}
+          </a>
         </div>
       </div>
 
@@ -97,6 +101,8 @@ export function Home() {
       {install !== 'installed' && !installHidden && (
         <InstallPrompt variant="card" onDismiss={() => { localStorage.setItem('braise-install-later', new Date().toDateString()); setInstallHidden(true); }} />
       )}
+
+      <UpcomingCard />
 
       {empty ? (
         <div class="card welcome rise">
