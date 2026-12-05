@@ -37,6 +37,9 @@ function paragraphsFromHtml(html) {
     if (/republished from The Conversation|Read more:|^Read more|creative commons|^\s*\(Image|^Get news that|Sign up/i.test(t)) continue;
     paras.push(m[1] === 'p' || m[1] === 'li' ? t : `## ${t}`);
   }
+  // mention légale de fin d'article (« X is affiliated with… », « … received funding … »)
+  const DISCLOSURE = /\b(is affiliated with|are affiliated with|received funding|receives funding|has received|have received|does not work for, consult|do not work for, consult|no relevant affiliations|declares? no|is a member of|consults? for|has been funded|is funded by|research is funded)\b/i;
+  while (paras.length && DISCLOSURE.test(paras.at(-1)) && paras.at(-1).length < 600) paras.pop();
   return paras;
 }
 
