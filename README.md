@@ -9,7 +9,7 @@ te les représente au bon moment selon ta réussite.
 - Fonctionne **hors-ligne** et s'installe comme une vraie appli (Android, iPhone, Windows, Mac, Linux).
 - Connexion Google **facultative** pour retrouver sa progression sur tous ses appareils.
 
-## Fonctionnalités (v0.3)
+## Fonctionnalités (v0.4)
 
 | | |
 |---|---|
@@ -23,7 +23,8 @@ te les représente au bon moment selon ta réussite.
 | **Statistiques** 📈 | Filtres par matière et par période ; activité par jour (exercices, cartes, minutes), taux de réussite, maîtrise par chapitre, réussite par difficulté, calendrier ; **historique** jour par jour de tous les exercices et révisions ; trophées (flammes, 13 badges, niveaux). |
 | **Bibliothèque** | Plusieurs matières (maths, physique-chimie, anglais…), chapitres, liste des exercices avec leur statut, lecture du cours en PDF, correction manuelle des étoiles. |
 | **Colles d'anglais** 🎤 | Articles d'actualité en anglais (The Conversation, licence CC BY-ND, rafraîchis chaque matin) ou article collé à la main. Pour chaque article, une **fiche de colle** suit la méthode : accroche, paratexte exploité (journal, lectorat, orientation), nature (news article / opinion piece), thème ; compte rendu non linéaire (idées regroupées par axes), références à expliciter ; problématiques ; plans ; angles de commentaire, regard critique, exemples du monde anglophone ; conclusion et questions d'entretien ; trame rédigée d'exemple. **Simulation** : 20 min de préparation guidée, 10 min d'oral chronométré partie par partie, enregistrement audio, auto-évaluation avec une grille modifiable, suivi des notes et des colles passées en classe (recommandations du colleur, photo). Tout est calculé localement, sans IA. |
-| **Vocabulaire** 🇬🇧 | Chaque mot donne **deux cartes** : anglais → français et français → anglais (ce sens arrive le lendemain). Plus de 300 mots niveau prépa par thème (environnement, technologie, politique, faux amis, expressions de colle…), mots surlignés dans les articles, ajout manuel ou par liste, prononciation. |
+| **Anglais dans les cartes** 🇬🇧 | Le paquet Anglais propose deux sous-paquets. **Vocabulaire** : environ 1 400 mots niveau prépa en 39 listes à activer (actualité, institutions britanniques et américaines, ingénierie, maths et physique en anglais, mots de liaison, verbes pour argumenter, chiffres et tendances, verbes à particule, expressions, faux amis…), plus tes mots perso. Chaque mot donne deux cartes : anglais → français, puis français → anglais le lendemain. « Je connais » retire un mot. **Grammaire** : 270 cartes en 16 chapitres (temps, modaux, passif, discours indirect, relatives, hypothèses, verbes irréguliers…) avec la règle au verso. Réponse écrite facultative, vérifiée automatiquement. |
+| **Boutique** 🛍️ | La monnaie **HW** se gagne en travaillant : exercices, cartes, jours de flamme, badges, colles. On la dépense en cosmétiques : couleurs de l'appli, flammes, fonds (papier quadrillé, plan d'ingénieur…), style des cartes, célébrations, titres. |
 | **Données** | Stockage local (IndexedDB), sauvegarde/restauration en fichier, synchro Google optionnelle (cartes perso comprises). |
 
 ## Essayer sur son ordinateur
@@ -98,7 +99,8 @@ src/
   lib/pdf.js        rendu des zones de PDF
   lib/textkit.js    analyse d'un article anglais (phrases clés, mots-clés, thème, vocabulaire)
   lib/colle.js      fabrication de la fiche de colle (règles + banques de phrases)
-  data/             lexique anglais, méthode et barème des colles
+  data/             listes de vocabulaire, grammaire, méthode et barème des colles
+  lib/shop.js       boutique : catalogue, gains de HW
   scripts/fetch-news.mjs  récupère les articles d'actualité (GitHub Actions, chaque matin)
   screens/          Aujourd'hui, Séance, Bibliothèque, Cartes, Anglais, Colle, Stats, Réglages
   components/       Flamme, étoiles, anneau de progression, découpe PDF…

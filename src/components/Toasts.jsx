@@ -1,3 +1,5 @@
+import { getState } from '../lib/store.js';
+import { equipped } from '../lib/shop.js';
 import { useStore } from '../lib/store.js';
 
 export function Toasts() {
@@ -17,8 +19,22 @@ export function Toasts() {
   );
 }
 
-export function Confetti({ count = 60 }) {
+export function Confetti({ count = 60, skin }) {
   const colors = ['#ff7a59', '#ffb36b', '#9b84ea', '#3fb57f', '#ec6f93', '#6cc3f0'];
+  const sk = skin || equipped(getState().kv?.settings, 'confetti');
+  const glyphs = sk?.emojis || sk?.symbols;
+  if (glyphs) {
+    return (
+      <div class="confetti">
+        {Array.from({ length: Math.round(count * 0.6) }, (_, i) => (
+          <i class="glyph" style={{
+            left: `${Math.random() * 100}%`, color: sk.symbols ? colors[i % colors.length] : undefined,
+            animationDuration: `${2.2 + Math.random() * 2}s`, animationDelay: `${Math.random() * 0.5}s`, fontSize: `${16 + Math.random() * 14}px`,
+          }}>{glyphs[i % glyphs.length]}</i>
+        ))}
+      </div>
+    );
+  }
   return (
     <div class="confetti">
       {Array.from({ length: count }, (_, i) => (

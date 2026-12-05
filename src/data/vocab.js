@@ -3,7 +3,9 @@
 // reconnaître le thème d'un article (mots-clés), et suggérer les mots utiles
 // rencontrés dans un article. Format des mots : [anglais, français].
 
-export const THEMES = [
+import { LISTS } from './vocab-lists.js';
+
+const BASE = [
   {
     id: 'environment', name: 'Environnement & climat', emoji: '🌍',
     keywords: ['climate', 'warming', 'emission', 'emissions', 'carbon', 'biodiversity', 'pollution', 'species', 'drought', 'flood', 'floods', 'wildfire', 'wildfires', 'ecosystem', 'ecosystems', 'deforestation', 'plastic', 'environmental', 'greenhouse', 'heatwave', 'ocean', 'oceans', 'glacier', 'glaciers', 'sustainability', 'sustainable', 'cop', 'extinction', 'wildlife'],
@@ -213,17 +215,35 @@ export const THEMES = [
   },
 ];
 
+const parseWords = (txt) => txt.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.indexOf('|'); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; });
+
+export const GROUPS = [
+  { id: 'actu', name: 'Thèmes d’actualité' },
+  { id: 'civi', name: 'Civilisation' },
+  { id: 'sciences', name: 'Sciences & technique' },
+  { id: 'langue', name: 'Outils pour s’exprimer' },
+];
+
+export const THEMES = [
+  ...BASE.map((t) => ({ ...t, group: ['colle', 'false-friends'].includes(t.id) ? 'langue' : t.id === 'science' ? 'sciences' : 'actu' })),
+  ...LISTS.map((l) => ({ ...l, words: parseWords(l.words) })),
+];
+
 export const THEME_BY_ID = Object.fromEntries(THEMES.map((t) => [t.id, t]));
 
 /** Index « forme anglaise simplifiée » → entrée, pour repérer les mots du lexique dans un texte. */
+let LEX = null;
 export function lexiconIndex() {
+  if (LEX) return LEX;
   const idx = new Map();
+  // vocabulaire thématique seulement (pas les mots de liaison, chiffres, maths…)
   for (const t of THEMES) {
-    if (t.id === 'colle') continue;
+    if (t.group === 'langue' || t.id === 'stem' || t.id === 'colle') continue;
     for (const [en, fr] of t.words) {
       const key = en.toLowerCase().replace(/^(a|an|the|to)\s+/, '').replace(/\s*\(.*?\)\s*/g, ' ').split(/\s*\/\s*/)[0].trim();
-      if (key.length >= 3 && !idx.has(key)) idx.set(key, { en, fr, theme: t.id });
+      if (/^(the |a |an )?[A-Z]/.test(en)) continue; // noms propres
+      if (key.length >= 3 && !/[…?]/.test(key) && !idx.has(key)) idx.set(key, { en, fr, theme: t.id });
     }
   }
-  return idx;
+  return (LEX = idx);
 }

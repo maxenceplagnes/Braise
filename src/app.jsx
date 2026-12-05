@@ -13,6 +13,8 @@ import { Settings } from './screens/Settings.jsx';
 import { Reader } from './screens/Reader.jsx';
 import { English } from './screens/English.jsx';
 import { Colle } from './screens/Colle.jsx';
+import { EnglishDeck } from './screens/EnglishDeck.jsx';
+import { Shop } from './screens/Shop.jsx';
 
 function useRoute() {
   const read = () => {
@@ -56,15 +58,16 @@ export function App() {
     case 'progress':
     case 'stats': screen = <Stats query={query} />; wide = true; break;
     case 'cards': screen = <Cards />; break;
-    case 'deck': screen = <Deck subjectId={arg} />; break;
+    case 'deck': screen = arg === 'anglais' ? <EnglishDeck query={query} /> : <Deck subjectId={arg} />; break;
     case 'review': screen = <Review subjectId={arg} query={query} key={location.hash} />; break;
     case 'settings': screen = <Settings />; break;
+    case 'shop': screen = <Shop />; break;
     case 'english': screen = <English query={query} />; break;
     case 'colle': screen = <Colle articleId={arg} query={query} key={arg} />; break;
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />;
   }
-  const activeTab = ['chapter', 'read'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? (arg === 'anglais' ? 'english' : 'cards') : top === 'colle' ? 'english' : top === 'progress' ? 'stats' : top || '';
+  const activeTab = ['chapter', 'read'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : top === 'colle' ? 'english' : top === 'progress' ? 'stats' : top || '';
 
   return (
     <div class="app">

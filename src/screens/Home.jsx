@@ -6,6 +6,8 @@ import { Flame } from '../components/Flame.jsx';
 import { Ring } from '../components/Ring.jsx';
 import { Stars } from '../components/Stars.jsx';
 import { Icon } from '../components/Icon.jsx';
+import { HwPill } from './Shop.jsx';
+import { equipped } from '../lib/shop.js';
 import { flameTier, FLAME_TIERS } from '../lib/game.js';
 import { addDays, dayKey, longToday, parseDay } from '../lib/dates.js';
 
@@ -45,8 +47,10 @@ export function Home() {
         <div>
           <div class="eyebrow">{longToday()}</div>
           <h1 class="greet">{greeting()}</h1>
+          {equipped(kv.settings, 'title').price > 0 && <div class="user-title">{equipped(kv.settings, 'title').name}</div>}
         </div>
         <div class="row" style={{ gap: 8 }}>
+          <HwPill />
           <span class="freeze-pill" title="Gels de série : protègent ta flamme si tu rates un jour">
             <Icon name="snow" size={16} /> {game.freezes}
           </span>
@@ -132,7 +136,7 @@ export function Home() {
               <div class="section-title"><h2>Cartes du jour</h2><a class="small" href="#/cards">Tous les paquets</a></div>
               <div class="deck-row">
                 {decks.map(({ subj, c }) => (
-                  <a class={`deck-chip ${c.todo ? '' : 'done'}`} href={c.todo ? `#/review/${encodeURIComponent(subj.id)}` : `#/deck/${encodeURIComponent(subj.id)}`}>
+                  <a class={`deck-chip ${c.todo ? '' : 'done'}`} href={subj.id === 'anglais' ? '#/deck/anglais' : c.todo ? `#/review/${encodeURIComponent(subj.id)}` : `#/deck/${encodeURIComponent(subj.id)}`}>
                     <span class="deck-ic" style={{ background: `color-mix(in srgb, ${subj.color} 22%, var(--surface))`, color: subj.color }}><Icon name="cards" size={18} /></span>
                     <div class="grow">
                       <b class="small">{subj.short || subj.name}</b>

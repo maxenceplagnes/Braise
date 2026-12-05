@@ -1,13 +1,17 @@
 import { flameTier } from '../lib/game.js';
+import { getState } from '../lib/store.js';
+import { equipped } from '../lib/shop.js';
 
 let n = 0;
 /** Flamme vectorielle dont la couleur dépend de la série. */
-export function Flame({ streak = 0, size = 64, tier, animate = true, dim = false }) {
-  const t = tier || flameTier(streak);
+export function Flame({ streak = 0, size = 64, tier, animate = true, dim = false, skin }) {
+  const base = tier || flameTier(streak);
+  const sk = skin || (tier ? null : equipped(getState().kv?.settings, 'flame'));
+  const t = sk?.colors && base.key !== 'ash' ? { ...base, colors: sk.colors } : base;
   const id = `fl${++n}`;
   const [c0, c1, c2] = t.colors;
   return (
-    <span class={`flame ${animate && t.key !== 'ash' ? 'anim' : ''}`} style={{ '--flame-glow': `${c1}66`, opacity: dim ? 0.45 : 1 }}>
+    <span class={`flame ${animate && t.key !== 'ash' ? 'anim' : ''} ${sk?.rainbow && t.key !== 'ash' ? 'rainbow' : ''}`} style={{ '--flame-glow': `${c1}66`, opacity: dim ? 0.45 : 1 }}>
       <svg width={size} height={size * 1.2} viewBox="0 0 64 77" aria-hidden="true">
         <defs>
           <linearGradient id={`${id}a`} x1="0" y1="0" x2="0.3" y2="1">

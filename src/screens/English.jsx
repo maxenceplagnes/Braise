@@ -35,21 +35,22 @@ const shortDate = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.t
 // ---------------- Hub ----------------
 export function English({ query }) {
   const tab = query.get('tab') || 'colle';
+  if (tab === 'vocab') { location.replace('#/deck/anglais'); return null; }
   const go = (t) => { location.hash = `#/english?tab=${t}`; };
   return (
     <div>
       <div class="page-head">
         <div>
           <div class="eyebrow">Anglais</div>
-          <h1>{tab === 'vocab' ? 'Vocabulaire' : tab === 'history' ? 'Mes colles' : 'Colles'}</h1>
+          <h1>{tab === 'history' ? 'Mes colles' : 'Colles'}</h1>
         </div>
       </div>
       <div class="subtabs">
         <button class={tab === 'colle' ? 'on' : ''} onClick={() => go('colle')}><Icon name="globe" size={16} /> Colles</button>
-        <button class={tab === 'vocab' ? 'on' : ''} onClick={() => go('vocab')}><Icon name="cards" size={16} /> Vocabulaire</button>
+        <button onClick={() => { location.hash = '#/deck/anglais'; }}><Icon name="cards" size={16} /> Vocabulaire</button>
         <button class={tab === 'history' ? 'on' : ''} onClick={() => go('history')}><Icon name="history" size={16} /> Suivi</button>
       </div>
-      {tab === 'vocab' ? <Vocab /> : tab === 'history' ? <History /> : <ColleHub />}
+      {tab === 'history' ? <History /> : <ColleHub />}
     </div>
   );
 }
@@ -216,123 +217,6 @@ export function MethodSheet({ onClose }) {
   );
 }
 
-// ---------------- Vocabulaire ----------------
-function Vocab() {
-  const s = useStore();
-  const words = vocabWords();
-  const known = new Set(words.map((w) => normWord(w.en)));
-  const [theme, setTheme] = useState(null);
-  const [add, setAdd] = useState(null);
-  const [batch, setBatch] = useState(false);
-  const [q, setQ] = useState('');
-  const [edit, setEdit] = useState(null);
-  const c = s.kv.subjects.some((x) => x.id === 'anglais') ? deckStats('anglais') : null;
-  const th = theme && THEME_BY_ID[theme];
-  const todo = th ? th.words.filter(([en]) => !known.has(normWord(en))) : [];
-  const list = words.filter((w) => !q || (w.en + ' ' + w.fr).toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.createdAt - a.createdAt);
-
-  const addTheme = (items) => {
-    const n = addVocab(items.map(([en, fr]) => ({ en, fr, theme })));
-    toast({ icon: '🃏', title: `${n} mot${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''}`, text: 'Chaque mot donne deux cartes : 🇬🇧 → 🇫🇷 et 🇫🇷 → 🇬🇧.' });
-  };
-
-  return (
-    <div class="stack">
-      <div class="card">
-        <div class="row between wrap" style={{ gap: 10 }}>
-          <div>
-            <h3>{words.length} mot{words.length > 1 ? 's' : ''}</h3>
-            <div class="small muted">{words.length * 2} cartes, dans les deux sens{c ? ` · ${c.mastered} sues` : ''}</div>
-          </div>
-          {c && c.todo > 0 ? (
-            <a class="btn primary" href="#/review/anglais"><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.todo}</a>
-          ) : c && c.total > 0 ? <span class="small muted">✓ À jour</span> : null}
-        </div>
-        <div class="row wrap" style={{ gap: 8, marginTop: 12 }}>
-          <button class="btn small outline" onClick={() => setAdd({})}><Icon name="plus" size={15} /> Ajouter un mot</button>
-          <button class="btn small ghost" onClick={() => setBatch(true)}><Icon name="doc" size={15} /> Ajouter une liste</button>
-          {c && c.total > 0 && <a class="btn small ghost" href="#/deck/anglais">Voir le paquet</a>}
-        </div>
-        <p class="tiny faint" style={{ marginTop: 10 }}>Le sens 🇫🇷 → 🇬🇧 (le plus difficile) arrive le lendemain de ta première rencontre avec le mot. Nouvelles cartes par jour : réglable dans Réglages.</p>
-      </div>
-
-      <div>
-        <div class="section-title"><h2>Suggestions niveau prépa</h2></div>
-        <div class="theme-grid">
-          {THEMES.map((t) => {
-            const left = t.words.filter(([en]) => !known.has(normWord(en))).length;
-            return (
-              <button class={`theme-tile ${theme === t.id ? 'on' : ''}`} onClick={() => setTheme(theme === t.id ? null : t.id)}>
-                <span class="te">{t.emoji}</span>
-                <span class="tn">{t.name}</span>
-                <span class="tiny faint">{left ? `${left} à découvrir` : '✓ tout ajouté'}</span>
-              </button>
-            );
-          })}
-        </div>
-        {th && (
-          <div class="card" style={{ marginTop: 12 }}>
-            <div class="row between wrap" style={{ gap: 8 }}>
-              <h3>{th.emoji} {th.name}</h3>
-              {todo.length > 0 && (
-                <div class="row" style={{ gap: 6 }}>
-                  {todo.length > 10 && <button class="btn small outline" onClick={() => addTheme(todo.slice(0, 10))}>+ 10 mots</button>}
-                  <button class="btn small primary" onClick={() => addTheme(todo)}>Tout ajouter ({todo.length})</button>
-                </div>
-              )}
-            </div>
-            <div class="list" style={{ marginTop: 6 }}>
-              {th.words.map(([en, fr]) => {
-                const has = known.has(normWord(en));
-                return (
-                  <div class="list-item word-row">
-                    <SpeakBtn text={en} />
-                    <div class="grow"><div class="w-en">{en}</div><div class="small muted">{fr}</div></div>
-                    {has ? <span class="chip done">✓</span> : <button class="btn icon outline" aria-label={`Ajouter ${en}`} onClick={() => addTheme([[en, fr]])}><Icon name="plus" size={16} /></button>}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        <p class="tiny faint" style={{ marginTop: 8 }}>Ouvre un article dans l’onglet Colles : ses mots utiles sont surlignés et s’ajoutent d’un geste.</p>
-      </div>
-
-      {words.length > 0 && (
-        <div>
-          <div class="section-title"><h2>Mes mots</h2><span class="tiny faint">{list.length}</span></div>
-          <input class="search" type="search" placeholder="Chercher un mot…" value={q} onInput={(e) => setQ(e.target.value)} />
-          <div class="card" style={{ padding: '4px 14px', marginTop: 10 }}>
-            <div class="list">
-              {list.slice(0, 200).map((w) => (
-                <div class="list-item word-row">
-                  <SpeakBtn text={w.en} />
-                  <button class="grow as-text" onClick={() => setEdit(w)}>
-                    <div class="w-en">{w.en}</div>
-                    <div class="small muted">{w.fr}</div>
-                    {w.example && <div class="tiny faint" style={{ fontStyle: 'italic' }}>{w.example}</div>}
-                  </button>
-                  <WordStatus id={w.id} />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-      {add && <WordEditor initial={add} onClose={() => setAdd(null)} />}
-      {edit && <WordEditor word={edit} onClose={() => setEdit(null)} />}
-      {batch && <BatchSheet onClose={() => setBatch(false)} />}
-    </div>
-  );
-}
-
-function WordStatus({ id }) {
-  const s = useStore();
-  const a = s.cardSrs.get(`${id}:ef`), b = s.cardSrs.get(`${id}:fe`);
-  const dot = (st) => <i class={`dot ${!st ? 'n' : st.interval >= 21 ? 'm' : st.due <= s.today ? 'd' : 'l'}`} />;
-  return <span class="wstat" title="🇬🇧→🇫🇷 · 🇫🇷→🇬🇧">{dot(a)}{dot(b)}</span>;
-}
-
 export function WordEditor({ word = null, initial = {}, onClose }) {
   const [en, setEn] = useState(word?.en || initial.en || '');
   const [fr, setFr] = useState(word?.fr || initial.fr || '');
@@ -378,7 +262,7 @@ function parseBatch(text) {
   }).filter(Boolean);
 }
 
-function BatchSheet({ onClose }) {
+export function BatchSheet({ onClose }) {
   const [text, setText] = useState('');
   const [theme, setTheme] = useState('');
   const items = parseBatch(text);
@@ -423,7 +307,7 @@ function History() {
         <div class="stat"><b>{colles.length}</b><span>colle{colles.length > 1 ? 's' : ''}</span></div>
         <div class="stat"><b>{avg != null ? avg.toFixed(1).replace('.', ',') : '—'}</b><span>moyenne /20</span></div>
         {(() => { const n = colles.filter((c) => c.kind === 'real').length; return <div class="stat"><b>{n}</b><span>{n > 1 ? 'colles en classe' : 'colle en classe'}</span></div>; })()}
-        <div class="stat"><b>{vocabWords().length}</b><span>mots appris</span></div>
+        <a class="stat" href="#/deck/anglais"><b>{Math.round(deckStats('anglais', null, { sub: 'vocab' }).total / 2)}</b><span>mots en révision</span></a>
       </div>
       <button class="btn outline" onClick={() => setReal(true)}><Icon name="camera" size={17} /> Noter une colle passée en classe</button>
       {scored.length >= 2 && (

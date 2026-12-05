@@ -8,14 +8,18 @@ import { replay, nextInterval, statusOf, CARD_PARAMS } from './srs.js';
 import { computeGame, freezesToApply, badgeStats, unlockedBadges, xpFor, BADGES, isCard } from './game.js';
 import { dayKey } from './dates.js';
 import * as sync from './sync.js';
+import { THEMES } from '../data/vocab.js';
+import { GRAMMAR } from '../data/grammar.js';
+import { hwState, ITEM_BY_ID, equipped } from './shop.js';
 
-export const DEFAULT_SETTINGS = { dailyGoal: 3, newCardsPerDay: 10, theme: 'auto', newOrder: 'easy', activeChapters: {}, overrides: {} };
+export const DEFAULT_SETTINGS = { dailyGoal: 3, newCardsPerDay: 10, vocabLists: {}, grammarOff: {}, theme: 'auto', newOrder: 'easy', activeChapters: {}, overrides: {} };
 
 let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [] },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [] },
+  hw: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
   plan: null,
   library: { chapters: [], chapterMap: new Map(), exercises: new Map(), cards: new Map() },
@@ -51,6 +55,9 @@ export function useStore(selector = (s) => s) {
   return selector(state);
 }
 
+export const normWord = (w) => String(w || '').toLowerCase().replace(/^(a|an|the|to)\s+/, '').replace(/\(.*?\)/g, '').replace(/[^a-z' -]/g, '').trim();
+const wordSlug = (en) => normWord(en).replace(/['\s]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+
 // ---------------- Calculs dérivés ----------------
 function derive(partial = {}) {
   const s = { ...state, ...partial };
@@ -83,18 +90,47 @@ function derive(partial = {}) {
     if (u.deleted) continue;
     if (u.kind === 'vocab') {
       // un mot = deux cartes : anglais → français et français → anglais
-      for (const dir of ['ef', 'fe']) cards.set(`${u.id}:${dir}`, { ...u, id: `${u.id}:${dir}`, wordId: u.id, dir, vocab: true, auto: false, chapterKey: null, order: u.createdAt + (dir === 'fe' ? 0.5 : 0) });
+      for (const dir of ['ef', 'fe']) cards.set(`${u.id}:${dir}`, { ...u, id: `${u.id}:${dir}`, wordId: u.id, dir, vocab: true, sub: 'vocab', auto: false, chapterKey: null, order: 1e7 + u.createdAt / 1e6 + (dir === 'fe' ? 0.5 : 0) });
       continue;
     }
     const chKey = u.chapter != null && u.chapter !== '' ? chapterKey(u.subjectId, u.chapter) : null;
     cards.set(u.id, { ...u, auto: false, chapterKey: chKey, order: u.createdAt });
+  }
+  // anglais : listes de vocabulaire activées et chapitres de grammaire (cartes intégrées)
+  if (s.kv.subjects.some((x) => x.id === 'anglais')) {
+    const userWords = new Set((s.kv.userCards || []).filter((u) => u.kind === 'vocab' && !u.deleted).map((u) => normWord(u.en)));
+    const lists = s.kv.settings.vocabLists || {};
+    const seen = new Set();
+    THEMES.forEach((t, ti) => {
+      if (!lists[t.id]) return;
+      t.words.forEach(([en, fr], wi) => {
+        const n = normWord(en);
+        const slug = wordSlug(en);
+        if (!slug || userWords.has(n) || seen.has(slug)) return;
+        seen.add(slug);
+        for (const dir of ['ef', 'fe']) {
+          const id = `voc:${slug}:${dir}`;
+          if (edits[id]?.off) continue;
+          cards.set(id, { id, wordId: `voc:${slug}`, dir, vocab: true, builtin: true, auto: false, en, fr, theme: t.id, sub: 'vocab', subjectId: 'anglais', chapterKey: null, order: ti * 1000 + wi + (dir === 'fe' ? 0.5 : 0) });
+        }
+      });
+    });
+    const off = s.kv.settings.grammarOff || {};
+    GRAMMAR.forEach((g, gi) => {
+      if (off[g.id]) return;
+      g.cards.forEach((c, i) => {
+        if (edits[c.id]?.off) return;
+        cards.set(c.id, { ...c, gram: true, builtin: true, auto: false, chapter: g.id, sub: 'grammar', subjectId: 'anglais', chapterKey: null, order: gi * 1000 + i });
+      });
+    });
   }
   const cardSrs = new Map();
   for (const [id, ls] of byCard) cardSrs.set(id, replay(ls, 3, id, CARD_PARAMS));
   const frozen = new Set(s.kv.frozenDays);
   const game = computeGame(logs, frozen, today);
   const badges = unlockedBadges(badgeStats(logs, game, library));
-  return { ...partial, logs, library, cards, srs, cardSrs, game, badges, today };
+  const hw = hwState({ logs, game, badges, kv: s.kv });
+  return { ...partial, logs, library, cards, srs, cardSrs, game, badges, today, hw };
 }
 
 function recompute(partial) {
@@ -103,7 +139,7 @@ function recompute(partial) {
 
 // ---------------- Initialisation ----------------
 export async function init() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -117,6 +153,7 @@ export async function init() {
     db.get('kv', 'colles'),
     db.get('kv', 'myArticles'),
     db.get('kv', 'newsCache'),
+    db.get('kv', 'purchases'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -128,7 +165,10 @@ export async function init() {
     cardEdits: cardEdits || {},
     colles: colles || [],
     myArticles: myArticles || [],
+    purchases: purchases || [],
   };
+  // le paquet d'anglais (vocabulaire + grammaire) est toujours là
+  if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
   // la matière « Physique » devient « Physique-chimie »
   kv.subjects = kv.subjects.map((x) => (x.id === 'physique' && x.name === 'Physique' ? { ...x, name: 'Physique-chimie' } : x));
   recompute({ docs, logs, kv, plan: plan || null, ready: true, news: newsCache || null });
@@ -165,16 +205,17 @@ function applyFreezes() {
 }
 
 async function saveKv(patch) {
+  // l'état est mis à jour tout de suite (deux enregistrements rapprochés ne s'écrasent pas), puis écrit
   const kv = { ...state.kv, ...patch };
-  await Promise.all(Object.entries(patch).map(([k, v]) => db.put('kv', v, k)));
   recompute({ kv });
+  await Promise.all(Object.entries(patch).map(([k, v]) => db.put('kv', v, k)));
   scheduleSync();
 }
 
 export function updateSettings(patch) {
   const settings = { ...state.kv.settings, ...patch };
   saveKv({ settings, settingsUpdatedAt: Date.now() });
-  if ('theme' in patch) applyTheme(settings.theme);
+  if ('theme' in patch || 'cosmetics' in patch) applyTheme(settings.theme);
   if ('dailyGoal' in patch || 'activeChapters' in patch || 'newOrder' in patch) ensurePlan(true);
 }
 
@@ -189,7 +230,16 @@ window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',
 
 export function applyTheme(theme = state.kv.settings.theme) {
   const dark = theme === 'dark' || (theme === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const root = document.documentElement;
+  root.dataset.theme = dark ? 'dark' : 'light';
+  // cosmétiques de la boutique
+  const st = state.kv.settings;
+  const acc = equipped(st, 'accent');
+  const vars = ['--primary', '--primary-2', '--primary-soft'];
+  if (acc && acc.id !== 'accent:night') vars.forEach((v, i) => root.style.setProperty(v, acc.colors[(dark ? 3 : 0) + i]));
+  else vars.forEach((v) => root.style.removeProperty(v));
+  root.dataset.bg = equipped(st, 'bg').id.split(':')[1];
+  root.dataset.card = equipped(st, 'card').id.split(':')[1];
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
     m.removeAttribute('media');
     m.setAttribute('content', dark ? '#071230' : '#f8f5ef');
@@ -386,39 +436,53 @@ export function previewIntervals(exId) {
 
 // ---------------- Cartes de révision ----------------
 /** Cartes d'une matière (paquet), éventuellement d'un seul chapitre. */
-export function deckCards(subjectId, chKey = null) {
-  return [...state.cards.values()].filter((c) => c.subjectId === subjectId && (!chKey || c.chapterKey === chKey));
+export const subOf = (c) => c.sub || (c.subjectId === 'anglais' ? 'vocab' : null);
+export function deckCards(subjectId, chKey = null, { sub = null, list = null } = {}) {
+  return [...state.cards.values()].filter((c) => c.subjectId === subjectId && (!chKey || c.chapterKey === chKey)
+    && (!sub || subOf(c) === sub) && (!list || c.theme === list || c.chapter === list));
 }
 
 const cardChapterActive = (c) => !c.chapterKey || isChapterActive(c.chapterKey);
 
 /** Combien de nouvelles cartes ont déjà été vues aujourd'hui dans ce paquet. */
-function newCardsSeenToday(subjectId) {
+function newCardsSeenToday(subjectId, sub = null) {
   const today = dayKey();
   let n = 0;
-  for (const [id, s] of state.cardSrs) if (s.first === today && state.cards.get(id)?.subjectId === subjectId) n++;
+  for (const [id, s] of state.cardSrs) {
+    const c = state.cards.get(id);
+    if (s.first === today && c?.subjectId === subjectId && (!sub || subOf(c) === sub)) n++;
+  }
   return n;
 }
 
-export function deckStats(subjectId, chKey = null) {
+export function deckStats(subjectId, chKey = null, opts = {}) {
+  if (subjectId === 'anglais' && !opts.sub && !chKey) {
+    // total du paquet d'anglais = vocabulaire + grammaire (chacun son quota de nouvelles cartes)
+    const a = deckStats('anglais', null, { sub: 'vocab' }), b = deckStats('anglais', null, { sub: 'grammar' });
+    const out = {};
+    for (const k of Object.keys(a)) out[k] = a[k] + b[k];
+    return { ...out, vocab: a, grammar: b };
+  }
   const today = dayKey();
-  const list = deckCards(subjectId, chKey);
+  const list = deckCards(subjectId, chKey, opts);
   const c = { total: list.length, due: 0, new: 0, learning: 0, mastered: 0, newAvail: 0 };
   for (const card of list) {
     const st = statusOf(state.cardSrs.get(card.id), today);
     c[st]++;
   }
   const newOk = list.filter((x) => !state.cardSrs.has(x.id) && cardChapterActive(x) && (!x.vocab || x.dir === 'ef' || (state.cardSrs.get(`${x.wordId}:ef`)?.first || '9') < today)).length;
-  const budget = chKey ? Infinity : Math.max(0, (state.kv.settings.newCardsPerDay ?? 10) - newCardsSeenToday(subjectId));
+  const budget = chKey || opts.list ? Infinity : Math.max(0, (state.kv.settings.newCardsPerDay ?? 10) - newCardsSeenToday(subjectId, opts.sub));
   c.newAvail = Math.min(newOk, budget);
   c.todo = c.due + c.newAvail;
   return c;
 }
 
 /** File de révision : cartes dues (les plus en retard d'abord), puis nouvelles cartes du jour. */
-export function cardQueue(subjectId, { chKey = null, all = false } = {}) {
+export function cardQueue(subjectId, { chKey = null, all = false, sub = null, list: listId = null } = {}) {
   const today = dayKey();
-  const list = deckCards(subjectId, chKey);
+  if (subjectId === 'anglais' && !sub) sub = 'vocab';
+  const opts = { sub, list: listId };
+  const list = deckCards(subjectId, chKey, opts);
   const due = list.filter((c) => { const s = state.cardSrs.get(c.id); return s && s.due <= today; })
     .sort((a, b) => state.cardSrs.get(a.id).due.localeCompare(state.cardSrs.get(b.id).due));
   // vocabulaire : le sens français → anglais n'arrive que le lendemain du premier passage dans l'autre sens
@@ -429,7 +493,7 @@ export function cardQueue(subjectId, { chKey = null, all = false } = {}) {
   };
   const fresh = list.filter((c) => !state.cardSrs.has(c.id) && (chKey || cardChapterActive(c)) && siblingReady(c))
     .sort((a, b) => (a.chapterKey || '').localeCompare(b.chapterKey || '', 'fr', { numeric: true }) || (b.dir === 'fe') - (a.dir === 'fe') || a.order - b.order);
-  const { newAvail } = deckStats(subjectId, chKey);
+  const { newAvail } = deckStats(subjectId, chKey, opts);
   let ids = [...due, ...fresh.slice(0, all ? fresh.length : newAvail)].map((c) => c.id);
   if (all && !ids.length) ids = list.map((c) => c.id); // révision libre
   return ids;
@@ -475,12 +539,26 @@ export function editAutoCard(id, patch) {
 }
 
 // ---------------- Anglais : vocabulaire ----------------
-export const normWord = (w) => String(w || '').toLowerCase().replace(/^(a|an|the|to)\s+/, '').replace(/[^a-z' -]/g, '').trim();
 
 function ensureEnglish(kvPatch = {}) {
   if (state.kv.subjects.some((x) => x.id === 'anglais')) return kvPatch;
   return { ...kvPatch, subjects: [...state.kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')] };
 }
+
+export function setVocabList(id, on) {
+  updateSettings({ vocabLists: { ...(state.kv.settings.vocabLists || {}), [id]: on } });
+}
+export function setGrammarChapter(id, on) {
+  updateSettings({ grammarOff: { ...(state.kv.settings.grammarOff || {}), [id]: !on } });
+}
+/** « Je connais déjà » : masque les deux sens d'un mot intégré (ou les réaffiche). */
+export function hideBuiltinWord(wordId, off = true) {
+  const now = Date.now();
+  const e = { ...state.kv.cardEdits };
+  for (const dir of ['ef', 'fe']) e[`${wordId}:${dir}`] = { ...(e[`${wordId}:${dir}`] || {}), off, updatedAt: now };
+  saveKv({ cardEdits: e });
+}
+export const builtinWordId = (en) => `voc:${wordSlug(en)}`;
 
 export function vocabWords() {
   return (state.kv.userCards || []).filter((c) => c.kind === 'vocab' && !c.deleted);
@@ -488,7 +566,7 @@ export function vocabWords() {
 
 export function hasWord(en) {
   const n = normWord(en);
-  return vocabWords().some((w) => normWord(w.en) === n);
+  return state.cards.has(`voc:${wordSlug(en)}:ef`) || vocabWords().some((w) => normWord(w.en) === n);
 }
 
 /** Ajoute des mots ({ en, fr, example?, theme? }) ; les doublons sont ignorés. Renvoie le nombre ajouté. */
@@ -554,6 +632,19 @@ export function deleteColle(id) {
 
 export function exerciseStatus(exId) {
   return statusOf(state.srs.get(exId), dayKey());
+}
+
+// ---------------- Boutique ----------------
+export function buyItem(itemId) {
+  const item = ITEM_BY_ID[itemId];
+  if (!item || state.hw.owned.has(itemId) || state.hw.balance < item.price) return false;
+  saveKv({ purchases: [...(state.kv.purchases || []), { id: `buy:${uid()}`, item: itemId, price: item.price, ts: Date.now(), updatedAt: Date.now() }] });
+  return true;
+}
+export function equipItem(itemId) {
+  const item = ITEM_BY_ID[itemId];
+  if (!item || !state.hw.owned.has(itemId)) return;
+  updateSettings({ cosmetics: { ...(state.kv.settings.cosmetics || {}), [item.cat]: itemId } });
 }
 
 // ---------------- Notifications in-app ----------------

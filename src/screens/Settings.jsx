@@ -68,6 +68,7 @@ export function Settings() {
         </details>
       </div>
 
+      <a class="card click row" style={{ gap: 12, marginTop: 18 }} href="#/shop"><img src="./hw-coin.png" width="34" height="34" alt="" /><div class="grow"><b>Boutique</b><div class="small muted">Couleurs, flammes, fonds, titres… avec tes HW</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
       <div class="section-title"><h2>Rythme</h2></div>
       <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
         <div class="set-row">
@@ -146,7 +147,7 @@ export function Settings() {
           <Icon name="trash" size={16} /> Tout effacer sur cet appareil
         </button>
       </div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.3 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.4 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }

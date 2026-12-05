@@ -27,6 +27,8 @@ function useMarker(lexicon, hard) {
       for (const m of p.matchAll(re)) {
         const hit = find(m[0]);
         if (!hit) continue;
+        // majuscule en milieu de phrase : nom propre (« United States »), on ne surligne pas
+        if (/^[A-Z]/.test(m[0]) && m.index > 0 && !/[.!?:“"]\s*$/.test(p.slice(0, m.index))) continue;
         if (m.index > last) out.push(p.slice(last, m.index));
         out.push({ text: m[0], ...hit });
         last = m.index + m[0].length;
@@ -264,6 +266,21 @@ function useWakeLock(on) {
 
 const buzz = (p = [180, 90, 180]) => navigator.vibrate?.(p);
 
+// chronomètre discret : petit, et masquable (préférence gardée sur l'appareil)
+function useHideTimer() {
+  const [hide, setHide] = useState(() => localStorage.getItem('braise-hide-timer') === '1');
+  const toggle = () => setHide((h) => { localStorage.setItem('braise-hide-timer', h ? '0' : '1'); return !h; });
+  return [hide, toggle];
+}
+function TimeLabel({ hide, onToggle, over, children }) {
+  return (
+    <button class={`timer ${over && !hide ? 'over' : ''}`} onClick={onToggle} title={hide ? 'Afficher le temps' : 'Masquer le temps'}>
+      {hide ? <span class="timer-hidden">temps masqué</span> : children}
+      <Icon name={hide ? 'clock' : 'eyeoff'} size={13} />
+    </button>
+  );
+}
+
 function useRecorder() {
   const [state, setState] = useState({ on: false, url: null, error: null });
   const rec = useRef(null);
@@ -303,6 +320,7 @@ function ColleRun({ article, built, onExit }) {
   const [saved, setSaved] = useState(null);
   const now = useNow(step === 'prep' || step === 'oral');
   const rec = useRecorder();
+  const [hideT, toggleT] = useHideTimer();
   useWakeLock(step === 'prep' || step === 'oral');
   useEffect(() => { document.body.classList.add('session-mode'); return () => document.body.classList.remove('session-mode'); }, []);
   const el = (now - t0) / 1000;
@@ -372,13 +390,13 @@ function ColleRun({ article, built, onExit }) {
         <div class="session-top timer-top">
           <button class="btn icon ghost" onClick={() => confirm('Arrêter la simulation ?') && onExit()} aria-label="Quitter"><Icon name="close" /></button>
           <div class="grow">
-            <div class={`timer ${prepDone ? 'over' : ''}`}>{prepDone ? `+${fmt(el - prepTotal)}` : fmt(left)}</div>
+            <TimeLabel hide={hideT} onToggle={toggleT} over={prepDone}>{prepDone ? `+${fmt(el - prepTotal)}` : fmt(left)}</TimeLabel>
             <div class="seg-track">{sheet.prep.map((x, i) => <span style={{ flexGrow: x.min }} class={i < phase || prepDone ? 'done' : i === phase ? 'on' : ''}><i style={i === phase && !prepDone ? { width: `${(1 - phaseLeft / (x.min * 60)) * 100}%` } : null} /></span>)}</div>
           </div>
           <button class="btn primary small" onClick={startOral}>Oral <Icon name="play" size={14} fill stroke={0} /></button>
         </div>
         <div class="phase-card">
-          {prepDone ? <><b>Temps écoulé !</b> Passe à l’oral.</> : <><b>{p.label}</b> · encore {fmt(phaseLeft)}<div class="tiny muted">{p.tip}</div></>}
+          {prepDone ? <><b>Temps écoulé !</b> Passe à l’oral.</> : <><b>{p.label}</b>{hideT ? '' : ` · encore ${fmt(phaseLeft)}`}<div class="tiny muted">{p.tip}</div></>}
         </div>
         <label class="field"><span>Mes notes (mots-clés, pas de phrases)</span><textarea rows={5} value={notes} onInput={(e) => setNotes(e.target.value)} placeholder={'Intro : …\nCR : 1) … 2) …\nProblématique : …\nI. …  II. …'} /></label>
         <div style={{ marginTop: 14 }}><ArticleText article={article} built={built} compact /></div>
@@ -397,7 +415,7 @@ function ColleRun({ article, built, onExit }) {
         <div class="session-top timer-top">
           <button class="btn icon ghost" onClick={() => confirm('Arrêter la simulation ?') && (rec.stop(), onExit())} aria-label="Quitter"><Icon name="close" /></button>
           <div class="grow">
-            <div class={`timer ${!inTalk && el > total ? 'over' : ''}`}>{fmt(el)} <span class="tiny faint">/ {fmt(total)}</span></div>
+            <TimeLabel hide={hideT} onToggle={toggleT} over={!inTalk && el > total}>{fmt(el)} / {fmt(total)}</TimeLabel>
             <div class="seg-track">{sheet.talk.map((x, i) => <span style={{ flexGrow: x.sec }} class={i < part ? 'done' : i === part ? 'on' : ''}><i style={i === part ? { width: `${Math.min(100, ((el - partStart) / x.sec) * 100)}%` } : null} /></span>)}</div>
           </div>
           {rec.on && <span class="rec-dot" title="Enregistrement en cours">● REC</span>}
@@ -407,7 +425,7 @@ function ColleRun({ article, built, onExit }) {
           <div class="oral-card">
             <div class="eyebrow">Partie {part + 1}/{sheet.talk.length} · visé : {cur.hint}</div>
             <h2>{cur.label}</h2>
-            <div class={`small ${el - partStart > cur.sec * 1.2 ? 'warn' : 'muted'}`}>{fmt(el - partStart)} sur cette partie{el > target ? ` · ${fmt(el - target)} de retard sur le plan` : ''}</div>
+            {!hideT && <div class="small muted">{fmt(el - partStart)} sur cette partie{el > target + 30 ? ' · pense à avancer' : ''}</div>}
             <ul class="phr" style={{ marginTop: 10 }}>{(sheet.criteria.find((c) => c.id === cur.id)?.tips || []).slice(0, 3).map((t) => <li>{t}</li>)}</ul>
             <button class="btn primary big" style={{ marginTop: 14 }} onClick={nextPart}>{part + 1 < sheet.talk.length ? <>Partie suivante : {sheet.talk[part + 1].label}</> : <>Fin de la présentation → entretien</>}</button>
           </div>

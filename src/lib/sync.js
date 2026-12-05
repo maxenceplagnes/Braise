@@ -146,6 +146,7 @@ export function mergeKv(a = {}, b = {}) {
     userCards: mergeById(a.userCards, b.userCards),
     cardEdits: mergeMap(a.cardEdits, b.cardEdits),
     colles: mergeById(a.colles, b.colles),
+    purchases: mergeById(a.purchases, b.purchases),
   };
 }
 
