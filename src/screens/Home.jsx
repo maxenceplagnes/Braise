@@ -1,15 +1,16 @@
 import { useState } from 'preact/hooks';
-import { useStore, planStatus, addExtraToPlan, toggleTheme, deckStats } from '../lib/store.js';
+import { useStore, planStatus, addExtraToPlan, toggleTheme, deckStats, programmes } from '../lib/store.js';
 import { InstallPrompt } from '../components/Install.jsx';
 import { useInstall } from '../lib/install.js';
 import { Flame } from '../components/Flame.jsx';
 import { Ring } from '../components/Ring.jsx';
 import { Stars } from '../components/Stars.jsx';
 import { Icon } from '../components/Icon.jsx';
-import { HwPill } from './Shop.jsx';
+import { HxPill } from './Shop.jsx';
 import { equipped } from '../lib/shop.js';
 import { flameTier, FLAME_TIERS } from '../lib/game.js';
-import { addDays, dayKey, longToday, parseDay } from '../lib/dates.js';
+import { addDays, dayKey, longToday, parseDay, diffDays } from '../lib/dates.js';
+import { currentProgramme } from '../lib/sciColle.js';
 
 const LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
@@ -50,10 +51,10 @@ export function Home() {
           {equipped(kv.settings, 'title').price > 0 && <div class="user-title">{equipped(kv.settings, 'title').name}</div>}
         </div>
         <div class="row" style={{ gap: 8 }}>
-          <HwPill />
-          <span class="freeze-pill" title="Gels de série : protègent ta flamme si tu rates un jour">
+          <HxPill />
+          <a class="freeze-pill" href="#/shop?freeze=1" title="Gels de série : protègent ta flamme si tu rates un jour (achetables à la boutique)">
             <Icon name="snow" size={16} /> {game.freezes}
-          </span>
+          </a>
           <a class="btn icon theme-btn mobile-only" href="#/settings" aria-label="Réglages" title="Réglages"><Icon name="gear" size={19} /></a>
           <button class="btn icon theme-btn" onClick={toggleTheme} aria-label={dark ? 'Passer en thème clair' : 'Passer en thème sombre'} title={dark ? 'Thème clair' : 'Thème sombre'}>
             <Icon name={dark ? 'sun' : 'moon'} size={19} />
@@ -108,7 +109,7 @@ export function Home() {
             <div><b>3</b><span>Dis comment ça s’est passé : il te les reproposera au bon moment.</span></div>
           </div>
           <a class="btn primary big" href="#/library?import=1"><Icon name="upload" size={20} /> Importer mes fiches</a>
-          <a class="btn outline" style={{ marginTop: 10 }} href="#/english"><Icon name="globe" size={18} /> Ou commencer par l’anglais : colles et vocabulaire</a>
+          <a class="btn outline" style={{ marginTop: 10 }} href="#/colles"><Icon name="mic" size={18} /> Ou commencer par les colles : programme de maths, anglais…</a>
         </div>
       ) : (
         <>
@@ -149,12 +150,29 @@ export function Home() {
             </>
           )}
 
+          <Challenges ch={s.challenges} today={today} />
+
+          {(() => {
+            const cur = currentProgramme(programmes('maths'), today);
+            if (!cur || !cur.from || diffDays(cur.from, today) > 7 || diffDays(today, cur.to) > 0) return null;
+            return (
+              <a class="card click row colle-chip" href={`#/prog/${encodeURIComponent(cur.id)}`} style={{ gap: 12 }}>
+                <span class="deck-ic"><Icon name="mic" size={18} /></span>
+                <div class="grow" style={{ minWidth: 0 }}>
+                  <div class="tiny faint">{cur.num ? `Colle ${cur.num}` : 'Colle'} de maths · {cur.from <= today ? 'cette semaine' : 'la semaine prochaine'}</div>
+                  <div class="small" style={{ fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cur.title}</div>
+                </div>
+                <span class="small" style={{ color: 'var(--primary)', fontWeight: 800 }}>Réviser →</span>
+              </a>
+            );
+          })()}
+
           {s.news?.articles?.length > 0 && (() => {
             const done = new Set((kv.colles || []).map((c) => c.articleId));
             const a = s.news.articles.find((x) => !done.has(x.id)) || s.news.articles[0];
             return (
               <>
-                <div class="section-title"><h2>Article du jour</h2><a class="small" href="#/english">Anglais</a></div>
+                <div class="section-title"><h2>Article du jour</h2><a class="small" href="#/colles?s=anglais">Colles d’anglais</a></div>
                 <a class="card click art-day" href={`#/colle/${encodeURIComponent(a.id)}`}>
                   <div class="tiny faint">🇬🇧 {a.source} · {a.words} mots · {Math.max(1, Math.round(a.words / 200))} min</div>
                   <div class="art-day-t">{a.title}</div>
@@ -186,5 +204,29 @@ export function Home() {
         </>
       )}
     </div>
+  );
+}
+
+function Challenges({ ch, today }) {
+  if (!ch?.list) return null;
+  const left = diffDays(ch.ends, today);
+  return (
+    <>
+      <div class="section-title"><h2>Défis de la semaine</h2><span class="small faint">{left === 0 ? 'dernier jour' : `encore ${left + 1} j`}</span></div>
+      <div class="card" style={{ padding: '6px 14px' }}>
+        <div class="list">
+          {ch.list.map((c) => (
+            <div class={`list-item chal ${c.done ? 'done' : ''}`}>
+              <span class="chal-ic">{c.done ? '✅' : c.icon}</span>
+              <div class="grow" style={{ minWidth: 0 }}>
+                <div class="small" style={{ fontWeight: 800 }}>{c.label}</div>
+                <div class="meter-sm" style={{ width: '100%', marginTop: 6 }}><i style={{ width: `${(c.value / c.goal) * 100}%` }} /></div>
+              </div>
+              <div class="chal-r"><b class="small">{c.value}/{c.goal}</b><span class="tiny">+{c.hx} HX</span></div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
   );
 }

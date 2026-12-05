@@ -637,13 +637,13 @@ a.stat { text-decoration: none; color: inherit; }
 
 /* ---------- v0.4 : boutique & cosmétiques ---------- */
 .coin { display: inline-block; vertical-align: -3px; filter: drop-shadow(0 1px 1px rgba(120, 80, 0, 0.35)); }
-.hw-pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; color: #8a5a00; background: #fbefcf; padding: 5px 12px 5px 6px; border-radius: 999px; text-decoration: none; }
-[data-theme='dark'] .hw-pill { color: #f6cf6e; background: #3b3218; }
+.hx-pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; color: #8a5a00; background: #fbefcf; padding: 5px 12px 5px 6px; border-radius: 999px; text-decoration: none; }
+[data-theme='dark'] .hx-pill { color: #f6cf6e; background: #3b3218; }
 .user-title { display: inline-block; margin-top: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #8a5a00; background: linear-gradient(90deg, #fbefcf, #f8e2a8); }
 [data-theme='dark'] .user-title { color: #f6cf6e; background: linear-gradient(90deg, #3b3218, #4a3b16); }
-.hw-hero { display: flex; align-items: center; gap: 14px; background: linear-gradient(135deg, color-mix(in srgb, #f0c35a 22%, var(--surface)), var(--surface)); }
-.hw-bal { font-family: var(--serif); font-size: 34px; font-weight: 700; line-height: 1; }
-.hw-bal span { font-size: 16px; color: var(--ink-3); }
+.hx-hero { display: flex; align-items: center; gap: 14px; background: linear-gradient(135deg, color-mix(in srgb, #f0c35a 22%, var(--surface)), var(--surface)); }
+.hx-bal { font-family: var(--serif); font-size: 34px; font-weight: 700; line-height: 1; }
+.hx-bal span { font-size: 16px; color: var(--ink-3); }
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 .shop-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px; border-radius: 18px; border: 2px solid transparent; background: var(--surface); box-shadow: var(--shadow); color: var(--ink); text-align: center; }
 .shop-item.on { border-color: var(--primary-2); }
@@ -682,3 +682,77 @@ a.stat { text-decoration: none; color: inherit; }
 [data-card='neon'] .flash .eyebrow { color: #7fe6ff; }
 [data-card='slate'] .flash-prompt, [data-card='neon'] .flash-prompt, [data-card='kraft'] .flash-prompt { background: rgba(255,255,255,.14); color: inherit; }
 [data-card='slate'] .flash .speak, [data-card='neon'] .flash .speak, [data-card='kraft'] .flash .speak { color: inherit; }
+
+/* ---------- v0.5 : onglet Colle ---------- */
+.colle-tabs button { font-size: 13px; padding: 9px 4px; }
+.audio-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 10px; margin: 6px 0 12px; border-radius: 16px; background: var(--surface-2); position: sticky; top: 8px; z-index: 3; }
+.article p.reading, .article h4.reading { background: color-mix(in srgb, var(--primary-2) 12%, transparent); border-radius: 10px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary-2) 12%, transparent); transition: background .3s; }
+.prog-num { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); font-family: var(--serif); font-weight: 700; flex-shrink: 0; }
+.prog-num.on { background: var(--primary); color: var(--bg); }
+.demo-title { font-size: 14px; font-weight: 700; line-height: 1.35; }
+.demo-title .katex { font-size: 1.02em; }
+.demo-st { font-size: 16px; line-height: 1.55; }
+.proof ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14.5px; line-height: 1.5; }
+.checkbox { width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--line); display: grid; place-items: center; flex-shrink: 0; color: #fff; transition: all .15s; }
+.checkbox.on { background: var(--primary-2); border-color: var(--primary-2); }
+.rate-grid.three { grid-template-columns: repeat(3, 1fr); }
+.rate.picked { outline: 3px solid currentColor; outline-offset: -3px; }
+.sci-block { display: grid; gap: 4px; }
+.q-block { border-left: 4px solid var(--primary-2); }
+.paper.pad { padding: 12px 14px; }
+.bank-sol { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 14px; }
+.prog-list h4 { margin: 12px 0 4px; font-size: 15px; }
+.prog-list h4:first-child { margin-top: 0; }
+.prog-li { position: relative; padding-left: 14px; font-size: 14px; line-height: 1.5; margin: 4px 0; }
+.prog-li::before { content: '•'; position: absolute; left: 0; color: var(--ink-3); }
+.btn.link { background: none; border: 0; box-shadow: none; padding: 0; color: var(--primary); font-weight: 800; text-decoration: underline; cursor: pointer; }
+.exam-card h3 { margin: 0; }
+.chal-ic { font-size: 22px; width: 30px; text-align: center; }
+.chal-r { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 62px; }
+.chal-r .tiny { color: #a5720a; font-weight: 800; }
+[data-theme='dark'] .chal-r .tiny { color: #f6cf6e; }
+.chal.done .meter-sm i { background: var(--mint); }
+.colle-chip { text-decoration: none; color: inherit; }
+a.freeze-pill { text-decoration: none; }
+.freeze-card h3 { margin: 0; }
+.freeze-big { font-size: 34px; }
+.pv-freeze { display: grid; place-items: center; font-size: 30px; }
+
+/* ---------- v0.5 : collection Or ---------- */
+.gold-text { background: linear-gradient(100deg, #8a6410 0%, #d4a017 30%, #fff1a8 50%, #d4a017 70%, #8a6410 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; animation: goldshine 5s linear infinite; }
+[data-theme='dark'] .gold-text { background-image: linear-gradient(100deg, #c99a2e 0%, #f3c94f 30%, #fff6cf 50%, #f3c94f 70%, #c99a2e 100%); }
+@keyframes goldshine { to { background-position: -200% 0; } }
+.gold-section { margin-top: 6px; }
+.shop-item.gold { background: linear-gradient(160deg, #fff8e1, #f6e2a8); border-color: #e2bd57; }
+[data-theme='dark'] .shop-item.gold { background: linear-gradient(160deg, #3a2f12, #2a220e); border-color: #b8902c; }
+.shop-item.gold .si-name { color: #7a5600; }
+[data-theme='dark'] .shop-item.gold .si-name { color: #f6cf6e; }
+.shop-item.gold.on { border-color: #b8860b; box-shadow: 0 0 0 2px #f3c94f, 0 6px 18px rgba(212, 160, 23, .35); }
+.pv-title.gold-text { background-color: transparent; }
+/* accent or massif : reflet qui passe sur les boutons principaux */
+[data-gold='1'] .btn.primary { position: relative; overflow: hidden; }
+[data-gold='1'] .btn.primary::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 246, 200, .55) 45%, transparent 60%); background-size: 250% 100%; background-repeat: no-repeat; animation: goldbtn 6s ease-in-out infinite; pointer-events: none; }
+@keyframes goldbtn { 0%, 70% { background-position: 130% 0; } 100% { background-position: -130% 0; } }
+[data-gold='1'] .user-title, [data-gold='1'] .hx-pill { box-shadow: 0 0 0 1.5px #e2bd57; }
+/* flamme d'or pur */
+.flame.sparkle { filter: drop-shadow(0 0 10px rgba(255, 210, 80, .75)) drop-shadow(0 6px 16px rgba(214, 154, 0, .5)); position: relative; }
+.flame.sparkle::after { content: '✦'; position: absolute; top: 4%; right: 2%; font-size: 0.32em; color: #fff3b0; animation: twinkle 1.6s ease-in-out infinite; pointer-events: none; }
+.flame.sparkle::before { content: '✧'; position: absolute; bottom: 22%; left: 0; font-size: 0.26em; color: #ffe08a; animation: twinkle 2.2s ease-in-out .6s infinite; pointer-events: none; }
+@keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.15); } }
+/* fond feuille d'or */
+.bgp-gilded, [data-bg='gilded'] body { background-image: radial-gradient(900px 500px at 85% -10%, rgba(243, 201, 79, .28), transparent 70%), radial-gradient(700px 420px at -10% 110%, rgba(212, 160, 23, .22), transparent 70%), repeating-linear-gradient(45deg, rgba(212, 160, 23, .07) 0 2px, transparent 2px 14px); background-attachment: fixed; }
+.pv.bgp-gilded { background-color: #fbf1d0; background-attachment: scroll; }
+[data-theme='dark'] .pv.bgp-gilded { background-color: #2e2510; }
+/* carte d'or */
+.cardp-gold, [data-card='gold'] .flash { background: linear-gradient(150deg, #fffaf0 0%, #fbefc8 100%); color: #3b2c06; box-shadow: 0 0 0 3px #d4a017, 0 0 0 6px #fff1a8, 0 10px 28px rgba(184, 134, 11, .35); position: relative; overflow: hidden; }
+[data-theme='dark'] .cardp-gold, [data-theme='dark'] [data-card='gold'] .flash { background: linear-gradient(150deg, #2e2611, #1d180a); color: #fff6d8; }
+[data-card='gold'] .flash::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 246, 200, .5) 50%, transparent 65%); background-size: 250% 100%; animation: goldbtn 5s ease-in-out infinite; pointer-events: none; }
+[data-card='gold'] .flash .eyebrow { color: #a5720a; }
+.sci-block { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.sci-block > * { min-width: 0; }
+.exam-card, .colle-chip { display: flex !important; align-items: center; }
+.demo-crop { pointer-events: none; }
+.demo-crop .paper { margin: 0; padding: 4px; box-shadow: none; border: 0; background: transparent; }
+.demo-crop .zoom-hint { display: none; }
+
+.sci-block .reveal-row .btn { min-width: 0; white-space: normal; font-size: 14px; padding-left: 8px; padding-right: 8px; }

@@ -15,6 +15,9 @@ import { English } from './screens/English.jsx';
 import { Colle } from './screens/Colle.jsx';
 import { EnglishDeck } from './screens/EnglishDeck.jsx';
 import { Shop } from './screens/Shop.jsx';
+import { Colles, ProgrammePage } from './screens/Colles.jsx';
+import { SciColle } from './screens/SciColle.jsx';
+import { Exam } from './screens/Exam.jsx';
 
 function useRoute() {
   const read = () => {
@@ -34,7 +37,7 @@ const TABS = [
   ['', 'home', 'Aujourd’hui'],
   ['library', 'book', 'Fiches'],
   ['cards', 'cards', 'Cartes'],
-  ['english', 'globe', 'Anglais'],
+  ['colles', 'mic', 'Colle'],
   ['stats', 'chart', 'Stats'],
   ['settings', 'gear', 'Réglages', 'desk-only'],
 ];
@@ -63,11 +66,15 @@ export function App() {
     case 'settings': screen = <Settings />; break;
     case 'shop': screen = <Shop />; break;
     case 'english': screen = <English query={query} />; break;
+    case 'colles': screen = <Colles query={query} />; break;
+    case 'prog': screen = <ProgrammePage id={arg} key={arg} />; break;
+    case 'sci': screen = <SciColle query={query} key={location.hash} />; break;
+    case 'exam': screen = <Exam query={query} />; break;
     case 'colle': screen = <Colle articleId={arg} query={query} key={arg} />; break;
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />;
   }
-  const activeTab = ['chapter', 'read'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : top === 'colle' ? 'english' : top === 'progress' ? 'stats' : top || '';
+  const activeTab = ['chapter', 'read'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'prog', 'sci', 'exam', 'english'].includes(top) ? 'colles' : top === 'progress' ? 'stats' : top || '';
 
   return (
     <div class="app">

@@ -9,7 +9,7 @@ te les représente au bon moment selon ta réussite.
 - Fonctionne **hors-ligne** et s'installe comme une vraie appli (Android, iPhone, Windows, Mac, Linux).
 - Connexion Google **facultative** pour retrouver sa progression sur tous ses appareils.
 
-## Fonctionnalités (v0.4)
+## Fonctionnalités (v0.5)
 
 | | |
 |---|---|
@@ -19,12 +19,15 @@ te les représente au bon moment selon ta réussite.
 | **Séance du jour** | Révisions dues d'abord, puis nouveaux exercices des chapitres « au programme ». Objectif quotidien et nombre de nouvelles cartes par jour réglables. |
 | **Auto-évaluation** | Pas trouvé / Avec de l'aide / Réussi / Facile → l'exercice revient demain… ou dans 3 semaines. |
 | **Flammes** | Série de jours consécutifs (un jour compte avec 1 exercice ou 5 cartes). La flamme change de couleur : vive (1 j), rose (1 semaine), améthyste (1 mois), saphir (100 j), dorée (1 an). |
-| **Gels de série** ❄️ | Gagnés en réussissant un exercice de difficulté maximale (★★★★★ ou ●●●) et à chaque semaine complète, jusqu'à 5 en réserve. Utilisés automatiquement si tu rates un jour. |
+| **Gels de série** ❄️ | Gagnés en réussissant un exercice de difficulté maximale (★★★★★ ou ●●●) et à chaque semaine complète, ou achetés à la boutique (200 HX), jusqu'à 5 en réserve. Utilisés automatiquement si tu rates un jour. |
+| **Défis de la semaine** 🎯 | Trois défis par semaine (exercices, cartes, régularité ou colles), les mêmes sur tous les appareils, qui rapportent des HX. |
+| **Rappel quotidien** 🔔 | Notification le soir si la journée ne compte pas encore (synchronisation périodique en arrière-plan sur Android, appli installée). Pastille sur l'icône et raccourcis par appui long (une appli web ne peut pas créer de widget Android). |
 | **Statistiques** 📈 | Filtres par matière et par période ; activité par jour (exercices, cartes, minutes), taux de réussite, maîtrise par chapitre, réussite par difficulté, calendrier ; **historique** jour par jour de tous les exercices et révisions ; trophées (flammes, 13 badges, niveaux). |
 | **Bibliothèque** | Plusieurs matières (maths, physique-chimie, anglais…), chapitres, liste des exercices avec leur statut, lecture du cours en PDF, correction manuelle des étoiles. |
-| **Colles d'anglais** 🎤 | Articles d'actualité en anglais (The Conversation, licence CC BY-ND, rafraîchis chaque matin) ou article collé à la main. Pour chaque article, une **fiche de colle** suit la méthode : accroche, paratexte exploité (journal, lectorat, orientation), nature (news article / opinion piece), thème ; compte rendu non linéaire (idées regroupées par axes), références à expliciter ; problématiques ; plans ; angles de commentaire, regard critique, exemples du monde anglophone ; conclusion et questions d'entretien ; trame rédigée d'exemple. **Simulation** : 20 min de préparation guidée, 10 min d'oral chronométré partie par partie, enregistrement audio, auto-évaluation avec une grille modifiable, suivi des notes et des colles passées en classe (recommandations du colleur, photo). Tout est calculé localement, sans IA. |
+| **Onglet Colle** 🎤 | **Maths** : programmes de colle (colles 7 à 10 fournis, les suivants s'importent depuis le PDF du professeur : numéro, titre, semaine, démonstrations repérées et affichées telles quelles). Pour chaque programme, les démonstrations à connaître avec un plan de preuve et leur niveau (à voir, pas sue, hésitante, sue), le programme, des exercices types, et les chapitres liés de la bibliothèque. **Simulation** : une démonstration (les moins sues d'abord) + deux exercices du chapitre (un abordable, un plus costaud), chronométrée, puis auto-évaluation qui alimente la répétition espacée. **Physique** (et autres sciences) : on coche les chapitres de la colle, Braise tire une question de cours (encadré « à retenir ») et des exercices. **Épreuve chronométrée** : exercices au hasard, temps limité, corrigé seulement après avoir rendu sa copie. **Suivi** de toutes les colles, matière par matière. |
+| **Colles d'anglais** 🎤 | Articles d'actualité en anglais (The Conversation, licence CC BY-ND, rafraîchis chaque matin) ou article collé à la main. Pour chaque article, une **fiche de colle** suit la méthode : accroche, paratexte exploité (journal, lectorat, orientation), nature (news article / opinion piece), thème ; compte rendu non linéaire (idées regroupées par axes), références à expliciter ; problématiques ; plans ; angles de commentaire, regard critique, exemples du monde anglophone ; conclusion et questions d'entretien ; trame rédigée d'exemple. **Simulation** : 20 min de préparation guidée, 10 min d'oral chronométré partie par partie, enregistrement audio, auto-évaluation avec une grille modifiable, suivi des notes et des colles passées en classe (recommandations du colleur, photo). **Lecture audio** de l'article (voix anglaise du téléphone, vitesse réglable). Tout est calculé localement, sans IA. |
 | **Anglais dans les cartes** 🇬🇧 | Le paquet Anglais propose deux sous-paquets. **Vocabulaire** : environ 1 400 mots niveau prépa en 39 listes à activer (actualité, institutions britanniques et américaines, ingénierie, maths et physique en anglais, mots de liaison, verbes pour argumenter, chiffres et tendances, verbes à particule, expressions, faux amis…), plus tes mots perso. Chaque mot donne deux cartes : anglais → français, puis français → anglais le lendemain. « Je connais » retire un mot. **Grammaire** : 270 cartes en 16 chapitres (temps, modaux, passif, discours indirect, relatives, hypothèses, verbes irréguliers…) avec la règle au verso. Réponse écrite facultative, vérifiée automatiquement. |
-| **Boutique** 🛍️ | La monnaie **HW** se gagne en travaillant : exercices, cartes, jours de flamme, badges, colles. On la dépense en cosmétiques : couleurs de l'appli, flammes, fonds (papier quadrillé, plan d'ingénieur…), style des cartes, célébrations, titres. |
+| **Boutique** 🛍️ | La monnaie **HX** se gagne en travaillant : exercices, cartes, jours de flamme, badges, colles, épreuves, défis. On la dépense en cosmétiques (couleurs de l'appli, flammes, fonds, style des cartes, célébrations, titres), en gels de série, et dans la **Collection Or** : objets dorés très chers (de 3 000 à 12 000 HX). |
 | **Données** | Stockage local (IndexedDB), sauvegarde/restauration en fichier, synchro Google optionnelle (cartes perso comprises). |
 
 ## Essayer sur son ordinateur
@@ -100,9 +103,13 @@ src/
   lib/textkit.js    analyse d'un article anglais (phrases clés, mots-clés, thème, vocabulaire)
   lib/colle.js      fabrication de la fiche de colle (règles + banques de phrases)
   data/             listes de vocabulaire, grammaire, méthode et barème des colles
-  lib/shop.js       boutique : catalogue, gains de HW
+  lib/shop.js       boutique : catalogue, gains de HX
+  lib/challenges.js défis de la semaine
+  lib/programme.js  lecture d'un PDF de programme de colle
+  lib/sciColle.js   tirage des colles de maths / physique
+  lib/reminder.js   rappel quotidien, pastille de l'icône (+ public/sw-reminder.js)
   scripts/fetch-news.mjs  récupère les articles d'actualité (GitHub Actions, chaque matin)
-  screens/          Aujourd'hui, Séance, Bibliothèque, Cartes, Anglais, Colle, Stats, Réglages
+  screens/          Aujourd'hui, Séance, Bibliothèque, Cartes, Colles, Stats, Boutique, Réglages
   components/       Flamme, étoiles, anneau de progression, découpe PDF…
 ```
 
@@ -110,7 +117,6 @@ Stack : Preact + Vite, pdf.js, IndexedDB, PWA (Workbox), Firebase (optionnel).
 
 ## Pistes pour la suite
 
-- Rappels quotidiens (notifications), widget de série.
-- Applis dans les stores (Capacitor pour Android/iOS, ou Tauri pour PC) à partir du même code.
+- Applis dans les stores (Capacitor pour Android/iOS, ou Tauri pour PC) à partir du même code : widget Android possible.
 - Outil de découpage manuel pour les fiches au format différent.
-- Colles de maths / physique : tirage d'exercices chronométré.
+- Sciences de l'ingénieur : modèles de colle propres à la SI.

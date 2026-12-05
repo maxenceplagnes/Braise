@@ -74,13 +74,15 @@ function freezeEarnings(logs) {
  * @param logs triés par date
  * @param frozen Set de jours gelés
  */
-export function computeGame(logs, frozen, today = dayKey()) {
+export function computeGame(logs, frozen, today = dayKey(), bought = []) {
   const { all, active } = activityByDay(logs);
   const earns = freezeEarnings(logs);
   const earnByDay = new Map();
   for (const e of earns) earnByDay.set(e.day, (earnByDay.get(e.day) || 0) + 1);
+  // gels achetés à la boutique (jour d'achat)
+  for (const d of bought) earnByDay.set(d, (earnByDay.get(d) || 0) + 1);
 
-  const days = [...active.keys(), ...frozen].sort();
+  const days = [...active.keys(), ...frozen, ...bought].sort();
   let streak = 0, best = 0, freezes = 0, milestones = 0;
   const events = []; // pour l'historique des récompenses
   if (days.length) {
@@ -108,7 +110,7 @@ export function computeGame(logs, frozen, today = dayKey()) {
  * Jours manqués à couvrir par des gels (si on en a assez). Retourne la liste
  * des jours à geler, ou [] si rien à faire / pas assez de gels.
  */
-export function freezesToApply(logs, frozen, today = dayKey()) {
+export function freezesToApply(logs, frozen, today = dayKey(), bought = []) {
   const active = new Set(activityByDay(logs).active.keys());
   const yesterday = addDays(today, -1);
   if (active.has(yesterday) || frozen.has(yesterday)) return [];
@@ -118,7 +120,7 @@ export function freezesToApply(logs, frozen, today = dayKey()) {
   const last = past[past.length - 1];
   const missing = [];
   for (let d = addDays(last, 1); d < today; d = addDays(d, 1)) missing.push(d);
-  const g = computeGame(logs, frozen, last);
+  const g = computeGame(logs, frozen, last, bought.filter((d) => d <= last));
   if (g.streak === 0 || missing.length > g.freezes) return [];
   return missing;
 }

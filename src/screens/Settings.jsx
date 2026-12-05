@@ -1,8 +1,9 @@
-import { useRef } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { useStore, updateSettings, signIn, signOut, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
 import { Icon } from '../components/Icon.jsx';
 import { InstallPrompt } from '../components/Install.jsx';
+import { reminderSupport, askPermission } from '../lib/reminder.js';
 
 export function Settings() {
   const s = useStore();
@@ -68,7 +69,7 @@ export function Settings() {
         </details>
       </div>
 
-      <a class="card click row" style={{ gap: 12, marginTop: 18 }} href="#/shop"><img src="./hw-coin.png" width="34" height="34" alt="" /><div class="grow"><b>Boutique</b><div class="small muted">Couleurs, flammes, fonds, titres… avec tes HW</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
+      <a class="card click row" style={{ gap: 12, marginTop: 18 }} href="#/shop"><img src="./hx-coin.png" width="34" height="34" alt="" /><div class="grow"><b>Boutique</b><div class="small muted">Couleurs, flammes, fonds, titres… avec tes HX</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
       <div class="section-title"><h2>Rythme</h2></div>
       <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
         <div class="set-row">
@@ -117,6 +118,29 @@ export function Settings() {
         </div>
       </div>
 
+      <Reminder st={st} />
+
+      <div class="section-title"><h2>Colles</h2></div>
+      <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
+        <div class="set-row">
+          <div>
+            <b>Durée d’une colle de sciences</b>
+            <div class="small muted">temps de passage au tableau visé</div>
+          </div>
+          <div class="stepper">
+            <button onClick={() => updateSettings({ colleMin: Math.max(10, (st.colleMin || 20) - 5) })}>−</button>
+            <b>{st.colleMin || 20} min</b>
+            <button onClick={() => updateSettings({ colleMin: Math.min(60, (st.colleMin || 20) + 5) })}>+</button>
+          </div>
+        </div>
+        {st.hiddenProgrammes && Object.keys(st.hiddenProgrammes).length > 0 && (
+          <div class="set-row">
+            <div><b>Programmes masqués</b><div class="small muted">{Object.keys(st.hiddenProgrammes).length} programme(s) de colle</div></div>
+            <button class="btn small outline" onClick={() => updateSettings({ hiddenProgrammes: {} })}>Réafficher</button>
+          </div>
+        )}
+      </div>
+
       <div class="section-title"><h2>Matières</h2></div>
       <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
         {s.kv.subjects.map((x) => {
@@ -147,7 +171,62 @@ export function Settings() {
           <Icon name="trash" size={16} /> Tout effacer sur cet appareil
         </button>
       </div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.4 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.5 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
+  );
+}
+
+function Reminder({ st }) {
+  const sup = reminderSupport();
+  const r = st.reminder || { on: false, hour: 19 };
+  const [perm, setPerm] = useState(() => (typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'));
+  const toggle = async () => {
+    if (!r.on) {
+      const p = await askPermission();
+      setPerm(p);
+      if (p !== 'granted') { toast({ icon: '🔕', title: 'Notifications refusées', text: 'Autorise les notifications de Braise dans les réglages du téléphone.' }); return; }
+    }
+    updateSettings({ reminder: { ...r, on: !r.on } });
+  };
+  const setHour = (h) => updateSettings({ reminder: { ...r, hour: (h + 24) % 24 } });
+  return (
+    <>
+      <div class="section-title"><h2>Rappel quotidien</h2></div>
+      <div class="card" style={{ paddingTop: 4, paddingBottom: 8 }}>
+        <div class="set-row">
+          <div>
+            <b>Me rappeler de travailler</b>
+            <div class="small muted">seulement si la journée ne compte pas encore</div>
+          </div>
+          <button class={`switch ${r.on && perm === 'granted' ? 'on' : ''}`} disabled={!sup.notifications} onClick={toggle} aria-label="Rappel quotidien" />
+        </div>
+        {r.on && (
+          <div class="set-row">
+            <div><b>À partir de</b><div class="small muted">heure du rappel</div></div>
+            <div class="stepper">
+              <button onClick={() => setHour((r.hour ?? 19) - 1)}>−</button>
+              <b>{r.hour ?? 19} h</b>
+              <button onClick={() => setHour((r.hour ?? 19) + 1)}>+</button>
+            </div>
+          </div>
+        )}
+        <details class="help">
+          <summary>Comment ça marche (et ses limites)</summary>
+          <ul class="small muted">
+            <li>Une appli web n’a pas de serveur pour envoyer des notifications à heure fixe. Sur Android, quand Braise est <b>installée</b>, Chrome la réveille de temps en temps en arrière-plan (en général une à deux fois par jour, au moment qu’il choisit) : si tu n’as pas encore travaillé après l’heure choisie, tu reçois le rappel.{sup.periodic ? '' : ' Ce navigateur ne le permet pas : le rappel ne marchera que si l’appli est ouverte.'}</li>
+            <li>Le rappel part aussi à l’heure pile si Braise est ouverte ou en arrière-plan récent.</li>
+            <li>Sur Xiaomi, pour qu’il ne soit pas bloqué : Paramètres → Applications → Chrome → Économiseur de batterie → <i>Aucune restriction</i>, et autorise les notifications de Chrome.</li>
+            <li>Pour un rappel à l’heure exacte à coup sûr, ajoute aussi une alarme dans l’appli Horloge.</li>
+          </ul>
+        </details>
+        <details class="help">
+          <summary>Et un widget sur l’écran d’accueil ?</summary>
+          <ul class="small muted">
+            <li>Les applis web installées ne peuvent pas (encore) créer de widget Android : seules les applis du Play Store le peuvent.</li>
+            <li>À la place : {sup.badge ? 'une pastille sur l’icône indique ce qu’il reste à faire aujourd’hui, et ' : ''}un <b>appui long sur l’icône</b> Braise ouvre des raccourcis : séance du jour, cartes, colle de la semaine, boutique.</li>
+          </ul>
+        </details>
+      </div>
+    </>
   );
 }

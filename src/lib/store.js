@@ -5,12 +5,17 @@ import { loadPdfFromBuffer, makeTrimmer, forgetPdf, OPS } from './pdf.js';
 import { parsePdf, PARSER_VERSION } from './parser.js';
 import { buildLibrary, DEFAULT_SUBJECTS, SUBJECT_PRESETS, exerciseId, diff5, chapterKey } from './library.js';
 import { replay, nextInterval, statusOf, CARD_PARAMS } from './srs.js';
-import { computeGame, freezesToApply, badgeStats, unlockedBadges, xpFor, BADGES, isCard } from './game.js';
+import { computeGame, freezesToApply, badgeStats, unlockedBadges, xpFor, BADGES, isCard, MAX_FREEZES } from './game.js';
 import { dayKey } from './dates.js';
 import * as sync from './sync.js';
 import { THEMES } from '../data/vocab.js';
 import { GRAMMAR } from '../data/grammar.js';
-import { hwState, ITEM_BY_ID, equipped } from './shop.js';
+import { hxState, ITEM_BY_ID, equipped, boughtFreezeDays } from './shop.js';
+import { challengeState } from './challenges.js';
+import { MATHS_PROGRAMMES } from '../data/colles-maths.js';
+import { guessChapters } from './sciColle.js';
+import { parseProgramme } from './programme.js';
+import { syncReminder, setBadge } from './reminder.js';
 
 export const DEFAULT_SETTINGS = { dailyGoal: 3, newCardsPerDay: 10, vocabLists: {}, grammarOff: {}, theme: 'auto', newOrder: 'easy', activeChapters: {}, overrides: {} };
 
@@ -18,8 +23,9 @@ let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [] },
-  hw: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [] },
+  challenges: null,
+  hx: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
   plan: null,
   library: { chapters: [], chapterMap: new Map(), exercises: new Map(), cards: new Map() },
@@ -127,19 +133,42 @@ function derive(partial = {}) {
   const cardSrs = new Map();
   for (const [id, ls] of byCard) cardSrs.set(id, replay(ls, 3, id, CARD_PARAMS));
   const frozen = new Set(s.kv.frozenDays);
-  const game = computeGame(logs, frozen, today);
+  const game = computeGame(logs, frozen, today, boughtFreezeDays(s.kv.purchases));
   const badges = unlockedBadges(badgeStats(logs, game, library));
-  const hw = hwState({ logs, game, badges, kv: s.kv });
-  return { ...partial, logs, library, cards, srs, cardSrs, game, badges, today, hw };
+  const challenges = challengeState(logs, s.kv.colles, today);
+  const hx = hxState({ logs, game, badges, kv: s.kv, challenges });
+  return { ...partial, logs, library, cards, srs, cardSrs, game, badges, today, hx, challenges };
 }
 
 function recompute(partial) {
+  const before = state.ready ? state.challenges : null;
   set(derive(partial));
+  // défi de la semaine réussi à l'instant
+  const now = state.challenges;
+  if (before && now && before.week === now.week) {
+    for (const c of now.list) {
+      if (c.done && !before.list.find((b) => b.id === c.id)?.done) toast({ icon: '🎯', title: `Défi réussi : +${c.hx} HX`, text: c.label, duration: 4200 });
+    }
+  }
+  scheduleBadge();
 }
+
+let badgeTimer = null;
+function scheduleBadge() {
+  clearTimeout(badgeTimer);
+  badgeTimer = setTimeout(() => {
+    if (!state.ready) return;
+    const plan = planStatus();
+    // exercices restants + un par paquet de cartes à réviser
+    const decks = state.kv.subjects.filter((x) => deckStats(x.id).todo > 0).length;
+    setBadge(plan.total - plan.done + decks);
+  }, 1500);
+}
+const reminderDone = () => (state.game?.doneToday || 0) > 0;
 
 // ---------------- Initialisation ----------------
 export async function init() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -154,6 +183,7 @@ export async function init() {
     db.get('kv', 'myArticles'),
     db.get('kv', 'newsCache'),
     db.get('kv', 'purchases'),
+    db.get('kv', 'programmes'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -166,6 +196,7 @@ export async function init() {
     colles: colles || [],
     myArticles: myArticles || [],
     purchases: purchases || [],
+    programmes: programmes || [],
   };
   // le paquet d'anglais (vocabulaire + grammaire) est toujours là
   if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
@@ -177,6 +208,7 @@ export async function init() {
   applyFreezes();
   applyTheme();
   ensurePlan();
+  syncReminder(state.kv.settings, reminderDone);
   // changement de jour pendant que l'appli est ouverte
   setInterval(() => {
     if (dayKey() !== state.today) { recompute({}); applyFreezes(); ensurePlan(); }
@@ -192,7 +224,7 @@ export async function init() {
 }
 
 function applyFreezes() {
-  const toFreeze = freezesToApply(state.logs, new Set(state.kv.frozenDays), dayKey());
+  const toFreeze = freezesToApply(state.logs, new Set(state.kv.frozenDays), dayKey(), boughtFreezeDays(state.kv.purchases));
   if (toFreeze.length) {
     const frozenDays = [...new Set([...state.kv.frozenDays, ...toFreeze])].sort();
     saveKv({ frozenDays });
@@ -216,6 +248,7 @@ export function updateSettings(patch) {
   const settings = { ...state.kv.settings, ...patch };
   saveKv({ settings, settingsUpdatedAt: Date.now() });
   if ('theme' in patch || 'cosmetics' in patch) applyTheme(settings.theme);
+  if ('reminder' in patch) syncReminder(settings, reminderDone);
   if ('dailyGoal' in patch || 'activeChapters' in patch || 'newOrder' in patch) ensurePlan(true);
 }
 
@@ -240,6 +273,7 @@ export function applyTheme(theme = state.kv.settings.theme) {
   else vars.forEach((v) => root.style.removeProperty(v));
   root.dataset.bg = equipped(st, 'bg').id.split(':')[1];
   root.dataset.card = equipped(st, 'card').id.split(':')[1];
+  root.dataset.gold = acc.gold ? '1' : '';
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
     m.removeAttribute('media');
     m.setAttribute('content', dark ? '#071230' : '#f8f5ef');
@@ -634,16 +668,68 @@ export function exerciseStatus(exId) {
   return statusOf(state.srs.get(exId), dayKey());
 }
 
+// ---------------- Programmes de colle ----------------
+/** Programmes d'une matière : ceux fournis avec l'appli + ceux importés, par semaine. */
+export function programmes(subject = 'maths') {
+  const mine = (state.kv.programmes || []).filter((p) => !p.deleted && (p.subject || 'maths') === subject);
+  const hidden = state.kv.settings.hiddenProgrammes || {};
+  const builtin = subject === 'maths' ? MATHS_PROGRAMMES.filter((p) => !hidden[p.id]) : [];
+  return [...builtin, ...mine].sort((a, b) => (a.from || '9').localeCompare(b.from || '9') || (a.num || 0) - (b.num || 0));
+}
+export function programmeById(id) {
+  return MATHS_PROGRAMMES.find((p) => p.id === id) || (state.kv.programmes || []).find((p) => p.id === id && !p.deleted) || null;
+}
+/** Chapitres de la bibliothèque liés à un programme (choix de l'utilisateur, sinon deviné). */
+export function programmeChapters(prog) {
+  const links = state.kv.settings.colleLinks || {};
+  if (links[prog.id]) return links[prog.id].filter((k) => state.library.chapterMap.has(k));
+  return guessChapters(prog, state.library.chapters);
+}
+export function setProgrammeChapters(progId, keys) {
+  updateSettings({ colleLinks: { ...(state.kv.settings.colleLinks || {}), [progId]: keys } });
+}
+export function saveProgramme(prog) {
+  const now = Date.now();
+  const list = [...(state.kv.programmes || [])];
+  const i = list.findIndex((p) => p.id === prog.id);
+  const value = { ...(i >= 0 ? list[i] : { id: `prog:${uid()}`, createdAt: now, subject: 'maths' }), ...prog, updatedAt: now };
+  if (i >= 0) list[i] = value; else list.push(value);
+  saveKv({ programmes: list });
+  return value;
+}
+export function deleteProgramme(id) {
+  if (MATHS_PROGRAMMES.some((p) => p.id === id)) {
+    updateSettings({ hiddenProgrammes: { ...(state.kv.settings.hiddenProgrammes || {}), [id]: true } });
+    return;
+  }
+  db.del('blobs', id);
+  saveKv({ programmes: (state.kv.programmes || []).map((p) => (p.id === id ? { id, deleted: true, updatedAt: Date.now() } : p)) });
+}
+/** Importe le PDF d'un programme de colle (gardé sur l'appareil pour afficher les démonstrations telles quelles). */
+export async function importProgrammePdf(file, subject = null) {
+  const buffer = await file.arrayBuffer();
+  const pdf = await loadPdfFromBuffer(buffer);
+  try {
+    const parsed = await parseProgramme(pdf);
+    const id = `prog:${uid()}`;
+    await db.put('blobs', buffer, id);
+    return saveProgramme({ ...parsed, id, subject: subject || parsed.subject, pdf: true, fileName: file.name });
+  } finally {
+    pdf.close();
+  }
+}
+
 // ---------------- Boutique ----------------
 export function buyItem(itemId) {
   const item = ITEM_BY_ID[itemId];
-  if (!item || state.hw.owned.has(itemId) || state.hw.balance < item.price) return false;
-  saveKv({ purchases: [...(state.kv.purchases || []), { id: `buy:${uid()}`, item: itemId, price: item.price, ts: Date.now(), updatedAt: Date.now() }] });
+  if (!item || state.hx.balance < item.price) return false;
+  if (item.cat === 'freeze' ? state.game.freezes >= MAX_FREEZES : state.hx.owned.has(itemId)) return false;
+  saveKv({ purchases: [...(state.kv.purchases || []), { id: `buy:${uid()}`, item: itemId, price: item.price, ts: Date.now(), day: dayKey(), updatedAt: Date.now() }] });
   return true;
 }
 export function equipItem(itemId) {
   const item = ITEM_BY_ID[itemId];
-  if (!item || !state.hw.owned.has(itemId)) return;
+  if (!item || !state.hx.owned.has(itemId)) return;
   updateSettings({ cosmetics: { ...(state.kv.settings.cosmetics || {}), [item.cat]: itemId } });
 }
 

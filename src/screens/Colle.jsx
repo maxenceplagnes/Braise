@@ -7,6 +7,7 @@ import { dayKey } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { SpeakBtn, WordEditor, colleSheet, fmt } from './English.jsx';
+import { readAloud, canSpeak } from '../lib/speech.js';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const keyOf = (en) => en.toLowerCase().replace(/^(a|an|the|to)\s+/, '').replace(/\s*\(.*?\)\s*/g, ' ').split(/\s*\/\s*/)[0].replace(/…/g, '').trim();
@@ -39,13 +40,52 @@ function useMarker(lexicon, hard) {
   }, [lexicon, hard]);
 }
 
-function ArticleText({ article, built, onWord, compact = false }) {
+function ArticleText({ article, built, onWord, compact = false, reading = -1 }) {
   const mark = useMarker(built.analysis.lexicon, compact ? [] : built.analysis.hard);
+  const box = useRef(null);
+  useEffect(() => {
+    if (reading < 0) return;
+    box.current?.children[reading]?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [reading]);
   return (
-    <div class={`article ${compact ? 'compact' : ''}`}>
-      {article.paragraphs.map((p) => (p.startsWith('## ')
-        ? <h4>{p.slice(3)}</h4>
-        : <p>{mark(p).map((x) => (typeof x === 'string' ? x : <mark class={x.type} onClick={() => onWord?.(x)}>{x.text}</mark>))}</p>))}
+    <div class={`article ${compact ? 'compact' : ''}`} ref={box}>
+      {article.paragraphs.map((p, i) => (p.startsWith('## ')
+        ? <h4 class={i === reading ? 'reading' : ''}>{p.slice(3)}</h4>
+        : <p class={i === reading ? 'reading' : ''}>{mark(p).map((x) => (typeof x === 'string' ? x : <mark class={x.type} onClick={() => onWord?.(x)}>{x.text}</mark>))}</p>))}
+    </div>
+  );
+}
+
+const RATES = [0.8, 1, 1.15];
+/** Lecteur audio de l'article (synthèse vocale du téléphone, voix anglaise). */
+function ArticleAudio({ article, reading, setReading }) {
+  const [on, setOn] = useState(false);
+  const [rate, setRate] = useState(() => Number(localStorage.getItem('braise-read-rate')) || 1);
+  const stop = useRef(null);
+  const last = useRef(0);
+  useEffect(() => () => stop.current?.(), []);
+  if (!canSpeak()) return null;
+  const play = (from = last.current, r = rate) => {
+    stop.current?.();
+    setOn(true);
+    stop.current = readAloud(article.paragraphs, {
+      start: from, rate: r,
+      onIndex: (i) => { last.current = i; setReading(i); },
+      onEnd: () => { setOn(false); setReading(-1); last.current = 0; },
+    });
+  };
+  const pause = () => { stop.current?.(); setOn(false); };
+  const changeRate = () => {
+    const r = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
+    setRate(r); localStorage.setItem('braise-read-rate', String(r));
+    if (on) play(last.current, r);
+  };
+  return (
+    <div class="audio-bar">
+      <button class="btn primary small" onClick={() => (on ? pause() : play())}><Icon name={on ? 'stop' : 'speaker'} size={16} /> {on ? 'Pause' : reading >= 0 || last.current > 0 ? 'Reprendre' : 'Écouter l’article'}</button>
+      <button class="btn ghost small" onClick={changeRate} title="Vitesse de lecture">{String(rate).replace('.', ',')}×</button>
+      {(on || last.current > 0) && <button class="btn ghost small" onClick={() => { last.current = 0; play(0); }}>Depuis le début</button>}
+      <span class="tiny faint grow" style={{ textAlign: 'right' }}>voix anglaise du téléphone</span>
     </div>
   );
 }
@@ -80,11 +120,12 @@ export function Colle({ articleId, query }) {
   const [tab, setTab] = useState(query.get('run') ? 'run' : 'text');
   const [seed, setSeed] = useState(1);
   const [word, setWord] = useState(null);
+  const [reading, setReading] = useState(-1);
   const built = useMemo(() => (article ? buildColle(article, seed) : null), [article, seed]);
   if (!article) {
     return (
       <div>
-        <a class="btn ghost small" href="#/english" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Anglais</a>
+        <a class="btn ghost small" href="#/colles?s=anglais" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Colles d’anglais</a>
         <div class="card tint" style={{ marginTop: 12 }}>Cet article n’est plus dans la liste d’actualité (elle se renouvelle chaque jour).</div>
       </div>
     );
@@ -93,7 +134,7 @@ export function Colle({ articleId, query }) {
 
   return (
     <div>
-      <a class="btn ghost small" href="#/english" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Anglais</a>
+      <a class="btn ghost small" href="#/colles?s=anglais" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Colles d’anglais</a>
       <div class="eyebrow" style={{ marginTop: 8 }}>{THEME_BY_ID[built.theme]?.emoji} {[article.source, built.date].filter(Boolean).join(' · ')}</div>
       <h1 class="art-h1">{article.title}</h1>
       <div class="small muted">{article.authors?.length ? article.authors.join(' ; ') + ' · ' : ''}{built.analysis.words} mots · {built.analysis.readingMin} min de lecture</div>
@@ -108,7 +149,8 @@ export function Colle({ articleId, query }) {
       {tab === 'text' ? (
         <>
           <p class="tiny faint"><mark class="lx">surligné</mark> : vocabulaire de prépa (touche pour la traduction) · <mark class="hd">souligné</mark> : mot plus rare à chercher.</p>
-          <ArticleText article={article} built={built} onWord={setWord} />
+          <ArticleAudio article={article} reading={reading} setReading={setReading} />
+          <ArticleText article={article} built={built} onWord={setWord} reading={reading} />
           {article.licence && <p class="tiny faint" style={{ marginTop: 14 }}>© {article.authors?.join(', ') || article.source}. Publié par {article.source} sous licence {article.licence}{article.url ? <> — <a href={article.url} target="_blank" rel="noopener">texte original</a></> : null}.</p>}
         </>
       ) : <ColleFiche article={article} built={built} onReroll={() => setSeed((x) => x + 1)} />}
@@ -242,7 +284,7 @@ export function ColleFiche({ article, built: b, onReroll, compact = false }) {
 }
 
 // ---------------- Simulation ----------------
-function useNow(on) {
+export function useNow(on) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!on) return;
@@ -252,7 +294,7 @@ function useNow(on) {
   return now;
 }
 
-function useWakeLock(on) {
+export function useWakeLock(on) {
   useEffect(() => {
     if (!on || !navigator.wakeLock) return;
     let lock = null;
@@ -264,15 +306,15 @@ function useWakeLock(on) {
   }, [on]);
 }
 
-const buzz = (p = [180, 90, 180]) => navigator.vibrate?.(p);
+export const buzz = (p = [180, 90, 180]) => navigator.vibrate?.(p);
 
 // chronomètre discret : petit, et masquable (préférence gardée sur l'appareil)
-function useHideTimer() {
+export function useHideTimer() {
   const [hide, setHide] = useState(() => localStorage.getItem('braise-hide-timer') === '1');
   const toggle = () => setHide((h) => { localStorage.setItem('braise-hide-timer', h ? '0' : '1'); return !h; });
   return [hide, toggle];
 }
-function TimeLabel({ hide, onToggle, over, children }) {
+export function TimeLabel({ hide, onToggle, over, children }) {
   return (
     <button class={`timer ${over && !hide ? 'over' : ''}`} onClick={onToggle} title={hide ? 'Afficher le temps' : 'Masquer le temps'}>
       {hide ? <span class="timer-hidden">temps masqué</span> : children}
@@ -479,7 +521,7 @@ function Eval({ article, built, sheet, rec, notes, durations, saved, onSaved, on
         <ColleFiche article={article} built={built} compact />
         <div class="stack" style={{ marginTop: 16 }}>
           <button class="btn primary big" onClick={onExit}>Terminer</button>
-          <a class="btn outline" href="#/english?tab=history">Voir mon suivi</a>
+          <a class="btn outline" href="#/colles?s=suivi">Voir mon suivi</a>
         </div>
       </div>
     );

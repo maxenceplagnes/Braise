@@ -11,7 +11,7 @@ export function Flame({ streak = 0, size = 64, tier, animate = true, dim = false
   const id = `fl${++n}`;
   const [c0, c1, c2] = t.colors;
   return (
-    <span class={`flame ${animate && t.key !== 'ash' ? 'anim' : ''} ${sk?.rainbow && t.key !== 'ash' ? 'rainbow' : ''}`} style={{ '--flame-glow': `${c1}66`, opacity: dim ? 0.45 : 1 }}>
+    <span class={`flame ${animate && t.key !== 'ash' ? 'anim' : ''} ${sk?.rainbow && t.key !== 'ash' ? 'rainbow' : ''} ${sk?.sparkle && t.key !== 'ash' ? 'sparkle' : ''}`} style={{ '--flame-glow': `${c1}66`, opacity: dim ? 0.45 : 1 }}>
       <svg width={size} height={size * 1.2} viewBox="0 0 64 77" aria-hidden="true">
         <defs>
           <linearGradient id={`${id}a`} x1="0" y1="0" x2="0.3" y2="1">

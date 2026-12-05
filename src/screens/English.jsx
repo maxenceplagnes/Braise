@@ -13,6 +13,7 @@ import { dayKey, prettyDay } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { LineChart, DataTable } from '../components/Charts.jsx';
+import { MathText } from '../components/MathText.jsx';
 
 /** Grille de colle avec les barèmes choisis par l'utilisateur. */
 export function colleSheet(settings) {
@@ -32,31 +33,15 @@ export function SpeakBtn({ text, size = 16 }) {
 const themeEmoji = (id) => THEME_BY_ID[id]?.emoji || '📰';
 const shortDate = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }); };
 
-// ---------------- Hub ----------------
+// ---------------- Ancien onglet « Anglais » : redirection vers l'onglet Colle ----------------
 export function English({ query }) {
-  const tab = query.get('tab') || 'colle';
-  if (tab === 'vocab') { location.replace('#/deck/anglais'); return null; }
-  const go = (t) => { location.hash = `#/english?tab=${t}`; };
-  return (
-    <div>
-      <div class="page-head">
-        <div>
-          <div class="eyebrow">Anglais</div>
-          <h1>{tab === 'history' ? 'Mes colles' : 'Colles'}</h1>
-        </div>
-      </div>
-      <div class="subtabs">
-        <button class={tab === 'colle' ? 'on' : ''} onClick={() => go('colle')}><Icon name="globe" size={16} /> Colles</button>
-        <button onClick={() => { location.hash = '#/deck/anglais'; }}><Icon name="cards" size={16} /> Vocabulaire</button>
-        <button class={tab === 'history' ? 'on' : ''} onClick={() => go('history')}><Icon name="history" size={16} /> Suivi</button>
-      </div>
-      {tab === 'history' ? <History /> : <ColleHub />}
-    </div>
-  );
+  const tab = query.get('tab');
+  location.replace(tab === 'vocab' ? '#/deck/anglais' : tab === 'history' ? '#/colles?s=suivi' : '#/colles?s=anglais');
+  return null;
 }
 
-// ---------------- Colles : choix d'un article ----------------
-function ColleHub() {
+// ---------------- Colles d'anglais : choix d'un article ----------------
+export function ColleHub() {
   const s = useStore();
   const [theme, setTheme] = useState(null);
   const [paste, setPaste] = useState(false);
@@ -285,17 +270,29 @@ export function BatchSheet({ onClose }) {
   );
 }
 
-// ---------------- Suivi des colles ----------------
-function History() {
+// ---------------- Suivi des colles (toutes matières) ----------------
+export const colleSubject = (c) => c.subject || 'anglais';
+const SUBJ_LABEL = { anglais: '🇬🇧 Anglais', maths: '📐 Maths', physique: '⚛️ Physique', chimie: '🧪 Chimie', si: '⚙️ SI', info: '💻 Info' };
+export const subjLabel = (id, s) => SUBJ_LABEL[id] || s?.kv.subjects.find((x) => x.id === id)?.short || id;
+const kindLabel = (c) => (c.kind === 'real' ? 'colle en classe' : c.kind === 'exam' ? 'épreuve chronométrée' : c.kind === 'demo' ? 'démo récitée' : 'entraînement');
+const kindIcon = (c) => (c.kind === 'real' ? 'camera' : c.kind === 'exam' ? 'clock' : c.kind === 'demo' ? 'key' : 'mic');
+const DEMO_RES = ['Pas sue', 'Hésitante', 'Sue'];
+
+export function ColleHistory() {
   const s = useStore();
   const [open, setOpen] = useState(null);
   const [real, setReal] = useState(false);
-  const colles = (s.kv.colles || []).filter((c) => !c.deleted).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt);
+  const [subj, setSubj] = useState(null);
+  const everything = (s.kv.colles || []).filter((c) => !c.deleted);
+  const drills = everything.filter((c) => c.kind === 'demo');
+  const allColles = everything.filter((c) => c.kind !== 'demo').sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt);
+  const subjects = [...new Set(allColles.map(colleSubject))];
+  const colles = subj ? allColles.filter((c) => colleSubject(c) === subj) : allColles;
   const scored = colles.filter((c) => c.score20 != null).slice().reverse();
   const avg = scored.length ? scored.reduce((a, c) => a + c.score20, 0) / scored.length : null;
   // moyenne par critère (entraînements)
   const sheet = colleSheet(s.kv.settings);
-  const perCrit = sheet.criteria.map((cr) => {
+  const perCrit = (subj && subj !== 'anglais' ? [] : sheet.criteria).map((cr) => {
     const vals = colles.filter((c) => c.scores?.[cr.id] != null).map((c) => c.scores[cr.id] / (c.maxes?.[cr.id] || cr.max));
     return { ...cr, pct: vals.length ? Math.round((vals.reduce((a, v) => a + v, 0) / vals.length) * 100) : null };
   }).filter((c) => c.pct != null);
@@ -307,14 +304,20 @@ function History() {
         <div class="stat"><b>{colles.length}</b><span>colle{colles.length > 1 ? 's' : ''}</span></div>
         <div class="stat"><b>{avg != null ? avg.toFixed(1).replace('.', ',') : '—'}</b><span>moyenne /20</span></div>
         {(() => { const n = colles.filter((c) => c.kind === 'real').length; return <div class="stat"><b>{n}</b><span>{n > 1 ? 'colles en classe' : 'colle en classe'}</span></div>; })()}
-        <a class="stat" href="#/deck/anglais"><b>{Math.round(deckStats('anglais', null, { sub: 'vocab' }).total / 2)}</b><span>mots en révision</span></a>
+        {(() => { const n = [...colles, ...drills.filter((c) => !subj || colleSubject(c) === subj)].filter((c) => c.demo?.result != null).length; return n ? <div class="stat"><b>{n}</b><span>démo{n > 1 ? 's' : ''} récitée{n > 1 ? 's' : ''}</span></div> : null; })()}
       </div>
+      {subjects.length > 1 && (
+        <div class="tabs">
+          <button class={`tab ${!subj ? 'on' : ''}`} onClick={() => setSubj(null)}>Toutes</button>
+          {subjects.map((x) => <button class={`tab ${subj === x ? 'on' : ''}`} onClick={() => setSubj(x)}>{subjLabel(x, s)}</button>)}
+        </div>
+      )}
       <button class="btn outline" onClick={() => setReal(true)}><Icon name="camera" size={17} /> Noter une colle passée en classe</button>
       {scored.length >= 2 && (
         <div class="card">
           <h3>Évolution de la note</h3>
           <LineChart data={scored.map((c) => ({ value: c.score20 * 5, short: shortDate(c.date), tip: `${c.score20}/20 · ${c.title?.slice(0, 40)}` }))} height={150} />
-          <DataTable head={['Date', 'Article', 'Note /20']} rows={scored.map((c) => [c.date, c.title, c.score20])} />
+          <DataTable head={['Date', 'Colle', 'Note /20']} rows={scored.map((c) => [c.date, c.title, c.score20])} />
         </div>
       )}
       {perCrit.length > 0 && (
@@ -339,17 +342,17 @@ function History() {
             <div class="list">
               {colles.map((c) => (
                 <button class="list-item as-btn" onClick={() => setOpen(c)}>
-                  <span class="card-mini"><Icon name={c.kind === 'real' ? 'camera' : 'mic'} size={15} /></span>
+                  <span class="card-mini"><Icon name={kindIcon(c)} size={15} /></span>
                   <div class="grow" style={{ minWidth: 0 }}>
                     <div class="small art-title">{c.title || 'Colle'}</div>
-                    <div class="tiny faint">{prettyDay(c.date, s.today)} · {c.kind === 'real' ? 'colle en classe' : 'entraînement'}{c.problem ? ' · ' + c.problem.slice(0, 50) : ''}</div>
+                    <div class="tiny faint">{subjLabel(colleSubject(c), s)} · {prettyDay(c.date, s.today)} · {kindLabel(c)}{c.demo?.result != null ? ` · démo ${DEMO_RES[c.demo.result].toLowerCase()}` : ''}{c.problem ? ' · ' + c.problem.slice(0, 50) : ''}</div>
                   </div>
                   {c.score20 != null && <span class={`chip ${c.score20 >= 14 ? 'mastered' : c.score20 >= 10 ? 'learning' : 'due'}`}>{String(c.score20).replace('.', ',')}/20</span>}
                 </button>
               ))}
             </div>
           </div>
-        ) : <div class="card tint small muted">Aucune colle pour l’instant. Lance une simulation depuis l’onglet Colles, ou note ici tes colles passées en classe avec les recommandations du colleur.</div>}
+        ) : <div class="card tint small muted">Aucune colle pour l’instant. Lance une simulation (maths, physique ou anglais), ou note ici tes colles passées en classe avec les recommandations du colleur.</div>}
       </div>
       {open && <ColleSheet colle={open} onClose={() => setOpen(null)} />}
       {real && <RealColleSheet onClose={() => setReal(false)} />}
@@ -373,12 +376,20 @@ function ColleSheet({ colle, onClose }) {
   const sheet = colleSheet(s.kv.settings);
   return (
     <Sheet onClose={onClose}>
-      <div class="eyebrow">{colle.kind === 'real' ? 'Colle en classe' : 'Entraînement'} · {prettyDay(colle.date, s.today)}</div>
+      <div class="eyebrow">{subjLabel(colleSubject(colle), s)} · {kindLabel(colle)} · {prettyDay(colle.date, s.today)}</div>
       <h2 style={{ marginTop: 4 }}>{colle.title}</h2>
       {colle.score20 != null && <div class="big-score">{String(colle.score20).replace('.', ',')}<span>/20</span></div>}
-      {colle.problem && <p class="small"><b>Problématique :</b> {colle.problem}</p>}
-      {colle.durations && <p class="small muted">Préparation {fmt(colle.durations.prep)} · présentation {fmt(colle.durations.talk)}{colle.durations.parts ? ` (${colle.durations.parts.map((p, i) => `${sheet.talk[i]?.label.split(' ')[0]} ${fmt(p)}`).join(', ')})` : ''}</p>}
-      {colle.scores && (
+      {colle.problem && <p class="small"><b>{colleSubject(colle) === 'anglais' ? 'Problématique' : 'Sujet'} :</b> {colle.problem}</p>}
+      {colle.demo && <div class="small" style={{ margin: '8px 0' }}><b>Question de cours</b> {colle.demo.result != null && <span class={`chip ${['due', 'learning', 'mastered'][colle.demo.result]}`}>{DEMO_RES[colle.demo.result]}</span>}<MathText text={colle.demo.title} class="demo-title" /></div>}
+      {colle.card && <p class="small"><b>Question de cours :</b> {colle.card.title} {colle.card.result != null && <span class={`chip ${['due', 'learning', 'mastered'][colle.card.result]}`}>{DEMO_RES[colle.card.result]}</span>}</p>}
+      {colle.exercises?.length > 0 && (
+        <div class="list">
+          {colle.exercises.map((e) => <div class="list-item"><span class="grow small">{e.label}</span>{e.rating != null && <b class="small">{['Pas trouvé', 'Avec aide', 'Réussi', 'Facile'][e.rating]}</b>}</div>)}
+        </div>
+      )}
+      {colle.durations?.total != null && <p class="small muted">Durée : {fmt(colle.durations.total)}</p>}
+      {colle.durations?.prep != null && <p class="small muted">Préparation {fmt(colle.durations.prep)} · présentation {fmt(colle.durations.talk)}{colle.durations.parts ? ` (${colle.durations.parts.map((p, i) => `${sheet.talk[i]?.label.split(' ')[0]} ${fmt(p)}`).join(', ')})` : ''}</p>}
+      {colle.scores && colleSubject(colle) === 'anglais' && (
         <div class="list">
           {sheet.criteria.filter((c) => colle.scores[c.id] != null).map((c) => (
             <div class="list-item"><span class="grow small">{c.label}</span><b class="small">{colle.scores[c.id]}/{colle.maxes?.[c.id] ?? c.max}</b></div>
@@ -409,6 +420,8 @@ async function shrinkPhoto(file) {
 }
 
 function RealColleSheet({ onClose }) {
+  const s = useStore();
+  const [subject, setSubject] = useState('anglais');
   const [date, setDate] = useState(dayKey());
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
@@ -417,7 +430,7 @@ function RealColleSheet({ onClose }) {
   const [photo, setPhoto] = useState(null);
   const save = async () => {
     const n = parseFloat(note.replace(',', '.'));
-    const c = saveColle({ kind: 'real', date, title: title.trim() || 'Colle d’anglais', score20: isNaN(n) ? null : Math.max(0, Math.min(20, n)), advice: advice.trim(), problem: problem.trim() });
+    const c = saveColle({ kind: 'real', subject, date, title: title.trim() || `Colle de ${subjLabel(subject, s).replace(/^\S+\s/, '').toLowerCase()}`, score20: isNaN(n) ? null : Math.max(0, Math.min(20, n)), advice: advice.trim(), problem: problem.trim() });
     if (photo) await db.put('blobs', await shrinkPhoto(photo), `photo:${c.id}`);
     toast({ icon: '📝', title: 'Colle enregistrée', text: 'Relis les recommandations avant la prochaine !' });
     onClose();
@@ -426,12 +439,17 @@ function RealColleSheet({ onClose }) {
     <Sheet onClose={onClose}>
       <h2>Colle passée en classe</h2>
       <p class="small muted" style={{ marginTop: 4 }}>Le débrief compte : garde une trace de l’appréciation et des recommandations du colleur.</p>
+      <label class="field"><span>Matière</span>
+        <select value={subject} onChange={(e) => setSubject(e.target.value)}>
+          {[...new Set(['anglais', 'maths', 'physique', ...s.kv.subjects.map((x) => x.id)])].map((id) => <option value={id}>{subjLabel(id, s)}</option>)}
+        </select>
+      </label>
       <div class="row" style={{ gap: 10 }}>
         <label class="field"><span>Date</span><input type="date" value={date} onInput={(e) => setDate(e.target.value)} /></label>
         <label class="field" style={{ maxWidth: 110 }}><span>Note /20</span><input inputMode="decimal" value={note} onInput={(e) => setNote(e.target.value)} placeholder="14" /></label>
       </div>
-      <label class="field"><span>Article</span><input value={title} onInput={(e) => setTitle(e.target.value)} placeholder="Titre ou sujet de l’article" /></label>
-      <label class="field"><span>Ma problématique</span><input value={problem} onInput={(e) => setProblem(e.target.value)} /></label>
+      <label class="field"><span>{subject === 'anglais' ? 'Article' : 'Titre'}</span><input value={title} onInput={(e) => setTitle(e.target.value)} placeholder={subject === 'anglais' ? 'Titre ou sujet de l’article' : 'Ex. : Colle 9, ensembles et applications'} /></label>
+      <label class="field"><span>{subject === 'anglais' ? 'Ma problématique' : 'Question de cours / exercice'}</span><input value={problem} onInput={(e) => setProblem(e.target.value)} /></label>
       <label class="field"><span>Recommandations du colleur</span><textarea rows={4} value={advice} onInput={(e) => setAdvice(e.target.value)} placeholder="Ex. : compte rendu trop linéaire, attention au present perfect…" /></label>
       <label class="field"><span>Photo des notes du colleur (reste sur ton téléphone)</span><input type="file" accept="image/*" capture="environment" onChange={(e) => setPhoto(e.target.files[0] || null)} /></label>
       <div class="row" style={{ marginTop: 16, gap: 8 }}>
