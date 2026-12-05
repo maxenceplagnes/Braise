@@ -56,12 +56,12 @@ function ExercisePlayer({ ex, onRated, position }) {
     <div>
       <div class="ex-head">
         <div class="row between">
-          <div class="eyebrow">Chap. {ex.chapter}{chapter?.title ? ` · ${chapter.title}` : ''}</div>
+          <div class="eyebrow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{chapter?.label || `Chap. ${ex.chapter}`}{chapter?.title ? ` · ${chapter.title}` : ''}</div>
           <span class="timer"><Icon name="clock" size={14} /> {fmt(elapsed)}</span>
         </div>
         <div class="row" style={{ marginTop: 6, gap: 12 }}>
           <h1>Exercice {ex.num}</h1>
-          <Stars n={ex.stars} size={17} />
+          <Stars n={ex.stars} scale={ex.scale} size={17} />
         </div>
         <div class="row wrap small muted" style={{ marginTop: 6 }}>
           {srsState ? <span class="chip due">Révision · déjà fait {srsState.count}×</span> : <span class="chip new">Nouveau</span>}
@@ -113,8 +113,7 @@ function ExercisePlayer({ ex, onRated, position }) {
 }
 
 function rewardToasts(res) {
-  const ex = getState().library.exercises.get(res.log.exId);
-  if (res.freezeEarned) toast({ icon: '❄️', title: 'Gel de série gagné !', text: ex?.stars === 5 ? 'Exercice 5 étoiles réussi, chapeau.' : 'Une semaine complète, bravo.' });
+    if (res.freezeEarned) toast({ icon: '❄️', title: 'Gel de série gagné !', text: res.log.stars === 5 ? 'Exercice le plus difficile réussi, chapeau.' : 'Une semaine complète, bravo.' });
   for (const b of res.newBadges) toast({ icon: b.icon, title: `Badge : ${b.name}`, text: b.desc });
   if (res.streakUp) toast({ icon: '🔥', title: `${res.streak} jour${res.streak > 1 ? 's' : ''} d’affilée !`, text: flameTier(res.streak).name });
 }

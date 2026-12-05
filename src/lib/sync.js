@@ -143,5 +143,23 @@ export function mergeKv(a = {}, b = {}) {
     subjects,
     frozenDays: union(a.frozenDays, b.frozenDays).sort(),
     deletedDocs: union(a.deletedDocs, b.deletedDocs),
+    userCards: mergeById(a.userCards, b.userCards),
+    cardEdits: mergeMap(a.cardEdits, b.cardEdits),
   };
+}
+
+/** Fusion « le plus récent gagne » d'une liste d'objets { id, updatedAt } (suppressions comprises). */
+function mergeById(x = [], y = []) {
+  const m = new Map();
+  for (const c of [...x, ...y]) {
+    const cur = m.get(c.id);
+    if (!cur || (c.updatedAt || 0) > (cur.updatedAt || 0)) m.set(c.id, c);
+  }
+  return [...m.values()];
+}
+
+function mergeMap(x = {}, y = {}) {
+  const out = { ...x };
+  for (const [k, v] of Object.entries(y)) if (!out[k] || (v.updatedAt || 0) > (out[k].updatedAt || 0)) out[k] = v;
+  return out;
 }

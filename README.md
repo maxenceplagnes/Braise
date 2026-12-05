@@ -1,4 +1,4 @@
-# 🔥 Braise — tes exercices de prépa, un peu chaque jour
+# Braise — tes exercices de prépa, un peu chaque jour
 
 Braise est une application (mobile **et** ordinateur) pour travailler les feuilles de TD de prépa
 en **répétition espacée** : tu importes les PDF de ton prof, l'appli découpe toute seule les
@@ -9,19 +9,20 @@ te les représente au bon moment selon ta réussite.
 - Fonctionne **hors-ligne** et s'installe comme une vraie appli (Android, iPhone, Windows, Mac, Linux).
 - Connexion Google **facultative** pour retrouver sa progression sur tous ses appareils.
 
-## Fonctionnalités (v0.1)
+## Fonctionnalités (v0.2)
 
 | | |
 |---|---|
-| **Import de PDF** | Fiche de TD (cours + exercices + indications) et corrigé, dans n'importe quel ordre. Le type, le numéro et le titre du chapitre sont détectés automatiquement. |
-| **Découpage automatique** | Repère chaque « Exercice 3.17 », ses étoiles (★ à ★★★★★), sa section, son indication (même en 2 colonnes, même coupée entre deux colonnes ou deux pages) et sa correction (avec son titre). Les passages sont affichés comme des images du PDF : les formules restent parfaites. |
-| **Séance du jour** | Révisions dues d'abord, puis nouveaux exercices des chapitres « au programme ». Objectif quotidien réglable. |
+| **Import de PDF** | Cours, fiche de TD (exercices + indications) et corrigé, dans n'importe quel ordre. Le type, le chapitre (« Chapitre 3 » ou code « E1 », « O2 »…) et son titre sont détectés automatiquement. |
+| **Découpage automatique** | Repère chaque « Exercice 3.17 » ou « Exercice 4 », sa difficulté (★ à ★★★★★ ou ●○○ à ●●●), son titre, sa section (« Les exercices incontournables », « Pour aller plus loin »…), son indication (même en 2 colonnes, même coupée entre deux colonnes ou deux pages) et sa correction. Les passages sont affichés comme des images du PDF : les formules et les schémas restent parfaits. |
+| **Cartes de révision** 🃏 | Un paquet **par matière** (jamais mélangés). Les encadrés du cours (définitions, théorèmes, propositions, « À retenir », « On retiendra que »…) deviennent des cartes automatiquement, repérées grâce aux cadres dessinés dans le PDF. On peut aussi écrire ses cartes, avec formules LaTeX (`$…$`). Répétition espacée propre aux cartes : À revoir / Difficile / Bien / Facile. |
+| **Séance du jour** | Révisions dues d'abord, puis nouveaux exercices des chapitres « au programme ». Objectif quotidien et nombre de nouvelles cartes par jour réglables. |
 | **Auto-évaluation** | Pas trouvé / Avec de l'aide / Réussi / Facile → l'exercice revient demain… ou dans 3 semaines. |
-| **Flammes** | Série de jours consécutifs. La flamme change de couleur : vive (1 j), rose (1 semaine), améthyste (1 mois), saphir (100 j), dorée (1 an). |
-| **Gels de série** ❄️ | Gagnés en réussissant un exercice ★★★★★ (et à chaque semaine complète), jusqu'à 5 en réserve. Utilisés automatiquement si tu rates un jour. |
-| **Récompenses** | XP et niveaux (plus d'étoiles = plus d'XP), 10 badges, calendrier d'activité, stats par difficulté. |
-| **Bibliothèque** | Plusieurs matières (maths, physique, chimie, anglais…), chapitres, liste des exercices avec leur statut, lecture du cours en PDF, correction manuelle des étoiles. |
-| **Données** | Stockage local (IndexedDB), sauvegarde/restauration en fichier, synchro Google optionnelle. |
+| **Flammes** | Série de jours consécutifs (un jour compte avec 1 exercice ou 5 cartes). La flamme change de couleur : vive (1 j), rose (1 semaine), améthyste (1 mois), saphir (100 j), dorée (1 an). |
+| **Gels de série** ❄️ | Gagnés en réussissant un exercice de difficulté maximale (★★★★★ ou ●●●) et à chaque semaine complète, jusqu'à 5 en réserve. Utilisés automatiquement si tu rates un jour. |
+| **Statistiques** 📈 | Filtres par matière et par période ; activité par jour (exercices, cartes, minutes), taux de réussite, maîtrise par chapitre, réussite par difficulté, calendrier ; **historique** jour par jour de tous les exercices et révisions ; trophées (flammes, 13 badges, niveaux). |
+| **Bibliothèque** | Plusieurs matières (maths, physique-chimie, anglais…), chapitres, liste des exercices avec leur statut, lecture du cours en PDF, correction manuelle des étoiles. |
+| **Données** | Stockage local (IndexedDB), sauvegarde/restauration en fichier, synchro Google optionnelle (cartes perso comprises). |
 
 ## Essayer sur son ordinateur
 
@@ -72,8 +73,9 @@ Le forfait gratuit de Firebase suffit largement pour un usage personnel.
 
 `src/lib/parser.js` lit la position de chaque mot avec [pdf.js](https://mozilla.github.io/pdf.js/) :
 
-- **ancres** : lignes qui commencent par `Exercice 3.17` (étoiles juste après) ;
-- **titres de section** : lignes en police plus grande (`Calculs algébriques…`, `Indications`) ;
+- **ancres** : lignes qui commencent par `Exercice 3.17` ou `Exercice 4` (étoiles ★ ou pastilles ●○○ et titre juste après) ;
+- **titres de section** : lignes en police plus grande (`Calculs algébriques…`, `Indications`) ou phrases typiques (`Les exercices incontournables`, `Pour aller plus loin`…) ;
+- **encadrés du cours** : `Définition 3.1`, `Théorème…`, `À retenir`, `On retiendra que…` ; le cadre est retrouvé parmi les dessins vectoriels de la page (aplats tcolorbox, bordures de tableaux Word) pour découper exactement la boîte ;
 - **en-têtes / pieds de page** repérés et exclus, **colonnes** détectées automatiquement ;
 - chaque exercice va de son ancre à la suivante, en suivant colonnes et pages ;
 - les zones sont ensuite resserrées au pixel près sur le texte réellement imprimé.

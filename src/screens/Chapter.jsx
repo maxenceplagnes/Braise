@@ -13,16 +13,16 @@ const STATUS = {
   learning: ['learning', 'En cours'],
   mastered: ['mastered', 'Maîtrisé'],
 };
-const KIND_LABEL = { td: 'Fiche de TD', correction: 'Corrigé', hints: 'Indications' };
+const KIND_LABEL = { td: 'Fiche de TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
 
 function DocSheet({ doc, onClose }) {
   const [busy, setBusy] = useState(false);
-  const counts = { statement: 0, hint: 0, correction: 0 };
+  const counts = { statement: 0, hint: 0, correction: 0, card: 0 };
   for (const it of doc.parsed?.items || []) counts[it.role]++;
   return (
     <Sheet onClose={onClose}>
       <h2 style={{ wordBreak: 'break-word' }}>{doc.name}</h2>
-      <p class="small muted">{doc.parsed?.pages} pages · {(doc.size / 1024).toFixed(0)} Ko · {counts.statement} énoncés, {counts.hint} indications, {counts.correction} corrections</p>
+      <p class="small muted">{doc.parsed?.pages} pages · {(doc.size / 1024).toFixed(0)} Ko · {[counts.statement && `${counts.statement} énoncés`, counts.hint && `${counts.hint} indications`, counts.correction && `${counts.correction} corrections`, counts.card && `${counts.card} cartes`].filter(Boolean).join(', ') || 'rien de détecté'}</p>
       <div class="set-row">
         <span>Type de document</span>
         <div class="seg">
@@ -49,7 +49,8 @@ export function Chapter({ chapterKey }) {
   if (!ch) return <div><a class="btn ghost" href="#/library"><Icon name="back" /> Bibliothèque</a><p class="muted">Chapitre introuvable.</p></div>;
   const active = isChapterActive(ch.key);
   const c = chapterProgress(ch, s.srs, s.today);
-  const td = ch.docs.find((d) => d.kind === 'td');
+  const td = ch.docs.find((d) => d.kind === 'cours') || ch.docs.find((d) => d.kind === 'td');
+  const nCards = s.cards ? [...s.cards.values()].filter((c) => c.chapterKey === ch.key).length : 0;
 
   // regroupement par section
   const groups = [];
@@ -65,7 +66,7 @@ export function Chapter({ chapterKey }) {
       <a class="btn ghost small" href="#/library" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Bibliothèque</a>
       <div class="page-head" style={{ marginTop: 4 }}>
         <div>
-          <div class="eyebrow">Chapitre {ch.num}</div>
+          <div class="eyebrow">{ch.label}</div>
           <h1>{ch.title || 'Sans titre'}</h1>
         </div>
       </div>
@@ -81,16 +82,24 @@ export function Chapter({ chapterKey }) {
         </div>
         <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
           {td && <a class="btn small" href={`#/read/${td.id}`}><Icon name="read" size={16} /> Lire le cours</a>}
+          {nCards > 0 && <a class="btn small" href={`#/review/${encodeURIComponent(ch.subjectId)}?chapter=${encodeURIComponent(ch.key)}`}><Icon name="cards" size={16} /> {nCards} cartes</a>}
           {ch.docs.map((d) => (
             <button class="btn small outline" onClick={() => setDocSheet(d)}><Icon name="doc" size={16} /> {KIND_LABEL[d.kind]}</button>
           ))}
         </div>
       </div>
 
-      <div class="row between" style={{ margin: '22px 2px 4px' }}>
-        <h2>Exercices</h2>
-        <button class="btn small ghost" onClick={() => setEdit(!edit)}>{edit ? 'Terminé' : 'Corriger les étoiles'}</button>
-      </div>
+      {ch.exercises.length > 0 && (
+        <div class="row between" style={{ margin: '22px 2px 4px' }}>
+          <h2>Exercices</h2>
+          <button class="btn small ghost" onClick={() => setEdit(!edit)}>{edit ? 'Terminé' : 'Corriger les étoiles'}</button>
+        </div>
+      )}
+      {ch.exercises.length === 0 && (
+        <div class="card tint" style={{ marginTop: 18 }}>
+          <p class="small muted" style={{ margin: 0 }}>Pas d’exercices dans ce chapitre pour l’instant{nCards ? ' : ses encadrés de cours sont devenus des cartes de révision.' : '.'} Importe la fiche de TD correspondante pour les ajouter.</p>
+        </div>
+      )}
       {groups.map((g) => (
         <div>
           <div class="section-title" style={{ marginTop: 18 }}><h3 class="muted" style={{ fontSize: 15 }}>{g.name}</h3></div>
@@ -106,11 +115,11 @@ export function Chapter({ chapterKey }) {
                       <div class="small" style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ex.title || (ex.statement ? '' : 'Énoncé manquant')}</div>
                       {edit ? (
                         <div class="stars" style={{ fontSize: 22, gap: 4 }}>
-                          {[1, 2, 3, 4, 5].map((i) => <span class={i <= (ex.stars || 0) ? '' : 'off'} style={{ cursor: 'pointer' }} onClick={() => setStarsOverride(ex.id, i)}>★</span>)}
+                          {Array.from({ length: ex.scale || 5 }, (_, k) => k + 1).map((i) => <span class={i <= (ex.stars || 0) ? '' : 'off'} style={{ cursor: 'pointer' }} onClick={() => setStarsOverride(ex.id, i)}>★</span>)}
                         </div>
                       ) : (
                         <div class="row" style={{ gap: 8 }}>
-                          <Stars n={ex.stars} />
+                          <Stars n={ex.stars} scale={ex.scale} />
                           <span class="icons-mini">
                             <Icon name="bulb" size={13} class={ex.hint ? 'on' : ''} />
                             <Icon name="key" size={13} class={ex.correction ? 'on2' : ''} />

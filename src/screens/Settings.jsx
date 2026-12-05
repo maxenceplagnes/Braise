@@ -73,6 +73,17 @@ export function Settings() {
         </div>
         <div class="set-row">
           <div>
+            <b>Nouvelles cartes</b>
+            <div class="small muted">par jour et par matière</div>
+          </div>
+          <div class="stepper">
+            <button onClick={() => updateSettings({ newCardsPerDay: Math.max(0, (st.newCardsPerDay ?? 10) - 5) })}>−</button>
+            <b>{st.newCardsPerDay ?? 10}</b>
+            <button onClick={() => updateSettings({ newCardsPerDay: Math.min(60, (st.newCardsPerDay ?? 10) + 5) })}>+</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div>
             <b>Nouveaux exercices</b>
             <div class="small muted">dans quel ordre les découvrir</div>
           </div>
@@ -125,7 +136,7 @@ export function Settings() {
           <Icon name="trash" size={16} /> Tout effacer sur cet appareil
         </button>
       </div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.1 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.2 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }

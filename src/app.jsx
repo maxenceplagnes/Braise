@@ -7,7 +7,8 @@ import { Home } from './screens/Home.jsx';
 import { Session, Practice } from './screens/Session.jsx';
 import { Library } from './screens/Library.jsx';
 import { Chapter } from './screens/Chapter.jsx';
-import { Progress } from './screens/Progress.jsx';
+import { Stats } from './screens/Stats.jsx';
+import { Cards, Deck, Review } from './screens/Cards.jsx';
 import { Settings } from './screens/Settings.jsx';
 import { Reader } from './screens/Reader.jsx';
 
@@ -27,8 +28,9 @@ function useRoute() {
 
 const TABS = [
   ['', 'home', 'Aujourd’hui'],
-  ['library', 'book', 'Bibliothèque'],
-  ['progress', 'chart', 'Progrès'],
+  ['library', 'book', 'Fiches'],
+  ['cards', 'cards', 'Cartes'],
+  ['stats', 'chart', 'Stats'],
   ['settings', 'gear', 'Réglages'],
 ];
 
@@ -39,7 +41,7 @@ export function App() {
   const [top, arg] = parts;
 
   if (!ready) {
-    return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh' }}><Flame streak={1} size={64} /></div>;
+    return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh' }}><img class="splash-logo" src="./logo-mark.png" alt="Braise" width="88" height="88" /></div>;
   }
 
   let screen, wide = false;
@@ -48,17 +50,21 @@ export function App() {
     case 'ex': screen = <Practice id={arg} />; break;
     case 'library': screen = <Library query={query} />; break;
     case 'chapter': screen = <Chapter chapterKey={arg} />; break;
-    case 'progress': screen = <Progress />; wide = true; break;
+    case 'progress':
+    case 'stats': screen = <Stats query={query} />; wide = true; break;
+    case 'cards': screen = <Cards />; break;
+    case 'deck': screen = <Deck subjectId={arg} />; break;
+    case 'review': screen = <Review subjectId={arg} query={query} key={location.hash} />; break;
     case 'settings': screen = <Settings />; break;
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />;
   }
-  const activeTab = ['chapter', 'read'].includes(top) ? 'library' : top || '';
+  const activeTab = ['chapter', 'read'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : top === 'progress' ? 'stats' : top || '';
 
   return (
     <div class="app">
       <nav class="nav">
-        <div class="brand"><Flame streak={Math.max(1, streak)} size={26} animate={false} /> Braise</div>
+        <div class="brand"><img src="./logo-mark.png" alt="" width="30" height="30" /> Braise <Flame streak={Math.max(1, streak)} size={20} animate={false} /></div>
         {TABS.map(([path, icon, label]) => (
           <a href={`#/${path}`} class={activeTab === path ? 'on' : ''}>
             <Icon name={icon} size={23} stroke={activeTab === path ? 2.4 : 2} />

@@ -9,7 +9,7 @@ export default defineConfig({
     preact(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon-64.png', 'apple-touch-icon.png', 'logo-mark.png'],
       manifest: {
         name: 'Braise — exos de prépa',
         short_name: 'Braise',
@@ -18,12 +18,13 @@ export default defineConfig({
         start_url: './',
         scope: './',
         display: 'standalone',
-        background_color: '#fff8f1',
-        theme_color: '#fff8f1',
+        background_color: '#001133',
+        theme_color: '#001133',
         id: './',
         categories: ['education', 'productivity'],
         shortcuts: [
           { name: 'Séance du jour', short_name: 'Séance', url: './#/session', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+          { name: 'Réviser mes cartes', short_name: 'Cartes', url: './#/cards', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
           { name: 'Importer des fiches', short_name: 'Importer', url: './#/library?import=1', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
         ],
         icons: [

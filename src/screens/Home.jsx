@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { useStore, planStatus, addExtraToPlan, toggleTheme } from '../lib/store.js';
+import { useStore, planStatus, addExtraToPlan, toggleTheme, deckStats } from '../lib/store.js';
 import { InstallPrompt } from '../components/Install.jsx';
 import { useInstall } from '../lib/install.js';
 import { Flame } from '../components/Flame.jsx';
@@ -27,7 +27,8 @@ export function Home() {
   const tier = flameTier(game.streak);
   const nextTier = FLAME_TIERS.find((t) => t.min > game.streak);
   const frozen = new Set(kv.frozenDays);
-  const empty = s.library.exercises.size === 0;
+  const empty = s.library.exercises.size === 0 && s.cards.size === 0;
+  const decks = s.kv.subjects.map((subj) => ({ subj, c: deckStats(subj.id) })).filter((d) => d.c.total > 0);
   const allDone = plan.total > 0 && plan.done >= plan.total;
   const aliveToday = game.doneToday > 0;
   const install = useInstall();
@@ -69,7 +70,7 @@ export function Home() {
         </div>
         {!aliveToday && game.streak > 0 && (
           <p class="small" style={{ margin: '14px 0 0', color: 'var(--primary)', fontWeight: 700 }}>
-            Fais un exercice aujourd’hui pour garder ta flamme allumée 🔥
+            Fais un exercice (ou révise 5 cartes) aujourd’hui pour garder ta flamme allumée 🔥
           </p>
         )}
         <div class="week">
@@ -95,7 +96,7 @@ export function Home() {
         <div class="card welcome rise">
           <Flame streak={1} size={56} />
           <h2>Allume ta première braise</h2>
-          <p class="muted">Ajoute la fiche de TD d’un chapitre (et son corrigé) : Braise découpe tout seul les exercices, les indications et les corrections.</p>
+          <p class="muted">Ajoute le cours et la fiche de TD d’un chapitre (et son corrigé) : Braise découpe tout seul les exercices, les indications, les corrections, et fait des cartes de révision avec les encadrés du cours.</p>
           <div class="steps small">
             <div><b>1</b><span>Importe le PDF du chapitre et celui du corrigé.</span></div>
             <div><b>2</b><span>Chaque jour, Braise te propose quelques exercices.</span></div>
@@ -124,6 +125,24 @@ export function Home() {
             </div>
           </div>
 
+          {decks.length > 0 && (
+            <>
+              <div class="section-title"><h2>Cartes du jour</h2><a class="small" href="#/cards">Tous les paquets</a></div>
+              <div class="deck-row">
+                {decks.map(({ subj, c }) => (
+                  <a class={`deck-chip ${c.todo ? '' : 'done'}`} href={c.todo ? `#/review/${encodeURIComponent(subj.id)}` : `#/deck/${encodeURIComponent(subj.id)}`}>
+                    <span class="deck-ic" style={{ background: `color-mix(in srgb, ${subj.color} 22%, var(--surface))`, color: subj.color }}><Icon name="cards" size={18} /></span>
+                    <div class="grow">
+                      <b class="small">{subj.short || subj.name}</b>
+                      <div class="tiny muted">{c.todo ? `${c.todo} à revoir` : 'à jour ✓'}</div>
+                    </div>
+                    {c.todo > 0 && <Icon name="play" size={14} fill stroke={0} />}
+                  </a>
+                ))}
+              </div>
+            </>
+          )}
+
           {plan.items.length > 0 && (
             <>
               <div class="section-title"><h2>Au programme</h2><span class="small faint">{kv.settings.dailyGoal} / jour</span></div>
@@ -132,8 +151,9 @@ export function Home() {
                   <a class={`ex-row ${done ? 'done' : ''}`} href={done ? `#/ex/${encodeURIComponent(ex.id)}` : '#/session'}>
                     <span class="ex-num">{ex.num}</span>
                     <div class="grow">
+                      <div class="tiny faint">{s.library.chapterMap.get(ex.chapterKey)?.label}</div>
                       <div class="small" style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ex.title || ex.section || 'Exercice'}</div>
-                      <Stars n={ex.stars} />
+                      <Stars n={ex.stars} scale={ex.scale} />
                     </div>
                     {done ? <span class="check"><Icon name="check" size={16} stroke={3} /></span>
                       : state ? <span class="chip due">Révision</span> : <span class="chip new">Nouveau</span>}

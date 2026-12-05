@@ -8,9 +8,20 @@
 // Ce module ne dépend pas du DOM : il tourne aussi sous Node pour les tests.
 // Le rognage des marges blanches (au pixel près) est injecté via `trimSegment`.
 
+export const PARSER_VERSION = 2;
 const ANCHOR_RE = /^\s*Exercice\s+(\d+)(?:\s*\.\s*(\d+))?\s*\.?(?=\s|$)/i;
 const STAR_RUN_RE = /^[HI]{5}$/; // police LaTeX à étoiles : H = pleine, I = vide
 const STAR_UNICODE_RE = /^[★☆✩✭✮⭐]{1,5}$/u;
+const DOTS_RE = /\(?\s*([●○◯⚫⚪]{2,5})\s*\)?/u; // difficulté « (●●○) » des fiches de physique
+// Titres de section des fiches (même s'ils ne sont pas écrits plus gros)
+const SECTION_RE = /^(les\s+)?exercices?\s+(d['’]\s?application|incontournables?|avec|d['’]\s?entra[iî]nement|de\s+base|classiques?|pour\s|d['’]\s?approfondissement|compl[ée]mentaires?)|^pour\s+aller\s+plus\s+loin|^approfondissements?$|^entra[iî]nements?$|^pour\s+s['’]\s?entra[iî]ner|^(niveau|partie)\s+\d/i;
+// Encadrés de cours qui deviennent des cartes de révision
+const CARD_MATH_RE = /^(Définitions?|Théorèmes?|Propositions?|Propriétés?|Corollaires?|Lemmes?|Formules?)\s*(\d+(?:\.\d+)*)?\s*\.?\s*(?:\((.{2,80})\))?\s*\.?$/i;
+const CARD_PHYS_RE = /^(?:À|A)\s+retenir\b|^On\s+retiendra\b|^Retenir\s*:|^(?:Lois?|Relations?|Formules?)\s+(?:de|du|des|d['’])\s*\S+.*:\s*$/i;
+const STOP_RE = /^(Remarques?|Rq|Exemples?|Applications?|Attention|Démonstration|Preuve|Notations?|Méthode|Indice|Exercice)\b/i;
+const COURSE_HEAD_RE = /^(?:[IVX]{1,4}|[A-H])[.)]\s+[\p{Lu}\p{Ll}]|^\d{1,2}[.)]\s+\p{Lu}|^[a-h][.)/]\s+\p{L}/u;
+const CODE_RE = /^([A-Z]{1,2})\s?(\d{1,2})$/; // code de chapitre : E1, O3, M12…
+const lead = (t) => t.replace(/^[^\p{L}\p{N}(]+/u, '');
 
 const median = (arr) => {
   if (!arr.length) return 0;
@@ -94,7 +105,76 @@ export function detectKind(firstPageText, fileName = '') {
   const t = `${firstPageText} ${fileName}`.toLowerCase();
   if (/corrig|correction|solutions?\b/.test(t)) return 'correction';
   if (/^\s*indications?\b/.test(firstPageText.toLowerCase())) return 'hints';
+  if (/(^|[^a-z])(cours|poly(copi[ée])?)([^a-z]|$)/.test(fileName.toLowerCase())) return 'cours';
   return 'td';
+}
+
+/** Chapitre : « Chapitre 3 » → 3 ; code « E1 » en gros en haut de la 1re page → 'E1'. */
+function detectChapter(first, docBody, fileName) {
+  const text = first.lines.map((l) => l.text).join('\n');
+  let m = text.match(/Chapitre\s+(\d+)/i);
+  if (m) return Number(m[1]);
+  for (const l of first.lines) {
+    if (l.y < first.H * 0.72) break;
+    for (const it of l.items) {
+      const c = it.str.trim().match(CODE_RE);
+      if (c && it.size >= docBody * 1.2) return c[1] + c[2];
+    }
+  }
+  const base = fileName.replace(/\.pdf$/i, '');
+  m = base.match(/chap(?:itre)?[\s_-]*(\d+)/i);
+  if (m) return Number(m[1]);
+  m = base.match(/(?:^|[^A-Za-z0-9])([A-Z]{1,2})(\d{1,2})(?=[^A-Za-z0-9]|$)/);
+  if (m && !/^(TD|TP|DS|DM)$/.test(m[1])) return m[1] + m[2];
+  return null;
+}
+
+/**
+ * Rectangles dessinés (encadrés) d'une page, en coordonnées « haut-gauche ».
+ * On suit la matrice courante et on retient : les grands aplats (tcolorbox) et
+ * les cadres formés d'un filet horizontal + filets verticaux (tableaux Word).
+ */
+export async function pageBoxes(page, OPS, H) {
+  const ol = await page.getOperatorList();
+  const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+  let ctm = [1, 0, 0, 1, 0, 0];
+  const stack = [];
+  const rects = [];
+  for (let i = 0; i < ol.fnArray.length; i++) {
+    const f = ol.fnArray[i], a = ol.argsArray[i];
+    if (f === OPS.save) stack.push(ctm);
+    else if (f === OPS.restore) ctm = stack.pop() || [1, 0, 0, 1, 0, 0];
+    else if (f === OPS.transform) ctm = mul(ctm, a);
+    else if (f === OPS.paintFormXObjectBegin) { stack.push(ctm); if (a?.[0]) ctm = mul(ctm, Array.from(a[0])); }
+    else if (f === OPS.paintFormXObjectEnd) ctm = stack.pop() || [1, 0, 0, 1, 0, 0];
+    else if (f === OPS.constructPath) {
+      const op = a[0], mm = a[2];
+      if (!mm || op === OPS.endPath) continue;
+      if (![OPS.fill, OPS.eoFill, OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke].includes(op)) continue;
+      const pts = [[mm[0], mm[1]], [mm[2], mm[3]], [mm[0], mm[3]], [mm[2], mm[1]]].map(([x, y]) => [ctm[0] * x + ctm[2] * y + ctm[4], ctm[1] * x + ctm[3] * y + ctm[5]]);
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      rects.push({ x0: Math.min(...xs), x1: Math.max(...xs), y0: H - Math.max(...ys), y1: H - Math.min(...ys) });
+    }
+  }
+  const boxes = [];
+  for (const r of rects) {
+    const w = r.x1 - r.x0, h = r.y1 - r.y0;
+    if (w > 120 && h > 14 && h < H * 0.9) boxes.push(r);
+  }
+  // cadres en filets : un filet horizontal en haut, puis une chaîne de filets verticaux à gauche
+  const hor = rects.filter((r) => r.x1 - r.x0 > 120 && r.y1 - r.y0 < 2.5);
+  const ver = rects.filter((r) => r.x1 - r.x0 < 2.5 && r.y1 - r.y0 > 1.5);
+  for (const t of hor) {
+    let bottom = t.y1, grew = true;
+    while (grew) {
+      grew = false;
+      for (const v of ver) {
+        if (Math.abs(v.x0 - t.x0) < 2.5 && v.y0 <= bottom + 1.5 && v.y1 > bottom + 0.5) { bottom = v.y1; grew = true; }
+      }
+    }
+    if (bottom - t.y0 > 12) boxes.push({ x0: t.x0, x1: t.x1, y0: t.y0, y1: bottom });
+  }
+  return boxes;
 }
 
 /**
@@ -104,14 +184,14 @@ export function detectKind(firstPageText, fileName = '') {
  *             section, title, order, segments: [{page,x0,y0,x1,y1}] }
  *   (coordonnées en points PDF, origine en haut à gauche)
  */
-export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegment = null, onProgress = null } = {}) {
+export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegment = null, onProgress = null, OPS = null } = {}) {
   const pages = [];
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
     const vp = page.getViewport({ scale: 1 });
     const tc = await page.getTextContent();
     const items = normalize(tc.items);
-    pages.push({ num: p, W: vp.width, H: vp.height, items, lines: toLines(items) });
+    pages.push({ num: p, W: vp.width, H: vp.height, items, lines: toLines(items), page });
     onProgress?.({ phase: 'read', page: p, total: pdf.numPages });
   }
   const docBody = bodySize(pages.flatMap((pg) => pg.lines));
@@ -119,15 +199,29 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
   // ---- Métadonnées : type, chapitre, titre ----
   const first = pages[0];
   const firstText = first.lines.map((l) => l.text).join('\n');
-  const kind = kindHint || detectKind(firstText, fileName);
-  const chapMatch = firstText.match(/Chapitre\s+(\d+)/i) || fileName.match(/chap(?:itre)?[\s_-]*(\d+)/i);
-  let chapter = chapMatch ? Number(chapMatch[1]) : null;
-  const titleLine = [...first.lines]
-    .filter((l) => letters(l.text) >= 3 && !/chapitre|corrig|mpsi|mp2i|pcsi|lyc[ée]e/i.test(l.text))
-    .sort((a, b) => b.size - a.size)[0];
-  const chapterTitle = titleLine && titleLine.size > docBody * 1.3 ? titleLine.text : null;
+  let kind = kindHint || detectKind(firstText, fileName);
+  let chapter = detectChapter(first, docBody, fileName);
+  const titleCands = first.lines.filter((l) =>
+    letters(l.text) >= 3 && l.size > docBody * 1.2 &&
+    !/chapitre|corrig|mpsi|mp2i|pcsi|psi\b|lyc[ée]e|^\s*(td|tp)\b/i.test(l.text) && !CODE_RE.test(l.text) && !ANCHOR_RE.test(l.text));
+  let chapterTitle = null;
+  if (titleCands.length) {
+    const big = Math.max(...titleCands.map((l) => l.size));
+    const parts = [];
+    let last = null;
+    for (const l of titleCands) {
+      if (Math.abs(l.size - big) > 0.6) continue;
+      if (last && last.y - l.y > l.size * 2.2) break;
+      parts.push(l.text);
+      last = l;
+    }
+    chapterTitle = parts.join(' — ').replace(/\s+-\s+/g, '-').replace(/^[A-Z]{1,2}\d{1,2}\s+/, '').slice(0, 140);
+  }
 
   // ---- En-têtes et pieds de page (lignes pleine largeur) ----
+  const sig = (t) => t.replace(/[\d\s.]+/g, '').toLowerCase();
+  const topSigs = pages.map((pg) => sig(pg.lines[0]?.text || ''));
+  const headerRepeats = (t) => sig(t).length >= 3 && topSigs.filter((x) => x === sig(t)).length >= 2;
   for (const pg of pages) {
     const ls = pg.lines;
     pg.top = 0;
@@ -136,13 +230,16 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
     if (ls.length >= 2) {
       const [h, next] = ls;
       const gap = h.y - (next.y + next.size);
-      if (h.y > pg.H * 0.88 && gap > 8 && h.size <= docBody * 1.05) {
+      const structural = (t) => ANCHOR_RE.test(t) || SECTION_RE.test(t) || COURSE_HEAD_RE.test(t) || STOP_RE.test(lead(t)) || CARD_MATH_RE.test(t) || CARD_PHYS_RE.test(lead(t));
+      const spread = h.items.some((a, k) => k > 0 && a.x - (h.items[k - 1].x + h.items[k - 1].w) > 40) && h.right - h.x > pg.W * 0.45;
+      const strong = !ANCHOR_RE.test(h.text) && !SECTION_RE.test(h.text) && (spread || headerRepeats(h.text));
+      if (h.y > pg.H * 0.88 && gap > 8 && h.size <= docBody * 1.05 && (strong || (h.y > pg.H * 0.945 && !structural(h.text)))) {
         pg.top = pg.H - (h.y - gap / 2); // on coupe au milieu de l'espace (sous le filet)
         h.items.forEach((i) => drop.add(i));
       }
       const f = ls[ls.length - 1], prev = ls[ls.length - 2];
       const gapF = prev.y - prev.size * 0.3 - (f.y + f.size);
-      if (f.y < pg.H * 0.1 && gapF > 8 && f.size <= docBody * 1.05) {
+      if (f.y < pg.H * 0.1 && gapF > 8 && (f.size <= docBody * 1.05 || /^\s*(page\s*)?\d{1,3}(\s*\/\s*\d{1,3})?\s*$/i.test(f.text))) {
         pg.bottom = pg.H - (f.y + f.size + gapF / 2);
         f.items.forEach((i) => drop.add(i));
       }
@@ -189,58 +286,77 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
     }
   }
 
-  // ---- Repères : ancres « Exercice » et titres de section ----
+  // ---- Repères : ancres « Exercice », titres de section, encadrés de cours ----
   const marks = [];
   for (const pg of pages) {
+    const colMaxY1 = Math.max(...pg.content.filter((c) => c.col === 1).map((c) => c.y), -1);
     for (const l of pg.content) {
       const y = pg.H - (l.y + l.size * 1.05) - 2;
+      const base = { page: pg.num, col: l.col, x: l.x, y, lineY: l.y };
+      const t = lead(l.text);
       const m = l.text.match(ANCHOR_RE);
       if (m) {
         const a = m[1], b = m[2];
         const num = b != null ? `${a}.${b}` : a;
-        const rest = l.text.slice(m[0].length).trim();
+        let rest = l.text.slice(m[0].length).trim();
         const idx = l.items.findIndex((it) => /Exercice/i.test(it.str));
-        const stars = parseStars(l, Math.max(0, idx) + (/\d/.test(l.items[Math.max(0, idx)].str) ? 0 : 1));
-        marks.push({
-          type: 'anchor', page: pg.num, col: l.col, x: l.x, y,
-          num, chapter: b != null ? Number(a) : null, stars,
-          rest: stars == null ? rest : rest.replace(/^[HI★☆\s]+/u, '').trim(),
-        });
-      } else if (
-        l.minSize >= pg.body * 1.08 && letters(l.text) >= 4 && l.text.length < 90 &&
-        !/^[\d\s.,]+$/.test(l.text)
+        let stars = parseStars(l, Math.max(0, idx) + (/\d/.test(l.items[Math.max(0, idx)].str) ? 0 : 1));
+        let scale = stars == null ? null : 5, title = null;
+        const dots = rest.match(DOTS_RE);
+        if (stars == null && dots) {
+          stars = (dots[1].match(/[●⚫]/gu) || []).length;
+          scale = dots[1].length;
+          title = rest.replace(DOTS_RE, '').replace(/[()\s]+$/, '').trim() || null;
+          rest = title || '';
+        } else if (stars != null) rest = rest.replace(/^[HI★☆\s]+/u, '').trim();
+        if (!title) {
+          const paren = rest.match(/^\(([^)]{3,70})\)\.?$/);
+          if (paren) title = paren[1];
+          else if (/^[A-ZÀ-Ý]{2,}[\wÀ-ÿ\s'’-]{0,40}$/.test(rest)) title = rest; // « QCM »
+        }
+        marks.push({ ...base, type: 'anchor', num, chapter: b != null ? Number(a) : null, stars, scale, rest, title });
+        continue;
+      }
+      const isSection = SECTION_RE.test(t) && t.length < 90;
+      if (
+        isSection || (l.minSize >= pg.body * 1.08 && letters(l.text) >= 4 && l.text.length < 90 && !/^[\d\s.,]+$/.test(l.text))
       ) {
         marks.push({
-          type: 'heading', page: pg.num, col: l.col, x: l.x, y,
-          fullWidth: !!pg.split && (l.fullWidth || l.right > pg.split + 4 || l.y > Math.max(...pg.content.filter((c) => c.col === 1).map((c) => c.y), -1)),
+          ...base, type: 'heading', section: isSection,
+          big: pg.num === 1 && l.size > docBody * 1.3,
+          fullWidth: !!pg.split && (l.fullWidth || l.right > pg.split + 4 || l.y > colMaxY1),
           text: l.text.replace(/^\d+(\.\d+)*\s+/, ''),
         });
+        continue;
       }
+      const cm = l.text.match(CARD_MATH_RE);
+      if (cm || CARD_PHYS_RE.test(t)) {
+        marks.push({ ...base, type: 'card', label: cm ? `${cm[1]}${cm[2] ? ' ' + cm[2] : ''}` : /retiendra/i.test(t) ? 'On retiendra' : /^(À|A)\s+retenir/i.test(t) ? 'À retenir' : t.replace(/\s*:\s*$/, ''), title: cm?.[3] || null });
+        continue;
+      }
+      if (STOP_RE.test(t) && (t.length < 40 || /^\S+(\s+\S+){0,3}\s*:/.test(t))) { marks.push({ ...base, type: 'stop', text: t }); continue; }
+      if (COURSE_HEAD_RE.test(t) && t.length < 75 && !/[.;,:=]\s*$/.test(t) && l.size >= pg.body * 0.95) marks.push({ ...base, type: 'chead', text: t });
+    }
+    // grands blancs (fin probable d'un encadré sans bordure)
+    if (!pg.split) {
+      const body = pg.content.filter((l) => l.size >= pg.body * 0.85);
+      const gaps = body.slice(1).map((l, k) => body[k].y - l.y);
+      const pitch = median(gaps.filter((g) => g > 4)) || pg.body * 1.2;
+      body.slice(1).forEach((l, k) => {
+        const prev = body[k];
+        if (prev.y - l.y > Math.max(2.6 * pitch, 34)) marks.push({ page: pg.num, col: 0, x: 0, y: pg.H - (prev.y - prev.size * 0.35) + 3, type: 'gap' });
+      });
     }
   }
   // Ordre de lecture : page, (titres pleine largeur au-dessus), colonne, haut → bas
   const rank = (m) => (m.fullWidth ? -1 : m.col);
   marks.sort((p, q) => p.page - q.page || rank(p) - rank(q) || p.y - q.y);
 
-  // ---- Découpage en zones ----
-  const items = [];
-  let section = null;
-  let zone = kind === 'correction' ? 'correction' : kind === 'hints' ? 'hint' : 'statement';
-  let order = 0;
-  for (let i = 0; i < marks.length; i++) {
-    const m = marks[i];
-    if (m.type === 'heading') {
-      if (/^indications?\b/i.test(m.text)) { zone = 'hint'; continue; }
-      if (/^(corrig|solutions?\b|correction)/i.test(m.text)) { zone = 'correction'; continue; }
-      if (/^(feuille|exercices?$|td\b)/i.test(m.text)) continue;
-      if (zone === 'statement' || zone === 'correction') section = m.text;
-      continue;
-    }
-    const next = marks[i + 1] || null;
+  // Avance colonne par colonne depuis un repère jusqu'au suivant
+  const walk = (m, next, maxSeg = 8) => {
     const segments = [];
-    // on avance colonne par colonne jusqu'au prochain repère
     let p = m.page, c = m.col, y0 = m.y;
-    while (p <= pages.length && segments.length < 8) {
+    while (p <= pages.length && segments.length < maxSeg) {
       const pg = pages[p - 1];
       const ci = Math.min(c, pg.cols.length - 1);
       const [x0, x1] = pg.cols[ci];
@@ -256,21 +372,110 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
       if (p > pages.length) break;
       y0 = pages[p - 1].top;
     }
+    return segments;
+  };
+
+  // ---- Découpage en exercices ----
+  const items = [];
+  let section = null;
+  let zone = kind === 'correction' ? 'correction' : kind === 'hints' ? 'hint' : 'statement';
+  let order = 0;
+  const exMarks = marks.filter((m) => m.type === 'anchor' || m.type === 'heading');
+  let seenAnchor = false;
+  for (let i = 0; i < exMarks.length; i++) {
+    const m = exMarks[i];
+    if (m.type === 'heading') {
+      if (/^indications?\b/i.test(m.text)) { zone = 'hint'; continue; }
+      if (/^(corrig|solutions?\b|correction)/i.test(m.text)) { zone = 'correction'; continue; }
+      if (/^(feuille|exercices?$|td\b)/i.test(m.text)) continue;
+      if (m.big && !seenAnchor) continue; // titre du chapitre
+      if (zone === 'statement' || zone === 'correction') section = m.text;
+      continue;
+    }
+    seenAnchor = true;
     items.push({
       role: zone,
       chapter: m.chapter ?? chapter,
       num: m.num,
       stars: zone === 'statement' ? m.stars : null,
+      scale: zone === 'statement' ? m.scale : null,
       section: zone === 'hint' ? null : section,
-      title: zone === 'correction' && m.rest && letters(m.rest) >= 3 ? m.rest : null,
+      title: zone === 'correction' ? (m.rest && letters(m.rest) >= 3 ? m.rest : null) : zone === 'statement' ? m.title : null,
       order: order++,
-      segments,
+      segments: walk(m, exMarks[i + 1] || null),
     });
   }
 
+  // ---- Cartes de révision (encadrés du cours) ----
+  if (kind === 'td' || kind === 'cours') {
+    const boxCache = new Map();
+    const boxesOf = async (pg) => {
+      if (!OPS) return [];
+      if (!boxCache.has(pg.num)) boxCache.set(pg.num, await pageBoxes(pg.page, OPS, pg.H).catch(() => []));
+      return boxCache.get(pg.num);
+    };
+    let inExercise = false, inExample = false;
+    let head = null, sub = null; // contexte : titre de partie, sous-titre
+    const labelCount = new Map();
+    for (let i = 0; i < marks.length; i++) {
+      const m = marks[i];
+      if (m.type === 'anchor') { inExercise = true; continue; }
+      if (m.type === 'heading') { inExercise = false; inExample = false; if (!m.big && !m.section) { head = m.text; sub = null; } continue; }
+      if (m.type === 'stop') { inExample = /^(Exemples?|Applications?|Exercice|Démonstration|Preuve)/i.test(m.text); continue; }
+      if (m.type === 'chead') {
+        if (!inExample || /^([IVX]{1,4}|[A-H]|[a-h])[.)/]/.test(m.text)) {
+          inExample = false;
+          if (/^[IVX]{1,4}[.)]/.test(m.text)) { head = m.text; sub = null; } else sub = m.text;
+        }
+        continue;
+      }
+      if (m.type !== 'card' || inExercise) continue;
+      inExample = false;
+      const pg = pages[m.page - 1];
+      const boxes = await boxesOf(pg);
+      const lineTop = pg.H - m.lineY - 6, lineBot = pg.H - m.lineY + 1;
+      const inside = boxes.filter((b) => b.y0 <= lineTop + 8 && b.y1 >= lineBot && b.x0 <= m.x + 4 && b.x1 >= m.x + 20);
+      let segments;
+      if (inside.length) {
+        const main = inside.sort((p, q) => (q.y1 - q.y0) - (p.y1 - p.y0))[0];
+        // l'onglet de titre (tcolorbox) dépasse souvent du cadre principal : on l'inclut
+        const b = { ...main, y0: Math.min(...inside.map((x) => x.y0)), x0: Math.min(...inside.map((x) => x.x0)), x1: Math.max(...inside.map((x) => x.x1)) };
+        segments = [{ page: pg.num, x0: Math.max(0, b.x0 - 3), y0: Math.max(pg.top, b.y0 - 3), x1: Math.min(pg.W, b.x1 + 3), y1: Math.min(pg.bottom, b.y1 + 3) }];
+        // encadré coupé par la page : on prend aussi le début de la page suivante
+        if (b.y1 > pg.bottom - 30 && m.page < pages.length) {
+          const np = pages[m.page];
+          const nb = (await boxesOf(np)).filter((x) => x.y0 < np.top + 40 && Math.abs(x.x0 - b.x0) < 6).sort((p, q) => q.y1 - p.y1)[0];
+          if (nb) segments.push({ page: np.num, x0: Math.max(0, nb.x0 - 3), y0: Math.max(np.top, nb.y0 - 3), x1: Math.min(np.W, nb.x1 + 3), y1: Math.min(np.bottom, nb.y1 + 3) });
+        }
+      } else {
+        const next = marks.slice(i + 1).find((x) => x.type !== 'chead' || /^([IVX]{1,4}|[A-H]|\d{1,2}|[a-h])[.)/]/.test(x.text)) || null;
+        segments = walk(m, next, 2);
+        // pas plus d'un tiers de page sans cadre
+        let room = pg.H * 0.36;
+        segments = segments.filter((s) => room > 0 && ((s.y1 = Math.min(s.y1, s.y0 + room)), (room -= s.y1 - s.y0), true));
+      }
+      const prevCard = items[items.length - 1];
+      if (prevCard?.role === 'card' && JSON.stringify(prevCard.segments) === JSON.stringify(segments)) {
+        prevCard.title = [prevCard.title, m.label].filter(Boolean).join(' · ');
+        continue;
+      }
+      m.label = m.label.charAt(0).toUpperCase() + m.label.slice(1);
+      const n = (labelCount.get(m.label) || 0) + 1;
+      labelCount.set(m.label, n);
+      const slug = m.label.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9.]+/g, '-');
+      items.push({
+        role: 'card', chapter, num: `${slug}#${n}`, label: m.label, title: m.title,
+        context: [head, sub].filter(Boolean).join(' › ') || null,
+        order: order++, segments,
+      });
+    }
+    if (kind === 'td' && !items.some((it) => it.role === 'statement') && items.some((it) => it.role === 'card')) kind = 'cours';
+  }
+  for (const pg of pages) delete pg.page;
+
   // Chapitre déduit des numéros d'exercices si absent du titre
   if (chapter == null) {
-    const c = median(items.map((it) => it.chapter).filter((x) => x != null));
+    const c = median(items.map((it) => it.chapter).filter((x) => typeof x === 'number'));
     chapter = c || null;
     for (const it of items) if (it.chapter == null) it.chapter = chapter;
   }
@@ -289,6 +494,7 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
     }
     for (const it of items) {
       it.segments = it.segments.filter((s) => !s.empty);
+      if (it.role === 'card') { for (const s of it.segments) { delete s.ix0; delete s.ix1; } continue; }
       // largeur commune à toutes les zones d'une même partie, resserrée sur le texte
       const xs = it.segments.filter((s) => s.ix0 != null);
       if (xs.length) {
@@ -302,5 +508,5 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
     }
   }
 
-  return { kind, chapter, chapterTitle, pages: pages.length, items };
+  return { version: PARSER_VERSION, kind, chapter, chapterTitle, pages: pages.length, items };
 }

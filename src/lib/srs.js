@@ -10,8 +10,17 @@ export const RATINGS = [
   { v: 3, key: 'easy', label: 'Facile', hint: 'Sans hésiter', tone: 'sky' },
 ];
 
-const MAX_INTERVAL = 120; // une année de prépa
-const FIRST = [1, 2, 4, 7]; // premier intervalle (jours) selon la note
+// Exercices : premiers intervalles selon la note, plafond d'une année de prépa
+export const EX_PARAMS = { first: [1, 2, 4, 7], max: 120 };
+// Cartes : on revient plus vite au début, puis on espace davantage
+export const CARD_PARAMS = { first: [1, 1, 3, 5], max: 365, card: true };
+
+export const CARD_RATINGS = [
+  { v: 0, label: 'À revoir', hint: 'Je ne savais pas', tone: 'rose' },
+  { v: 1, label: 'Difficile', hint: 'Retrouvé avec peine', tone: 'lilac' },
+  { v: 2, label: 'Bien', hint: 'Je savais', tone: 'mint' },
+  { v: 3, label: 'Facile', hint: 'Évident', tone: 'sky' },
+];
 
 export function initialState(stars = 3) {
   return { reps: 0, lapses: 0, interval: 0, ease: 2.5 - 0.1 * ((stars || 3) - 3), due: null, last: null, lastRating: null, count: 0 };
@@ -24,22 +33,22 @@ function hash(str) {
 }
 
 /** Calcule le prochain intervalle (en jours) sans modifier l'état. */
-export function nextInterval(state, rating, stars = 3, salt = '') {
+export function nextInterval(state, rating, stars = 3, salt = '', P = EX_PARAMS) {
   const s = state || initialState(stars);
   let iv;
   if (rating === 0) iv = 1;
-  else if (s.reps === 0) iv = FIRST[rating] + (rating >= 2 && stars <= 2 ? 1 : 0);
+  else if (s.reps === 0) iv = P.first[rating] + (!P.card && rating >= 2 && stars <= 2 ? 1 : 0);
   else if (rating === 1) iv = Math.max(2, Math.round(s.interval * 1.2));
   else if (rating === 2) iv = Math.round(s.interval * s.ease);
   else iv = Math.round(s.interval * s.ease * 1.3);
   if (rating >= 2 && s.reps > 0) iv = Math.max(iv, s.interval + 1);
   if (iv >= 5) iv = Math.round(iv * (0.92 + 0.16 * hash(salt + s.count))); // léger flou pour étaler
-  return Math.min(MAX_INTERVAL, Math.max(1, iv));
+  return Math.min(P.max, Math.max(1, iv));
 }
 
-export function step(state, rating, day, stars = 3, salt = '') {
+export function step(state, rating, day, stars = 3, salt = '', P = EX_PARAMS) {
   const s = { ...(state || initialState(stars)) };
-  const iv = nextInterval(s, rating, stars, salt);
+  const iv = nextInterval(s, rating, stars, salt, P);
   if (rating === 0) {
     s.lapses += 1;
     s.reps = 0;
@@ -58,9 +67,10 @@ export function step(state, rating, day, stars = 3, salt = '') {
 }
 
 /** Rejoue l'historique (logs triés) d'un exercice. */
-export function replay(logs, stars = 3, salt = '') {
+export function replay(logs, stars = 3, salt = '', P = EX_PARAMS) {
   let s = null;
-  for (const l of logs) s = step(s, l.rating, dayKey(l.ts), stars, salt);
+  for (const l of logs) s = step(s, l.rating, dayKey(l.ts), stars, salt, P);
+  if (s) s.first = dayKey(logs[0].ts);
   return s;
 }
 

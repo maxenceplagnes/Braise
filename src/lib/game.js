@@ -20,9 +20,26 @@ export function flameTier(streak) {
 }
 
 export const isSuccess = (l) => l.rating >= 2;
+export const isCard = (l) => !!l.cardId;
+export const CARDS_FOR_DAY = 5; // une journée « compte » avec 1 exercice ou 5 cartes révisées
+
+/** Jours actifs : Map jour → { ex, cards } (seulement les jours qui comptent pour la flamme). */
+export function activityByDay(logs) {
+  const all = new Map();
+  for (const l of logs) {
+    const d = dayKey(l.ts);
+    const a = all.get(d) || { ex: 0, cards: 0 };
+    if (isCard(l)) a.cards++; else a.ex++;
+    all.set(d, a);
+  }
+  const active = new Map();
+  for (const [d, a] of all) if (a.ex >= 1 || a.cards >= CARDS_FOR_DAY) active.set(d, a.ex + a.cards);
+  return { all, active };
+}
 
 /** XP gagnée pour une tentative. */
 export function xpFor(log) {
+  if (isCard(log)) return log.rating === 0 ? 1 : 2;
   const mult = [0.2, 0.6, 1, 1.25][log.rating] ?? 0;
   return Math.round((log.stars || 2) * 10 * mult);
 }
@@ -40,7 +57,7 @@ function freezeEarnings(logs) {
   const lastEarn = new Map();
   const earns = [];
   for (const l of logs) {
-    if (l.stars === 5 && isSuccess(l)) {
+    if (!isCard(l) && l.stars === 5 && isSuccess(l)) {
       const d = dayKey(l.ts);
       const prev = lastEarn.get(l.exId);
       if (!prev || diffDays(d, prev) >= 7) {
@@ -58,11 +75,7 @@ function freezeEarnings(logs) {
  * @param frozen Set de jours gelés
  */
 export function computeGame(logs, frozen, today = dayKey()) {
-  const active = new Map();
-  for (const l of logs) {
-    const d = dayKey(l.ts);
-    active.set(d, (active.get(d) || 0) + 1);
-  }
+  const { all, active } = activityByDay(logs);
   const earns = freezeEarnings(logs);
   const earnByDay = new Map();
   for (const e of earns) earnByDay.set(e.day, (earnByDay.get(e.day) || 0) + 1);
@@ -87,7 +100,8 @@ export function computeGame(logs, frozen, today = dayKey()) {
   }
   const doneToday = active.get(today) || 0;
   const xp = logs.reduce((s, l) => s + xpFor(l), 0);
-  return { streak, best, freezes, doneToday, active, xp, earns, milestones, events };
+  const todayAll = all.get(today) || { ex: 0, cards: 0 };
+  return { streak, best, freezes, doneToday, todayEx: todayAll.ex, todayCards: todayAll.cards, active, all, xp, earns, milestones, events };
 }
 
 /**
@@ -95,7 +109,7 @@ export function computeGame(logs, frozen, today = dayKey()) {
  * des jours à geler, ou [] si rien à faire / pas assez de gels.
  */
 export function freezesToApply(logs, frozen, today = dayKey()) {
-  const active = new Set(logs.map((l) => dayKey(l.ts)));
+  const active = new Set(activityByDay(logs).active.keys());
   const yesterday = addDays(today, -1);
   if (active.has(yesterday) || frozen.has(yesterday)) return [];
   // dernier jour actif ou gelé avant aujourd'hui
@@ -121,11 +135,16 @@ export const BADGES = [
   { id: 'comeback', icon: '🌱', name: 'Revanche', desc: 'Réussis un exercice que tu avais raté.', test: (s) => s.comebacks >= 1 },
   { id: 'solo', icon: '🧠', name: 'Sans filet', desc: '10 réussites sans indication ni corrigé.', test: (s) => s.solo >= 10 },
   { id: 'chapter', icon: '🏆', name: 'Chapitre maîtrisé', desc: 'Réussis tous les exercices d’un chapitre.', test: (s) => s.chaptersDone >= 1 },
+  { id: 'cards100', icon: '🃏', name: 'Mémoire vive', desc: '100 cartes révisées.', test: (s) => s.cards >= 100 },
+  { id: 'cards1000', icon: '🐘', name: 'Mémoire d’éléphant', desc: '1000 cartes révisées.', test: (s) => s.cards >= 1000 },
+  { id: 'polyglot', icon: '🧭', name: 'Touche-à-tout', desc: 'Travaille trois matières différentes.', test: (s) => s.subjects >= 3 },
 ];
 
-export function badgeStats(logs, game, library) {
+export function badgeStats(allLogs, game, library) {
   const byEx = new Map();
   let fiveStar = 0, solo = 0, comebacks = 0;
+  const logs = allLogs.filter((l) => !isCard(l));
+  const subjects = new Set(allLogs.map((l) => (l.exId || l.cardId || '').replace(/^card:/, '').split(':')[0]));
   for (const l of logs) {
     const prev = byEx.get(l.exId);
     if (isSuccess(l) && l.stars === 5) fiveStar++;
@@ -140,7 +159,7 @@ export function badgeStats(logs, game, library) {
       if (exs.length >= 5 && exs.every((e) => (byEx.get(e.id) || []).some(isSuccess))) chaptersDone++;
     }
   }
-  return { total: logs.length, best: game.best, fiveStar, solo, comebacks, chaptersDone };
+  return { total: logs.length, cards: allLogs.length - logs.length, subjects: subjects.size, best: game.best, fiveStar, solo, comebacks, chaptersDone };
 }
 
 export function unlockedBadges(stats) {

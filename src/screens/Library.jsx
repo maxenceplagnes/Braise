@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useStore, importFiles, isChapterActive, setChapterActive, addSubject, getState } from '../lib/store.js';
-import { SUBJECT_PRESETS } from '../lib/library.js';
+import { useStore, importFiles, isChapterActive, setChapterActive, addSubject } from '../lib/store.js';
+import { SUBJECT_PRESETS, chapterLabel } from '../lib/library.js';
 import { statusOf } from '../lib/srs.js';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { dayKey } from '../lib/dates.js';
 
-const KIND_LABEL = { td: 'Fiche de TD', correction: 'Corrigé', hints: 'Indications' };
-const STATUS_COLORS = { mastered: 'var(--mint)', learning: 'var(--lilac)', due: 'var(--primary)', new: 'var(--surface-2)' };
+const KIND_LABEL = { td: 'Fiche de TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
+const STATUS_COLORS = { mastered: 'var(--st-mastered)', learning: 'var(--st-learning)', due: 'var(--st-due)', new: 'var(--surface-2)' };
 
 export function chapterProgress(ch, srs, today = dayKey()) {
   const c = { new: 0, due: 0, learning: 0, mastered: 0, total: 0 };
@@ -27,13 +27,14 @@ export function ProgressBar({ c }) {
   );
 }
 
-function ImportSheet({ subjectId, onClose }) {
+function ImportSheet({ subjectId: initialSubject, onClose }) {
+  const subjects = useStore((s) => s.kv.subjects);
+  const [subjectId, setSubjectId] = useState(initialSubject);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(null);
   const [reports, setReports] = useState(null);
   const [over, setOver] = useState(false);
   const input = useRef(null);
-  const subject = getState().kv.subjects.find((s) => s.id === subjectId);
 
   const run = async (files) => {
     const pdfs = [...files].filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
@@ -49,7 +50,16 @@ function ImportSheet({ subjectId, onClose }) {
   return (
     <Sheet onClose={busy ? null : onClose}>
       <h2>Importer des fiches</h2>
-      <p class="small muted">Matière : <b>{subject?.name}</b>. Tu peux sélectionner plusieurs PDF à la fois (TD, corrigé, indications) : Braise reconnaît leur type et relie chaque exercice à son indication et à sa correction grâce à son numéro.</p>
+      {!reports && (
+        <div class="tabs" style={{ margin: '4px 0 10px' }}>
+          {subjects.map((x) => (
+            <button class={`tab ${x.id === subjectId ? 'on' : ''}`} disabled={busy} onClick={() => setSubjectId(x.id)}>
+              <span class="sw" style={{ background: x.color }} />{x.short || x.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <p class="small muted">Tu peux sélectionner plusieurs PDF à la fois (cours, TD, corrigé, indications) : Braise reconnaît leur type, relie chaque exercice à son indication et à sa correction grâce à son numéro, et transforme les encadrés du cours (définitions, théorèmes, « À retenir »…) en cartes de révision.</p>
       {!reports && (
         <div
           class={`drop ${over ? 'over' : ''}`}
@@ -87,8 +97,8 @@ function ImportSheet({ subjectId, onClose }) {
                   <b class="small" style={{ wordBreak: 'break-word' }}>{r.name}</b>
                   {r.status === 'ok' && (
                     <div class="small muted">
-                      {KIND_LABEL[r.kind]} · chapitre {r.chapter ?? '?'}{r.chapterTitle ? ` (${r.chapterTitle})` : ''}<br />
-                      {[r.counts.statement && `${r.counts.statement} énoncés`, r.counts.hint && `${r.counts.hint} indications`, r.counts.correction && `${r.counts.correction} corrections`].filter(Boolean).join(' · ') || 'Aucun exercice détecté'}
+                      {KIND_LABEL[r.kind]} · {chapterLabel(r.chapter)}{r.chapterTitle ? ` (${r.chapterTitle})` : ''}<br />
+                      {[r.counts.statement && `${r.counts.statement} énoncés`, r.counts.hint && `${r.counts.hint} indications`, r.counts.correction && `${r.counts.correction} corrections`, r.counts.card && `${r.counts.card} cartes de révision`].filter(Boolean).join(' · ') || 'Aucun exercice détecté'}
                     </div>
                   )}
                   {r.status === 'duplicate' && <div class="small muted">Déjà importé.</div>}
@@ -111,7 +121,7 @@ function AddSubjectSheet({ onClose }) {
   return (
     <Sheet onClose={onClose}>
       <h2>Ajouter une matière</h2>
-      <p class="small muted">Le découpage automatique repère les « Exercice n » : il marche avec toute fiche construite comme celles de maths.</p>
+      <p class="small muted">Chaque matière a sa bibliothèque et son propre paquet de cartes. Le découpage repère les « Exercice n » (numérotés 3.17 ou 1, 2, 3…), la difficulté en ★ ou en ●○○, et les encadrés du cours.</p>
       <div class="row wrap" style={{ margin: '14px 0' }}>
         {available.map((p) => (
           <button class="tab" onClick={() => { addSubject(p); onClose(p.id); }}><span class="sw" style={{ background: p.color }} />{p.name}</button>
@@ -162,7 +172,7 @@ export function Library({ query }) {
         <div class="card welcome" style={{ marginTop: 12 }}>
           <div style={{ fontSize: 40 }}>📄</div>
           <h2>Aucune fiche en {subj.name.toLowerCase()}</h2>
-          <p class="muted small">Importe la feuille de TD d’un chapitre et son corrigé pour commencer.</p>
+          <p class="muted small">Importe le cours, la feuille de TD d’un chapitre et son corrigé pour commencer.</p>
           <button class="btn primary" onClick={() => setImporting(true)}><Icon name="upload" size={18} /> Importer des PDF</button>
         </div>
       ) : (
@@ -171,25 +181,26 @@ export function Library({ query }) {
             const c = chapterProgress(ch, s.srs, s.today);
             const active = isChapterActive(ch.key);
             const nHint = ch.exercises.filter((e) => e.hint).length, nCorr = ch.exercises.filter((e) => e.correction).length;
+            const nCards = ch.cards.length;
             return (
               <div class="card">
                 <a class="chapter-card" href={`#/chapter/${encodeURIComponent(ch.key)}`} style={{ textDecoration: 'none' }}>
-                  <span class="chapter-num" style={{ background: `linear-gradient(140deg, ${subj.color}, color-mix(in srgb, ${subj.color} 60%, #7d5cf0))` }}>{ch.num}</span>
+                  <span class="chapter-num" style={{ background: `linear-gradient(140deg, ${subj.color}, color-mix(in srgb, ${subj.color} 60%, #7d5cf0))` }}>{ch.short}</span>
                   <div class="grow">
-                    <div class="eyebrow">Chapitre {ch.num}</div>
+                    {ch.label !== ch.short && <div class="eyebrow">{ch.label}</div>}
                     <h3 style={{ fontSize: 19 }}>{ch.title || 'Sans titre'}</h3>
-                    <div class="small muted">{c.total} exercices · {nHint} indications · {nCorr} corrigés</div>
+                    <div class="small muted">{[c.total && `${c.total} exercices`, nHint && `${nHint} indications`, nCorr && `${nCorr} corrigés`, nCards && `${nCards} cartes`].filter(Boolean).join(' · ') || 'Rien de détecté'}</div>
                   </div>
                 </a>
-                <div style={{ marginTop: 14 }}><ProgressBar c={c} /></div>
+                {c.total > 0 && <><div style={{ marginTop: 14 }}><ProgressBar c={c} /></div>
                 <div class="legend" style={{ marginTop: 10 }}>
-                  <span><i style={{ background: 'var(--mint)' }} />{c.mastered} maîtrisés</span>
-                  <span><i style={{ background: 'var(--lilac)' }} />{c.learning} en cours</span>
-                  <span><i style={{ background: 'var(--primary)' }} />{c.due} à revoir</span>
+                  <span><i style={{ background: 'var(--st-mastered)' }} />{c.mastered} maîtrisés</span>
+                  <span><i style={{ background: 'var(--st-learning)' }} />{c.learning} en cours</span>
+                  <span><i style={{ background: 'var(--st-due)' }} />{c.due} à revoir</span>
                   <span><i style={{ background: 'var(--line)' }} />{c.new} jamais faits</span>
-                </div>
+                </div></>}
                 <div class="row between" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line)' }} title="Les nouveaux exercices du jour sont tirés des chapitres au programme">
-                  <span class="small"><b>{active ? 'Au programme' : 'En pause'}</b> <span class="muted">{active ? '· nouveaux exos proposés' : '· révisions seulement'}</span></span>
+                  <span class="small"><b>{active ? 'Au programme' : 'En pause'}</b> <span class="muted">{active ? (c.total ? '· nouveaux exos proposés' : '· nouvelles cartes proposées') : '· révisions seulement'}</span></span>
                   <button class={`switch ${active ? 'on' : ''}`} onClick={() => setChapterActive(ch.key, !active)} aria-pressed={active} aria-label="Au programme" />
                 </div>
               </div>

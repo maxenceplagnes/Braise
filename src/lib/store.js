@@ -1,24 +1,26 @@
 // État global de l'application + actions.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, sha256, uid } from './db.js';
-import { loadPdfFromBuffer, makeTrimmer, forgetPdf } from './pdf.js';
-import { parsePdf } from './parser.js';
-import { buildLibrary, DEFAULT_SUBJECTS, exerciseId } from './library.js';
-import { replay, nextInterval, statusOf } from './srs.js';
-import { computeGame, freezesToApply, badgeStats, unlockedBadges, xpFor, BADGES } from './game.js';
+import { loadPdfFromBuffer, makeTrimmer, forgetPdf, OPS } from './pdf.js';
+import { parsePdf, PARSER_VERSION } from './parser.js';
+import { buildLibrary, DEFAULT_SUBJECTS, exerciseId, diff5, chapterKey } from './library.js';
+import { replay, nextInterval, statusOf, CARD_PARAMS } from './srs.js';
+import { computeGame, freezesToApply, badgeStats, unlockedBadges, xpFor, BADGES, isCard } from './game.js';
 import { dayKey } from './dates.js';
 import * as sync from './sync.js';
 
-export const DEFAULT_SETTINGS = { dailyGoal: 3, theme: 'auto', newOrder: 'easy', activeChapters: {}, overrides: {} };
+export const DEFAULT_SETTINGS = { dailyGoal: 3, newCardsPerDay: 10, theme: 'auto', newOrder: 'easy', activeChapters: {}, overrides: {} };
 
 let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0 },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {} },
   plan: null,
-  library: { chapters: [], chapterMap: new Map(), exercises: new Map() },
+  library: { chapters: [], chapterMap: new Map(), exercises: new Map(), cards: new Map() },
+  cards: new Map(), // toutes les cartes actives (auto + perso), par id
   srs: new Map(),
+  cardSrs: new Map(),
   game: null,
   badges: [],
   user: null,
@@ -57,19 +59,36 @@ function derive(partial = {}) {
   // corrections manuelles (ex. nombre d'étoiles)
   for (const [id, o] of Object.entries(s.kv.settings.overrides || {})) {
     const ex = library.exercises.get(id);
-    if (ex && o.stars) ex.stars = o.stars;
+    if (ex && o.stars) { ex.stars = o.stars; if (o.stars > (ex.scale || 5)) ex.scale = 5; }
   }
-  const byEx = new Map();
+  const byEx = new Map(), byCard = new Map();
   for (const l of logs) {
-    if (!byEx.has(l.exId)) byEx.set(l.exId, []);
-    byEx.get(l.exId).push(l);
+    const m = isCard(l) ? byCard : byEx;
+    const k = l.cardId || l.exId;
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(l);
   }
   const srs = new Map();
-  for (const [id, ls] of byEx) srs.set(id, replay(ls, library.exercises.get(id)?.stars ?? ls[0].stars ?? 3, id));
+  for (const [id, ls] of byEx) srs.set(id, replay(ls, diff5(library.exercises.get(id)) ?? ls[0].stars ?? 3, id));
+  // cartes : automatiques (encadrés du cours) + perso, avec les retouches de l'utilisateur
+  const cards = new Map();
+  const edits = s.kv.cardEdits || {};
+  for (const c of library.cards.values()) {
+    const e = edits[c.id];
+    if (e?.off) continue;
+    cards.set(c.id, e?.front ? { ...c, front: e.front } : c);
+  }
+  for (const u of s.kv.userCards || []) {
+    if (u.deleted) continue;
+    const chKey = u.chapter != null && u.chapter !== '' ? chapterKey(u.subjectId, u.chapter) : null;
+    cards.set(u.id, { ...u, auto: false, chapterKey: chKey, order: u.createdAt });
+  }
+  const cardSrs = new Map();
+  for (const [id, ls] of byCard) cardSrs.set(id, replay(ls, 3, id, CARD_PARAMS));
   const frozen = new Set(s.kv.frozenDays);
   const game = computeGame(logs, frozen, today);
   const badges = unlockedBadges(badgeStats(logs, game, library));
-  return { ...partial, logs, library, srs, game, badges, today };
+  return { ...partial, logs, library, cards, srs, cardSrs, game, badges, today };
 }
 
 function recompute(partial) {
@@ -78,7 +97,7 @@ function recompute(partial) {
 
 // ---------------- Initialisation ----------------
 export async function init() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -87,6 +106,8 @@ export async function init() {
     db.get('kv', 'deletedDocs'),
     db.get('kv', 'settingsUpdatedAt'),
     db.get('kv', 'plan'),
+    db.get('kv', 'userCards'),
+    db.get('kv', 'cardEdits'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -94,8 +115,13 @@ export async function init() {
     frozenDays: frozenDays || [],
     deletedDocs: deletedDocs || [],
     settingsUpdatedAt: settingsUpdatedAt || 0,
+    userCards: userCards || [],
+    cardEdits: cardEdits || {},
   };
+  // la matière « Physique » devient « Physique-chimie »
+  kv.subjects = kv.subjects.map((x) => (x.id === 'physique' && x.name === 'Physique' ? { ...x, name: 'Physique-chimie' } : x));
   recompute({ docs, logs, kv, plan: plan || null, ready: true });
+  upgradeDocs();
   applyFreezes();
   applyTheme();
   ensurePlan();
@@ -154,7 +180,7 @@ export function applyTheme(theme = state.kv.settings.theme) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
     m.removeAttribute('media');
-    m.setAttribute('content', dark ? '#1b1820' : '#fff8f1');
+    m.setAttribute('content', dark ? '#071230' : '#f8f5ef');
   });
 }
 
@@ -186,7 +212,7 @@ export function setStarsOverride(exId, stars) {
 async function parseBuffer(buffer, { name, kindHint, onProgress }) {
   const pdf = await loadPdfFromBuffer(buffer);
   try {
-    return await parsePdf(pdf, { fileName: name, kindHint, trimSegment: makeTrimmer(pdf), onProgress });
+    return await parsePdf(pdf, { fileName: name, kindHint, trimSegment: makeTrimmer(pdf), onProgress, OPS });
   } finally {
     pdf.close();
   }
@@ -217,7 +243,7 @@ export async function importFiles(files, { subjectId = 'maths', kindHint = null,
       const deletedDocs = state.kv.deletedDocs.filter((x) => x !== id);
       if (deletedDocs.length !== state.kv.deletedDocs.length) await saveKv({ deletedDocs });
       recompute({ docs: [...state.docs, doc] });
-      const counts = { statement: 0, hint: 0, correction: 0 };
+      const counts = { statement: 0, hint: 0, correction: 0, card: 0 };
       for (const it of parsed.items) counts[it.role]++;
       reports.push({ ...report, status: 'ok', kind: parsed.kind, chapter: parsed.chapter, chapterTitle: parsed.chapterTitle, counts, pages: parsed.pages });
     } catch (e) {
@@ -230,9 +256,18 @@ export async function importFiles(files, { subjectId = 'maths', kindHint = null,
   return reports;
 }
 
+/** Les fiches importées avec une ancienne version du découpage sont relues (en arrière-plan). */
+async function upgradeDocs() {
+  const old = state.docs.filter((d) => (d.parsed?.version || 1) < PARSER_VERSION);
+  for (const d of old) {
+    try { await reparseDoc(d.id, d.kind); } catch (e) { console.warn('Relecture impossible', d.name, e); }
+  }
+}
+
 export async function reparseDoc(docId, kindHint) {
   const doc = state.docs.find((d) => d.id === docId);
   const buffer = await db.get('blobs', docId);
+  if (!buffer) return;
   const parsed = await parseBuffer(buffer, { name: doc.name, kindHint });
   const updated = { ...doc, kind: parsed.kind, parsed };
   await db.put('docs', updated);
@@ -256,7 +291,7 @@ function nextExercises(count, exclude = new Set()) {
   const all = [...state.library.exercises.values()].filter((e) => e.statement && !exclude.has(e.id));
   const due = all
     .filter((e) => { const s = state.srs.get(e.id); return s && s.due <= today; })
-    .sort((a, b) => state.srs.get(a.id).due.localeCompare(state.srs.get(b.id).due) || (a.stars || 3) - (b.stars || 3));
+    .sort((a, b) => state.srs.get(a.id).due.localeCompare(state.srs.get(b.id).due) || (diff5(a) || 3) - (diff5(b) || 3));
   // nouveaux exercices : chapitres actifs, difficulté croissante, chapitres alternés
   const byChapter = new Map();
   for (const e of all) {
@@ -265,14 +300,14 @@ function nextExercises(count, exclude = new Set()) {
     byChapter.get(e.chapterKey).push(e);
   }
   const bySheet = state.kv.settings.newOrder === 'sheet';
-  for (const list of byChapter.values()) list.sort((a, b) => (bySheet ? 0 : (a.stars || 3) - (b.stars || 3)) || a.order - b.order);
+  for (const list of byChapter.values()) list.sort((a, b) => (bySheet ? 0 : (diff5(a) || 3) - (diff5(b) || 3)) || a.order - b.order);
   const fresh = [];
   const queues = [...byChapter.values()];
   while (queues.some((q) => q.length)) for (const q of queues) if (q.length) fresh.push(q.shift());
   return [...due, ...fresh].slice(0, count).map((e) => e.id);
 }
 
-const doneTodaySet = () => new Set(state.logs.filter((l) => dayKey(l.ts) === dayKey()).map((l) => l.exId));
+const doneTodaySet = () => new Set(state.logs.filter((l) => !l.cardId && dayKey(l.ts) === dayKey()).map((l) => l.exId));
 
 function savePlan(plan) {
   db.put('kv', plan, 'plan');
@@ -302,7 +337,7 @@ export function addExtraToPlan(n = 1) {
 export function planStatus() {
   const today = dayKey();
   const plan = state.plan && state.plan.day === today ? state.plan : { ids: [] };
-  const doneToday = new Set(state.logs.filter((l) => dayKey(l.ts) === today).map((l) => l.exId));
+  const doneToday = doneTodaySet();
   const items = plan.ids.map((id) => ({ ex: state.library.exercises.get(id), done: doneToday.has(id), state: state.srs.get(id) })).filter((x) => x.ex);
   return { items, done: items.filter((x) => x.done).length, total: items.length };
 }
@@ -312,7 +347,7 @@ export async function logReview({ exId, rating, usedHint, usedCorrection, durati
   const ex = state.library.exercises.get(exId);
   const before = { game: state.game, badges: state.badges };
   const log = {
-    id: uid(), exId, ts: Date.now(), rating, stars: ex?.stars ?? null,
+    id: uid(), exId, ts: Date.now(), rating, stars: diff5(ex),
     usedHint: !!usedHint, usedCorrection: !!usedCorrection, durationSec: Math.round(durationSec || 0),
   };
   await db.put('logs', log);
@@ -334,7 +369,91 @@ export async function logReview({ exId, rating, usedHint, usedCorrection, durati
 export function previewIntervals(exId) {
   const ex = state.library.exercises.get(exId);
   const s = state.srs.get(exId);
-  return [0, 1, 2, 3].map((r) => nextInterval(s, r, ex?.stars ?? 3, exId));
+  return [0, 1, 2, 3].map((r) => nextInterval(s, r, diff5(ex) ?? 3, exId));
+}
+
+// ---------------- Cartes de révision ----------------
+/** Cartes d'une matière (paquet), éventuellement d'un seul chapitre. */
+export function deckCards(subjectId, chKey = null) {
+  return [...state.cards.values()].filter((c) => c.subjectId === subjectId && (!chKey || c.chapterKey === chKey));
+}
+
+const cardChapterActive = (c) => !c.chapterKey || isChapterActive(c.chapterKey);
+
+/** Combien de nouvelles cartes ont déjà été vues aujourd'hui dans ce paquet. */
+function newCardsSeenToday(subjectId) {
+  const today = dayKey();
+  let n = 0;
+  for (const [id, s] of state.cardSrs) if (s.first === today && state.cards.get(id)?.subjectId === subjectId) n++;
+  return n;
+}
+
+export function deckStats(subjectId, chKey = null) {
+  const today = dayKey();
+  const list = deckCards(subjectId, chKey);
+  const c = { total: list.length, due: 0, new: 0, learning: 0, mastered: 0, newAvail: 0 };
+  for (const card of list) {
+    const st = statusOf(state.cardSrs.get(card.id), today);
+    c[st]++;
+  }
+  const newOk = list.filter((x) => !state.cardSrs.has(x.id) && cardChapterActive(x)).length;
+  const budget = chKey ? Infinity : Math.max(0, (state.kv.settings.newCardsPerDay ?? 10) - newCardsSeenToday(subjectId));
+  c.newAvail = Math.min(newOk, budget);
+  c.todo = c.due + c.newAvail;
+  return c;
+}
+
+/** File de révision : cartes dues (les plus en retard d'abord), puis nouvelles cartes du jour. */
+export function cardQueue(subjectId, { chKey = null, all = false } = {}) {
+  const today = dayKey();
+  const list = deckCards(subjectId, chKey);
+  const due = list.filter((c) => { const s = state.cardSrs.get(c.id); return s && s.due <= today; })
+    .sort((a, b) => state.cardSrs.get(a.id).due.localeCompare(state.cardSrs.get(b.id).due));
+  const fresh = list.filter((c) => !state.cardSrs.has(c.id) && (chKey || cardChapterActive(c)))
+    .sort((a, b) => (a.chapterKey || '').localeCompare(b.chapterKey || '', 'fr', { numeric: true }) || a.order - b.order);
+  const { newAvail } = deckStats(subjectId, chKey);
+  let ids = [...due, ...fresh.slice(0, all ? fresh.length : newAvail)].map((c) => c.id);
+  if (all && !ids.length) ids = list.map((c) => c.id); // révision libre
+  return ids;
+}
+
+export async function logCard({ cardId, rating, durationSec }) {
+  const before = { game: state.game, badges: state.badges };
+  const log = { id: uid(), kind: 'card', cardId, ts: Date.now(), rating, durationSec: Math.round(durationSec || 0) };
+  await db.put('logs', log);
+  recompute({ logs: [...state.logs, log] });
+  scheduleSync();
+  const g = state.game;
+  return {
+    log, xp: xpFor(log), streakUp: g.streak > before.game.streak, streak: g.streak,
+    newBadges: state.badges.filter((b) => !before.badges.includes(b)).map((id) => BADGES.find((x) => x.id === id)),
+    next: state.cardSrs.get(cardId),
+  };
+}
+
+export function previewCardIntervals(cardId) {
+  const s = state.cardSrs.get(cardId);
+  return [0, 1, 2, 3].map((r) => nextInterval(s, r, 3, cardId, CARD_PARAMS));
+}
+
+export function saveUserCard(card) {
+  const now = Date.now();
+  const list = [...(state.kv.userCards || [])];
+  const i = list.findIndex((c) => c.id === card.id);
+  const value = { ...(i >= 0 ? list[i] : { id: `ucard:${uid()}`, createdAt: now }), ...card, updatedAt: now };
+  if (i >= 0) list[i] = value; else list.push(value);
+  saveKv({ userCards: list });
+  return value;
+}
+
+export function deleteUserCard(id) {
+  saveKv({ userCards: (state.kv.userCards || []).map((c) => (c.id === id ? { id, deleted: true, updatedAt: Date.now() } : c)) });
+}
+
+/** Retouche d'une carte automatique : { off: true } pour la masquer, { front } pour changer la question. */
+export function editAutoCard(id, patch) {
+  const cur = state.kv.cardEdits?.[id] || {};
+  saveKv({ cardEdits: { ...state.kv.cardEdits, [id]: { ...cur, ...patch, updatedAt: Date.now() } } });
 }
 
 export function exerciseStatus(exId) {

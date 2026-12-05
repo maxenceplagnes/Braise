@@ -1,0 +1,407 @@
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import {
+  useStore, deckStats, deckCards, cardQueue, logCard, previewCardIntervals,
+  saveUserCard, deleteUserCard, editAutoCard, toast,
+} from '../lib/store.js';
+import { CARD_RATINGS, statusOf } from '../lib/srs.js';
+import { flameTier, CARDS_FOR_DAY } from '../lib/game.js';
+import { inDays, prettyDay } from '../lib/dates.js';
+import { Icon } from '../components/Icon.jsx';
+import { Crop } from '../components/Crop.jsx';
+import { MathText } from '../components/MathText.jsx';
+import { Sheet, Confetti } from '../components/Toasts.jsx';
+import { Flame } from '../components/Flame.jsx';
+
+const STATUS = { new: ['new', 'Nouvelle'], due: ['due', 'À revoir'], learning: ['learning', 'En cours'], mastered: ['mastered', 'Sue'] };
+
+/** Consigne affichée au recto d'une carte tirée d'un encadré du cours. */
+export function promptFor(card) {
+  const l = (card.label || '').toLowerCase();
+  if (/^définition/.test(l)) return 'Donne la définition';
+  if (/^(théorème|proposition|propriété|corollaire|lemme)/.test(l)) return 'Énonce le résultat';
+  if (/^(formule|relation|loi)/.test(l)) return 'Écris la relation';
+  return 'Que faut-il retenir ?';
+}
+
+/** Titre court d'une carte (listes). */
+export function cardTitle(card) {
+  if (!card.auto) return (card.front || '').replace(/\$+/g, '').split('\n')[0].slice(0, 90) || 'Carte';
+  if (card.front) return card.front.replace(/\$+/g, '').slice(0, 90);
+  return [card.label, card.title].filter(Boolean).join(' · ');
+}
+
+const unmark = (t) => (t || '').replace(/^(?:[IVX]{1,4}|\d{1,2}|[a-hA-H])[.)/]\s*/, '');
+
+function CardFront({ card }) {
+  if (!card.auto || card.front) {
+    return (
+      <div class="flash-front">
+        {card.auto && <div class="eyebrow">{card.label}</div>}
+        <MathText text={card.front || ''} class="big" />
+      </div>
+    );
+  }
+  return (
+    <div class="flash-front">
+      <div class="eyebrow">{card.label}</div>
+      <div class="flash-q">{card.title || unmark(card.context?.split(' › ').pop()) || card.label}</div>
+      {card.title && card.context && <div class="small muted" style={{ marginTop: 6 }}>{unmark(card.context.split(' › ').pop())}</div>}
+      <div class="flash-prompt">{promptFor(card)}</div>
+    </div>
+  );
+}
+
+function CardBack({ card }) {
+  if (card.auto) return <Crop part={card.part} />;
+  return <div class="flash-back"><MathText text={card.back || ''} /></div>;
+}
+
+// ---------------- Éditeur de carte ----------------
+export function CardEditor({ subjectId, card = null, chapterKey = null, onClose }) {
+  const s = useStore();
+  const chapters = s.library.chapters.filter((c) => c.subjectId === subjectId);
+  const initialChapter = card?.chapter ?? (chapterKey ? s.library.chapterMap.get(chapterKey)?.num : '') ?? '';
+  const [front, setFront] = useState(card?.front || '');
+  const [back, setBack] = useState(card?.back || '');
+  const [chapter, setChapter] = useState(initialChapter === null ? '' : String(initialChapter));
+  const auto = card?.auto;
+  const subject = s.kv.subjects.find((x) => x.id === subjectId);
+
+  const save = () => {
+    if (auto) {
+      editAutoCard(card.id, { front: front.trim() || null });
+    } else {
+      const ch = chapters.find((c) => String(c.num) === chapter);
+      saveUserCard({ ...(card ? { id: card.id } : {}), subjectId, chapter: ch ? ch.num : null, front: front.trim(), back: back.trim() });
+    }
+    toast({ icon: '🃏', title: card ? 'Carte modifiée' : 'Carte ajoutée', text: subject?.name });
+    onClose();
+  };
+
+  return (
+    <Sheet onClose={onClose}>
+      <h2>{auto ? 'Modifier la question' : card ? 'Modifier la carte' : 'Nouvelle carte'}</h2>
+      <p class="small muted" style={{ marginTop: 4 }}>
+        Paquet : <b>{subject?.name}</b>. Écris les formules entre dollars : <code>$\int_0^1 f$</code>, ou <code>$$…$$</code> pour une formule centrée.
+      </p>
+      {!auto && (
+        <label class="field">
+          <span>Chapitre</span>
+          <select value={chapter} onChange={(e) => setChapter(e.target.value)}>
+            <option value="">Sans chapitre</option>
+            {chapters.map((c) => <option value={String(c.num)}>{c.label}{c.title ? ` — ${c.title}` : ''}</option>)}
+          </select>
+        </label>
+      )}
+      <label class="field">
+        <span>{auto ? 'Question (laisse vide pour la question automatique)' : 'Recto — la question'}</span>
+        <textarea rows={3} value={front} onInput={(e) => setFront(e.target.value)} placeholder={auto ? promptFor(card) : 'Ex. : Formule de Taylor-Young à l’ordre $n$ ?'} />
+      </label>
+      {front.includes('$') && <div class="preview"><MathText text={front} /></div>}
+      {!auto && (
+        <>
+          <label class="field">
+            <span>Verso — la réponse</span>
+            <textarea rows={4} value={back} onInput={(e) => setBack(e.target.value)} placeholder="Ex. : $f(x) = \sum_{k=0}^n \frac{f^{(k)}(a)}{k!}(x-a)^k + o((x-a)^n)$" />
+          </label>
+          {back.includes('$') && <div class="preview"><MathText text={back} /></div>}
+        </>
+      )}
+      <div class="row" style={{ marginTop: 16 }}>
+        <button class="btn outline grow" onClick={onClose}>Annuler</button>
+        <button class="btn primary grow" disabled={!auto && (!front.trim() || !back.trim())} onClick={save}>Enregistrer</button>
+      </div>
+    </Sheet>
+  );
+}
+
+// ---------------- Détail d'une carte ----------------
+function CardSheet({ card, onClose, onEdit }) {
+  const st = useStore((s) => s.cardSrs.get(card.id));
+  const today = useStore((s) => s.today);
+  const [cls, label] = STATUS[statusOf(st, today)];
+  return (
+    <Sheet onClose={onClose}>
+      <div class="row between">
+        <span class={`chip ${cls}`}>{label}</span>
+        <span class="tiny faint">{st ? `vue ${st.count}× · prochaine ${prettyDay(st.due, today)}` : 'jamais révisée'}</span>
+      </div>
+      <div class="card tint" style={{ marginTop: 12 }}><CardFront card={card} /></div>
+      <div style={{ marginTop: 10 }}><CardBack card={card} /></div>
+      <div class="row wrap" style={{ marginTop: 16, gap: 8 }}>
+        <button class="btn small outline" onClick={onEdit}><Icon name="edit" size={16} /> {card.auto ? 'Changer la question' : 'Modifier'}</button>
+        {card.auto ? (
+          <button class="btn small outline danger" onClick={() => { editAutoCard(card.id, { off: true }); onClose(); toast({ icon: '🙈', title: 'Carte masquée', text: 'Elle ne sera plus proposée.' }); }}>
+            <Icon name="eyeoff" size={16} /> Ne plus proposer
+          </button>
+        ) : (
+          <button class="btn small outline danger" onClick={() => { if (confirm('Supprimer cette carte ?')) { deleteUserCard(card.id); onClose(); } }}>
+            <Icon name="trash" size={16} /> Supprimer
+          </button>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+function DeckBar({ c }) {
+  if (!c.total) return null;
+  return (
+    <div class="bar">
+      {[['mastered', 'var(--st-mastered)'], ['learning', 'var(--st-learning)'], ['due', 'var(--st-due)']].map(([k, col]) => c[k] > 0 && <span style={{ width: `${(c[k] / c.total) * 100}%`, background: col }} />)}
+    </div>
+  );
+}
+
+// ---------------- Onglet « Cartes » : un paquet par matière ----------------
+export function Cards() {
+  const s = useStore();
+  const [editor, setEditor] = useState(null);
+  const decks = s.kv.subjects.map((subj) => ({ subj, c: deckStats(subj.id) }));
+  const totalTodo = decks.reduce((a, d) => a + d.c.todo, 0);
+
+  return (
+    <div>
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">Cartes de révision</div>
+          <h1>Mes paquets</h1>
+        </div>
+      </div>
+      <p class="small muted" style={{ marginTop: -8 }}>
+        Un paquet par matière, jamais mélangés. Les encadrés de tes cours (définitions, théorèmes, « À retenir »…) deviennent des cartes automatiquement ; tu peux aussi écrire les tiennes.
+        {' '}{totalTodo ? <b>{totalTodo} carte{totalTodo > 1 ? 's' : ''} à revoir aujourd’hui.</b> : null}
+      </p>
+      <div class="stack" style={{ marginTop: 14 }}>
+        {decks.map(({ subj, c }) => (
+          <div class="card deck">
+            <div class="row" style={{ alignItems: 'flex-start' }}>
+              <span class="deck-ic" style={{ background: `color-mix(in srgb, ${subj.color} 22%, var(--surface))`, color: subj.color }}><Icon name="cards" size={22} /></span>
+              <div class="grow">
+                <h3 style={{ fontSize: 19 }}>{subj.name}</h3>
+                <div class="small muted">{c.total ? `${c.total} cartes · ${c.mastered} sues` : 'Paquet vide'}</div>
+              </div>
+              {c.todo > 0 && <span class="chip due">{c.todo} à revoir</span>}
+            </div>
+            {c.total > 0 && <div style={{ marginTop: 12 }}><DeckBar c={c} /></div>}
+            <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
+              {c.todo > 0 ? (
+                <a class="btn primary small" href={`#/review/${encodeURIComponent(subj.id)}`}><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.due} dues{c.newAvail ? ` + ${c.newAvail} nouvelles` : ''}</a>
+              ) : c.total > 0 ? (
+                <span class="small muted" style={{ padding: '8px 4px' }}>✓ Rien à revoir aujourd’hui</span>
+              ) : null}
+              {c.total > 0 && <a class="btn small outline" href={`#/deck/${encodeURIComponent(subj.id)}`}>Voir le paquet</a>}
+              <button class="btn small ghost" onClick={() => setEditor(subj.id)}><Icon name="plus" size={15} /> Carte</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p class="tiny faint center" style={{ marginTop: 18 }}>🔥 Réviser {CARDS_FOR_DAY} cartes suffit aussi à garder ta flamme allumée.</p>
+      {editor && <CardEditor subjectId={editor} onClose={() => setEditor(null)} />}
+    </div>
+  );
+}
+
+// ---------------- Un paquet ----------------
+export function Deck({ subjectId }) {
+  const s = useStore();
+  const subj = s.kv.subjects.find((x) => x.id === subjectId);
+  const [chKey, setChKey] = useState(null);
+  const [open, setOpen] = useState(null);
+  const [editor, setEditor] = useState(null);
+  if (!subj) return <p class="muted">Matière introuvable.</p>;
+  const cards = deckCards(subjectId);
+  const chapters = s.library.chapters.filter((c) => c.subjectId === subjectId && cards.some((x) => x.chapterKey === c.key));
+  const hasLoose = cards.some((x) => !x.chapterKey);
+  const shown = cards.filter((x) => chKey === null || (chKey === '' ? !x.chapterKey : x.chapterKey === chKey));
+  const groups = [];
+  for (const ch of chapters) {
+    const list = shown.filter((x) => x.chapterKey === ch.key);
+    if (list.length) groups.push({ key: ch.key, name: `${ch.label}${ch.title ? ` — ${ch.title}` : ''}`, list });
+  }
+  const loose = shown.filter((x) => !x.chapterKey);
+  if (loose.length) groups.push({ key: '', name: 'Mes cartes sans chapitre', list: loose });
+  const c = deckStats(subjectId, chKey || null);
+  const openCard = open && s.cards.get(open);
+
+  return (
+    <div>
+      <a class="btn ghost small" href="#/cards" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Paquets</a>
+      <div class="page-head" style={{ marginTop: 4 }}>
+        <div>
+          <div class="eyebrow">Paquet</div>
+          <h1>{subj.name}</h1>
+        </div>
+        <button class="btn primary" onClick={() => setEditor({})}><Icon name="plus" size={18} /> Carte</button>
+      </div>
+      {(chapters.length > 1 || hasLoose) && (
+        <div class="tabs">
+          <button class={`tab ${chKey === null ? 'on' : ''}`} onClick={() => setChKey(null)}>Tout</button>
+          {chapters.map((ch) => <button class={`tab ${chKey === ch.key ? 'on' : ''}`} onClick={() => setChKey(ch.key)}>{ch.short}</button>)}
+          {hasLoose && <button class={`tab ${chKey === '' ? 'on' : ''}`} onClick={() => setChKey('')}>Perso</button>}
+        </div>
+      )}
+      <div class="card" style={{ marginTop: 12 }}>
+        <DeckBar c={c} />
+        <div class="row between wrap" style={{ marginTop: 12, gap: 10 }}>
+          <span class="small muted">{c.total} cartes · {c.mastered} sues · {c.new} jamais vues</span>
+          <a class="btn small primary" href={`#/review/${encodeURIComponent(subjectId)}${chKey ? `?chapter=${encodeURIComponent(chKey)}` : ''}`}>
+            <Icon name="play" size={15} fill stroke={0} /> {chKey ? 'Réviser ce chapitre' : 'Réviser'}
+          </a>
+        </div>
+      </div>
+      {groups.map((g) => (
+        <div>
+          <div class="section-title" style={{ marginTop: 18 }}><h3 class="muted" style={{ fontSize: 15 }}>{g.name}</h3><span class="tiny faint">{g.list.length}</span></div>
+          <div class="card" style={{ padding: '4px 14px' }}>
+            <div class="list">
+              {g.list.map((card) => {
+                const st = s.cardSrs.get(card.id);
+                const [cls, label] = STATUS[statusOf(st, s.today)];
+                return (
+                  <button class="list-item as-btn" onClick={() => setOpen(card.id)}>
+                    <span class="card-mini"><Icon name={card.auto ? 'doc' : 'edit'} size={15} /></span>
+                    <div class="grow" style={{ textAlign: 'left' }}>
+                      <div class="small" style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cardTitle(card)}</div>
+                      {card.auto && card.context && <div class="tiny faint" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.context}</div>}
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <span class={`chip ${cls}`}>{label}</span>
+                      {st && cls !== 'due' && <div class="tiny faint" style={{ marginTop: 3 }}>{prettyDay(st.due, s.today)}</div>}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ))}
+      {!cards.length && (
+        <div class="card welcome" style={{ marginTop: 14 }}>
+          <div style={{ fontSize: 40 }}>🃏</div>
+          <h2>Paquet vide</h2>
+          <p class="muted small">Importe un cours de {subj.name.toLowerCase()} (ses encadrés deviennent des cartes) ou crée ta première carte.</p>
+        </div>
+      )}
+      {openCard && <CardSheet card={openCard} onClose={() => setOpen(null)} onEdit={() => { setEditor({ card: openCard }); setOpen(null); }} />}
+      {editor && <CardEditor subjectId={subjectId} card={editor.card} chapterKey={chKey || null} onClose={() => setEditor(null)} />}
+    </div>
+  );
+}
+
+// ---------------- Révision ----------------
+function useElapsed(key) {
+  const [start, setStart] = useState(Date.now());
+  useEffect(() => setStart(Date.now()), [key]);
+  return () => (Date.now() - start) / 1000;
+}
+
+export function Review({ subjectId, query }) {
+  const chKey = query.get('chapter') || null;
+  const s = useStore();
+  const subj = s.kv.subjects.find((x) => x.id === subjectId);
+  const [queue, setQueue] = useState(() => cardQueue(subjectId, { chKey }));
+  const [total, setTotal] = useState(queue.length);
+  const [shown, setShown] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [sum, setSum] = useState({ n: 0, xp: 0, ok: 0 });
+  const card = queue[0] && s.cards.get(queue[0]);
+  const elapsed = useElapsed(queue[0] + ':' + queue.length);
+  const ivs = useMemo(() => (card ? previewCardIntervals(card.id) : []), [card?.id, s.cardSrs.get(card?.id)]);
+  const back = chKey ? `#/chapter/${encodeURIComponent(chKey)}` : '#/cards';
+
+  useEffect(() => {
+    document.body.classList.add('session-mode');
+    return () => document.body.classList.remove('session-mode');
+  }, []);
+  useEffect(() => { setShown(false); window.scrollTo({ top: 0 }); }, [queue[0], queue.length]);
+
+  const rate = async (rating) => {
+    if (busy || !card) return;
+    setBusy(true);
+    const res = await logCard({ cardId: card.id, rating, durationSec: elapsed() });
+    setBusy(false);
+    for (const b of res.newBadges) toast({ icon: b.icon, title: `Badge : ${b.name}`, text: b.desc });
+    if (res.streakUp) toast({ icon: '🔥', title: `${res.streak} jour${res.streak > 1 ? 's' : ''} d’affilée !`, text: flameTier(res.streak).name });
+    setSum((x) => ({ n: x.n + 1, xp: x.xp + res.xp, ok: x.ok + (rating >= 2 ? 1 : 0) }));
+    // « À revoir » : la carte revient en fin de séance
+    setQueue((q) => (rating === 0 ? [...q.slice(1), q[0]] : q.slice(1)));
+    if (rating === 0) setTotal((t) => t + 1);
+  };
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (!shown && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setShown(true); return; }
+      if (shown && ['1', '2', '3', '4'].includes(e.key)) rate(Number(e.key) - 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  if (!subj) return <p class="muted">Matière introuvable.</p>;
+
+  if (!card) {
+    const more = cardQueue(subjectId, { chKey, all: true });
+    return (
+      <div class="celebrate">
+        {sum.n > 0 && <Confetti />}
+        <div class="pop"><Flame streak={s.game.streak} size={100} /></div>
+        <h1>{sum.n ? 'Paquet révisé !' : 'Rien à revoir'}</h1>
+        <p class="muted">
+          {sum.n
+            ? `${sum.n} carte${sum.n > 1 ? 's' : ''} · ${Math.round((sum.ok / sum.n) * 100)} % sues · +${sum.xp} XP`
+            : `Toutes les cartes de ${subj.name.toLowerCase()} sont à jour. Elles reviendront au bon moment.`}
+        </p>
+        {s.game.todayEx === 0 && s.game.todayCards > 0 && s.game.todayCards < CARDS_FOR_DAY && (
+          <p class="small" style={{ color: 'var(--primary)', fontWeight: 700 }}>Encore {CARDS_FOR_DAY - s.game.todayCards} carte{CARDS_FOR_DAY - s.game.todayCards > 1 ? 's' : ''} (ou un exercice) pour allumer ta flamme du jour.</p>
+        )}
+        <div class="stack" style={{ maxWidth: 360, margin: '18px auto 0' }}>
+          <a class="btn primary big" href={back}>Terminer</a>
+          {more.length > 0 && (
+            <button class="btn outline" onClick={() => { setQueue(more); setTotal(more.length); setSum({ n: 0, xp: 0, ok: 0 }); }}>
+              <Icon name="refresh" size={16} /> Réviser quand même ({more.length})
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const done = total - queue.length;
+  const ch = card.chapterKey && s.library.chapterMap.get(card.chapterKey);
+  return (
+    <div>
+      <div class="session-top">
+        <a class="btn icon ghost" href={back} aria-label="Quitter"><Icon name="close" /></a>
+        <div class="progress"><div style={{ width: `${(done / Math.max(1, total)) * 100}%` }} /></div>
+        <span class="tiny faint" style={{ minWidth: 44, textAlign: 'right' }}>{done + 1}/{total}</span>
+      </div>
+      <div class="row between small muted" style={{ margin: '6px 2px 10px' }}>
+        <span><span class="sw" style={{ background: subj.color }} /> {subj.short || subj.name}{ch ? ` · ${ch.label}` : ''}</span>
+        {!s.cardSrs.has(card.id) && <span class="chip new">Nouvelle</span>}
+      </div>
+      <div class="flash rise" key={card.id + ':' + queue.length}>
+        <CardFront card={card} />
+      </div>
+      {!shown ? (
+        <button class="btn primary big" style={{ marginTop: 16 }} onClick={() => setShown(true)}><Icon name="flip" size={19} /> Afficher la réponse</button>
+      ) : (
+        <>
+          <div class="rise" style={{ marginTop: 14 }}><CardBack card={card} /></div>
+          <div class="rate-panel">
+            <div class="row between"><b>Tu savais ?</b><span class="tiny faint">prochaine fois</span></div>
+            <div class="rate-grid">
+              {CARD_RATINGS.map((r) => (
+                <button class={`rate ${r.tone}`} disabled={busy} onClick={() => rate(r.v)} title={`${r.hint} (touche ${r.v + 1})`}>
+                  {r.label}
+                  <span class="iv">{r.v === 0 ? 'tout de suite' : inDays(ivs[r.v])}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
