@@ -16,5 +16,15 @@ render(<App />, document.getElementById('root'));
 
 // Mode hors-ligne + installation (PWA)
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }));
+  import('virtual:pwa-register').then(({ registerSW }) => registerSW({
+    immediate: true,
+    // une appli installée reste souvent ouverte en arrière-plan : on vérifie
+    // s'il existe une nouvelle version à chaque retour dessus, et toutes les heures
+    onRegisteredSW(_url, reg) {
+      if (!reg) return;
+      const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+      setInterval(check, 60 * 60 * 1000);
+    },
+  }));
 }
