@@ -15,7 +15,8 @@ import { Flame } from '../components/Flame.jsx';
 import { DemoStatement, progName } from './Colles.jsx';
 import { useNow, useWakeLock, useHideTimer, TimeLabel, buzz, useRecorder } from './Colle.jsx';
 import { fmt, subjLabel } from './English.jsx';
-import { promptFor, cardTitle } from './Cards.jsx';
+import { cardTitle } from './Cards.jsx';
+import { courseQuestion, matchTopics, bankProgramme } from '../lib/courseQuestion.js';
 
 /** Début d'un énoncé (≤ 110 caractères) sans couper une formule $…$. */
 function shortMath(t) {
@@ -48,6 +49,13 @@ function compose(query, prev = null, reroll = null) {
     if (!qProg) {
       const linked = programmes(subject).filter((p) => p.demos.length && programmeChapters(p).some((k) => chKeys.includes(k)));
       qProg = linked[0] || null;
+    }
+    // pas de démonstrations au programme : vraies questions de cours de la banque (physique-chimie)
+    if (!qProg?.demos.length && subject !== 'maths') {
+      const chapters = chKeys.map((k) => s.library.chapterMap.get(k)).filter(Boolean);
+      const set = new Set(chKeys);
+      const chCards = [...s.cards.values()].filter((x) => set.has(x.chapterKey));
+      qProg = bankProgramme(matchTopics({ chapters, cards: chCards, prog, subject }), subject) || qProg;
     }
     out.demo = qProg?.demos.length ? { prog: qProg, demo: pickDemo(qProg, hist, { exclude: prev?.demo ? [prev.demo.demo.id] : [] }) } : null;
     out.card = !out.demo ? pickCourseCard(s.cards, chKeys, s.cardSrs, { exclude: prev?.card ? [prev.card.id] : [] }) : null;
@@ -112,8 +120,13 @@ function QuestionBlock({ c, proof, setProof, onReroll, locked }) {
     const { prog, demo } = c.demo;
     return (
       <section class="card sci-block q-block">
-        <div class="row between"><div class="eyebrow">Question de cours · {progName(prog)}</div>{!locked && <button class="btn ghost small" onClick={onReroll} title="Une autre démonstration"><Icon name="shuffle" size={15} /></button>}</div>
-        <div style={{ marginTop: 6 }}><DemoStatement prog={prog} demo={demo} /></div>
+        <div class="row between"><div class="eyebrow">Question de cours · {prog.virtual ? demo.topic : progName(prog)}</div>{!locked && <button class="btn ghost small" onClick={onReroll} title={prog.virtual ? 'Une autre question' : 'Une autre démonstration'}><Icon name="shuffle" size={15} /></button>}</div>
+        {prog.virtual
+          ? <div class="flash-q" style={{ fontSize: 19, margin: '8px 0 2px', lineHeight: 1.4 }}><MathText text={demo.statement} /></div>
+          : <div style={{ marginTop: 6 }}><DemoStatement prog={prog} demo={demo} /></div>}
+        {demo.answer && (proof
+          ? <div class="card tint" style={{ marginTop: 12 }}><div class="eyebrow">Réponse attendue</div><div style={{ marginTop: 6 }}><MathText text={demo.answer} /></div></div>
+          : <button class="btn outline small" style={{ marginTop: 10 }} onClick={() => setProof(true)}><Icon name="key" size={15} /> Réponse attendue (après avoir répondu)</button>)}
         {demo.proof?.length > 0 && (proof
           ? <div class="card tint proof" style={{ marginTop: 12 }}><div class="eyebrow">Plan de la preuve</div><ol>{demo.proof.map((p) => <li><MathText text={p} /></li>)}</ol></div>
           : <button class="btn outline small" style={{ marginTop: 10 }} onClick={() => setProof(true)}><Icon name="key" size={15} /> Plan de la preuve (après l’avoir faite)</button>)}
@@ -125,8 +138,9 @@ function QuestionBlock({ c, proof, setProof, onReroll, locked }) {
     return (
       <section class="card sci-block q-block">
         <div class="row between"><div class="eyebrow">Question de cours · {card.label || 'encadré du cours'}</div>{!locked && <button class="btn ghost small" onClick={onReroll} title="Une autre question"><Icon name="shuffle" size={15} /></button>}</div>
-        <div class="flash-q" style={{ fontSize: 20, margin: '6px 0' }}>{card.auto && !card.front ? (card.title || cardTitle(card)) : <MathText text={card.front || ''} />}</div>
-        <div class="small muted">{card.auto ? promptFor(card) : 'Réponds à voix haute, comme au tableau.'}</div>
+        <div class="flash-q" style={{ fontSize: 19, margin: '8px 0 2px', lineHeight: 1.4 }}><MathText text={courseQuestion(card).q} /></div>
+        {courseQuestion(card).hint && <div class="small muted">{courseQuestion(card).hint}</div>}
+        <div class="tiny faint" style={{ marginTop: 4 }}>Réponds à voix haute, comme au tableau.</div>
         {proof
           ? <div style={{ marginTop: 10 }}>{card.auto ? <Crop part={card.part} /> : <div class="paper pad"><MathText text={card.back || ''} /></div>}</div>
           : <button class="btn outline small" style={{ marginTop: 10 }} onClick={() => setProof(true)}><Icon name="key" size={15} /> Voir la réponse</button>}
@@ -233,7 +247,7 @@ export function SciColle({ query }) {
           <div class="eyebrow">{subjLabel(subject, s)} · simulation</div>
           <h2 style={{ marginTop: 4 }}>Ta colle est prête</h2>
           <ul class="m-list small" style={{ marginTop: 8 }}>
-            {hasQ && <li><b>Question de cours</b> : {c.demo ? 'une démonstration du programme' : 'un encadré du cours'}, à faire au tableau sans notes.</li>}
+            {hasQ && <li><b>Question de cours</b> : {c.demo ? (c.demo.prog.virtual ? 'une question précise sur le cours' : 'une démonstration du programme') : 'un résultat encadré du cours'}, à faire au tableau sans notes.</li>}
             {items.length > 0 && <li><b>{items.length} exercice{items.length > 1 ? 's' : ''}</b>{c.bank.length ? ' type' + (items.length > 1 ? 's' : '') : ' de ta fiche'}, à chercher en expliquant à voix haute.</li>}
             <li>Environ <b>{s.kv.settings.colleMin || 20} min</b>, comme au tableau. L’indication compte comme une « perche » du colleur.</li>
           </ul>

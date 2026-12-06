@@ -9,6 +9,7 @@ import { inDays, prettyDay } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { MathText } from '../components/MathText.jsx';
+import { courseQuestion, cleanHeading } from '../lib/courseQuestion.js';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { Flame } from '../components/Flame.jsx';
 import { SpeakBtn, WordEditor } from './English.jsx';
@@ -41,7 +42,7 @@ export function promptFor(card) {
   if (/^définition/.test(l)) return 'Donne la définition';
   if (/^(théorème|proposition|propriété|corollaire|lemme)/.test(l)) return 'Énonce le résultat';
   if (/^(formule|relation|loi)/.test(l)) return 'Écris la relation';
-  return 'Que faut-il retenir ?';
+  return 'Réponds, puis retourne la carte';
 }
 
 /** Titre court d'une carte (listes). */
@@ -52,7 +53,6 @@ export function cardTitle(card) {
   return [card.label, card.title].filter(Boolean).join(' · ');
 }
 
-const unmark = (t) => (t || '').replace(/^(?:[IVX]{1,4}|\d{1,2}|[a-hA-H])[.)/]\s*/, '');
 
 function VocabFront({ card }) {
   const ef = card.dir === 'ef';
@@ -110,12 +110,13 @@ function CardFront({ card }) {
       </div>
     );
   }
+  const cq = courseQuestion(card);
   return (
     <div class="flash-front">
-      <div class="eyebrow">{card.label}</div>
-      <div class="flash-q">{card.title || unmark(card.context?.split(' › ').pop()) || card.label}</div>
-      {card.title && card.context && <div class="small muted" style={{ marginTop: 6 }}>{unmark(card.context.split(' › ').pop())}</div>}
-      <div class="flash-prompt">{promptFor(card)}</div>
+      <div class="eyebrow">{/retiendra|retenir/i.test(card.label || '') && card.context ? cleanHeading(card.context.split(' › ').pop()) : card.label}</div>
+      <div class="flash-q course-q"><MathText text={cq.q} /></div>
+      {cq.hint && <div class="small muted" style={{ marginTop: 6 }}>{cq.hint}</div>}
+      <div class="flash-prompt">Réponds, puis retourne la carte</div>
     </div>
   );
 }

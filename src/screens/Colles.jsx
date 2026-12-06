@@ -5,7 +5,8 @@ import {
   useStore, programmes, programmeById, programmeChapters, setProgrammeChapters, importProgrammePdf,
   saveProgramme, deleteProgramme, saveColle, updateSettings, toast,
 } from '../lib/store.js';
-import { currentProgramme, demoHistory, demoLevel } from '../lib/sciColle.js';
+import { currentProgramme, demoHistory, demoLevel, isNextWeek } from '../lib/sciColle.js';
+import { matchTopics, bankProgramme } from '../lib/courseQuestion.js';
 import { db } from '../lib/db.js';
 import { dayKey } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
@@ -138,7 +139,7 @@ function MathsSection() {
     <div class="stack colle-cols">
       {cur ? (
         <div class="card hero-en">
-          <div class="eyebrow">{progName(cur)} · {cur.from && cur.from <= s.today && s.today <= cur.to ? 'cette semaine' : weekLabel(cur)}</div>
+          <div class="eyebrow">{progName(cur)} · {isNextWeek(cur, s.today) ? 'semaine prochaine · à préparer ce week-end' : cur.from && cur.from <= s.today && s.today <= cur.to ? 'cette semaine' : weekLabel(cur)}</div>
           <h2 style={{ marginTop: 4 }}>{cur.title}</h2>
           <div class="row wrap small muted" style={{ gap: 10, marginTop: 6 }}>
             <span>✍️ {st.mastered}/{st.total} démos sues</span>
@@ -385,7 +386,9 @@ function PhysicsSection() {
   const toggle = (k) => { const n = new Set(sel); if (n.has(k)) n.delete(k); else n.add(k); setSel([...n]); };
   const [count, setCount] = useState(() => Number(localStorage.getItem('braise-colle-nex')) || 2);
   const progs = programmes(subject);
-  const nCards = [...s.cards.values()].filter((c) => sel.has(c.chapterKey)).length;
+  const selCards = [...s.cards.values()].filter((c) => sel.has(c.chapterKey));
+  const nCards = selCards.length;
+  const nBank = bankProgramme(matchTopics({ chapters: chapters.filter((c) => sel.has(c.key)), cards: selCards, subject }), subject)?.demos.length || 0;
   const nEx = chapters.filter((c) => sel.has(c.key)).reduce((a, c) => a + c.exercises.filter((e) => e.statement).length, 0);
   const pick = (id) => { setSubject(id); localStorage.setItem('braise-colle-sci', id); };
   const start = () => { localStorage.setItem('braise-colle-nex', String(count)); location.hash = `#/sci?subject=${encodeURIComponent(subject)}&ch=${encodeURIComponent([...sel].join(','))}&n=${count}`; };
@@ -415,7 +418,7 @@ function PhysicsSection() {
               <span class="small muted">Exercices :</span>
               {[1, 2, 3].map((n) => <button class={`tab ${count === n ? 'on' : ''}`} onClick={() => setCount(n)}>{n}</button>)}
             </div>
-            <span class="tiny faint">{sel.size} chapitre{sel.size > 1 ? 's' : ''} · {nEx} exercices · {nCards} questions de cours</span>
+            <span class="tiny faint">{sel.size} chapitre{sel.size > 1 ? 's' : ''} · {nEx} exercices · {nBank + nCards} questions de cours</span>
           </div>
           <button class="btn primary big" style={{ marginTop: 14, width: '100%' }} disabled={!sel.size || !nEx} onClick={start}><Icon name="mic" size={18} /> Générer la colle</button>
         </div>

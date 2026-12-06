@@ -3,6 +3,8 @@
 // concernés, choisis en fonction de l'historique. Entièrement local, sans IA.
 import { diff5 } from './library.js';
 import { statusOf } from './srs.js';
+import { addDays, parseDay } from './dates.js';
+import { courseQuestion } from './courseQuestion.js';
 
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -93,12 +95,27 @@ export function pickCourseCard(cards, chapterKeys, cardSrs, { exclude = [], rnd 
   const pool = [...cards.values()].filter((c) => c.chapterKey && set.has(c.chapterKey) && !c.vocab && !c.gram && !exclude.includes(c.id));
   return weightedPick(pool, (c) => {
     const s = cardSrs.get(c.id);
-    return !s ? 2 : s.lastRating === 0 ? 3 : 1;
+    // les encadrés nommés (théorème, relation de…) donnent des questions plus nettes
+    const clear = courseQuestion(c).generic ? 0.35 : 1;
+    return clear * (!s ? 2 : s.lastRating === 0 ? 3 : 1);
   }, rnd);
 }
 
-/** Programme de la semaine : celui qui couvre `today`, sinon le prochain, sinon le dernier. */
-export function currentProgramme(progs, today) {
+/**
+ * Jour de référence pour le programme de colle : dès le samedi, on bascule sur
+ * la semaine suivante (les colles de la semaine sont passées, le week-end sert
+ * à préparer celles du lundi).
+ */
+export function colleRefDay(today) {
+  const dow = parseDay(today).getDay(); // 0 dimanche, 6 samedi
+  return dow === 6 ? addDays(today, 2) : dow === 0 ? addDays(today, 1) : today;
+}
+/** Le programme courant est-il celui de la semaine qui vient (week-end) ? */
+export const isNextWeek = (prog, today) => !!prog?.from && prog.from > today && prog.from <= addDays(today, 2);
+
+/** Programme de la semaine (dès le samedi : celui de la semaine suivante), sinon le prochain, sinon le dernier. */
+export function currentProgramme(progs, todayReal) {
+  const today = colleRefDay(todayReal);
   const dated = progs.filter((p) => p.from && p.to);
   return dated.find((p) => p.from <= today && today <= p.to)
     || dated.filter((p) => p.from > today).sort((a, b) => a.from.localeCompare(b.from))[0]

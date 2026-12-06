@@ -1157,3 +1157,4 @@ kbd { font: 700 12px/1 ui-monospace, monospace; padding: 2px 6px; border-radius:
 }
 @media (min-width: 920px) { .m-search { display: none !important; } }
 @media (min-width: 920px) { .focus-nav.running.on a { background: none; } .focus-nav.running.on { box-shadow: inset 0 0 0 1.5px currentColor; color: var(--primary); } }
+.flash-q.course-q { font-size: 20px; line-height: 1.35; }

@@ -15,7 +15,7 @@ import { HxPill } from './Shop.jsx';
 import { equipped } from '../lib/shop.js';
 import { flameTier, FLAME_TIERS } from '../lib/game.js';
 import { addDays, dayKey, longToday, parseDay, diffDays, prettyDay } from '../lib/dates.js';
-import { currentProgramme } from '../lib/sciColle.js';
+import { currentProgramme, isNextWeek } from '../lib/sciColle.js';
 
 const LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
@@ -214,7 +214,7 @@ export function Home() {
                 <div class="hb" style={{ order: 5 }}><a class="card click row colle-chip" href={`#/prog/${encodeURIComponent(cur.id)}`} style={{ gap: 12 }}>
                   <span class="deck-ic"><Icon name="mic" size={18} /></span>
                   <div class="grow" style={{ minWidth: 0 }}>
-                    <div class="tiny faint">{cur.num ? `Colle ${cur.num}` : 'Colle'} de maths · {cur.from <= today ? 'cette semaine' : 'la semaine prochaine'}</div>
+                    <div class="tiny faint">{cur.num ? `Colle ${cur.num}` : 'Colle'} de maths · {isNextWeek(cur, today) ? 'lundi : prépare-la ce week-end' : cur.from <= today ? 'cette semaine' : 'la semaine prochaine'}</div>
                     <div class="small" style={{ fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cur.title}</div>
                   </div>
                   <span class="small" style={{ color: 'var(--primary)', fontWeight: 800 }}>Réviser →</span>
