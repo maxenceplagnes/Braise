@@ -5,6 +5,7 @@ import { CATEGORIES, ITEMS, equipped, FREEZE_ITEM } from '../lib/shop.js';
 import { MAX_FREEZES } from '../lib/game.js';
 import { Flame } from '../components/Flame.jsx';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
+import { FramedAvatar, Name } from '../components/Profile.jsx';
 
 export function Coin({ size = 18 }) {
   return <img class="coin" src="./hx-coin.png" alt="HX" width={size} height={size} />;
@@ -33,6 +34,14 @@ function Preview({ item, big = false }) {
       return <div class="pv pv-conf">{(item.emojis || item.symbols || ['🎊']).slice(0, 3).join(' ')}</div>;
     case 'title':
       return <div class={`pv pv-title ${item.gold ? 'gold-text' : ''}`}>{item.price ? item.name : '—'}</div>;
+    case 'pbg':
+      return <div class={`pv pv-pbg pbg-${item.id.split(':')[1]}`} />;
+    case 'frame':
+      return <div class="pv pv-frame"><FramedAvatar m={{ uid: s.user?.uid || 'moi', name: s.user?.name || 'Toi', photo: s.user?.photo, profile: { cosmetics: { frame: item.id } } }} size={big ? 72 : 44} /></div>;
+    case 'namefx':
+      return <div class="pv pv-name"><Name m={{ name: (s.user?.name || 'Ton nom').split(' ')[0], profile: { cosmetics: { namefx: item.id } } }} /></div>;
+    case 'showcase':
+      return <div class="pv pv-show">{item.slots >= 99 ? '🏅🏆⭐🔮' : '🏅'.repeat(Math.min(item.slots, 6))}</div>;
     case 'freeze':
       return <div class="pv pv-freeze">❄️</div>;
     default: return null;
@@ -47,6 +56,7 @@ export function Shop() {
   const { balance, owned } = s.hx;
   const item = open && [...ITEMS, FREEZE_ITEM].find((i) => i.id === open);
   const freezes = s.game.freezes;
+  useEffect(() => { if (location.hash.includes('cat=profile')) setTimeout(() => document.getElementById('shop-profile')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 100); }, []);
   useEffect(() => { if (location.hash.includes('freeze=1')) setTimeout(() => document.querySelector('.freeze-card')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 100); }, []);
   const gold = ITEMS.filter((i) => i.gold);
   const buyFreeze = () => {
@@ -108,8 +118,14 @@ export function Shop() {
         <div class="shop-grid">{gold.map(tile)}</div>
       </div>
 
-      {CATEGORIES.map((cat) => (
+      {CATEGORIES.map((cat, ci) => (
         <div>
+          {cat.profile && !CATEGORIES[ci - 1]?.profile && (
+            <div class="shop-profile-head" id="shop-profile">
+              <h2>👤 Personnalise ton profil</h2>
+              <p class="small muted">Ce que tes camarades voient en ouvrant ton profil, dans le chat et dans le classement.</p>
+            </div>
+          )}
           <div class="section-title"><h2>{cat.name}</h2></div>
           <p class="tiny faint" style={{ margin: '-6px 2px 10px' }}>{cat.desc}</p>
           <div class="shop-grid">{ITEMS.filter((i) => i.cat === cat.id && !i.gold).map(tile)}</div>

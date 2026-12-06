@@ -28,7 +28,9 @@ import { Focus, FocusRunner, FocusNav, FocusPill } from './screens/Focus.jsx';
 import { SearchPalette, openSearch } from './components/Search.jsx';
 import { DropZone } from './components/DropZone.jsx';
 import { Tour } from './components/Tour.jsx';
-import { Chat } from './screens/Chat.jsx';
+import { Classe } from './screens/Classe.jsx';
+import { ProfileHost, openProfile } from './components/Profile.jsx';
+import { startSocial } from './lib/social.js';
 import { startChat, useChat, unreadCount } from './lib/chat.js';
 
 function useRoute() {
@@ -60,11 +62,11 @@ const TABS = [
 function ChatNav({ active }) {
   const s = useStore();
   const c = useChat();
-  useEffect(() => { startChat(); }, []);
+  useEffect(() => { startChat(); startSocial(); }, []);
   if (!s.kv.settings.classCode) return null;
   const { n, mentions } = active ? { n: 0, mentions: 0 } : unreadCount(c);
   return (
-    <a href="#/chat" class={`nav-chat ${active ? 'on' : ''}`} title="Chat de la classe">
+    <a href="#/classe" class={`nav-chat ${active ? 'on' : ''}`} title="Ta classe : discussion, classement, membres">
       <span class="nav-ic"><Icon name="chat" size={23} stroke={active ? 2.4 : 2} />{n > 0 && <span class={`nav-badge ${mentions ? 'ment' : ''}`}>{mentions ? '@' : n > 99 ? '99+' : n}</span>}</span>
       Classe
     </a>
@@ -80,7 +82,7 @@ function NavFoot() {
   const installed = isStandalone();
   return (
     <div class="nav-foot">
-      <a class="nav-me" href="#/stats?tab=trophies" title="Ta progression">
+      <a class="nav-me" href="#/stats?tab=trophies" title={user ? 'Mon profil' : 'Ta progression'} onClick={user ? (e) => { e.preventDefault(); openProfile(user.uid); } : undefined}>
         {user?.photo ? <img src={user.photo} alt="" width="38" height="38" referrerpolicy="no-referrer" /> : <span class="nav-av"><Flame streak={Math.max(1, game?.streak || 0)} size={24} animate={false} /></span>}
         <span class="grow" style={{ minWidth: 0 }}>
           <b>{user?.name?.split(' ')[0] || 'Toi'}</b>
@@ -136,7 +138,7 @@ export function App() {
     case 'mindmap': screen = <MindMap chapterKey={arg} key={arg} />; wide = true; break;
     case 'join': screen = <Join query={query} />; narrow = true; break;
     case 'focus': screen = <Focus />; wide = true; break;
-    case 'chat': screen = <Chat />; break;
+    case 'chat': case 'classe': screen = <Classe query={top === 'chat' ? new URLSearchParams('tab=chat') : query} />; break;
     case 'install':
     case 'download':
     case 'telecharger': screen = <Download />; wide = true; break;
@@ -161,7 +163,7 @@ export function App() {
             {label}
           </a>
         ))}
-        <ChatNav active={top === 'chat'} />
+        <ChatNav active={top === 'chat' || top === 'classe'} />
         <FocusNav active={top === 'focus'} />
         <NavFoot />
       </nav>
@@ -171,6 +173,7 @@ export function App() {
       <SearchPalette />
       <DropZone />
       <Tour />
+      <ProfileHost />
       <Toasts />
       {!['telecharger', 'install', 'download'].includes(top) && <Welcome />}
     </div>

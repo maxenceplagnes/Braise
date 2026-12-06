@@ -43,22 +43,25 @@ function notifyNew(msgs) {
   const ids = new Set(msgs.map((m) => m.id));
   if (seen) {
     const fresh = msgs.filter((m) => !seen.has(m.id) && m.by !== me && !m.deleted && !m.pending).reverse();
-    const onChat = location.hash.startsWith('#/chat') && document.visibilityState === 'visible';
+    const onChat = isChatPage() && document.visibilityState === 'visible';
     if (fresh.length && !onChat && getState().kv.settings.chatNotify !== false) {
       const m = fresh[fresh.length - 1];
       const mention = fresh.some((x) => mentionsMe(x));
-      const text = `${m.text ? m.text.slice(0, 90) : m.doc ? `📎 ${m.doc.name}` : ''}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ''}`;
-      if (document.visibilityState === 'visible') toast({ icon: mention ? '📣' : '💬', title: m.name, text, duration: 4500, href: '#/chat' });
+      const text = `${m.poll ? '📊 ' : ''}${m.text ? m.text.slice(0, 90) : m.doc ? `📎 ${m.doc.name}` : ''}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ''}`;
+      if (document.visibilityState === 'visible') toast({ icon: mention ? '📣' : '💬', title: m.name, text, duration: 4500, href: '#/classe' });
       else if ('Notification' in window && Notification.permission === 'granted') {
         try {
           const n = new Notification(`${mention ? '📣 ' : ''}${m.name} · ${getState().kv.settings.className || 'Classe'}`, { body: text, tag: 'braise-chat', icon: './braise-icon-192.png' });
-          n.onclick = () => { window.focus(); location.hash = '#/chat'; n.close(); };
+          n.onclick = () => { window.focus(); location.hash = '#/classe'; n.close(); };
         } catch { /* pas de notification possible */ }
       }
     }
   }
   seen = ids;
 }
+
+/** Est-on en train de regarder la discussion ? */
+export const isChatPage = () => location.hash.startsWith('#/chat') || (location.hash.startsWith('#/classe') && !/tab=(rank|members)/.test(location.hash));
 
 export function mentionsMe(m) {
   const s = getState();
@@ -99,7 +102,7 @@ export async function loadOlder() {
 const fail = (e) => toast({ icon: '⚠️', title: 'Message non envoyé', text: /permission/i.test(e.message || '') ? 'Tu n’as pas les droits pour ça (es-tu toujours dans la classe ?).' : e.message });
 
 let lastSend = 0;
-export async function sendMessage({ text, replyTo, doc }) {
+export async function sendMessage({ text, replyTo, doc, poll }) {
   const s = getState();
   const t = String(text || '').trim().slice(0, 2000);
   if (!ch.code || !s.user || (!t && !doc)) return false;
@@ -112,6 +115,7 @@ export async function sendMessage({ text, replyTo, doc }) {
     replyTo: replyTo ? { id: replyTo.id, name: replyTo.name, text: (replyTo.text || (replyTo.doc ? `📎 ${replyTo.doc.name}` : '')).slice(0, 140) } : null,
     doc: doc ? { id: doc.id, name: doc.name, kind: doc.kind || null, subjectId: doc.subjectId || null, chapter: doc.parsed?.chapter || doc.chapter || null } : null,
     mentions: mentions.length ? mentions : null,
+    poll: poll ? { options: poll.options.map((o) => String(o).slice(0, 80)).slice(0, 6), multi: !!poll.multi } : null,
   };
   try {
     await sync.postMessage(ch.code, msg);
@@ -134,6 +138,19 @@ export async function react(m, emoji) {
   const on = !(m.reactions?.[emoji] || []).includes(me);
   try { await sync.patchMessage(ch.code, m.id, { react: { emoji, uid: me, on } }); } catch (e) { fail(e); }
 }
+/** Voter (ou retirer son vote) dans un sondage. Choix unique : on retire les autres votes. */
+export async function vote(m, i) {
+  const me = getState().user?.uid;
+  if (!m.poll || m.closed) return;
+  const has = (m.votes?.[i] || []).includes(me);
+  const changes = [[i, !has]];
+  if (!m.poll.multi && !has) m.poll.options.forEach((_, j) => { if (j !== i && (m.votes?.[j] || []).includes(me)) changes.push([j, false]); });
+  try { await sync.patchMessage(ch.code, m.id, { votes: { uid: me, changes } }); } catch (e) { fail(e); }
+}
+export async function closePoll(m) {
+  try { await sync.patchMessage(ch.code, m.id, { closed: true }); toast({ icon: '📊', title: 'Sondage clôturé' }); } catch (e) { fail(e); }
+}
+
 export async function pinMessage(m) {
   try {
     await sync.updateClass(ch.code, { pinned: m ? { id: m.id, name: m.name, text: (m.text || (m.doc ? `📎 ${m.doc.name}` : '')).slice(0, 200), by: getState().user.uid } : null });

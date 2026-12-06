@@ -143,13 +143,21 @@ export async function enterClass(code, user, name) {
   return { cls, status: 'ok' };
 }
 
+/** Publie son profil et ses statistiques pour la classe. */
+export async function publishMember(code, user, { profile, stats }) {
+  const { db, fs } = await load();
+  await fs.setDoc(fs.doc(db, 'classes', code, 'members', user.uid), {
+    name: user.name || 'Élève', photo: user.photo || null, profile, stats: stats ? { ...stats, at: fs.serverTimestamp() } : null,
+  }, { merge: true });
+}
+
 /** Membres de la classe (réservé aux membres). */
 export async function listMembers(code) {
   const { db, fs } = await load();
   const snap = await fs.getDocs(fs.query(fs.collection(db, 'classes', code, 'members'), fs.limit(300)));
   return snap.docs.map((d) => {
     const x = d.data();
-    return { uid: d.id, name: x.name, photo: x.photo, joinedAt: x.joinedAt?.toMillis?.() || null, lastSeen: x.lastSeen?.toMillis?.() || null };
+    return { uid: d.id, name: x.name, photo: x.photo, joinedAt: x.joinedAt?.toMillis?.() || null, lastSeen: x.lastSeen?.toMillis?.() || null, stats: x.stats || null, profile: x.profile || null };
   });
 }
 
@@ -205,6 +213,12 @@ export async function postMessage(code, msg) {
 export async function patchMessage(code, id, patch) {
   const { db, fs } = await load();
   const ref = fs.doc(db, 'classes', code, 'messages', id);
+  if (patch.votes) {
+    const { uid, changes } = patch.votes;
+    const args = changes.flatMap(([i, on]) => [new fs.FieldPath('votes', String(i)), on ? fs.arrayUnion(uid) : fs.arrayRemove(uid)]);
+    await fs.updateDoc(ref, ...args);
+    return;
+  }
   if (patch.react) {
     const { emoji, uid, on } = patch.react;
     await fs.updateDoc(ref, new fs.FieldPath('reactions', emoji), on ? fs.arrayUnion(uid) : fs.arrayRemove(uid));
@@ -212,7 +226,7 @@ export async function patchMessage(code, id, patch) {
   }
   const up = { ...patch };
   if (up.text != null && !up.deleted) up.editedAt = fs.serverTimestamp();
-  if (up.deleted) { up.text = ''; up.replyTo = fs.deleteField(); up.doc = fs.deleteField(); }
+  if (up.deleted) { up.text = ''; up.replyTo = fs.deleteField(); up.doc = fs.deleteField(); up.poll = fs.deleteField(); }
   await fs.updateDoc(ref, up);
 }
 

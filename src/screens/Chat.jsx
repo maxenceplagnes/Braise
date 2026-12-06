@@ -3,11 +3,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, loadClassroom, addClassDoc, updateSettings, toast } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
-import { useChat, allMessages, markRead, loadOlder, sendMessage, editMessage, deleteMessage, react, pinMessage, REACTIONS, firstName, mentionsMe } from '../lib/chat.js';
+import { useChat, allMessages, markRead, loadOlder, sendMessage, editMessage, deleteMessage, react, pinMessage, vote, closePoll, REACTIONS, firstName, mentionsMe } from '../lib/chat.js';
 import { mathToHtml } from '../components/MathText.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
-import { GoogleButton, MembersSheet, Avatar } from './Account.jsx';
+import { GoogleButton, Avatar } from './Account.jsx';
+import { FramedAvatar, Name, openProfile } from '../components/Profile.jsx';
 
 const KIND = { td: 'TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -60,7 +61,30 @@ export function Chat() {
   return <ChatRoom c={c} />;
 }
 
-function ChatRoom({ c }) {
+/** Bandeau d'accueil quand on n'est pas connecté ou pas dans une classe (null sinon). */
+export function ClassGate() {
+  const s = useStore();
+  if (!syncAvailable) return <p class="muted">La classe n’est pas disponible sur cette version.</p>;
+  if (!s.user) return (
+    <div class="stack chat-empty">
+      <div style={{ fontSize: 46 }}>🎒</div>
+      <h1>Ta classe</h1>
+      <p class="muted">Connecte-toi pour discuter avec ta classe, voir le classement de la semaine et les profils de tes camarades.</p>
+      <GoogleButton />
+    </div>
+  );
+  if (!s.kv.settings.classCode) return (
+    <div class="stack chat-empty">
+      <div style={{ fontSize: 46 }}>🎒</div>
+      <h1>Ta classe</h1>
+      <p class="muted">Rejoins ou crée ta classe pour discuter avec tes camarades, partager des fiches, faire des sondages et te mesurer au classement de la semaine.</p>
+      <a class="btn primary big" href="#/settings">Ma classe (Réglages)</a>
+    </div>
+  );
+  return null;
+}
+
+export function ChatRoom({ c }) {
   const s = useStore();
   const me = s.user.uid;
   const cls = s.classroom || {};
@@ -71,7 +95,7 @@ function ChatRoom({ c }) {
   const [sel, setSel] = useState(null);
   const [reply, setReply] = useState(null);
   const [editing, setEditing] = useState(null);
-  const [showMembers, setShowMembers] = useState(false);
+  const [poll, setPoll] = useState(false);
   const [attach, setAttach] = useState(false);
   const [flash, setFlash] = useState(null);
   const [below, setBelow] = useState(0);
@@ -131,14 +155,6 @@ function ChatRoom({ c }) {
   const pinned = cls.pinned;
   return (
     <div class="chat">
-      <header class="chat-head">
-        <span class="chat-ic">🎒</span>
-        <div class="grow" style={{ minWidth: 0 }}>
-          <h1 class="chat-title">{cls.name || s.kv.settings.className || 'Ma classe'}</h1>
-          <button class="chat-sub tiny" onClick={() => setShowMembers(true)}>{members.length ? `${members.length} membre${members.length > 1 ? 's' : ''}` : 'Membres'} · voir</button>
-        </div>
-        <NotifyToggle />
-      </header>
       {pinned && (
         <button class="chat-pin" onClick={() => jump(pinned.id)}>
           <span>📌</span>
@@ -175,14 +191,14 @@ function ChatRoom({ c }) {
         })}
       </div>
       {below > 0 && <button class="chat-below" onClick={toBottom}>↓ {below} nouveau{below > 1 ? 'x' : ''} message{below > 1 ? 's' : ''}</button>}
-      <Composer reply={reply} editing={editing} members={members} onCancel={() => { setReply(null); setEditing(null); }} onAttach={() => setAttach(true)} onSent={() => { setReply(null); setEditing(null); atBottom.current = true; }} />
-      {showMembers && <MembersSheet onClose={() => setShowMembers(false)} />}
+      <Composer reply={reply} editing={editing} members={members} onCancel={() => { setReply(null); setEditing(null); }} onAttach={() => setAttach(true)} onPoll={() => setPoll(true)} onSent={() => { setReply(null); setEditing(null); atBottom.current = true; }} />
+      {poll && <PollSheet onClose={() => setPoll(false)} onSend={async (p) => { const ok = await sendMessage({ text: p.q, poll: { options: p.options, multi: p.multi } }); if (ok) { setPoll(false); atBottom.current = true; } }} />}
       {attach && <AttachSheet onClose={() => setAttach(false)} onPick={async (doc) => { setAttach(false); const ok = await sendMessage({ text: '', doc, replyTo: reply }); if (ok) { setReply(null); atBottom.current = true; } }} />}
     </div>
   );
 }
 
-function NotifyToggle() {
+export function NotifyToggle() {
   const s = useStore();
   const on = s.kv.settings.chatNotify !== false;
   const toggle = async () => {
@@ -201,18 +217,20 @@ function Message({ m, mine, grouped, names, isAdmin, selected, flash, onSelect, 
   const html = useMemo(() => (m.deleted ? '' : chatHtml(m.text, names)), [m.text, m.deleted, names.join('|')]);
   const reacts = Object.entries(m.reactions || {}).filter(([, u]) => u?.length);
   const ment = !mine && mentionsMe(m);
+  const member = s.classroom?.members?.find((x) => x.uid === m.by);
+  const who = { uid: m.by, name: member?.name || m.name, photo: member?.photo ?? m.photo, profile: member?.profile };
   const copy = async () => { try { await navigator.clipboard.writeText(m.text || ''); toast({ icon: '📋', title: 'Copié' }); } catch { /* refusé */ } onSelect(); };
   return (
     <div class={`msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''} ${ment ? 'ment' : ''} ${flash ? 'flash' : ''} ${m.pending ? 'pending' : ''}`} data-id={m.id}>
-      {!mine && <div class="msg-av">{!grouped && <Avatar m={{ uid: m.by, name: m.name, photo: m.photo }} size={32} />}</div>}
+      {!mine && <div class="msg-av">{!grouped && <FramedAvatar m={who} size={32} onClick={() => openProfile(m.by)} />}</div>}
       <div class="msg-col">
-        {!mine && !grouped && <div class="msg-name" style={{ color: `hsl(${hue(m.by)} 50% 42%)` }}>{m.name}</div>}
+        {!mine && !grouped && <button class="msg-name" style={nameStyleFor(who) || { color: `hsl(${hue(m.by)} 50% 42%)` }} onClick={() => openProfile(m.by)}><Name m={who} /></button>}
         <div class={`msg-bubble ${m.deleted ? 'deleted' : ''}`} onClick={m.deleted ? undefined : onSelect} role={m.deleted ? undefined : 'button'} tabIndex={m.deleted ? undefined : 0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onSelect()}>
           {m.deleted ? <i>{m.deletedBy && m.deletedBy !== m.by ? 'Message supprimé par un admin' : 'Message supprimé'}</i> : (
             <>
               {m.replyTo && <span class="msg-quote" onClick={(e) => { e.stopPropagation(); onJump(m.replyTo.id); }}><b>{m.replyTo.name}</b><span>{m.replyTo.text}</span></span>}
               {m.doc && <DocCard d={m.doc} />}
-              {m.text && <div class="msg-text math-text" dangerouslySetInnerHTML={{ __html: html }} />}
+              {m.poll ? <PollCard m={m} isAdmin={isAdmin} html={html} /> : m.text && <div class="msg-text math-text" dangerouslySetInnerHTML={{ __html: html }} />}
               <span class="msg-meta">{pinnedId === m.id && '📌 '}{m.editedAt ? 'modifié · ' : ''}{m.pending ? 'envoi…' : hhmm(m.at)}</span>
             </>
           )}
@@ -228,7 +246,8 @@ function Message({ m, mine, grouped, names, isAdmin, selected, flash, onSelect, 
             <div class="row wrap" style={{ gap: 6 }}>
               <button class="btn small outline" onClick={onReply}>↩︎ Répondre</button>
               {m.text && <button class="btn small ghost" onClick={copy}>Copier</button>}
-              {mine && m.text && <button class="btn small ghost" onClick={onEdit}>Modifier</button>}
+              {mine && m.text && !m.poll && <button class="btn small ghost" onClick={onEdit}>Modifier</button>}
+              {!mine && <button class="btn small ghost" onClick={() => { openProfile(m.by); onSelect(); }}>Profil</button>}
               {isAdmin && <button class="btn small ghost" onClick={() => { pinMessage(pinnedId === m.id ? null : m); onSelect(); }}>{pinnedId === m.id ? 'Désépingler' : '📌 Épingler'}</button>}
               {(mine || isAdmin) && <button class="btn small ghost danger" onClick={() => { if (confirm(mine ? 'Supprimer ce message ?' : `Supprimer le message de ${m.name} ?`)) deleteMessage(m); onSelect(); }}>Supprimer</button>}
             </div>
@@ -267,9 +286,80 @@ function DocCard({ d }) {
   );
 }
 
+const nameStyleFor = (m) => { const c = m?.profile?.cosmetics?.namefx; return c && c !== 'name:default' ? {} : null; };
+
+function PollCard({ m, isAdmin, html }) {
+  const s = useStore();
+  const me = s.user.uid;
+  const [who, setWho] = useState(null);
+  const opts = m.poll.options || [];
+  const votes = opts.map((_, i) => m.votes?.[i] || []);
+  const voters = new Set(votes.flat());
+  const max = Math.max(1, ...votes.map((v) => v.length));
+  const mineVoted = voters.has(me);
+  const closed = !!m.closed;
+  const members = s.classroom?.members || [];
+  const nameOf = (uid) => (uid === me ? 'toi' : members.find((x) => x.uid === uid)?.name || 'quelqu’un');
+  return (
+    <div class="poll" onClick={(e) => e.stopPropagation()}>
+      <div class="poll-q"><span>📊</span><div class="math-text" dangerouslySetInnerHTML={{ __html: html }} /></div>
+      <div class="tiny poll-sub">{closed ? 'Sondage clôturé' : m.poll.multi ? 'Plusieurs choix possibles' : 'Un seul choix'}</div>
+      {opts.map((o, i) => {
+        const n = votes[i].length, on = votes[i].includes(me);
+        const pct = voters.size ? Math.round((n / voters.size) * 100) : 0;
+        return (
+          <button class={`poll-opt ${on ? 'on' : ''} ${n === max && n > 0 && (closed || mineVoted) ? 'lead' : ''}`} disabled={closed} onClick={() => vote(m, i)}>
+            <i style={{ width: `${mineVoted || closed ? pct : 0}%` }} />
+            <span class="poll-check">{on ? '✓' : ''}</span>
+            <span class="grow">{o}</span>
+            {(mineVoted || closed) && <b>{pct} %</b>}
+          </button>
+        );
+      })}
+      <div class="row between" style={{ marginTop: 6, alignItems: 'center' }}>
+        <button class="link tiny poll-count" onClick={() => setWho(who ? null : 1)}>{voters.size} votant{voters.size > 1 ? 's' : ''}{voters.size ? ' · voir' : ''}</button>
+        {!closed && (m.by === me || isAdmin) && <button class="btn ghost small" onClick={() => closePoll(m)}>Clôturer</button>}
+      </div>
+      {who && voters.size > 0 && (
+        <div class="poll-who tiny">
+          {opts.map((o, i) => votes[i].length ? <div><b>{o}</b> : {votes[i].map(nameOf).join(', ')}</div> : null)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PollSheet({ onClose, onSend }) {
+  const [q, setQ] = useState('');
+  const [options, setOptions] = useState(['', '']);
+  const [multi, setMulti] = useState(false);
+  const clean = options.map((o) => o.trim()).filter(Boolean);
+  const okToSend = q.trim() && clean.length >= 2;
+  return (
+    <Sheet onClose={onClose}>
+      <h2>Nouveau sondage</h2>
+      <label class="field"><span>Question</span><input value={q} maxLength={200} placeholder="Ex. : On révise ensemble mardi soir ?" onInput={(e) => setQ(e.target.value)} /></label>
+      <div class="stack" style={{ gap: 8, marginTop: 10 }}>
+        {options.map((o, i) => (
+          <div class="row" style={{ gap: 6 }}>
+            <input class="grow poll-in" value={o} maxLength={80} placeholder={`Choix ${i + 1}`} onInput={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))} />
+            {options.length > 2 && <button class="btn ghost small" onClick={() => setOptions(options.filter((_, j) => j !== i))} aria-label="Retirer ce choix"><Icon name="close" size={14} /></button>}
+          </div>
+        ))}
+        {options.length < 6 && <button class="btn outline small" onClick={() => setOptions([...options, ''])}><Icon name="plus" size={14} /> Ajouter un choix</button>}
+      </div>
+      <div class="set-row" style={{ marginTop: 12 }}>
+        <span class="small">Plusieurs réponses possibles</span>
+        <button class={`switch ${multi ? 'on' : ''}`} onClick={() => setMulti(!multi)} aria-label="Plusieurs réponses" />
+      </div>
+      <button class="btn primary big" style={{ width: '100%', marginTop: 14 }} disabled={!okToSend} onClick={() => onSend({ q: q.trim(), options: clean, multi })}>Publier le sondage</button>
+    </Sheet>
+  );
+}
+
 const coarse = () => window.matchMedia?.('(pointer: coarse)').matches;
 
-function Composer({ reply, editing, members, onCancel, onAttach, onSent }) {
+function Composer({ reply, editing, members, onCancel, onAttach, onPoll, onSent }) {
   const [text, setText] = useState('');
   const [mention, setMention] = useState(null); // { q, start }
   const ta = useRef(null);
@@ -323,6 +413,7 @@ function Composer({ reply, editing, members, onCancel, onAttach, onSent }) {
       )}
       <div class="compose-row">
         {!editing && <button class="btn ghost compose-btn" onClick={onAttach} title="Partager une fiche" aria-label="Partager une fiche">📎</button>}
+        {!editing && <button class="btn ghost compose-btn" onClick={onPoll} title="Créer un sondage" aria-label="Créer un sondage">📊</button>}
         <textarea ref={ta} rows={1} maxLength={2000} value={text} placeholder="Écrire un message…"
           onInput={(e) => { setText(e.target.value); detect(e.target.value, e.target.selectionStart); }}
           onKeyDown={onKey} onFocus={() => focus(true)} onBlur={() => { focus(false); setTimeout(() => setMention(null), 150); }} aria-label="Message" />

@@ -41,12 +41,15 @@ service cloud.firestore {
         && (isOwner() || request.resource.data.admins.hasAll(resource.data.admins))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'admins', 'banned', 'owner', 'pinned']);
 
-      // Membres : visibles par les membres. Chacun s'inscrit lui-même (sauf s'il a été retiré).
+      // Membres : visibles par les membres. Chacun s'inscrit lui-même (sauf s'il a été retiré)
+      // et publie son profil (statistiques, bio, personnalisation) pour la classe.
       match /members/{uid} {
         allow read: if isMember();
         allow create, update: if signedIn() && request.auth.uid == uid
           && !(uid in cls().banned)
-          && request.resource.data.keys().hasOnly(['name', 'photo', 'joinedAt', 'lastSeen']);
+          && request.resource.data.keys().hasOnly(['name', 'photo', 'joinedAt', 'lastSeen', 'stats', 'profile'])
+          && (!('profile' in request.resource.data) || request.resource.data.profile == null
+            || !('bio' in request.resource.data.profile) || request.resource.data.profile.bio.size() <= 200);
         allow delete: if signedIn() && request.auth.uid == uid;
       }
 
@@ -62,13 +65,17 @@ service cloud.firestore {
           && textOk(request.resource.data)
           && (request.resource.data.text.size() > 0 || 'doc' in request.resource.data)
           && request.resource.data.name is string && request.resource.data.name.size() <= 80
-          && request.resource.data.keys().hasOnly(['by', 'name', 'photo', 'text', 'at', 'replyTo', 'doc', 'mentions']);
+          && request.resource.data.keys().hasOnly(['by', 'name', 'photo', 'text', 'at', 'replyTo', 'doc', 'mentions', 'poll'])
+          && (!('poll' in request.resource.data) || (request.resource.data.poll.options.size() >= 2 && request.resource.data.poll.options.size() <= 6));
         allow update: if isMember() && textOk(request.resource.data) && (
           (resource.data.by == request.auth.uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt', 'deleted', 'replyTo', 'doc', 'mentions']))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt', 'deleted', 'replyTo', 'doc', 'mentions', 'poll', 'closed']))
           || (isAdmin()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'deleted', 'deletedBy', 'replyTo', 'doc', 'mentions']))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'deleted', 'deletedBy', 'replyTo', 'doc', 'mentions', 'poll', 'closed']))
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          // sondage : chacun vote (tant qu'il n'est pas clôturé)
+          || ('poll' in resource.data && !resource.data.get('closed', false)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes']))
         );
         allow delete: if false;
       }

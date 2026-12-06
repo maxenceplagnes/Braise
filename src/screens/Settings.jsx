@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import { useStore, updateSettings, exerciseSubjects, subjectGoal, setSubjectGoal, signOut, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
 import { GoogleButton, ClassCard } from './Account.jsx';
+import { openProfile } from '../components/Profile.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { InstallPrompt } from '../components/Install.jsx';
 import { startTour } from '../components/Tour.jsx';
@@ -46,6 +47,7 @@ export function Settings() {
               </div>
               <button class="btn small outline" onClick={signOut}>Déconnexion</button>
             </div>
+            <button class="btn outline" style={{ width: '100%', marginTop: 10 }} onClick={() => openProfile(s.user.uid)}>👤 Mon profil (vu par ta classe)</button>
             <div class="set-row" style={{ marginTop: 8 }}>
               <span class="small"><Icon name="cloud" size={16} /> {syncLabel}{s.sync.at ? ` · ${new Date(s.sync.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}{s.sync.error ? ` — ${s.sync.error}` : ''}</span>
               <button class="btn small" onClick={syncNow} disabled={s.sync.status === 'syncing'}><Icon name="refresh" size={16} /> Synchroniser</button>
@@ -193,7 +195,7 @@ export function Settings() {
         </button>
       </div>
       </div></div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v1.4 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v1.5 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }

@@ -9,7 +9,11 @@ export const CATEGORIES = [
   { id: 'bg', name: 'Fonds', desc: 'Un motif discret en fond d’écran.' },
   { id: 'card', name: 'Style des cartes', desc: 'L’apparence des cartes de révision.' },
   { id: 'confetti', name: 'Célébrations', desc: 'Ce qui pleut quand tu termines une séance.' },
-  { id: 'title', name: 'Titres', desc: 'Affiché sous le bonjour, sur l’écran d’accueil.' },
+  { id: 'title', name: 'Titres', desc: 'Affiché sous le bonjour, sur l’écran d’accueil, et sur ton profil.' },
+  { id: 'pbg', name: 'Fonds de profil', desc: 'La grande bannière en haut de ton profil, vue par toute la classe.', profile: true },
+  { id: 'frame', name: 'Cadres d’avatar', desc: 'Autour de ta photo : sur ton profil, dans le chat et dans le classement.', profile: true },
+  { id: 'namefx', name: 'Couleur du pseudo', desc: 'La couleur de ton nom dans le chat, le classement et sur ton profil.', profile: true },
+  { id: 'showcase', name: 'Vitrines de succès', desc: 'Combien de badges tu exposes sur ton profil (tu choisis lesquels).', profile: true },
 ];
 
 /** Objets consommables (achetables plusieurs fois). */
@@ -72,13 +76,50 @@ export const ITEMS = [
   { id: 'title:golden', cat: 'title', name: 'Taupin·e en or', price: 6000, gold: true },
   { id: 'title:x', cat: 'title', name: 'Future recrue de l’X', price: 8000, gold: true },
   { id: 'title:emperor', cat: 'title', name: 'Empereur·rice des colles', price: 12000, gold: true },
+
+  // ---- profil (visible par la classe) ----
+  { id: 'pbg:none', cat: 'pbg', name: 'Sobre', price: 0 },
+  { id: 'pbg:dusk', cat: 'pbg', name: 'Crépuscule', price: 150 },
+  { id: 'pbg:ocean', cat: 'pbg', name: 'Grand large', price: 150 },
+  { id: 'pbg:forest', cat: 'pbg', name: 'Forêt', price: 150 },
+  { id: 'pbg:chalk', cat: 'pbg', name: 'Tableau noir', price: 250, desc: 'Des formules à la craie, comme en amphi.' },
+  { id: 'pbg:blueprint', cat: 'pbg', name: 'Plan d’ingénieur', price: 250 },
+  { id: 'pbg:sakura', cat: 'pbg', name: 'Cerisiers', price: 300 },
+  { id: 'pbg:nebula', cat: 'pbg', name: 'Nébuleuse', price: 450, desc: 'Une nébuleuse qui ondule lentement.' },
+  { id: 'pbg:embers', cat: 'pbg', name: 'Braises', price: 600, desc: 'Des braises qui montent doucement.' },
+  { id: 'pbg:aurum', cat: 'pbg', name: 'Salle du trône', price: 4500, gold: true, desc: 'Une bannière d’or et de velours, avec un reflet qui passe.' },
+
+  { id: 'frame:none', cat: 'frame', name: 'Aucun', price: 0 },
+  { id: 'frame:silver', cat: 'frame', name: 'Argent', price: 120 },
+  { id: 'frame:mint', cat: 'frame', name: 'Menthe', price: 120 },
+  { id: 'frame:ice', cat: 'frame', name: 'Givre', price: 200 },
+  { id: 'frame:flame', cat: 'frame', name: 'Anneau de feu', price: 350, desc: 'Une couronne de flammes autour de ta photo.' },
+  { id: 'frame:neon', cat: 'frame', name: 'Néon', price: 350 },
+  { id: 'frame:laurel', cat: 'frame', name: 'Lauriers', price: 500, desc: 'Pour les vainqueurs du classement.' },
+  { id: 'frame:rainbow', cat: 'frame', name: 'Prisme', price: 700, desc: 'Un anneau arc-en-ciel qui tourne.' },
+  { id: 'frame:aurum', cat: 'frame', name: 'Couronne d’or', price: 5000, gold: true, desc: 'Un anneau d’or qui scintille, et une couronne.' },
+
+  { id: 'name:default', cat: 'namefx', name: 'Par défaut', price: 0 },
+  { id: 'name:flame', cat: 'namefx', name: 'Flamme', price: 150, color: '#e8613c' },
+  { id: 'name:ocean', cat: 'namefx', name: 'Océan', price: 150, color: '#1688ad' },
+  { id: 'name:emerald', cat: 'namefx', name: 'Émeraude', price: 150, color: '#17885f' },
+  { id: 'name:violet', cat: 'namefx', name: 'Violet', price: 150, color: '#7656c9' },
+  { id: 'name:sunset', cat: 'namefx', name: 'Coucher de soleil', price: 400, gradient: 'linear-gradient(90deg,#ff7a59,#d65f86,#7c68d4)' },
+  { id: 'name:rainbow', cat: 'namefx', name: 'Arc-en-ciel', price: 600, gradient: 'linear-gradient(90deg,#e8613c,#e3a234,#2f9e74,#3a85cf,#7c68d4)' },
+  { id: 'name:gold', cat: 'namefx', name: 'Lettres d’or', price: 3500, gold: true, desc: 'Ton nom en lettres d’or, partout dans la classe.' },
+
+  { id: 'showcase:3', cat: 'showcase', name: '3 badges', price: 0, slots: 3 },
+  { id: 'showcase:6', cat: 'showcase', name: '6 badges', price: 300, slots: 6 },
+  { id: 'showcase:all', cat: 'showcase', name: 'Tous les badges', price: 900, slots: 99, desc: 'Expose tous tes succès, avec ton record de flamme mis en avant.' },
 ];
 
 export const ITEM_BY_ID = Object.fromEntries([...ITEMS, FREEZE_ITEM].map((i) => [i.id, i]));
 
 /** Jours d'achat des gels de série (pris en compte dans le calcul de la flamme). */
 export const boughtFreezeDays = (purchases) => (purchases || []).filter((p) => !p.deleted && p.item === 'freeze').map((p) => p.day).filter(Boolean);
-export const DEFAULT_EQUIP = { accent: 'accent:night', flame: 'flame:default', bg: 'bg:none', card: 'card:default', confetti: 'confetti:default', title: 'title:none' };
+export const DEFAULT_EQUIP = { accent: 'accent:night', flame: 'flame:default', bg: 'bg:none', card: 'card:default', confetti: 'confetti:default', title: 'title:none', pbg: 'pbg:none', frame: 'frame:none', namefx: 'name:default', showcase: 'showcase:3' };
+/** Cosmétiques visibles sur le profil (publiés pour la classe). */
+export const PROFILE_CATS = ['pbg', 'frame', 'namefx', 'showcase', 'title', 'flame'];
 
 export const WELCOME_HX = 50;
 /** Mode concentration : 1 HX toutes les 5 minutes (cumulées, même les séances interrompues). */

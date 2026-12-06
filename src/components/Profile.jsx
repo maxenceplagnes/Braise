@@ -1,0 +1,194 @@
+// Profils : avatar avec cadre, pseudo en couleur, et fiche de profil (à la Steam)
+// qu'on ouvre en touchant la photo ou le nom de quelqu'un.
+import { useEffect, useState } from 'preact/hooks';
+import { useStore, getState, updateSettings, equipItem, loadClassroom } from '../lib/store.js';
+import { ITEM_BY_ID, ITEMS, CATEGORIES, DEFAULT_EQUIP } from '../lib/shop.js';
+import { BADGES, levelFor } from '../lib/game.js';
+import { myPublic, weekOf, weekKey, publishNow } from '../lib/social.js';
+import { Flame } from './Flame.jsx';
+import { Sheet } from './Toasts.jsx';
+
+const hue = (t) => [...String(t || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const item = (cat, id) => ITEM_BY_ID[id] || ITEM_BY_ID[DEFAULT_EQUIP[cat]];
+const cos = (m, cat) => item(cat, m?.profile?.cosmetics?.[cat]);
+
+/** Style du pseudo selon la couleur achetée. */
+export function nameStyle(m) {
+  const it = cos(m, 'namefx');
+  if (!it || it.id === 'name:default') return null;
+  if (it.color) return { color: it.color };
+  return null;
+}
+export const nameClass = (m) => {
+  const id = cos(m, 'namefx')?.id;
+  return id === 'name:gold' ? 'name-gold' : cos(m, 'namefx')?.gradient ? 'name-grad' : '';
+};
+export function Name({ m, class: cls = '' }) {
+  const it = cos(m, 'namefx');
+  const style = it?.gradient ? { backgroundImage: it.gradient } : nameStyle(m);
+  return <span class={`uname ${nameClass(m)} ${cls}`} style={style}>{m?.name || 'Élève'}</span>;
+}
+
+/** Avatar avec le cadre équipé. `m` : { uid, name, photo, profile }. */
+export function FramedAvatar({ m, size = 36, onClick }) {
+  const frame = cos(m, 'frame')?.id?.split(':')[1] || 'none';
+  const st = { width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.42)}px` };
+  const inner = m?.photo
+    ? <img class="avatar" style={st} src={m.photo} alt="" referrerpolicy="no-referrer" loading="lazy" />
+    : <span class="avatar initial" style={{ ...st, '--av': `hsl(${hue(m?.uid || m?.name)} 55% 52%)` }}>{(m?.name || '?')[0].toUpperCase()}</span>;
+  const Tag = onClick ? 'button' : 'span';
+  return (
+    <Tag class={`fav frame-${frame} ${onClick ? 'fav-btn' : ''}`} style={{ '--fs': `${size}px` }} onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined} aria-label={onClick ? `Profil de ${m?.name || ''}` : undefined}>
+      {inner}
+      {frame === 'aurum' && size >= 30 && <span class="fav-crown">👑</span>}
+      {frame === 'laurel' && size >= 30 && <span class="fav-laurel" />}
+    </Tag>
+  );
+}
+
+// ------------------------------------------------------------ ouverture globale
+const subs = new Set();
+/** Ouvre le profil d'un membre (uid) depuis n'importe où. */
+export const openProfile = (uid) => subs.forEach((f) => f(uid));
+
+export function ProfileHost() {
+  const [uid, setUid] = useState(null);
+  useEffect(() => { const f = (u) => setUid(u); subs.add(f); return () => subs.delete(f); }, []);
+  if (!uid) return null;
+  return <ProfileSheet uid={uid} onClose={() => setUid(null)} />;
+}
+
+/** Données d'un membre : les miennes sont calculées en direct, les autres viennent de la classe. */
+export function memberData(uid, s = getState()) {
+  if (uid === s.user?.uid || uid === 'me') {
+    const pub = myPublic(s);
+    const fromClass = s.classroom?.members?.find((m) => m.uid === s.user?.uid);
+    return { uid: s.user?.uid || 'me', name: s.user?.name || 'Moi', photo: s.user?.photo || null, joinedAt: fromClass?.joinedAt, ...pub, stats: pub.stats || myPublic({ ...s, kv: { ...s.kv, settings: { ...s.kv.settings, profile: { ...(s.kv.settings.profile || {}), hidden: false } } } }).stats, me: true };
+  }
+  return s.classroom?.members?.find((m) => m.uid === uid) || null;
+}
+
+const fmt = (n) => Number(n || 0).toLocaleString('fr-FR');
+function rankOf(uid, members) {
+  const wk = weekKey();
+  const list = members.filter((m) => m.stats && !m.profile?.hidden).map((m) => ({ uid: m.uid, p: weekOf(m, wk).points })).filter((x) => x.p > 0).sort((a, b) => b.p - a.p);
+  const i = list.findIndex((x) => x.uid === uid);
+  return i >= 0 ? { rank: i + 1, of: list.length } : null;
+}
+
+export function ProfileSheet({ uid, onClose }) {
+  const s = useStore();
+  const [edit, setEdit] = useState(false);
+  useEffect(() => { if (uid !== s.user?.uid && !s.classroom?.members) loadClassroom(); }, []);
+  const m = memberData(uid, s);
+  if (!m) return <Sheet onClose={onClose}><p class="muted">Profil introuvable.</p></Sheet>;
+  if (edit) return <ProfileEditor onClose={() => setEdit(false)} />;
+  const st = m.stats;
+  const hiddenForOthers = m.profile?.hidden && !m.me;
+  const pbg = cos(m, 'pbg')?.id?.split(':')[1] || 'none';
+  const title = cos(m, 'title');
+  const flame = cos(m, 'flame');
+  const slots = cos(m, 'showcase')?.slots || 3;
+  const owned = new Set(st?.badges || []);
+  const chosen = (m.profile?.showcase || []).filter((id) => owned.has(id));
+  const show = slots >= 99 ? BADGES.filter((b) => owned.has(b.id)) : (chosen.length ? chosen : [...owned]).slice(0, slots).map((id) => BADGES.find((b) => b.id === id)).filter(Boolean);
+  const lvl = st ? levelFor(st.xp || 0) : null;
+  const wk = st ? weekOf(m) : null;
+  const rank = st && s.classroom?.members ? rankOf(m.uid, m.me ? (s.classroom.members.map((x) => (x.uid === m.uid ? m : x))) : s.classroom.members) : null;
+  return (
+    <Sheet onClose={onClose}>
+      <div class={`prof-banner pbg-${pbg}`}>
+        {pbg === 'embers' && <span class="embers">{Array.from({ length: 14 }, (_, i) => <i style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.37) % 3}s` }} />)}</span>}
+        {lvl && <span class="prof-level" title={`Niveau ${lvl.level}`}><b>{lvl.level}</b><span>niv.</span></span>}
+      </div>
+      <div class="prof-head">
+        <FramedAvatar m={m} size={84} />
+        <div class="grow" style={{ minWidth: 0 }}>
+          <h2 class="prof-name"><Name m={m} /></h2>
+          {title && title.id !== 'title:none' && <div class={`prof-title ${title.gold ? 'gold-text' : ''}`}>{title.name}</div>}
+          {m.joinedAt && <div class="tiny faint">Dans la classe depuis le {new Date(m.joinedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</div>}
+        </div>
+      </div>
+      {m.profile?.bio && <p class="prof-bio">{m.profile.bio}</p>}
+      {m.me && m.profile?.hidden && <div class="card tint small" style={{ marginTop: 10 }}>🔒 Ton profil est privé : la classe ne voit que ton nom, ta photo et ta personnalisation.</div>}
+      {hiddenForOthers || !st ? (
+        <div class="card tint small center" style={{ marginTop: 14 }}>🔒 {hiddenForOthers ? 'Ce profil est privé.' : 'Pas encore de statistiques publiées.'}</div>
+      ) : (
+        <>
+          <div class="prof-stats">
+            <div class="pstat flame"><Flame streak={Math.max(1, st.streak)} size={30} animate={false} skin={flame?.colors ? flame : undefined} dim={!st.streak} /><b>{st.streak}</b><span>jour{st.streak > 1 ? 's' : ''} de flamme</span></div>
+            <div class="pstat"><span class="pi">🏅</span><b>{st.best}</b><span>record</span></div>
+            <div class="pstat"><img class="coin" src="./hx-coin.png" alt="" width="26" height="26" /><b>{fmt(st.hx)}</b><span>HX ({fmt(st.earned)} gagnés)</span></div>
+            <div class="pstat"><span class="pi">⭐</span><b>{fmt(st.xp)}</b><span>XP · niveau {lvl.level}</span></div>
+            <div class="pstat"><span class="pi">📝</span><b>{fmt(st.ex)}</b><span>exercices{st.ex ? ` · ${Math.round((st.ok / st.ex) * 100)} % réussis` : ''}</span></div>
+            <div class="pstat"><span class="pi">🃏</span><b>{fmt(st.cards)}</b><span>cartes révisées</span></div>
+            <div class="pstat"><span class="pi">🍅</span><b>{st.focusMin >= 60 ? `${Math.floor(st.focusMin / 60)} h ${String(st.focusMin % 60).padStart(2, '0')}` : `${st.focusMin} min`}</b><span>de concentration</span></div>
+            <div class="pstat"><span class="pi">📅</span><b>{fmt(st.days)}</b><span>jours de travail</span></div>
+          </div>
+          <div class="prof-week">
+            <div><span class="tiny faint">Cette semaine</span><b>{fmt(wk.points)} points</b></div>
+            <div class="tiny muted">{wk.ex} exercice{wk.ex > 1 ? 's' : ''} · {wk.cards} carte{wk.cards > 1 ? 's' : ''} · {wk.focus} min · {wk.days} jour{wk.days > 1 ? 's' : ''}</div>
+            {rank && <span class="prof-rank">{rank.rank === 1 ? '🥇' : rank.rank === 2 ? '🥈' : rank.rank === 3 ? '🥉' : `#${rank.rank}`} <span class="tiny">sur {rank.of}</span></span>}
+          </div>
+          {st.top && <div class="small muted" style={{ marginTop: 10 }}>Matière la plus travaillée : <span class="sw" style={{ background: st.top.color }} /> <b>{st.top.name}</b></div>}
+          <div class="section-title" style={{ marginTop: 18 }}><h3>Vitrine de succès</h3><span class="tiny faint">{owned.size} / {BADGES.length} badges</span></div>
+          {show.length ? (
+            <div class={`showcase ${slots >= 99 ? 'all' : ''}`}>
+              {show.map((b) => <div class="sc-badge" title={b.desc}><span>{b.icon}</span><b>{b.name}</b></div>)}
+              {slots < 99 && Array.from({ length: Math.max(0, Math.min(slots, owned.size ? slots : 3) - show.length) }, () => <div class="sc-badge empty"><span>·</span></div>)}
+            </div>
+          ) : <p class="small muted">Aucun badge pour l’instant.</p>}
+        </>
+      )}
+      {m.me && <button class="btn primary big" style={{ width: '100%', marginTop: 16 }} onClick={() => setEdit(true)}>Personnaliser mon profil</button>}
+    </Sheet>
+  );
+}
+
+export function ProfileEditor({ onClose }) {
+  const s = useStore();
+  const prof = s.kv.settings.profile || {};
+  const [bio, setBio] = useState(prof.bio || '');
+  const [pick, setPick] = useState(prof.showcase || []);
+  const slots = item('showcase', s.kv.settings.cosmetics?.showcase)?.slots || 3;
+  const save = (patch) => { updateSettings({ profile: { ...(getState().kv.settings.profile || {}), ...patch } }); setTimeout(publishNow, 50); };
+  const toggle = (id) => {
+    const next = pick.includes(id) ? pick.filter((x) => x !== id) : [...pick, id].slice(-Math.min(slots, 40));
+    setPick(next); save({ showcase: next });
+  };
+  const cats = CATEGORIES.filter((c) => c.profile);
+  return (
+    <Sheet onClose={onClose}>
+      <h2>Personnaliser mon profil</h2>
+      <label class="field"><span>Bio <span class="tiny faint">({bio.length}/160)</span></span>
+        <textarea rows={2} maxLength={160} value={bio} placeholder="Ex. : MPSI 2 · vise Centrale · fan d’optique" onInput={(e) => setBio(e.target.value)} onBlur={() => save({ bio: bio.trim() })} />
+      </label>
+      <div class="section-title" style={{ marginTop: 16 }}><h3>Badges exposés</h3><span class="tiny faint">{slots >= 99 ? 'tous' : `${Math.min(pick.length, slots)} / ${slots}`}</span></div>
+      {slots >= 99 ? <p class="small muted">Ta vitrine expose tous tes badges.</p> : (
+        <div class="badge-pick">
+          {BADGES.map((b) => {
+            const has = s.badges.includes(b.id);
+            return <button class={`bp ${pick.includes(b.id) ? 'on' : ''}`} disabled={!has} onClick={() => toggle(b.id)} title={b.desc}><span>{has ? b.icon : '🔒'}</span><b>{b.name}</b></button>;
+          })}
+        </div>
+      )}
+      {cats.map((c) => {
+        const mine = ITEMS.filter((i) => i.cat === c.id && s.hx.owned.has(i.id));
+        const cur = item(c.id, s.kv.settings.cosmetics?.[c.id])?.id;
+        return (
+          <div>
+            <div class="section-title" style={{ marginTop: 16 }}><h3>{c.name}</h3><a class="link small" href="#/shop?cat=profile" onClick={onClose}>Boutique</a></div>
+            <div class="row wrap" style={{ gap: 6 }}>
+              {mine.map((i) => <button class={`chip-btn ${cur === i.id ? 'on' : ''}`} onClick={() => { equipItem(i.id); setTimeout(publishNow, 50); }}>{cur === i.id ? '✓ ' : ''}{i.name}</button>)}
+            </div>
+          </div>
+        );
+      })}
+      <div class="set-row" style={{ marginTop: 18 }}>
+        <span class="small"><b>Profil privé</b><br /><span class="tiny faint">La classe ne voit plus tes statistiques et tu n’apparais plus dans le classement.</span></span>
+        <button class={`switch ${prof.hidden ? 'on' : ''}`} onClick={() => save({ hidden: !prof.hidden })} aria-label="Profil privé" />
+      </div>
+      <button class="btn primary big" style={{ width: '100%', marginTop: 16 }} onClick={() => { save({ bio: bio.trim() }); onClose(); }}>Terminé</button>
+    </Sheet>
+  );
+}

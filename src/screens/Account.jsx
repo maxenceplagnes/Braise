@@ -5,6 +5,7 @@ import { useStore, signIn, createClass, joinClass, leaveClass, inviteLink, prett
 import { syncAvailable } from '../lib/sync.js';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
+import { FramedAvatar, Name, openProfile } from '../components/Profile.jsx';
 
 const KIND_LABEL = { td: 'TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
 
@@ -92,7 +93,7 @@ export function ClassCard() {
             <button class="btn small outline" onClick={() => confirm(s.classroom?.me?.owner ? 'Quitter la classe ? Tu en restes le créateur : tu pourras revenir avec le code. Tes fiches restent dans ta bibliothèque.' : 'Quitter la classe ? Tes fiches restent dans ta bibliothèque.') && leaveClass()}>Quitter</button>
           </div>
           {s.user && <MembersPreview onOpen={() => setMembers(true)} />}
-          {s.user && <a class="btn outline" style={{ width: '100%', marginTop: 10 }} href="#/chat"><Icon name="chat" size={17} /> Chat de la classe</a>}
+          {s.user && <a class="btn outline" style={{ width: '100%', marginTop: 10 }} href="#/classe"><Icon name="chat" size={17} /> Discussion et classement</a>}
           <button class="btn primary" style={{ width: '100%', marginTop: 12 }} onClick={share}><Icon name="link" size={17} /> Inviter mes camarades</button>
           <div class="set-row" style={{ marginTop: 10 }}>
             <span class="small">Partager mes fiches importées avec la classe<br /><span class="tiny faint">Seulement les PDF, jamais ta progression</span></span>
@@ -152,6 +153,11 @@ function MembersPreview({ onOpen }) {
 }
 
 export function MembersSheet({ onClose }) {
+  return <Sheet onClose={onClose}><MembersPanel /></Sheet>;
+}
+
+/** Liste des membres (avec actions des admins). Utilisée dans la feuille et dans l'onglet Classe. */
+export function MembersPanel({ compact = false }) {
   const s = useStore();
   const c = s.classroom || {};
   const me = s.user?.uid;
@@ -181,9 +187,9 @@ export function MembersSheet({ onClose }) {
   };
 
   return (
-    <Sheet onClose={onClose}>
+    <div class="members-panel">
       <div class="row between" style={{ alignItems: 'center' }}>
-        {renaming == null ? <h2 style={{ margin: 0 }}>{c.name || s.kv.settings.className || 'Ma classe'}</h2> : (
+        {renaming == null ? <h2 style={{ margin: 0 }} class={compact ? 'sr-only' : ''}>{c.name || s.kv.settings.className || 'Ma classe'}</h2> : (
           <div class="row grow" style={{ gap: 8 }}>
             <input class="grow" value={renaming} onInput={(e) => setRenaming(e.target.value)} maxLength={60} aria-label="Nom de la classe" />
             <button class="btn small primary" disabled={!renaming.trim() || busy} onClick={async () => { setBusy(true); await renameClass(renaming); setBusy(false); setRenaming(null); }}>OK</button>
@@ -205,10 +211,10 @@ export function MembersSheet({ onClose }) {
             const n = shared[m.uid] || 0;
             return (
               <div class="member">
-                <button class="member-row" onClick={() => acts.length && setOpen(open === m.uid ? null : m.uid)} disabled={!acts.length} aria-expanded={open === m.uid}>
-                  <Avatar m={m} />
+                <button class="member-row" onClick={() => (acts.length ? setOpen(open === m.uid ? null : m.uid) : openProfile(m.uid))} aria-expanded={acts.length ? open === m.uid : undefined}>
+                  <FramedAvatar m={m} size={38} onClick={() => openProfile(m.uid)} />
                   <span class="grow" style={{ minWidth: 0 }}>
-                    <b class="member-name">{m.name}{m.uid === me && <span class="faint"> (toi)</span>}</b>
+                    <b class="member-name"><Name m={m} />{m.uid === me && <span class="faint"> (toi)</span>}</b>
                     <span class="tiny faint">{[seenLabel(m.lastSeen), n ? `${n} fiche${n > 1 ? 's' : ''} partagée${n > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ')}</span>
                   </span>
                   {m.uid === c.owner ? <span class="role-badge owner">Créateur</span> : admins.has(m.uid) ? <span class="role-badge">Admin</span> : null}
@@ -216,6 +222,7 @@ export function MembersSheet({ onClose }) {
                 </button>
                 {open === m.uid && (
                   <div class="member-actions row wrap">
+                    <button class="btn small outline" onClick={() => openProfile(m.uid)}>👤 Voir le profil</button>
                     {acts.map((a) => <button class={`btn small ${a.cls}`} disabled={busy} onClick={() => (!a.confirm || confirm(a.confirm)) && run(a.f, m)}>{a.icon} {a.label}</button>)}
                   </div>
                 )}
@@ -239,7 +246,7 @@ export function MembersSheet({ onClose }) {
           <p class="tiny faint">Une fois réintégrée, la personne pourra revenir avec le lien d’invitation.</p>
         </>
       )}
-    </Sheet>
+    </div>
   );
 }
 
