@@ -3,6 +3,7 @@
 // événements. Tout est recalculé à la volée, rien n'est figé.
 import { addDays, diffDays, parseDay } from './dates.js';
 import { DAY_INDEX, parseTime, teacherSubject } from './colloscope.js';
+import { timetableEvents } from './timetable.js';
 import { COLLOSCOPE_S1, TEACHER_SUBJECTS, ECOLLE_WEEKS, VACATIONS, HOLIDAYS, DS_LIST, SCHOOL_DAYS, WEEK_NOTES, SCHOOL_YEAR } from '../data/planning.js';
 
 export const SUBJECT_INFO = {
@@ -144,10 +145,14 @@ export function planningEvents(kv, from, to, opts = {}) {
   const gen = [
     ...colleEvents(kv, st.colleGroup, addDays(from, -7), addDays(to, 7)),
     ...(st.planningDs === false ? [] : dsEvents(addDays(from, -7), addDays(to, 7))),
+    ...timetableEvents(kv, from, to),
   ];
   // une retouche peut déplacer un événement d'une semaine à l'autre : on filtre après
-  const all = [...applyEdits(gen, kv, opts), ...userEvents(kv, from, to)];
-  return all.filter((e) => e.date >= from && e.date <= to).sort(sortEvents);
+  const all = [...applyEdits(gen, kv, opts), ...userEvents(kv, from, to)].filter((e) => e.date >= from && e.date <= to);
+  // un DS remplace les cours sur le même créneau
+  const ds = all.filter((e) => e.kind === 'ds' && e.start && e.end);
+  const clash = (c) => ds.some((d) => d.date === c.date && d.start < c.end && c.start < d.end);
+  return (ds.length ? all.filter((e) => e.kind !== 'course' || !clash(e)) : all).sort(sortEvents);
 }
 
 /** Infos d'une semaine : numéro de colle, vacances, remarques. */
@@ -166,7 +171,7 @@ export const vacationOn = (date) => VACATIONS.find((v) => v.from <= date && v.to
 export function upcoming(kv, today, { days = 21, kinds = null, limit = 10, now = new Date() } = {}) {
   const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const over = (e) => e.date === today && !e.allDay && (e.end || e.start) && (e.end || e.start) < hm;
-  return planningEvents(kv, today, addDays(today, days)).filter((e) => (!kinds || kinds.includes(e.kind)) && !over(e)).slice(0, limit);
+  return planningEvents(kv, today, addDays(today, days)).filter((e) => (kinds ? kinds.includes(e.kind) : e.kind !== 'course') && !over(e)).slice(0, limit);
 }
 
 /** Groupe qui a ce créneau cette semaine (pour vérifier qu'on a choisi le bon). */

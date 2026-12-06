@@ -18,7 +18,7 @@ import { equipped } from '../lib/shop.js';
 import { flameTier, FLAME_TIERS, levelFor } from '../lib/game.js';
 import { addDays, dayKey, longToday, parseDay, diffDays, prettyDay } from '../lib/dates.js';
 import { currentProgramme, isNextWeek } from '../lib/sciColle.js';
-import { Mascot, MascotSheet, dailyLine, mascotName, STAGES, stageFor } from '../components/Mascot.jsx';
+import { Mascot, MascotSheet, dailyLine, mascotName, STAGES, stageFor, Typed, TAP_LINES } from '../components/Mascot.jsx';
 
 const LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
@@ -253,19 +253,22 @@ export function Home() {
 function MascotCard() {
   const s = useStore();
   const [open, setOpen] = useState(false);
-  const [mood, text] = dailyLine(s);
+  const [daily] = useState(() => dailyLine(s));
+  const [tapLine, setTapLine] = useState(null);
+  const [mood, text] = tapLine ? ['happy', tapLine] : daily;
   const lv = levelFor(s.game?.xp || 0);
   const st = STAGES[stageFor(lv.level)];
   const dim = s.game.streak > 0 && !s.game.doneToday && new Date().getHours() >= 21;
+  const [greet] = useState(() => { const k = 'braise-mascot-hi'; const d = dayKey(); if (sessionStorage.getItem(k) === d) return false; sessionStorage.setItem(k, d); return true; });
   return (
     <>
-      <button class="card mascot-card rise" onClick={() => setOpen(true)} aria-label={`${mascotName(s.kv.settings)}, ta mascotte`}>
-        <Mascot size={78} mood={mood} dim={dim} />
+      <div class="card mascot-card rise" role="button" tabIndex={0} onClick={() => setOpen(true)} onKeyDown={(e) => e.key === 'Enter' && setOpen(true)} aria-label={`${mascotName(s.kv.settings)}, ta mascotte`}>
+        <Mascot size={84} mood={mood} dim={dim && !tapLine} act={greet && !tapLine ? 'wave' : undefined} interactive onTap={(m) => setTapLine(TAP_LINES[m][Math.floor(Math.random() * TAP_LINES[m].length)])} />
         <div class="grow" style={{ minWidth: 0 }}>
           <div class="tiny faint"><b>{mascotName(s.kv.settings)}</b> · {st.name} · niveau {lv.level}</div>
-          <div class="mascot-bubble inline">{text}</div>
+          <div class="mascot-bubble inline"><Typed text={text} /></div>
         </div>
-      </button>
+      </div>
       {open && <MascotSheet onClose={() => setOpen(false)} />}
     </>
   );
@@ -397,6 +400,7 @@ function QuickLinks() {
     ['#/colles', 'mic', 'Simuler une colle'],
     ['#/exam', 'doc', 'Épreuve chronométrée'],
     ['#/gammes', 'bolt', 'Gammes de calcul'],
+    ['#/jeux?game=daily', 'game', 'Défi du jour'],
     ['#/library?import=1', 'upload', 'Importer des fiches'],
     ['#/shop', 'trophy', 'Boutique'],
   ];

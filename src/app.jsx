@@ -33,6 +33,8 @@ import { ProfileHost, openProfile } from './components/Profile.jsx';
 import { startSocial } from './lib/social.js';
 import { startChat, useChat, unreadCount } from './lib/chat.js';
 import { Gammes } from './screens/Gammes.jsx';
+import { Games } from './screens/Games.jsx';
+import { Timetable } from './screens/Timetable.jsx';
 import { MascotHost } from './components/Mascot.jsx';
 import { Ambience } from './lib/ambience.js';
 
@@ -141,6 +143,8 @@ export function App() {
     case 'mindmap': screen = <MindMap chapterKey={arg} key={arg} />; wide = true; break;
     case 'join': screen = <Join query={query} />; narrow = true; break;
     case 'focus': screen = <Focus />; wide = true; break;
+    case 'edt': screen = <Timetable query={query} />; wide = true; break;
+    case 'jeux': screen = <Games query={query} />; narrow = true; break;
     case 'gammes': screen = <Gammes arg={arg} query={query} key={arg || 'hub'} />; narrow = true; break;
     case 'chat': case 'classe': screen = <Classe query={top === 'chat' ? new URLSearchParams('tab=chat') : query} />; break;
     case 'install':

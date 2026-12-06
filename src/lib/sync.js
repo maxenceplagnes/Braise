@@ -383,6 +383,8 @@ export function mergeKv(a = {}, b = {}) {
     seasons: mergeById(a.seasons, b.seasons),
     gammes: mergeById(a.gammes, b.gammes),
     grades: mergeById(a.grades, b.grades),
+    timetable: mergeById(a.timetable, b.timetable),
+    games: mergeById(a.games, b.games).sort((p, q) => (p.ts || 0) - (q.ts || 0)).slice(-300),
     docsMeta: mergeById(a.docsMeta, b.docsMeta),
   };
 }

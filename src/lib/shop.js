@@ -2,6 +2,7 @@
 // Les gains sont recalculés à partir de l'historique (comme l'XP) : rien à tricher,
 // et tout reste cohérent entre appareils. Seuls les achats sont enregistrés.
 import { isCard, isSuccess } from './game.js';
+import { gamesHx, GAMES_HX_DAY } from './games.js';
 
 export const CATEGORIES = [
   { id: 'accent', name: 'Couleurs de l’appli', desc: 'La couleur principale des boutons, liens et graphiques.' },
@@ -185,7 +186,7 @@ export function gammesHx(gammes) {
   return hx;
 }
 
-export function hxEarnings({ logs, game, badges, colles, challenges, focus, seasons, gammes }) {
+export function hxEarnings({ logs, game, badges, colles, challenges, focus, seasons, gammes, games }) {
   let ex = 0, cards = 0;
   for (const l of logs) {
     if (isCard(l)) cards++;
@@ -203,13 +204,14 @@ export function hxEarnings({ logs, game, badges, colles, challenges, focus, seas
     { label: 'Mode concentration (1 toutes les 5 minutes)', hx: focusHx(focus) },
     { label: `Défis de la semaine (${challenges?.completed || 0} réussis)`, hx: challenges?.earned || 0 },
     { label: `Gammes et quiz express (1 pour 5 bonnes réponses, ${GAMME_HX_DAY} max par jour)`, hx: gammesHx(gammes) },
+    { label: `Jeux (défi du jour, jeux solo : ${GAMES_HX_DAY} max par jour)`, hx: gamesHx(games) },
     { label: 'Saisons de la classe (podium et participation)', hx: (seasons || []).filter((x) => !x.deleted).reduce((a, x) => a + (x.hx || 0), 0) },
   ];
   return { rows, total: rows.reduce((a, r) => a + r.hx, 0) };
 }
 
 export function hxState({ logs, game, badges, kv, challenges }) {
-  const earned = hxEarnings({ logs, game, badges, colles: kv.colles, challenges, focus: kv.focus, seasons: kv.seasons, gammes: kv.gammes });
+  const earned = hxEarnings({ logs, game, badges, colles: kv.colles, challenges, focus: kv.focus, seasons: kv.seasons, gammes: kv.gammes, games: kv.games });
   const purchases = (kv.purchases || []).filter((p) => !p.deleted);
   const spent = purchases.reduce((a, p) => a + (p.price || 0), 0);
   const owned = new Set([...ITEMS.filter((i) => i.price === 0).map((i) => i.id), ...purchases.filter((p) => p.item !== 'freeze').map((p) => p.item)]);

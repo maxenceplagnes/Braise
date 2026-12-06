@@ -84,13 +84,16 @@ export const answerPoints = (ans, good, dur) => (ans && ans.c === good ? Math.ro
 /** Classement : [{ uid, name, photo, score, correct, last }] trié. `upto` : nombre de questions corrigées. */
 export function liveScores(quiz, players) {
   const upto = (quiz.key || []).length;
+  const survie = quiz.mode === 'survie';
   return players.map((p) => {
-    let score = 0, correct = 0, last = 0;
+    let score = 0, correct = 0, last = 0, out = null;
     for (let i = 0; i < upto; i++) {
-      const pts = answerPoints(p.answers?.[i], quiz.key[i], quiz.dur);
+      const pts = out == null ? answerPoints(p.answers?.[i], quiz.key[i], quiz.dur) : 0;
       score += pts; if (pts) correct++;
       if (i === upto - 1) last = pts;
+      // mode survie : éliminé à la première erreur (ou absence de réponse)
+      if (survie && out == null && !pts) out = i;
     }
-    return { ...p, score, correct, last };
-  }).sort((a, b) => b.score - a.score || (a.name || '').localeCompare(b.name || '', 'fr'));
+    return { ...p, score, correct, last, out };
+  }).sort((a, b) => (survie ? (a.out == null ? 1e9 : a.out) - (b.out == null ? 1e9 : b.out) : 0) * -1 || b.score - a.score || (a.name || '').localeCompare(b.name || '', 'fr'));
 }

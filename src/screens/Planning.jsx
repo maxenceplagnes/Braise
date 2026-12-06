@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, updateSettings, saveEvent, deleteEvent, editPlanningEvent, importColloscopePdf, deleteColloscope, programmes, toast } from '../lib/store.js';
 import { planningEvents, weekInfo, mondayOf, groupsOf, colleEvents, colloscopes, builtinColloscope, toICS, upcoming, SUBJECT_INFO, QUICK_TYPES, addMinutes, durationMin, vacationOn } from '../lib/planning.js';
 import { SCHOOL_YEAR } from '../data/planning.js';
+import { activeSlots, hasAB, weekLetter } from '../lib/timetable.js';
 import { addDays, dayKey, diffDays, parseDay, inDays } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
@@ -17,7 +18,7 @@ export const longDate = (d) => `${DAYS[dowOf(d)]} ${parseDay(d).getDate()} ${MON
 export const hhmm = (t) => (t ? t.replace(/^0/, '').replace(':00', 'h').replace(':', 'h') : '');
 export const timeRange = (e) => (e.allDay || !e.start ? 'Journée' : e.end ? `${hhmm(e.start)} – ${hhmm(e.end)}` : hhmm(e.start));
 const fmtDur = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
-const KIND_LABEL = { colle: 'Colle', ds: 'DS', event: 'Événement', task: 'À faire', info: 'Repère', holiday: 'Férié' };
+const KIND_LABEL = { course: 'Cours', colle: 'Colle', ds: 'DS', event: 'Événement', task: 'À faire', info: 'Repère', holiday: 'Férié' };
 
 function weekTitle(monday) {
   const sun = addDays(monday, 6);
@@ -33,11 +34,11 @@ export const evTone = (e) => (e.kind === 'holiday' || e.kind === 'info' ? 'info'
 export function EventRow({ e, today, onClick }) {
   const past = e.date < today || (e.date === today && e.end && e.end < new Date().toTimeString().slice(0, 5));
   return (
-    <button class={`ev ${evTone(e)} ${past ? 'past' : ''}`} onClick={onClick}>
+    <button class={`ev ${evTone(e)} ${past ? 'past' : ''} ${e.kind === 'course' ? 'course' : ''}`} onClick={onClick}>
       <span class="ev-time">{e.allDay || !e.start ? <span class="tiny">Journée</span> : <><b>{hhmm(e.start)}</b>{e.end && <span>{hhmm(e.end)}</span>}</>}</span>
       <span class="ev-bar" />
       <span class="ev-body">
-        <span class="ev-title">{e.kind === 'ds' && '📝 '}{e.title}</span>
+        <span class="ev-title">{e.kind === 'ds' && '📝 '}{e.title}{e.weekLetter && <span class="ev-ab">sem. {e.weekLetter}</span>}</span>
         {(e.who || e.room) && <span class="ev-sub">{[e.who, e.room && `salle ${e.room}`].filter(Boolean).join(' · ')}</span>}
         {(e.check || e.edited || e.repeat?.every) && (
           <span class="ev-tags">
@@ -126,7 +127,7 @@ export function Planning({ query }) {
 
       <div class="week-strip card" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {days.map((d) => {
-          const evs = byDay[d].filter((e) => e.kind !== 'info');
+          const evs = byDay[d].filter((e) => e.kind !== 'info' && e.kind !== 'course');
           const vac = vacationOn(d);
           return (
             <a class={`ws-day ${d === today ? 'today' : ''} ${vac ? 'vac' : ''}`} href={`#/planning?d=${d}`} onClick={(e) => { e.preventDefault(); document.getElementById(`day-${d}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
@@ -141,9 +142,19 @@ export function Planning({ query }) {
         <button class="chip-btn" onClick={() => setGroupSheet(true)}>
           <Icon name="mic" size={14} /> {group ? `Groupe ${group}` : 'Choisir mon groupe de colle'}
         </button>
+        <span class="grow" />
         {monday !== mondayOf(today) && <button class="chip-btn" onClick={() => setMonday(mondayOf(today))}>Aujourd’hui</button>}
+        <a class="chip-btn" href="#/edt"><Icon name="calendar" size={14} /> {activeSlots(kv).length ? `Emploi du temps${hasAB(kv) ? ` · sem. ${weekLetter(kv, monday)}` : ''}` : 'Emploi du temps'}</a>
       </div>
 
+      {!activeSlots(kv).length && !st.ttHint && (
+        <div class="card tint tt-hint">
+          <span style={{ fontSize: 26 }}>🗓️</span>
+          <div class="grow"><b>Ajoute ton emploi du temps</b><div class="small muted">Tes cours s’afficheront chaque semaine ici. Une photo suffit.</div></div>
+          <a class="btn primary small" href="#/edt">Ajouter</a>
+          <button class="btn ghost small icon" onClick={() => updateSettings({ ttHint: true })} aria-label="Masquer"><Icon name="close" size={15} /></button>
+        </div>
+      )}
       {!group && (
         <div class="card tint">
           <b>Entre ton numéro de groupe de colle</b>
@@ -212,6 +223,10 @@ function PlanningSettings({ onGroup, onImport, onExport, busy }) {
     <div class="card" style={{ marginTop: 8 }}>
       <h3>Réglages du planning</h3>
       <div class="list">
+        <div class="list-item">
+          <span class="grow small"><b>Emploi du temps</b><br /><span class="tiny faint">{activeSlots(kv).length ? `${activeSlots(kv).length} créneaux · affichés dans le planning` : 'Tes cours de la semaine, ajoutés au planning'}</span></span>
+          <a class="btn outline small" href="#/edt">{activeSlots(kv).length ? 'Modifier' : 'Ajouter'}</a>
+        </div>
         <div class="list-item">
           <span class="grow small"><b>Groupe de colle</b><br /><span class="tiny faint">Ton numéro sur le colloscope</span></span>
           <button class="btn outline small" onClick={onGroup}>{st.colleGroup ? `Groupe ${st.colleGroup}` : 'Choisir'}</button>
@@ -321,6 +336,9 @@ function EventSheet({ e, onClose, onEdit }) {
           </div>
         </div>
       )}
+      {e.kind === 'course' && (
+        <a class="btn outline" style={{ marginTop: 12, width: '100%' }} href="#/edt"><Icon name="calendar" size={16} /> Voir l’emploi du temps</a>
+      )}
       {links.length > 0 && (
         <div class="stack" style={{ marginTop: 14, gap: 8 }}>
           {links.map((l) => <a class={`btn ${l.primary ? 'primary' : 'outline'}`} href={l.href}><Icon name={l.icon} size={17} /> {l.label}</a>)}
@@ -337,7 +355,7 @@ function EventSheet({ e, onClose, onEdit }) {
             onClose();
           }} aria-label="Supprimer"><Icon name="trash" size={16} /></button>
         ) : e.kind !== 'holiday' && (
-          <button class="btn outline" onClick={() => { editPlanningEvent(e.id, { hidden: true }); toast({ icon: '🙈', title: 'Événement masqué', text: 'Tu peux le réafficher dans les réglages du planning.' }); onClose(); }} title="Masquer"><Icon name="eyeoff" size={16} /></button>
+          <button class="btn outline" onClick={() => { editPlanningEvent(e.id, { hidden: true }); toast({ icon: '🙈', title: e.kind === 'course' ? 'Cours masqué ce jour-là' : 'Événement masqué', text: 'Tu peux le réafficher dans les réglages du planning.' }); onClose(); }} title="Masquer"><Icon name="eyeoff" size={16} /></button>
         )}
         {!user && e.edited && <button class="btn outline" onClick={() => { editPlanningEvent(e.id, null); onClose(); }}>Annuler mes retouches</button>}
         {e.kind !== 'holiday' && <button class="btn outline grow" onClick={onEdit}><Icon name="edit" size={16} /> Modifier</button>}

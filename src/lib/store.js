@@ -24,7 +24,7 @@ let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [] },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [] },
   challenges: null,
   hx: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
@@ -176,7 +176,7 @@ const reminderDone = () => (state.game?.doneToday || 0) > 0;
 
 // ---------------- Initialisation ----------------
 export async function init() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -199,6 +199,8 @@ export async function init() {
     db.get('kv', 'seasons'),
     db.get('kv', 'gammes'),
     db.get('kv', 'grades'),
+    db.get('kv', 'timetable'),
+    db.get('kv', 'games'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -219,6 +221,8 @@ export async function init() {
     seasons: seasonsKv || [],
     gammes: gammesKv || [],
     grades: gradesKv || [],
+    timetable: timetableKv || [],
+    games: gamesKv || [],
   };
   // le paquet d'anglais (vocabulaire + grammaire) est toujours là
   if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
@@ -514,6 +518,25 @@ export function addGammeResult(r) {
 export function saveGrade(g) {
   const item = { ...g, id: g.id || `ds:${uid()}`, updatedAt: Date.now() };
   saveKv({ grades: [...(state.kv.grades || []).filter((x) => x.id !== item.id), item] });
+  return item;
+}
+/** Emploi du temps : créneaux hebdomadaires. */
+export function saveSlot(sl) {
+  const item = { ...sl, id: sl.id || `tt:${uid()}`, updatedAt: Date.now() };
+  saveKv({ timetable: [...(state.kv.timetable || []).filter((x) => x.id !== item.id), item] });
+  return item;
+}
+export const deleteSlot = (id) => saveKv({ timetable: (state.kv.timetable || []).map((x) => (x.id === id ? { ...x, deleted: true, updatedAt: Date.now() } : x)) });
+/** Ajoute des créneaux (import) ; `replace` efface d'abord l'emploi du temps actuel. */
+export function addSlots(slots, { replace = false } = {}) {
+  const now = Date.now();
+  const cur = (state.kv.timetable || []).map((x) => (replace && !x.deleted ? { ...x, deleted: true, updatedAt: now } : x));
+  saveKv({ timetable: [...cur, ...slots.map((sl) => ({ ...sl, id: `tt:${uid()}`, updatedAt: now }))] });
+}
+/** Parties des jeux (défi du jour, jeux solo) : on garde les 300 dernières. */
+export function addGame(g) {
+  const item = { ...g, id: `gm:${uid()}`, ts: Date.now(), day: dayKey(), updatedAt: Date.now() };
+  saveKv({ games: [...(state.kv.games || []), item].slice(-300) });
   return item;
 }
 export const deleteGrade = (id) => saveKv({ grades: (state.kv.grades || []).map((x) => (x.id === id ? { ...x, deleted: true, updatedAt: Date.now() } : x)) });

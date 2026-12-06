@@ -1,5 +1,6 @@
 // Profil et classement : ce que chaque membre publie pour sa classe (statistiques,
 // personnalisation, bio, vitrine de badges), recalculé à partir de l'historique.
+import { gamesPublic } from './games.js';
 import { getState, onStore, enterClassNow, addSeasonResult, toast } from './store.js';
 import * as sync from './sync.js';
 import { dayKey, addDays, parseDay } from './dates.js';
@@ -82,6 +83,7 @@ export function myPublic(s = getState()) {
     weekKey: wk, week: w, prevKey: addDays(wk, -7), prev: { points: pw.points },
     monthKey: mk, month: monthStats(s, mk), prevMonthKey: shiftMonth(mk, -1), prevMonth: { points: monthStats(s, shiftMonth(mk, -1)).points },
     seasons: (s.kv.seasons || []).filter((x) => !x.deleted && x.rank && x.rank <= 3).map((x) => ({ m: x.month, r: x.rank })).slice(-24),
+    games: gamesPublic(s.kv.games, s.today),
   };
   return { profile, stats };
 }
