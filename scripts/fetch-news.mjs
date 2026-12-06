@@ -139,7 +139,11 @@ async function fetchHeadlines([source, section, url]) {
     const e = m[0];
     const title = plain(tag(e, 'title'));
     const link = plain(tag(e, 'link')).split('?')[0];
-    const summary = shorten(plain(tag(e, 'description')));
+    // chapô : premier paragraphe du flux (le Guardian enchaîne chapô et début d'article)
+    const parts = decode(decode(tag(e, 'description'))).split(/<\/p>/i).map(plain).filter(Boolean);
+    let lead = parts[0] || '';
+    if (lead.split(/\s+/).length < 15 && parts[1]) lead = `${/[.!?…]$/.test(lead) ? lead : `${lead}.`} ${parts[1]}`;
+    const summary = shorten(lead);
     const published = new Date(plain(tag(e, 'pubDate')) || Date.now());
     if (!title || !/^https:\/\//.test(link) || SKIP_URL.test(link) || SKIP_TITLE.test(title)) continue;
     if (summary.split(/\s+/).length < 8) continue; // il faut au moins un vrai chapô
