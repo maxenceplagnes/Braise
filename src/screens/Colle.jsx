@@ -52,6 +52,7 @@ function ArticleText({ article, built, onWord, compact = false, reading = -1 }) 
       {article.paragraphs.map((p, i) => (p.startsWith('## ')
         ? <h4 class={i === reading ? 'reading' : ''}>{p.slice(3)}</h4>
         : <p class={i === reading ? 'reading' : ''}>{mark(p).map((x) => (typeof x === 'string' ? x : <mark class={x.type} onClick={() => onWord?.(x)}>{x.text}</mark>))}</p>))}
+      {article.excerpt && <p class="art-cut">[…] <span>Extrait : le début de l’article, pour tenir sur une page A4{article.fullWords ? ` (${article.words} mots sur ${article.fullWords})` : ''}.</span></p>}
     </div>
   );
 }
@@ -151,7 +152,7 @@ export function Colle({ articleId, query }) {
           <p class="tiny faint"><mark class="lx">surligné</mark> : vocabulaire de prépa (touche pour la traduction) · <mark class="hd">souligné</mark> : mot plus rare à chercher.</p>
           <ArticleAudio article={article} reading={reading} setReading={setReading} />
           <ArticleText article={article} built={built} onWord={setWord} reading={reading} />
-          {article.licence && <p class="tiny faint" style={{ marginTop: 14 }}>© {article.authors?.join(', ') || article.source}. Publié par {article.source} sous licence {article.licence}{article.url ? <> — <a href={article.url} target="_blank" rel="noopener">texte original</a></> : null}.</p>}
+          {article.licence && <p class="tiny faint" style={{ marginTop: 14 }}>© {article.authors?.join(', ') || article.source}. Publié par {article.source} sous licence {article.licence}{article.excerpt ? ', extrait non modifié' : ''}{article.url ? <> — <a href={article.url} target="_blank" rel="noopener">texte original</a></> : null}.</p>}
         </>
       ) : <ColleFiche article={article} built={built} onReroll={() => setSeed((x) => x + 1)} />}
       {word && <WordPop hit={word} article={article} onClose={() => setWord(null)} />}

@@ -7,7 +7,7 @@ import {
 } from '../lib/store.js';
 import { THEMES, THEME_BY_ID } from '../data/vocab.js';
 import { DEFAULT_SHEET } from '../data/colle.js';
-import { analyse } from '../lib/textkit.js';
+import { analyse, a4Excerpt, A4_WORDS } from '../lib/textkit.js';
 import { speak, canSpeak } from '../lib/speech.js';
 import { db } from '../lib/db.js';
 import { dayKey, prettyDay } from '../lib/dates.js';
@@ -45,9 +45,12 @@ export function English({ query }) {
 export function ColleHub() {
   const s = useStore();
   const [theme, setTheme] = useState(null);
-  const [paste, setPaste] = useState(false);
+  const [paste, setPaste] = useState(null); // null | {} | { title, source, url, date }
   const [method, setMethod] = useState(false);
+  const [hl, setHl] = useState(null);
+  const [moreHl, setMoreHl] = useState(false);
   const articles = s.news?.articles || [];
+  const headlines = (s.news?.headlines || []).filter((h) => !theme || h.themes?.includes(theme));
   const mine = s.kv.myArticles || [];
   const shown = articles.filter((a) => !theme || a.themes?.includes(theme));
   const themesHere = THEMES.filter((t) => articles.some((a) => a.themes?.includes(t.id)));
@@ -71,7 +74,7 @@ export function ColleHub() {
         </div>
         <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
           <button class="btn primary" disabled={!shown.length} onClick={random}><Icon name="shuffle" size={17} /> Sujet au hasard{theme ? ` · ${THEME_BY_ID[theme].name}` : ''}</button>
-          <button class="btn outline" onClick={() => setPaste(true)}><Icon name="plus" size={17} /> Coller un article</button>
+          <button class="btn outline" onClick={() => setPaste({})}><Icon name="plus" size={17} /> Coller un article</button>
           <button class="btn ghost" onClick={() => setMethod(true)}><Icon name="bulb" size={17} /> Méthode & barème</button>
         </div>
       </div>
@@ -106,10 +109,33 @@ export function ColleHub() {
           </div>
         )}
         <p class="tiny faint" style={{ marginTop: 10 }}>
-          Articles de <b>The Conversation</b> (universitaires écrivant pour le grand public), reproduits sans modification sous licence Creative Commons BY-ND 4.0, avec un lien vers l’original. Tu peux aussi coller un article du Guardian, de la BBC, du New York Times…
+          Articles de <b>The Conversation</b> (universitaires écrivant pour le grand public), reproduits sans modification sous licence Creative Commons BY-ND 4.0, avec un lien vers l’original. Une page A4 au plus : pour un article plus long, on garde son début.
         </p>
       </div>
-      {paste && <PasteSheet onClose={() => setPaste(false)} />}
+
+      {headlines.length > 0 && (
+        <div>
+          <div class="section-title"><h2>À la une</h2><span class="tiny faint">The Guardian · BBC News</span></div>
+          <div class="card" style={{ padding: '4px 14px' }}>
+            <div class="list">
+              {headlines.slice(0, moreHl ? 40 : 8).map((h) => (
+                <button class="list-item as-btn hl-row" onClick={() => setHl(h)}>
+                  <span class={`hl-src ${h.source === 'BBC News' ? 'bbc' : 'gdn'}`}>{h.source === 'BBC News' ? 'BBC' : 'G'}</span>
+                  <span class="grow" style={{ minWidth: 0 }}>
+                    <span class="small art-title">{h.title}</span>
+                    <span class="tiny faint">{[h.source, shortDate(h.published)].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  <Icon name="back" size={16} style={{ transform: 'rotate(180deg)', flex: 'none', color: 'var(--ink-3)' }} />
+                </button>
+              ))}
+            </div>
+            {headlines.length > 8 && <button class="btn ghost small block" style={{ margin: '4px 0 8px' }} onClick={() => setMoreHl(!moreHl)}>{moreHl ? 'Moins' : `Voir les ${headlines.length} titres`}</button>}
+          </div>
+          <p class="tiny faint" style={{ marginTop: 10 }}>Leurs articles sont protégés : Braise affiche le titre et le chapô, tu ouvres l’article sur le site du journal et tu colles son texte ici. Il reste sur ton téléphone.</p>
+        </div>
+      )}
+      {hl && <HeadlineSheet h={hl} onClose={() => setHl(null)} onPrepare={() => { setPaste({ title: hl.title, source: hl.source, url: hl.url, date: hl.published ? dayKey(new Date(hl.published)) : dayKey() }); setHl(null); }} />}
+      {paste && <PasteSheet initial={paste} onClose={() => setPaste(null)} />}
       {method && <MethodSheet onClose={() => setMethod(false)} />}
     </div>
   );
@@ -123,7 +149,7 @@ function ArticleRow({ a, done, onDelete }) {
         <span class="art-emoji">{themeEmoji(a.theme)}</span>
         <div class="grow" style={{ minWidth: 0 }}>
           <div class="small art-title">{a.title}</div>
-          <div class="tiny faint">{[a.source, a.edition && a.source === 'The Conversation' ? a.edition.toUpperCase() : null, shortDate(a.published || a.addedAt), words ? `${words} mots · ${Math.max(1, Math.round(words / 200))} min` : null].filter(Boolean).join(' · ')}</div>
+          <div class="tiny faint">{[a.source, a.edition && a.source === 'The Conversation' ? a.edition.toUpperCase() : null, shortDate(a.published || a.addedAt), words ? `${words} mots${a.excerpt ? ' (extrait)' : ''} · ${Math.max(1, Math.round(words / 200))} min` : null].filter(Boolean).join(' · ')}</div>
         </div>
         {done && <span class="chip done">✓ fait</span>}
       </a>
@@ -132,17 +158,56 @@ function ArticleRow({ a, done, onDelete }) {
   );
 }
 
-function PasteSheet({ onClose }) {
-  const [title, setTitle] = useState('');
-  const [source, setSource] = useState('');
-  const [date, setDate] = useState(dayKey());
+function HeadlineSheet({ h, onClose, onPrepare }) {
+  return (
+    <Sheet onClose={onClose}>
+      <div class="row" style={{ gap: 10, marginBottom: 8 }}>
+        <span class={`hl-src lg ${h.source === 'BBC News' ? 'bbc' : 'gdn'}`}>{h.source === 'BBC News' ? 'BBC' : 'G'}</span>
+        <div class="tiny faint grow">{[h.source, shortDate(h.published)].filter(Boolean).join(' · ')}</div>
+      </div>
+      <h2 class="hl-title">{h.title}</h2>
+      <p class="hl-sum">{h.summary}</p>
+      <div class="stack" style={{ gap: 10, marginTop: 14 }}>
+        <a class="btn outline block" href={h.url} target="_blank" rel="noopener"><Icon name="external" size={16} /> Lire l’article sur le site</a>
+        <button class="btn primary block" onClick={onPrepare}><Icon name="mic" size={17} /> Préparer une colle sur cet article</button>
+      </div>
+      <ol class="hl-steps tiny muted">
+        <li>Ouvre l’article et copie son texte (appui long sur le premier paragraphe, étire la sélection jusqu’au dernier, puis « Copier »).</li>
+        <li>Reviens ici, « Préparer une colle », puis « Coller le texte copié ». Braise garde au plus une page A4.</li>
+      </ol>
+    </Sheet>
+  );
+}
+
+// lignes parasites d'un copier-coller depuis un site de presse
+const JUNK = /^(advertisement|share|share this|save|copy link|photograph:|image source|image caption|getty images|related:|read more|most viewed|explore more on these topics|sign up|skip past newsletter|newsletter promotion|this article was amended|comments \(\d+\))/i;
+const cleanParas = (text) => text.split(/\n\s*\n|\n/).map((p) => p.trim()).filter((p) => p && !JUNK.test(p) && !(p.split(/\s+/).length < 3 && !/[.!?:]$/.test(p)));
+
+function PasteSheet({ onClose, initial = {} }) {
+  const [title, setTitle] = useState(initial.title || '');
+  const [source, setSource] = useState(initial.source || '');
+  const [date, setDate] = useState(initial.date || dayKey());
   const [text, setText] = useState('');
-  const [url, setUrl] = useState('');
-  const paragraphs = text.split(/\n\s*\n|\n/).map((p) => p.trim()).filter(Boolean);
-  const words = paragraphs.join(' ').split(/\s+/).filter(Boolean).length;
+  const [url, setUrl] = useState(initial.url || '');
+  const [keepA4, setKeepA4] = useState(true);
+  const paragraphs = cleanParas(text);
+  const ex = a4Excerpt(paragraphs, A4_WORDS);
+  const words = ex.fullWords;
+  const long = words > A4_WORDS;
+  const pasteClip = async () => {
+    try {
+      const t = await navigator.clipboard.readText();
+      if (t?.trim()) setText(t); else toast({ icon: '📋', title: 'Presse-papiers vide', text: 'Copie d’abord le texte de l’article.' });
+    } catch { toast({ icon: '📋', title: 'Collage impossible', text: 'Appuie longuement dans la zone de texte, puis « Coller ».' }); }
+  };
   const save = () => {
+    const use = long && keepA4 ? ex : { paragraphs, words, cut: false };
     const a = analyse({ title, paragraphs });
-    const art = saveMyArticle({ title: title.trim() || paragraphs[0].slice(0, 80), source: source.trim() || 'Article', published: date, paragraphs, url: url.trim() || null, words: a.words, theme: a.themes[0] || null, themes: a.themes, authors: [] });
+    const art = saveMyArticle({
+      title: title.trim() || paragraphs[0].slice(0, 80), source: source.trim() || 'Article', published: date,
+      paragraphs: use.paragraphs, url: url.trim() || null, words: use.cut ? use.words : a.words, theme: a.themes[0] || null, themes: a.themes, authors: [],
+      ...(use.cut ? { excerpt: true, fullWords: words } : {}),
+    });
     onClose();
     location.hash = `#/colle/${encodeURIComponent(art.id)}`;
   };
@@ -155,10 +220,19 @@ function PasteSheet({ onClose }) {
         <label class="field grow"><span>Journal</span><input value={source} onInput={(e) => setSource(e.target.value)} placeholder="The Guardian" /></label>
         <label class="field"><span>Date</span><input type="date" value={date} onInput={(e) => setDate(e.target.value)} /></label>
       </div>
-      <label class="field"><span>Texte de l’article</span><textarea rows={8} value={text} onInput={(e) => setText(e.target.value)} placeholder="Colle le texte ici…" /></label>
+      <div class="field">
+        <span class="row between" style={{ alignItems: 'center' }}>Texte de l’article <button type="button" class="btn small outline" onClick={pasteClip}><Icon name="copy" size={14} /> Coller</button></span>
+        <textarea rows={8} value={text} onInput={(e) => setText(e.target.value)} placeholder="Colle le texte ici…" aria-label="Texte de l’article" />
+      </div>
+      {long && (
+        <label class="a4-row">
+          <input type="checkbox" checked={keepA4} onChange={(e) => setKeepA4(e.currentTarget.checked)} />
+          <span class="small"><b>Garder une page A4</b> : le début de l’article, {ex.words} mots sur {words}<br /><span class="tiny faint">Comme un vrai texte de colle (environ {A4_WORDS} mots au plus)</span></span>
+        </label>
+      )}
       <label class="field"><span>Lien (facultatif)</span><input value={url} onInput={(e) => setUrl(e.target.value)} placeholder="https://…" /></label>
       <div class="row between" style={{ marginTop: 16, gap: 10 }}>
-        <span class="tiny faint">{words} mots</span>
+        <span class="tiny faint">{long && keepA4 ? `${ex.words} mots gardés` : `${words} mots`}</span>
         <div class="row" style={{ gap: 8 }}>
           <button class="btn outline" onClick={onClose}>Annuler</button>
           <button class="btn primary" disabled={words < 60} onClick={save}>Préparer la colle</button>

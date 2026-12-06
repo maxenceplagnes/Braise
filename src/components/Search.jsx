@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, getState, programmes } from '../lib/store.js';
 import { planningEvents } from '../lib/planning.js';
-import { THEMES } from '../data/vocab.js';
+import { THEMATIC_LISTS } from '../data/vocab.js';
 import { addDays } from '../lib/dates.js';
 import { Icon } from './Icon.jsx';
 import { startTour } from './Tour.jsx';
@@ -86,7 +86,7 @@ function buildIndex(s) {
       out.push({ type: 'event', title: e.title, sub: `${new Date(e.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${e.start ? ` · ${e.start.replace(':', 'h')}` : ''}${e.who ? ` · ${e.who}` : ''}`, href: `#/planning?d=${e.date}`, text: `${e.who || ''} ${e.room || ''}`, date: e.date });
     }
   } catch { /* planning indisponible */ }
-  for (const t of THEMES) for (const [en, fr] of t.words) out.push({ type: 'vocab', title: en, sub: `${fr} · ${t.emoji} ${t.name}`, href: '#/deck/anglais', text: fr });
+  for (const t of THEMATIC_LISTS) for (const [en, fr] of t.words) out.push({ type: 'vocab', title: en, sub: `${fr} · ${t.emoji} ${t.name}`, href: '#/deck/anglais', text: fr });
   for (const o of out) { o.nt = norm(o.title); o.ns = norm(`${o.sub || ''} ${o.text || ''}`); }
   return out;
 }

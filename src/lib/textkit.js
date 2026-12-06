@@ -2,7 +2,7 @@
 // phrases clés (score de fréquence façon TextRank simplifié), chiffres, mots-clés,
 // noms propres, thème, vocabulaire du lexique et mots difficiles.
 // Ce module ne dépend pas du DOM : il sert aussi au script qui récupère l'actualité.
-import { THEMES, lexiconIndex } from '../data/vocab.js';
+import { THEMATIC_LISTS, lexiconIndex } from '../data/vocab.js';
 
 const STOP = new Set(`a about above after again against all almost also although always am among an and another any are aren't around as at be became because become been before being below between both but by can can't cannot could couldn't did didn't do does doesn't doing don't down during each either else even ever every few for from further get gets getting go goes going gone got had hadn't has hasn't have haven't having he he'd he'll he's her here here's hers herself him himself his how how's however i i'd i'll i'm i've if in into is isn't it it's its itself just know last least less let let's like likely made make makes many may me might more most much must mustn't my myself near need neither never new no nor not now of off often on once one only or other others otherwise ought our ours ourselves out over own per perhaps put rather re really same say says said see seem seems several shall shan't she she'd she'll she's should shouldn't since so some still such take than that that's the their theirs them themselves then there there's therefore these they they'd they'll they're they've thing things think this those though through thus to too toward towards under until up upon us use used using very via was wasn't way we we'd we'll we're we've well were weren't what what's when when's where where's whether which while who who's whom whose why why's will with within without won't would wouldn't yet you you'd you'll you're you've your yours yourself yourselves year years time times people first two three also much many even back around across part make made way ways lot lots`.split(/\s+/));
 
@@ -104,10 +104,10 @@ export function analyse(article) {
   // thème
   const lowSet = new Map();
   for (const w of all) lowSet.set(w, (lowSet.get(w) || 0) + 1);
-  const themeScores = THEMES.filter((t) => t.keywords.length).map((t) => ({
+  const themeScores = THEMATIC_LISTS.filter((t) => t.keywords?.length).map((t) => ({
     id: t.id, score: t.keywords.reduce((a, kw) => a + Math.min(4, lowSet.get(kw) || 0), 0),
   })).sort((a, b) => b.score - a.score);
-  const themes = themeScores.filter((t, i) => t.score >= 3 && (i === 0 || t.score >= themeScores[0].score * 0.6)).slice(0, 2).map((t) => t.id);
+  const themes = themeScores.filter((t, i) => t.score >= (article.themeMin || 3) && (i === 0 || t.score >= themeScores[0].score * 0.6)).slice(0, 2).map((t) => t.id);
 
   // vocabulaire du lexique présent dans l'article
   const low = ' ' + all.join(' ') + ' ';
@@ -137,4 +137,34 @@ export function analyse(article) {
 /** Thème principal uniquement (pour le script d'actualité). */
 export function detectTheme(article) {
   return analyse(article).themes[0] || null;
+}
+
+// ------------------------------------------------------------ longueur « une page A4 »
+/** Nombre de mots qui tient sur une page A4 (texte de colle, police 11-12). */
+export const A4_WORDS = 650;
+const countWords = (p) => (String(p).match(/\S+/g) || []).length;
+
+/**
+ * Garde le début d'un article, paragraphes entiers, pour tenir sur une page A4.
+ * Les intertitres (« ## … ») sont gardés s'ils sont suivis d'un paragraphe.
+ * Renvoie { paragraphs, words, fullWords, cut }.
+ */
+export function a4Excerpt(paragraphs, max = A4_WORDS) {
+  const body = (p) => !String(p).startsWith('## ');
+  const fullWords = paragraphs.filter(body).reduce((a, p) => a + countWords(p), 0);
+  if (fullWords <= max) {
+    const out = [...paragraphs];
+    while (out.length && !body(out.at(-1))) out.pop();
+    return { paragraphs: out, words: fullWords, fullWords, cut: false };
+  }
+  const out = [];
+  let n = 0;
+  for (const p of paragraphs) {
+    const w = body(p) ? countWords(p) : 0;
+    if (n + w > max && n > 0) break;
+    out.push(p);
+    n += w;
+  }
+  while (out.length && !body(out.at(-1))) out.pop(); // pas d'intertitre orphelin à la fin
+  return { paragraphs: out, words: n, fullWords, cut: true };
 }

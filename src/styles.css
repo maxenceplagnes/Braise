@@ -1560,3 +1560,19 @@ a.wk-mini { text-decoration: none; color: inherit; gap: 12px; }
 .seg.small-seg { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
 .seg.small-seg button { white-space: nowrap; }
 .tabs.wrap { flex-wrap: wrap; overflow: visible; }
+.art-cut { color: var(--ink-3); font-style: italic; font-size: 0.92em; }
+.art-cut span { font-style: normal; }
+.hl-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; font: inherit; color: inherit; }
+.hl-row .grow { display: flex; flex-direction: column; gap: 3px; }
+.hl-row:hover { transform: none !important; box-shadow: none !important; }
+.hl-row:hover .art-title { color: var(--primary); }
+.hl-src { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; font: 800 13px/1 var(--serif); color: #fff; letter-spacing: 0.02em; }
+.hl-src.gdn { background: #052962; font-size: 18px; }
+.hl-src.bbc { background: #b80000; font-family: var(--font); font-size: 11px; }
+.hl-src.lg { width: 40px; height: 40px; }
+.hl-title { font-size: 22px; line-height: 1.25; }
+.hl-sum { margin: 10px 0 0; color: var(--ink-2); line-height: 1.5; }
+.hl-steps { margin: 16px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.a4-row { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--primary-soft); cursor: pointer; }
+.a4-row input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--primary); flex: none; }
+.field textarea { font-weight: 500; }
