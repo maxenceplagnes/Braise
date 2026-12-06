@@ -3,11 +3,15 @@
 // Modèle de données (tout est rangé sous users/{uid}) :
 //   logs/{logId}            une tentative d'exercice (+ syncedAt, horodatage serveur)
 //   meta/state              réglages, matières, jours gelés, documents supprimés
-//   docs/{docId}            métadonnées d'un PDF importé
-//   docs/{docId}/chunks/{i} le PDF découpé en morceaux de 700 Ko
+//   meta/state.docsMeta     liste des PDF importés (nom, matière, type)
+// Les PDF eux-mêmes sont rangés une seule fois, quel que soit le nombre d'élèves :
+//   files/{empreinte}            taille, nombre de morceaux (lisible seulement si on connaît l'empreinte)
+//   files/{empreinte}/chunks/{i} le PDF découpé en morceaux de 700 Ko
+//   classes/{code}/docs/{empreinte}  bibliothèque d'une classe (il faut connaître le code)
 // Les PDF sont re-découpés localement après téléchargement : seul l'historique
 // voyage, le planning est recalculé à l'identique sur chaque appareil.
 import { firebaseConfig } from '../firebase-config.js';
+import { sha256 } from './db.js';
 
 export const syncAvailable = !!(firebaseConfig && firebaseConfig.apiKey);
 const CHUNK = 700 * 1024;
@@ -49,6 +53,59 @@ export async function signIn() {
 export async function signOut() {
   const f = await load();
   await f.authMod.signOut(f.auth);
+}
+
+/** Envoie un PDF dans files/{empreinte} s'il n'y est pas déjà (un autre élève a pu l'envoyer). */
+async function uploadFile(sha, buffer, uid) {
+  const { db, fs } = await load();
+  const ref = fs.doc(db, 'files', sha);
+  const snap = await fs.getDoc(ref);
+  if (snap.exists()) return;
+  const parts = toChunks(buffer);
+  for (let i = 0; i < parts.length; i++) {
+    const cref = fs.doc(db, 'files', sha, 'chunks', String(i));
+    // reprise après une coupure : les morceaux déjà envoyés ne peuvent pas être réécrits
+    if ((await fs.getDoc(cref)).exists()) continue;
+    await fs.setDoc(cref, { data: fs.Bytes.fromUint8Array(parts[i]) });
+  }
+  // le document principal est écrit en dernier : il signale un fichier complet
+  await fs.setDoc(ref, { size: buffer.byteLength, chunks: parts.length, by: uid, at: fs.serverTimestamp() });
+}
+
+/** Télécharge un PDF et vérifie qu'il correspond bien à son empreinte. */
+export async function downloadFile(sha) {
+  const { db, fs } = await load();
+  const snap = await fs.getDoc(fs.doc(db, 'files', sha));
+  if (!snap.exists()) throw new Error('fichier absent du cloud');
+  const { chunks, size } = snap.data();
+  const buf = new Uint8Array(size);
+  let off = 0;
+  for (let i = 0; i < chunks; i++) {
+    const c = await fs.getDoc(fs.doc(db, 'files', sha, 'chunks', String(i)));
+    const part = c.data().data.toUint8Array();
+    buf.set(part, off);
+    off += part.length;
+  }
+  if ((await sha256(buf.buffer)) !== sha) throw new Error('fichier corrompu');
+  return buf.buffer;
+}
+
+async function shareDoc(code, doc, uid) {
+  const { db, fs } = await load();
+  const ref = fs.doc(db, 'classes', code, 'docs', doc.id);
+  if ((await fs.getDoc(ref)).exists()) return;
+  const p = doc.parsed || {};
+  await fs.setDoc(ref, {
+    name: doc.name, kind: doc.kind, subjectId: doc.subjectId, size: doc.size, addedAt: doc.addedAt || Date.now(),
+    chapter: p.chapter || null, chapterTitle: p.chapterTitle || null, by: uid,
+  });
+}
+
+/** Fiches partagées par la classe. */
+export async function listClassDocs(code) {
+  const { db, fs } = await load();
+  const snap = await fs.getDocs(fs.query(fs.collection(db, 'classes', code, 'docs'), fs.limit(800)));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
 function toChunks(buffer) {
@@ -95,39 +152,42 @@ export async function syncNow(uid, local) {
   const metaRef = fs.doc(base, 'meta', 'state');
   const metaSnap = await fs.getDoc(metaRef);
   const remote = metaSnap.exists() ? metaSnap.data() : {};
-  const kv = mergeKv(local.kv, remote);
+  const docsMeta = local.docs.map((d) => ({ id: d.id, name: d.name, kind: d.kind, subjectId: d.subjectId, size: d.size, addedAt: d.addedAt, updatedAt: d.addedAt || 0 }));
+  const kv = mergeKv({ ...local.kv, docsMeta }, remote);
   await fs.setDoc(metaRef, { ...kv, updatedAt: fs.serverTimestamp() });
 
-  // 4. Documents PDF
-  const docsCol = fs.collection(base, 'docs');
-  const remoteDocs = await fs.getDocs(docsCol);
-  const remoteIds = new Set();
-  const downloaded = [];
+  // 4. Documents PDF : la liste voyage dans meta/state (docsMeta), le contenu est
+  //    rangé une seule fois par fichier dans files/{empreinte}, partagé entre comptes.
   const deleted = new Set(kv.deletedDocs || []);
-  for (const d of remoteDocs.docs) {
-    remoteIds.add(d.id);
-    const meta = d.data();
-    if (deleted.has(d.id) || local.docs.some((x) => x.id === d.id)) continue;
-    const chunks = await fs.getDocs(fs.collection(d.ref, 'chunks'));
-    const parts = chunks.docs.sort((a, b) => Number(a.id) - Number(b.id)).map((c) => c.data().data.toUint8Array());
-    const size = parts.reduce((s, p) => s + p.length, 0);
-    const buf = new Uint8Array(size);
-    let off = 0;
-    for (const p of parts) { buf.set(p, off); off += p.length; }
-    downloaded.push({ meta: { id: d.id, ...meta }, buffer: buf.buffer });
+  const localIds = new Set(local.docs.map((d) => d.id));
+  const downloaded = [];
+  for (const meta of kv.docsMeta || []) {
+    if (deleted.has(meta.id) || localIds.has(meta.id)) continue;
+    const buffer = await downloadFile(meta.id).catch((e) => { console.warn('PDF indisponible', meta.name, e); return null; });
+    if (buffer) downloaded.push({ meta, buffer });
   }
+  const upKey = `braise-uploaded:${uid}`;
+  const uploaded = new Set(JSON.parse(localStorage.getItem(upKey) || '[]'));
   for (const doc of local.docs) {
-    if (remoteIds.has(doc.id) || deleted.has(doc.id)) continue;
+    if (uploaded.has(doc.id) || deleted.has(doc.id)) continue;
     const buffer = await local.getBlob(doc.id);
     if (!buffer) continue;
-    const parts = toChunks(buffer);
-    const ref = fs.doc(docsCol, doc.id);
-    for (let i = 0; i < parts.length; i++) {
-      await fs.setDoc(fs.doc(fs.collection(ref, 'chunks'), String(i)), { data: fs.Bytes.fromUint8Array(parts[i]) });
-    }
-    await fs.setDoc(ref, { name: doc.name, kind: doc.kind, subjectId: doc.subjectId, size: doc.size, addedAt: doc.addedAt, chunks: parts.length });
+    await uploadFile(doc.id, buffer, uid);
+    uploaded.add(doc.id);
+    localStorage.setItem(upKey, JSON.stringify([...uploaded]));
   }
-  for (const id of deleted) if (remoteIds.has(id)) await fs.deleteDoc(fs.doc(docsCol, id)).catch(() => {});
+  // bibliothèque de la classe : on y publie ses fiches (une seule fois chacune)
+  const code = kv.settings?.classCode;
+  if (code && kv.settings?.shareDocs !== false) {
+    const shKey = `braise-shared:${code}`;
+    const shared = new Set(JSON.parse(localStorage.getItem(shKey) || '[]'));
+    for (const doc of local.docs) {
+      if (shared.has(doc.id) || deleted.has(doc.id) || !uploaded.has(doc.id)) continue;
+      await shareDoc(code, doc, uid).catch((e) => console.warn('partage', e));
+      shared.add(doc.id);
+      localStorage.setItem(shKey, JSON.stringify([...shared]));
+    }
+  }
 
   return { logs: remoteLogs, kv, docs: downloaded, deleted: [...deleted], lastPull, pushedLogIds: toPush.map((l) => l.id) };
 }
@@ -151,6 +211,7 @@ export function mergeKv(a = {}, b = {}) {
     events: mergeById(a.events, b.events),
     planningEdits: mergeById(a.planningEdits, b.planningEdits),
     colloscopes: mergeById(a.colloscopes, b.colloscopes),
+    docsMeta: mergeById(a.docsMeta, b.docsMeta),
   };
 }
 

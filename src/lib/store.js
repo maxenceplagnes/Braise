@@ -851,6 +851,7 @@ export async function syncNow() {
     recompute({ logs, kv: res.kv, docs });
     // nouveaux documents : on les découpe localement
     for (const { meta, buffer } of res.docs) {
+      ensureSubject(meta.subjectId);
       const parsed = await parseBuffer(buffer, { name: meta.name, kindHint: meta.kind });
       const doc = { id: meta.id, name: meta.name, subjectId: meta.subjectId, kind: parsed.kind, size: buffer.byteLength, addedAt: meta.addedAt || Date.now(), parsed };
       await db.put('blobs', buffer, doc.id);
@@ -867,6 +868,69 @@ export async function syncNow() {
   } finally {
     syncing = false;
   }
+}
+
+// ---------------- Classe (bibliothèque partagée) ----------------
+export function ensureSubject(id) {
+  if (!id || state.kv.subjects.some((x) => x.id === id)) return;
+  const preset = SUBJECT_PRESETS.find((p) => p.id === id);
+  addSubject(preset || { id, name: id[0].toUpperCase() + id.slice(1), color: '#7c68d4' });
+}
+
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const prettyCode = (c) => normCode(c).replace(/(.{4})(?=.)/g, '$1-');
+
+/** Crée une classe : un code aléatoire à partager (il sert de clé d'accès à la bibliothèque). */
+export function createClass(name = 'Ma classe') {
+  const rnd = crypto.getRandomValues(new Uint8Array(10));
+  const code = [...rnd].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+  updateSettings({ classCode: code, className: name.trim() || 'Ma classe' });
+  scheduleSync();
+  return code;
+}
+export function joinClass(code, name) {
+  const c = normCode(code);
+  if (c.length < 8) return false;
+  updateSettings({ classCode: c, className: (name || '').trim() || state.kv.settings.className || 'Ma classe' });
+  classCache = null;
+  scheduleSync();
+  return true;
+}
+export function leaveClass() {
+  updateSettings({ classCode: null, className: null });
+  classCache = null;
+}
+export const inviteLink = () => {
+  const st = state.kv.settings;
+  return `${location.origin}${location.pathname}#/join?c=${st.classCode}&n=${encodeURIComponent(st.className || '')}`;
+};
+
+let classCache = null;
+/** Fiches de la classe (mises en cache quelques minutes pour économiser le quota). */
+export async function classDocs(force = false) {
+  const code = state.kv.settings.classCode;
+  if (!code || !state.user) return [];
+  if (!force && classCache && classCache.code === code && Date.now() - classCache.at < 5 * 60_000) return classCache.list;
+  const list = await sync.listClassDocs(code);
+  classCache = { code, at: Date.now(), list };
+  return list;
+}
+/** Ajoute à sa bibliothèque une fiche partagée par la classe. */
+export async function addClassDoc(meta) {
+  const buffer = await sync.downloadFile(meta.id);
+  ensureSubject(meta.subjectId);
+  const code = state.kv.settings.classCode;
+  if (code) {
+    const k = `braise-shared:${code}`;
+    localStorage.setItem(k, JSON.stringify([...new Set([...JSON.parse(localStorage.getItem(k) || '[]'), meta.id])]));
+  }
+  if (state.user) {
+    const k = `braise-uploaded:${state.user.uid}`;
+    localStorage.setItem(k, JSON.stringify([...new Set([...JSON.parse(localStorage.getItem(k) || '[]'), meta.id])]));
+  }
+  const [r] = await importFiles([new File([buffer], meta.name, { type: 'application/pdf' })], { subjectId: meta.subjectId, kindHint: meta.kind });
+  return r;
 }
 
 export const signIn = () => sync.signIn().catch((e) => toast({ icon: '⚠️', title: 'Connexion impossible', text: e.message }));

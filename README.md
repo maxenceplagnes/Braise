@@ -9,7 +9,7 @@ te les représente au bon moment selon ta réussite.
 - Fonctionne **hors-ligne** et s'installe comme une vraie appli (Android, iPhone, Windows, Mac, Linux).
 - Connexion Google **facultative** pour retrouver sa progression sur tous ses appareils.
 
-## Fonctionnalités (v0.6)
+## Fonctionnalités (v0.7)
 
 | | |
 |---|---|
@@ -29,6 +29,7 @@ te les représente au bon moment selon ta réussite.
 | **Colles d'anglais** 🎤 | Articles d'actualité en anglais (The Conversation, licence CC BY-ND, rafraîchis chaque matin) ou article collé à la main. Pour chaque article, une **fiche de colle** suit la méthode : accroche, paratexte exploité (journal, lectorat, orientation), nature (news article / opinion piece), thème ; compte rendu non linéaire (idées regroupées par axes), références à expliciter ; problématiques ; plans ; angles de commentaire, regard critique, exemples du monde anglophone ; conclusion et questions d'entretien ; trame rédigée d'exemple. **Simulation** : 20 min de préparation guidée, 10 min d'oral chronométré partie par partie, enregistrement audio, auto-évaluation avec une grille modifiable, suivi des notes et des colles passées en classe (recommandations du colleur, photo). **Lecture audio** de l'article (voix anglaise du téléphone, vitesse réglable). Tout est calculé localement, sans IA. |
 | **Anglais dans les cartes** 🇬🇧 | Le paquet Anglais propose deux sous-paquets. **Vocabulaire** : environ 1 400 mots niveau prépa en 39 listes à activer (actualité, institutions britanniques et américaines, ingénierie, maths et physique en anglais, mots de liaison, verbes pour argumenter, chiffres et tendances, verbes à particule, expressions, faux amis…), plus tes mots perso. Chaque mot donne deux cartes : anglais → français, puis français → anglais le lendemain. « Je connais » retire un mot. **Grammaire** : 270 cartes en 16 chapitres (temps, modaux, passif, discours indirect, relatives, hypothèses, verbes irréguliers…) avec la règle au verso. Réponse écrite facultative, vérifiée automatiquement. |
 | **Boutique** 🛍️ | La monnaie **HX** se gagne en travaillant : exercices, cartes, jours de flamme, badges, colles, épreuves, défis. On la dépense en cosmétiques (couleurs de l'appli, flammes, fonds, style des cartes, célébrations, titres), en gels de série, et dans la **Collection Or** : objets dorés très chers (de 3 000 à 12 000 HX). |
+| **Compte et classe** 🎒 | Connexion Google proposée dès le premier lancement (facultative) : la progression, les réglages, les colles et le planning suivent sur tous les appareils. **Bibliothèque de classe** : un élève crée la classe et envoie le lien d'invitation ; les PDF importés par l'un apparaissent chez les autres, ajoutés en un appui. Chaque PDF n'est stocké qu'une fois dans le cloud, quel que soit le nombre d'élèves. La progression reste personnelle. |
 | **Données** | Stockage local (IndexedDB), sauvegarde/restauration en fichier, synchro Google optionnelle (cartes perso comprises). |
 
 ## Essayer sur son ordinateur
@@ -58,23 +59,18 @@ L'appli est un site statique : n'importe quel hébergeur gratuit convient.
 - **iPhone (Safari)** : bouton Partager → *Sur l'écran d'accueil*.
 - **Ordinateur (Chrome / Edge)** : icône d'installation dans la barre d'adresse.
 
-## Activer la connexion Google (synchronisation entre appareils)
+## Connexion Google et bibliothèque de classe
 
-Sans cette étape, tout marche, mais les données restent sur chaque appareil (tu peux quand même
-passer de l'un à l'autre avec *Réglages → Exporter / Importer une sauvegarde*).
+L'appli publiée est reliée au projet Firebase `braise-4c812` (`src/firebase-config.js`, qui n'est pas secret).
+Les règles de sécurité sont dans `firestore.rules` : à coller dans *Firestore → Règles* à chaque modification.
 
-1. Va sur [console.firebase.google.com](https://console.firebase.google.com) → *Ajouter un projet* (gratuit, pas besoin d'Analytics).
-2. *Build → Authentication → Commencer → Google* : activer.
-   Dans *Settings → Authorized domains*, ajoute le domaine où l'appli est hébergée (ex. `ton-pseudo.github.io`).
-3. *Build → Firestore Database → Créer une base de données* (mode production, région Europe).
-   Onglet *Règles* : colle le contenu du fichier `firestore.rules` et publie.
-4. *Paramètres du projet → Vos applications → Web (</>)* : enregistre une appli et copie l'objet `firebaseConfig`.
-5. Colle-le dans `src/firebase-config.js` à la place de `null`, puis republie l'appli.
+- `users/{uid}/…` : la progression et les réglages de chacun, lisibles par lui seul.
+- `files/{empreinte}` : chaque PDF, rangé une seule fois. On ne peut le lire qu'en connaissant son empreinte (impossible de lister les fichiers).
+- `classes/{code}/docs/{empreinte}` : la bibliothèque d'une classe, visible seulement par ceux qui ont le code (lien d'invitation).
 
-Le bouton *Continuer avec Google* apparaît alors dans les Réglages. Ce qui est synchronisé :
-l'historique des exercices (le planning et les flammes sont recalculés à l'identique sur chaque
-appareil), les réglages, les matières et les PDF eux-mêmes (re-découpés localement).
-Le forfait gratuit de Firebase suffit largement pour un usage personnel.
+Pour héberger ta propre version : crée un projet Firebase (Authentication → Google, domaine autorisé ;
+Firestore en mode production avec `firestore.rules`) et remplace la configuration dans `src/firebase-config.js`.
+Le forfait gratuit suffit pour une classe (1 Go stocké, 50 000 lectures par jour).
 
 ## Comment marche le découpage
 

@@ -19,6 +19,7 @@ import { Colles, ProgrammePage } from './screens/Colles.jsx';
 import { SciColle } from './screens/SciColle.jsx';
 import { Exam } from './screens/Exam.jsx';
 import { Planning } from './screens/Planning.jsx';
+import { Welcome, Join } from './screens/Account.jsx';
 
 function useRoute() {
   const read = () => {
@@ -72,6 +73,7 @@ export function App() {
     case 'prog': screen = <ProgrammePage id={arg} key={arg} />; break;
     case 'sci': screen = <SciColle query={query} key={location.hash} />; break;
     case 'exam': screen = <Exam query={query} />; break;
+    case 'join': screen = <Join query={query} />; break;
     case 'planning': screen = <Planning query={query} key={query.get('d') || ''} />; break;
     case 'colle': screen = <Colle articleId={arg} query={query} key={arg} />; break;
     case 'read': screen = <Reader docId={arg} />; break;
@@ -92,6 +94,7 @@ export function App() {
       </nav>
       <main class={`main ${wide ? 'wide' : ''}`}>{screen}</main>
       <Toasts />
+      <Welcome />
     </div>
   );
 }

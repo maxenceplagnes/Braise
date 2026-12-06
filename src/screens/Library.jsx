@@ -5,6 +5,7 @@ import { statusOf } from '../lib/srs.js';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { dayKey } from '../lib/dates.js';
+import { ClassShelf } from './Account.jsx';
 
 const KIND_LABEL = { td: 'Fiche de TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
 const STATUS_COLORS = { mastered: 'var(--st-mastered)', learning: 'var(--st-learning)', due: 'var(--st-due)', new: 'var(--surface-2)' };
@@ -167,6 +168,8 @@ export function Library({ query }) {
         ))}
         <button class="tab" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Matière</button>
       </div>
+
+      <ClassShelf subjectId={subj.id} onSubject={setSubject} />
 
       {chapters.length === 0 ? (
         <div class="card welcome" style={{ marginTop: 12 }}>
