@@ -21,11 +21,12 @@ export const weekLabel = (p) => (p.from && p.to ? `du ${short(p.from)} au ${shor
 export const progName = (p) => `${p.num ? `Colle ${p.num}` : 'Programme'}`;
 const LEVEL = { new: ['new', 'À voir'], due: ['due', 'Pas sue'], learning: ['learning', 'Hésitante'], mastered: ['mastered', 'Sue'] };
 
-/** Les matières « scientifiques » hors maths qui ont des chapitres (physique, chimie, SI…). */
+/** Matières à colle hors maths et anglais (pas d'informatique : il n'y a pas de colle d'info en MPSI). */
+const COLLE_SCI = ['physique', 'chimie', 'si'];
 export function sciSubjects(s) {
-  const ids = new Set(s.library.chapters.filter((c) => c.subjectId !== 'maths' && c.subjectId !== 'anglais').map((c) => c.subjectId));
+  const ids = new Set(s.library.chapters.filter((c) => COLLE_SCI.includes(c.subjectId) && c.exercises.some((e) => e.statement)).map((c) => c.subjectId));
   ids.add('physique');
-  return [...ids];
+  return COLLE_SCI.filter((id) => ids.has(id));
 }
 
 function useHasBlob(id, wanted = true) {
