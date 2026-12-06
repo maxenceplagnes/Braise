@@ -24,7 +24,7 @@ let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [] },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [] },
   challenges: null,
   hx: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
@@ -176,7 +176,7 @@ const reminderDone = () => (state.game?.doneToday || 0) > 0;
 
 // ---------------- Initialisation ----------------
 export async function init() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -196,6 +196,7 @@ export async function init() {
     db.get('kv', 'planningEdits'),
     db.get('kv', 'colloscopes'),
     db.get('kv', 'focus'),
+    db.get('kv', 'seasons'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -213,6 +214,7 @@ export async function init() {
     planningEdits: planningEdits || [],
     colloscopes: colloscopesKv || [],
     focus: focusKv || [],
+    seasons: seasonsKv || [],
   };
   // le paquet d'anglais (vocabulaire + grammaire) est toujours là
   if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
@@ -492,6 +494,12 @@ export function logFocus({ min, full }) {
   if (full) toast({ icon: '🍅', title: `${min} min de concentration`, text: `${hx ? `${hx} · ` : ''}Fais une vraie pause !` });
   else if (gain > 0) toast({ icon: '🪙', title: `${min} min de concentration`, text: hx });
 }
+/** Résultat de fin de saison (classement du mois) : récompense en HX gardée et synchronisée. */
+export function addSeasonResult(r) {
+  if ((state.kv.seasons || []).some((x) => x.id === r.id)) return;
+  saveKv({ seasons: [...(state.kv.seasons || []), r] });
+}
+
 export const focusOfDay = (day = dayKey()) => (state.kv.focus || []).filter((f) => !f.deleted && f.day === day);
 
 // ---------------- Enregistrer une tentative ----------------

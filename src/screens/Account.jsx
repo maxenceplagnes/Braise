@@ -1,7 +1,7 @@
 // Compte et classe : écran de bienvenue (connexion Google), invitation dans une
 // classe, et bibliothèque partagée (les fiches importées par les camarades).
 import { useEffect, useState } from 'preact/hooks';
-import { useStore, signIn, createClass, joinClass, leaveClass, inviteLink, prettyCode, normCode, classDocs, addClassDoc, updateSettings, ensureSubject, toast, loadClassroom, makeAdmin, removeAdmin, removeMember, readmitMember, renameClass, transferOwner, unshareClassDoc } from '../lib/store.js';
+import { useStore, getState, signIn, createClass, joinClass, leaveClass, inviteLink, prettyCode, normCode, classDocs, addClassDoc, updateSettings, ensureSubject, toast, loadClassroom, makeAdmin, removeAdmin, removeMember, readmitMember, renameClass, transferOwner, unshareClassDoc } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
@@ -67,52 +67,86 @@ export function Join({ query }) {
   );
 }
 
-/** Carte « Ma classe » des réglages. */
-export function ClassCard() {
-  const s = useStore();
-  const st = s.kv.settings;
+/** Rejoindre ou créer une classe (quand on n'en a pas encore). */
+export function ClassSetup() {
   const [joining, setJoining] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [members, setMembers] = useState(false);
-  useEffect(() => { if (st.classCode && s.user) loadClassroom(); }, [st.classCode, s.user?.uid]);
-  const share = async () => {
-    const url = inviteLink();
-    const text = `Rejoins ${st.className || 'la classe'} sur Braise (fiches de TD, colles, planning) : ${url}`;
-    try {
-      if (navigator.share) await navigator.share({ title: 'Braise', text, url });
-      else { await navigator.clipboard.writeText(url); toast({ icon: '🔗', title: 'Lien copié', text: 'Envoie-le sur le groupe de la classe.' }); }
-    } catch { /* partage annulé */ }
-  };
   return (
-    <div class="card">
-      {st.classCode ? (
-        <>
-          <div class="row">
-            <span style={{ fontSize: 26 }}>🎒</span>
-            <div class="grow"><b>{st.className || 'Ma classe'}</b><div class="small muted">Code : <b class="mono">{prettyCode(st.classCode)}</b></div></div>
-            <button class="btn small outline" onClick={() => confirm(s.classroom?.me?.owner ? 'Quitter la classe ? Tu en restes le créateur : tu pourras revenir avec le code. Tes fiches restent dans ta bibliothèque.' : 'Quitter la classe ? Tes fiches restent dans ta bibliothèque.') && leaveClass()}>Quitter</button>
-          </div>
-          {s.user && <MembersPreview onOpen={() => setMembers(true)} />}
-          {s.user && <a class="btn outline" style={{ width: '100%', marginTop: 10 }} href="#/classe"><Icon name="chat" size={17} /> Discussion et classement</a>}
-          <button class="btn primary" style={{ width: '100%', marginTop: 12 }} onClick={share}><Icon name="link" size={17} /> Inviter mes camarades</button>
-          <div class="set-row" style={{ marginTop: 10 }}>
-            <span class="small">Partager mes fiches importées avec la classe<br /><span class="tiny faint">Seulement les PDF, jamais ta progression</span></span>
-            <button class={`switch ${st.shareDocs !== false ? 'on' : ''}`} onClick={() => updateSettings({ shareDocs: st.shareDocs === false })} aria-label="Partager mes fiches" />
-          </div>
-        </>
-      ) : (
-        <div class="stack">
-          <div class="small"><b>Bibliothèque de classe</b><div class="muted">Les fiches importées par un élève apparaissent chez tous les autres : personne n’a à tout importer.</div></div>
-          <div class="row" style={{ gap: 8 }}>
-            <button class="btn outline grow" onClick={() => setJoining(true)}>J’ai un code</button>
-            <button class="btn primary grow" onClick={() => setCreating(true)}>Créer ma classe</button>
-          </div>
-        </div>
-      )}
+    <>
+      <div class="row wrap" style={{ gap: 10, justifyContent: 'center' }}>
+        <button class="btn outline" onClick={() => setJoining(true)}><Icon name="link" size={17} /> J’ai un code</button>
+        <button class="btn primary" onClick={() => setCreating(true)}><Icon name="plus" size={17} /> Créer ma classe</button>
+      </div>
       {joining && <JoinSheet onClose={() => setJoining(false)} />}
       {creating && <CreateSheet onClose={() => setCreating(false)} />}
-      {members && <MembersSheet onClose={() => setMembers(false)} />}
-    </div>
+    </>
+  );
+}
+
+export async function shareInvite() {
+  const st = getState().kv.settings;
+  const url = inviteLink();
+  const text = `Rejoins ${st.className || 'la classe'} sur Braise (fiches de TD, colles, planning) : ${url}`;
+  try {
+    if (navigator.share) await navigator.share({ title: 'Braise', text, url });
+    else { await navigator.clipboard.writeText(url); toast({ icon: '🔗', title: 'Lien copié', text: 'Envoie-le sur le groupe de la classe.' }); }
+  } catch { /* partage annulé */ }
+}
+
+/** Fiche de la classe : s'ouvre en touchant son nom en haut de l'onglet Classe. */
+export function ClassInfoSheet({ onClose }) {
+  const s = useStore();
+  const st = s.kv.settings;
+  const c = s.classroom || {};
+  const [renaming, setRenaming] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (st.classCode && s.user) loadClassroom(); }, []);
+  const name = c.name || st.className || 'Ma classe';
+  const copyCode = async () => {
+    try { await navigator.clipboard.writeText(prettyCode(st.classCode)); toast({ icon: '📋', title: 'Code copié' }); } catch { /* rien */ }
+  };
+  const quit = () => {
+    if (!confirm(c.me?.owner ? 'Quitter la classe ? Tu en restes le créateur : tu pourras revenir avec le code. Tes fiches restent dans ta bibliothèque.' : 'Quitter la classe ? Tes fiches restent dans ta bibliothèque.')) return;
+    leaveClass(); onClose();
+  };
+  return (
+    <Sheet onClose={onClose}>
+      <div class="cinfo-head">
+        <span class="tile-ic lg">🎒</span>
+        <div class="grow" style={{ minWidth: 0 }}>
+          {renaming == null ? (
+            <h2 style={{ margin: 0 }}>{name}</h2>
+          ) : (
+            <div class="row" style={{ gap: 8 }}>
+              <input class="grow" value={renaming} onInput={(e) => setRenaming(e.target.value)} maxLength={60} aria-label="Nom de la classe" />
+              <button class="btn small primary" disabled={!renaming.trim() || busy} onClick={async () => { setBusy(true); await renameClass(renaming); setBusy(false); setRenaming(null); }}>OK</button>
+            </div>
+          )}
+          <div class="small muted">{c.me?.owner ? 'Tu es le créateur de la classe' : c.me?.admin ? 'Tu es admin' : 'Membre'}</div>
+        </div>
+        {c.me?.admin && renaming == null && <button class="btn ghost small" onClick={() => setRenaming(name)}>Renommer</button>}
+      </div>
+
+      <div class="cinfo-code">
+        <div class="grow"><div class="tiny faint">Code de la classe</div><b class="mono">{prettyCode(st.classCode)}</b></div>
+        <button class="btn small outline" onClick={copyCode}><Icon name="copy" size={15} /> Copier</button>
+      </div>
+      <button class="btn primary block" onClick={shareInvite}><Icon name="link" size={17} /> Inviter mes camarades</button>
+
+      <div class="cinfo-list">
+        {s.user && <MembersPreview onOpen={() => { onClose(); location.hash = '#/classe?tab=members'; }} />}
+        <div class="set-row">
+          <span class="small"><b>Partager mes fiches avec la classe</b><br /><span class="tiny faint">Seulement les PDF importés, jamais ta progression</span></span>
+          <button class={`switch ${st.shareDocs !== false ? 'on' : ''}`} onClick={() => updateSettings({ shareDocs: st.shareDocs === false })} aria-label="Partager mes fiches" />
+        </div>
+        <a class="set-row link-row" href="#/library" onClick={onClose}>
+          <span class="small"><b>Fiches de la classe</b><br /><span class="tiny faint">Dans la bibliothèque, rubrique « De la classe »</span></span>
+          <Icon name="back" size={16} style={{ transform: 'rotate(180deg)' }} />
+        </a>
+      </div>
+
+      <button class="btn ghost danger block" style={{ marginTop: 14 }} onClick={quit}>Quitter la classe</button>
+    </Sheet>
   );
 }
 
@@ -152,18 +186,13 @@ function MembersPreview({ onOpen }) {
   );
 }
 
-export function MembersSheet({ onClose }) {
-  return <Sheet onClose={onClose}><MembersPanel /></Sheet>;
-}
-
 /** Liste des membres (avec actions des admins). Utilisée dans la feuille et dans l'onglet Classe. */
-export function MembersPanel({ compact = false }) {
+export function MembersPanel() {
   const s = useStore();
   const c = s.classroom || {};
   const me = s.user?.uid;
   const [open, setOpen] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [renaming, setRenaming] = useState(null);
   const [shared, setShared] = useState({});
   useEffect(() => { loadClassroom(); classDocs().then((l) => { const m = {}; for (const d of l) m[d.by] = (m[d.by] || 0) + 1; setShared(m); }).catch(() => {}); }, []);
   const banned = new Set(c.banned || []);
@@ -188,16 +217,8 @@ export function MembersPanel({ compact = false }) {
 
   return (
     <div class="members-panel">
-      <div class="row between" style={{ alignItems: 'center' }}>
-        {renaming == null ? <h2 style={{ margin: 0 }} class={compact ? 'sr-only' : ''}>{c.name || s.kv.settings.className || 'Ma classe'}</h2> : (
-          <div class="row grow" style={{ gap: 8 }}>
-            <input class="grow" value={renaming} onInput={(e) => setRenaming(e.target.value)} maxLength={60} aria-label="Nom de la classe" />
-            <button class="btn small primary" disabled={!renaming.trim() || busy} onClick={async () => { setBusy(true); await renameClass(renaming); setBusy(false); setRenaming(null); }}>OK</button>
-          </div>
-        )}
-        {isAdmin && renaming == null && <button class="btn ghost small" onClick={() => setRenaming(c.name || s.kv.settings.className || '')}>Renommer</button>}
-      </div>
-      <p class="small muted" style={{ marginTop: 6 }}>
+      <h2 class="sr-only">Membres de {c.name || s.kv.settings.className || 'la classe'}</h2>
+      <p class="small muted" style={{ margin: '0 0 6px' }}>
         {isOwner ? 'Tu as créé cette classe : tu es admin. Tu peux nommer d’autres admins et retirer des élèves.'
           : isAdmin ? 'Tu es admin : tu peux nommer d’autres admins et retirer des élèves.'
           : 'Les admins peuvent retirer des élèves et nommer d’autres admins.'}
@@ -255,7 +276,7 @@ function JoinSheet({ onClose }) {
   return (
     <Sheet onClose={onClose}>
       <h2>Rejoindre une classe</h2>
-      <p class="small muted">Demande le lien d’invitation ou le code à un camarade (Réglages → Ma classe).</p>
+      <p class="small muted">Demande le lien d’invitation ou le code à un camarade (onglet Classe → nom de la classe).</p>
       <label class="field"><span>Code de la classe</span><input value={code} onInput={(e) => setCode(e.target.value)} placeholder="ABCD-EFGH-JK" autocapitalize="characters" /></label>
       <button class="btn primary big" style={{ width: '100%', marginTop: 14 }} disabled={normCode(code).length < 8} onClick={() => { joinClass(code); toast({ icon: '🎒', title: 'Classe rejointe' }); onClose(); }}>Rejoindre</button>
     </Sheet>

@@ -1,4 +1,5 @@
 import { render } from 'preact';
+import './lib/px.js';
 import '@fontsource/nunito/400.css';
 import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';

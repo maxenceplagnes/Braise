@@ -52,7 +52,7 @@ export function Home() {
 
   return (
     <div class="stack">
-      <div class="page-head">
+      <div class="page-head home-head">
         <div>
           <div class="eyebrow">{longToday()}</div>
           <h1 class="greet">{greeting()}</h1>

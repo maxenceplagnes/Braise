@@ -128,7 +128,7 @@ export const focusMinutes = (focus) => (focus || []).reduce((a, f) => a + (f.del
 export const focusHx = (focus) => Math.floor(focusMinutes(focus) / FOCUS_MIN_PER_HX);
 
 /** Gains (détaillés) à partir de l'historique, des séries, des badges et des colles. */
-export function hxEarnings({ logs, game, badges, colles, challenges, focus }) {
+export function hxEarnings({ logs, game, badges, colles, challenges, focus, seasons }) {
   let ex = 0, cards = 0;
   for (const l of logs) {
     if (isCard(l)) cards++;
@@ -145,12 +145,13 @@ export function hxEarnings({ logs, game, badges, colles, challenges, focus }) {
     { label: 'Épreuves chronométrées (10 chacune)', hx: (colles || []).filter((c) => !c.deleted && c.kind === 'exam').length * 10 },
     { label: 'Mode concentration (1 toutes les 5 minutes)', hx: focusHx(focus) },
     { label: `Défis de la semaine (${challenges?.completed || 0} réussis)`, hx: challenges?.earned || 0 },
+    { label: 'Saisons de la classe (podium et participation)', hx: (seasons || []).filter((x) => !x.deleted).reduce((a, x) => a + (x.hx || 0), 0) },
   ];
   return { rows, total: rows.reduce((a, r) => a + r.hx, 0) };
 }
 
 export function hxState({ logs, game, badges, kv, challenges }) {
-  const earned = hxEarnings({ logs, game, badges, colles: kv.colles, challenges, focus: kv.focus });
+  const earned = hxEarnings({ logs, game, badges, colles: kv.colles, challenges, focus: kv.focus, seasons: kv.seasons });
   const purchases = (kv.purchases || []).filter((p) => !p.deleted);
   const spent = purchases.reduce((a, p) => a + (p.price || 0), 0);
   const owned = new Set([...ITEMS.filter((i) => i.price === 0).map((i) => i.id), ...purchases.filter((p) => p.item !== 'freeze').map((p) => p.item)]);

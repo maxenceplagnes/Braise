@@ -121,9 +121,9 @@ export function Exam({ query }) {
             </div>
             <div class="card">
               <h3>Durée</h3>
-              <div class="tabs" style={{ marginTop: 6 }}>{DURATIONS.map((d) => <button class={`tab ${dur === d ? 'on' : ''}`} onClick={() => setDur(d)}>{d} min</button>)}</div>
+              <div class="tabs wrap" style={{ marginTop: 6 }}>{DURATIONS.map((d) => <button class={`tab ${dur === d ? 'on' : ''}`} onClick={() => setDur(d)}>{d} min</button>)}</div>
               <h3 style={{ marginTop: 10 }}>Nombre d’exercices</h3>
-              <div class="tabs" style={{ marginTop: 6 }}>{[1, 2, 3].map((n) => <button class={`tab ${count === n ? 'on' : ''}`} onClick={() => setCount(n)}>{n}</button>)}</div>
+              <div class="tabs wrap" style={{ marginTop: 6 }}>{[1, 2, 3].map((n) => <button class={`tab ${count === n ? 'on' : ''}`} onClick={() => setCount(n)}>{n}</button>)}</div>
             </div>
             <button class="btn primary big" disabled={!pool.some((e) => e.statement)} onClick={start}><Icon name="clock" size={18} /> Commencer l’épreuve</button>
           </>

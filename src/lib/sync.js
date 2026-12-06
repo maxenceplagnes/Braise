@@ -342,6 +342,7 @@ export function mergeKv(a = {}, b = {}) {
     planningEdits: mergeById(a.planningEdits, b.planningEdits),
     colloscopes: mergeById(a.colloscopes, b.colloscopes),
     focus: mergeById(a.focus, b.focus),
+    seasons: mergeById(a.seasons, b.seasons),
     docsMeta: mergeById(a.docsMeta, b.docsMeta),
   };
 }

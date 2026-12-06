@@ -4,7 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { useStore, getState, updateSettings, equipItem, loadClassroom } from '../lib/store.js';
 import { ITEM_BY_ID, ITEMS, CATEGORIES, DEFAULT_EQUIP } from '../lib/shop.js';
 import { BADGES, levelFor } from '../lib/game.js';
-import { myPublic, weekOf, weekKey, publishNow } from '../lib/social.js';
+import { myPublic, weekOf, weekKey, publishNow, periodOf, monthKey, seasonName, monthName } from '../lib/social.js';
 import { Flame } from './Flame.jsx';
 import { Sheet } from './Toasts.jsx';
 
@@ -130,6 +130,17 @@ export function ProfileSheet({ uid, onClose }) {
             <div class="tiny muted">{wk.ex} exercice{wk.ex > 1 ? 's' : ''} · {wk.cards} carte{wk.cards > 1 ? 's' : ''} · {wk.focus} min · {wk.days} jour{wk.days > 1 ? 's' : ''}</div>
             {rank && <span class="prof-rank">{rank.rank === 1 ? '🥇' : rank.rank === 2 ? '🥈' : rank.rank === 3 ? '🥉' : `#${rank.rank}`} <span class="tiny">sur {rank.of}</span></span>}
           </div>
+          {(() => {
+            const mk = monthKey(s.today);
+            const mp = periodOf(m, 'month', mk).points;
+            const meds = (st.seasons || []).slice(-8).reverse();
+            return (mp > 0 || meds.length > 0) && (
+              <div class="prof-season">
+                <span class="small"><span class="faint">{seasonName(mk)} :</span> <b>{fmt(mp)} pts</b></span>
+                {meds.length > 0 && <span class="prof-meds" title="Podiums des saisons passées">{meds.map((x) => <span class="prof-med">{['🥇', '🥈', '🥉'][x.r - 1]}<span class="tiny">{monthName(x.m).slice(0, 4)}{monthName(x.m).length > 4 ? '.' : ''}</span></span>)}</span>}
+              </div>
+            );
+          })()}
           {st.top && <div class="small muted" style={{ marginTop: 10 }}>Matière la plus travaillée : <span class="sw" style={{ background: st.top.color }} /> <b>{st.top.name}</b></div>}
           <div class="section-title" style={{ marginTop: 18 }}><h3>Vitrine de succès</h3><span class="tiny faint">{owned.size} / {BADGES.length} badges</span></div>
           {show.length ? (

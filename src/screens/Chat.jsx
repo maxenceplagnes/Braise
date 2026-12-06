@@ -3,11 +3,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, loadClassroom, addClassDoc, updateSettings, toast } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
-import { useChat, allMessages, markRead, loadOlder, sendMessage, editMessage, deleteMessage, react, pinMessage, vote, closePoll, REACTIONS, firstName, mentionsMe } from '../lib/chat.js';
+import { allMessages, markRead, loadOlder, sendMessage, editMessage, deleteMessage, react, pinMessage, vote, closePoll, REACTIONS, firstName, mentionsMe } from '../lib/chat.js';
 import { mathToHtml } from '../components/MathText.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
-import { GoogleButton, Avatar } from './Account.jsx';
+import { GoogleButton, Avatar, ClassSetup } from './Account.jsx';
 import { FramedAvatar, Name, openProfile } from '../components/Profile.jsx';
 
 const KIND = { td: 'TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
@@ -37,31 +37,6 @@ const dayLabel = (ts) => {
 };
 const hhmm = (ts) => new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
-export function Chat() {
-  const s = useStore();
-  const c = useChat();
-  const st = s.kv.settings;
-  if (!syncAvailable) return <p class="muted">Le chat n’est pas disponible sur cette version.</p>;
-  if (!s.user) return (
-    <div class="stack chat-empty">
-      <div style={{ fontSize: 46 }}>💬</div>
-      <h1>Chat de classe</h1>
-      <p class="muted">Connecte-toi pour discuter avec ta classe.</p>
-      <GoogleButton />
-    </div>
-  );
-  if (!st.classCode) return (
-    <div class="stack chat-empty">
-      <div style={{ fontSize: 46 }}>💬</div>
-      <h1>Chat de classe</h1>
-      <p class="muted">Rejoins ou crée ta classe pour discuter avec tes camarades, partager des fiches et t’entraider.</p>
-      <a class="btn primary big" href="#/settings">Ma classe (Réglages)</a>
-    </div>
-  );
-  return <ChatRoom c={c} />;
-}
-
-/** Bandeau d'accueil quand on n'est pas connecté ou pas dans une classe (null sinon). */
 export function ClassGate() {
   const s = useStore();
   if (!syncAvailable) return <p class="muted">La classe n’est pas disponible sur cette version.</p>;
@@ -77,8 +52,8 @@ export function ClassGate() {
     <div class="stack chat-empty">
       <div style={{ fontSize: 46 }}>🎒</div>
       <h1>Ta classe</h1>
-      <p class="muted">Rejoins ou crée ta classe pour discuter avec tes camarades, partager des fiches, faire des sondages et te mesurer au classement de la semaine.</p>
-      <a class="btn primary big" href="#/settings">Ma classe (Réglages)</a>
+      <p class="muted">Rejoins ou crée ta classe pour discuter avec tes camarades, partager des fiches, faire des sondages et te mesurer au classement.</p>
+      <ClassSetup />
     </div>
   );
   return null;
@@ -170,7 +145,7 @@ export function ChatRoom({ c }) {
           <div class="chat-hello">
             <div style={{ fontSize: 40 }}>👋</div>
             <b>Lance la conversation !</b>
-            <p class="small muted">Pose une question sur un exercice, partage une fiche avec 📎, écris une formule entre $ (ex. $\int_0^1 x\,dx$) ou mentionne quelqu’un avec @.</p>
+            <p class="small muted">Pose une question sur un exercice, partage une fiche avec le trombone, écris une formule entre $ (ex. $\int_0^1 x\,dx$) ou mentionne quelqu’un avec @.</p>
           </div>
         )}
         {msgs.map((m, i) => {
@@ -302,7 +277,7 @@ function PollCard({ m, isAdmin, html }) {
   const nameOf = (uid) => (uid === me ? 'toi' : members.find((x) => x.uid === uid)?.name || 'quelqu’un');
   return (
     <div class="poll" onClick={(e) => e.stopPropagation()}>
-      <div class="poll-q"><span>📊</span><div class="math-text" dangerouslySetInnerHTML={{ __html: html }} /></div>
+      <div class="poll-q"><span class="poll-ic"><Icon name="poll" size={16} stroke={2.2} /></span><div class="math-text" dangerouslySetInnerHTML={{ __html: html }} /></div>
       <div class="tiny poll-sub">{closed ? 'Sondage clôturé' : m.poll.multi ? 'Plusieurs choix possibles' : 'Un seul choix'}</div>
       {opts.map((o, i) => {
         const n = votes[i].length, on = votes[i].includes(me);
@@ -412,8 +387,8 @@ function Composer({ reply, editing, members, onCancel, onAttach, onPoll, onSent 
         </div>
       )}
       <div class="compose-row">
-        {!editing && <button class="btn ghost compose-btn" onClick={onAttach} title="Partager une fiche" aria-label="Partager une fiche">📎</button>}
-        {!editing && <button class="btn ghost compose-btn" onClick={onPoll} title="Créer un sondage" aria-label="Créer un sondage">📊</button>}
+        {!editing && <button class="compose-btn" onClick={onAttach} title="Partager une fiche" aria-label="Partager une fiche"><Icon name="clip" size={19} stroke={2.1} /></button>}
+        {!editing && <button class="compose-btn" onClick={onPoll} title="Créer un sondage" aria-label="Créer un sondage"><Icon name="poll" size={19} stroke={2.1} /></button>}
         <textarea ref={ta} rows={1} maxLength={2000} value={text} placeholder="Écrire un message…"
           onInput={(e) => { setText(e.target.value); detect(e.target.value, e.target.selectionStart); }}
           onKeyDown={onKey} onFocus={() => focus(true)} onBlur={() => { focus(false); setTimeout(() => setMention(null), 150); }} aria-label="Message" />

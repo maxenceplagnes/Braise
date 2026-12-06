@@ -1,7 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { useStore, updateSettings, exerciseSubjects, subjectGoal, setSubjectGoal, signOut, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
-import { GoogleButton, ClassCard } from './Account.jsx';
+import { GoogleButton } from './Account.jsx';
 import { openProfile } from '../components/Profile.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { InstallPrompt } from '../components/Install.jsx';
@@ -61,7 +61,13 @@ export function Settings() {
         )}
       </div>
 
-      {syncAvailable && <><div class="section-title"><h2>Ma classe</h2></div><ClassCard /></>}
+      {syncAvailable && (
+        <a class="card click row set-link" style={{ marginTop: 12 }} href={st.classCode ? '#/classe?info=1' : '#/classe'}>
+          <span class="tile-ic">🎒</span>
+          <div class="grow"><b>{st.classCode ? (st.className || 'Ma classe') : 'Ma classe'}</b><div class="small muted">{st.classCode ? 'Code, invitation, partage des fiches : dans l’onglet Classe' : 'Rejoindre ou créer ta classe'}</div></div>
+          <Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} />
+        </a>
+      )}
 
       <div class="section-title"><h2>Gemini (exercices sans corrigé)</h2></div>
       <div class="card stack" style={{ gap: 10 }}>
@@ -195,7 +201,7 @@ export function Settings() {
         </button>
       </div>
       </div></div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v1.5 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v1.6 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }

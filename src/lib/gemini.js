@@ -55,15 +55,20 @@ export async function partToPng(part, width = 1100) {
   return new Promise((res) => out.toBlob(res, 'image/png'));
 }
 
-/** Téléphone : feuille de partage (choisir « Gemini »). Renvoie false si impossible. */
+/**
+ * Téléphone : envoie l'énoncé (image) et la consigne à une autre appli (Gemini).
+ * Renvoie 'shared', 'cancelled', 'blocked' (l'appui est trop ancien : il faut
+ * appuyer de nouveau) ou false si le partage est impossible.
+ */
 export async function shareToGemini(png, prompt) {
   const file = new File([png], 'exercice.png', { type: 'image/png' });
   if (!navigator.canShare?.({ files: [file] })) return false;
   try {
-    await navigator.share({ files: [file], text: prompt, title: 'Exercice' });
-    return true;
+    await navigator.share({ files: [file], text: prompt });
+    return 'shared';
   } catch (e) {
-    if (e.name === 'AbortError') return true; // l'élève a fermé la feuille
+    if (e.name === 'AbortError') return 'cancelled'; // l'élève a fermé la liste
+    if (e.name === 'NotAllowedError') return 'blocked';
     return false;
   }
 }
