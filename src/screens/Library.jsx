@@ -7,6 +7,7 @@ import { Sheet } from '../components/Toasts.jsx';
 import { dayKey } from '../lib/dates.js';
 import { ClassShelf } from './Account.jsx';
 import { hasMindMap } from './MindMap.jsx';
+import { takeDropped } from '../components/DropZone.jsx';
 
 const KIND_LABEL = { td: 'Fiche de TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
 const STATUS_COLORS = { mastered: 'var(--st-mastered)', learning: 'var(--st-learning)', due: 'var(--st-due)', new: 'var(--surface-2)' };
@@ -29,13 +30,14 @@ export function ProgressBar({ c }) {
   );
 }
 
-function ImportSheet({ subjectId: initialSubject, onClose }) {
+function ImportSheet({ subjectId: initialSubject, onClose, initialFiles = null }) {
   const subjects = useStore((s) => s.kv.subjects);
   const [subjectId, setSubjectId] = useState(initialSubject);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(null);
   const [reports, setReports] = useState(null);
   const [over, setOver] = useState(false);
+  const [queued, setQueued] = useState(initialFiles);
   const input = useRef(null);
 
   const run = async (files) => {
@@ -62,7 +64,18 @@ function ImportSheet({ subjectId: initialSubject, onClose }) {
         </div>
       )}
       <p class="small muted">Tu peux sélectionner plusieurs PDF à la fois (cours, TD, corrigé, indications) : Braise reconnaît leur type, relie chaque exercice à son indication et à sa correction grâce à son numéro, et transforme les encadrés du cours (définitions, théorèmes, « À retenir »…) en cartes de révision.</p>
-      {!reports && (
+      {!reports && queued && !busy && (
+        <div class="card tint stack" style={{ gap: 10 }}>
+          <b class="small">{queued.length} PDF déposé{queued.length > 1 ? 's' : ''} :</b>
+          <div class="small muted" style={{ wordBreak: 'break-word' }}>{queued.map((f) => f.name).join(' · ')}</div>
+          <div class="small">Vérifie la matière ci-dessus, puis :</div>
+          <div class="row" style={{ gap: 8 }}>
+            <button class="btn primary grow" onClick={() => { const f = queued; setQueued(null); run(f); }}><Icon name="upload" size={17} /> Importer en {subjects.find((x) => x.id === subjectId)?.name || subjectId}</button>
+            <button class="btn ghost" onClick={() => setQueued(null)}>Annuler</button>
+          </div>
+        </div>
+      )}
+      {!reports && !queued && (
         <div
           class={`drop ${over ? 'over' : ''}`}
           onDragOver={(e) => { e.preventDefault(); setOver(true); }}
@@ -145,8 +158,16 @@ export function Library({ query }) {
   const s = useStore();
   const [subject, setSubject] = useState(() => query.get('s') || sessionStorage.getItem('subject') || 'maths');
   const [importing, setImporting] = useState(false);
+  const [dropped, setDropped] = useState(null);
   const [adding, setAdding] = useState(false);
-  useEffect(() => { if (query.get('import')) { setImporting(true); history.replaceState(null, '', '#/library'); } }, []);
+  useEffect(() => {
+    const open = () => { const f = takeDropped(); if (f) setDropped(f); setImporting(true); history.replaceState(null, '', '#/library'); };
+    if (query.get('import')) open();
+    // dépôt pendant qu'on est déjà sur la bibliothèque
+    const onDrop = () => setTimeout(open, 0);
+    window.addEventListener('braise-drop', onDrop);
+    return () => window.removeEventListener('braise-drop', onDrop);
+  }, []);
   useEffect(() => sessionStorage.setItem('subject', subject), [subject]);
   const subj = s.kv.subjects.find((x) => x.id === subject) || s.kv.subjects[0];
   const chapters = s.library.chapters.filter((c) => c.subjectId === subj.id);
@@ -214,7 +235,7 @@ export function Library({ query }) {
         </div>
       )}
 
-      {importing && <ImportSheet subjectId={subj.id} onClose={() => setImporting(false)} />}
+      {importing && <ImportSheet key={dropped ? dropped.length + dropped[0].name : 'x'} subjectId={subj.id} initialFiles={dropped} onClose={() => { setImporting(false); setDropped(null); }} />}
       {adding && <AddSubjectSheet onClose={(id) => { setAdding(false); if (id) setSubject(id); }} />}
     </div>
   );

@@ -62,10 +62,13 @@ function Overview({ s, subject, period }) {
     if (isCard(l)) b.cards++; else { b.ex++; if (isSuccess(l)) b.ok++; }
     b.sec += l.durationSec || 0;
   }
+  const focusBy = new Map();
+  for (const f of s.kv.focus || []) if (!f.deleted && f.day >= from) focusBy.set(f.day, (focusBy.get(f.day) || 0) + f.min);
+  const focusMin = [...focusBy.values()].reduce((a, m) => a + m, 0);
   const every = days <= 14 ? 2 : days <= 31 ? 7 : days <= 90 ? 14 : 30;
   const col = range.map((d) => {
     const b = byDay.get(d);
-    const v = metric === 'ex' ? b.ex : metric === 'cards' ? b.cards : Math.round(b.sec / 60);
+    const v = metric === 'ex' ? b.ex : metric === 'cards' ? b.cards : metric === 'focus' ? (focusBy.get(d) || 0) : Math.round(b.sec / 60);
     return { label: d, short: short(d), value: v, tip: longDay(d) };
   });
   // réussite glissante sur 7 jours (exercices)
@@ -112,12 +115,12 @@ function Overview({ s, subject, period }) {
 
       <div class="card" style={{ marginTop: 14 }}>
         <div class="row between wrap" style={{ gap: 10 }}>
-          <div><h3>Activité</h3><div class="tiny faint">{fmtMin(secs)} de travail sur la période</div></div>
+          <div><h3>Activité</h3><div class="tiny faint">{fmtMin(secs)} de travail sur la période{focusMin ? ` · ${fmtMin(focusMin * 60)} de concentration` : ''}</div></div>
           <div class="seg small-seg">
-            {[['ex', 'Exercices'], ['cards', 'Cartes'], ['min', 'Minutes']].map(([k, l]) => <button class={metric === k ? 'on' : ''} onClick={() => setMetric(k)}>{l}</button>)}
+            {[['ex', 'Exercices'], ['cards', 'Cartes'], ['min', 'Minutes'], ['focus', 'Concentration']].map(([k, l]) => <button class={metric === k ? 'on' : ''} onClick={() => setMetric(k)}>{l}</button>)}
           </div>
         </div>
-        <div style={{ marginTop: 12 }}><ColumnChart data={col} axisEvery={every} unit={metric === 'min' ? ' min' : ''} /></div>
+        <div style={{ marginTop: 12 }}><ColumnChart data={col} axisEvery={every} unit={metric === 'min' || metric === 'focus' ? ' min' : ''} /></div>
         <DataTable head={['Jour', 'Exercices', 'Cartes', 'Minutes']} rows={range.filter((d) => byDay.get(d).ex || byDay.get(d).cards).reverse().map((d) => { const b = byDay.get(d); return [longDay(d), b.ex, b.cards, Math.round(b.sec / 60)]; })} />
       </div>
 

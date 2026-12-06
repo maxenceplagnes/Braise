@@ -211,6 +211,7 @@ export function mergeKv(a = {}, b = {}) {
     events: mergeById(a.events, b.events),
     planningEdits: mergeById(a.planningEdits, b.planningEdits),
     colloscopes: mergeById(a.colloscopes, b.colloscopes),
+    focus: mergeById(a.focus, b.focus),
     docsMeta: mergeById(a.docsMeta, b.docsMeta),
   };
 }

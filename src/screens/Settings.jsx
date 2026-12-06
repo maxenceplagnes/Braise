@@ -191,7 +191,7 @@ export function Settings() {
         </button>
       </div>
       </div></div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.9 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v1.0 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }

@@ -24,6 +24,9 @@ import { Planning } from './screens/Planning.jsx';
 import { Welcome, Join } from './screens/Account.jsx';
 import { MindMap } from './screens/MindMap.jsx';
 import { Download } from './screens/Download.jsx';
+import { Focus, FocusRunner, FocusNav, FocusPill } from './screens/Focus.jsx';
+import { SearchPalette, openSearch } from './components/Search.jsx';
+import { DropZone } from './components/DropZone.jsx';
 
 function useRoute() {
   const read = () => {
@@ -113,6 +116,7 @@ export function App() {
     case 'exam': screen = <Exam query={query} />; narrow = true; break;
     case 'mindmap': screen = <MindMap chapterKey={arg} key={arg} />; wide = true; break;
     case 'join': screen = <Join query={query} />; narrow = true; break;
+    case 'focus': screen = <Focus />; wide = true; break;
     case 'install':
     case 'download':
     case 'telecharger': screen = <Download />; wide = true; break;
@@ -128,15 +132,23 @@ export function App() {
       <div class="titlebar" aria-hidden="true" />
       <nav class="nav">
         <div class="brand"><img src="./logo-mark.png" alt="" width="30" height="30" /> Braise <Flame streak={Math.max(1, streak)} size={20} animate={false} /></div>
+        <button class="nav-search" onClick={openSearch} title="Rechercher partout (Ctrl+K)">
+          <Icon name="search" size={18} /><span class="grow">Rechercher</span><kbd>Ctrl K</kbd>
+        </button>
         {TABS.map(([path, icon, label, cls = '']) => (
           <a href={`#/${path}`} class={`${cls} ${activeTab === path ? 'on' : ''}`} title={`${label} (Alt+${TABS.findIndex((t) => t[0] === path) + 1})`}>
             <Icon name={icon} size={23} stroke={activeTab === path ? 2.4 : 2} />
             {label}
           </a>
         ))}
+        <FocusNav active={top === 'focus'} />
         <NavFoot />
       </nav>
       <main class={`main ${wide ? 'wide' : ''} ${narrow ? 'narrow' : ''} page-${top || 'home'}`}>{screen}</main>
+      <FocusRunner />
+      <FocusPill hidden={top === 'focus'} />
+      <SearchPalette />
+      <DropZone />
       <Toasts />
       {!['telecharger', 'install', 'download'].includes(top) && <Welcome />}
     </div>

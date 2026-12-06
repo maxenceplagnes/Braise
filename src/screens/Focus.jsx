@@ -1,0 +1,179 @@
+// Mode concentration : grand minuteur, choix du rythme, séances du jour ;
+// plus le petit minuteur de la barre latérale et la pastille flottante.
+import { useEffect } from 'preact/hooks';
+import { useStore, logFocus, toast } from '../lib/store.js';
+import {
+  useFocus, remaining, mmss, startWork, pause, resume, stop, tick, resetCycle,
+  PRESETS, focusPrefs, setFocusPreset, focusSound, setFocusSound, LONG_EVERY, notify, chime,
+} from '../lib/focus.js';
+import { addDays } from '../lib/dates.js';
+import { Icon } from '../components/Icon.jsx';
+
+const PHASE = { work: 'Concentration', break: 'Pause', idle: 'Prêt' };
+
+/** Fait avancer le minuteur où que l'on soit dans l'appli (et dans le titre de l'onglet). */
+export function FocusRunner() {
+  const st = useFocus();
+  useEffect(() => {
+    const run = () => tick(logFocus, (ended, next) => {
+      chime();
+      if (ended === 'work') {
+        const long = next.long;
+        notify('Séance terminée 🍅', long ? 'Grande pause bien méritée.' : 'Pause de quelques minutes : lève-toi, bois un verre d’eau.');
+        toast({ icon: '☕', title: long ? 'Grande pause !' : 'Pause !', text: 'Le minuteur de pause est lancé.', duration: 4000 });
+      } else {
+        notify('Pause terminée', 'On reprend ? Lance la séance suivante.');
+        toast({ icon: '🔥', title: 'Pause terminée', text: 'Lance la séance suivante quand tu es prêt·e.', duration: 5000 });
+      }
+    });
+    run();
+    const id = setInterval(run, 1000);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    const base = 'Braise';
+    document.title = st.phase === 'idle' ? base : `${st.paused ? '⏸' : st.phase === 'work' ? '🍅' : '☕'} ${mmss(remaining(st))} · ${base}`;
+  });
+  return null;
+}
+
+function Ring({ value, size = 260, stroke = 14, color }) {
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} class="focus-ring">
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-2)" stroke-width={stroke} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} stroke-width={stroke} stroke-linecap="round"
+        stroke-dasharray={c} stroke-dashoffset={c * (1 - value)} transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ transition: 'stroke-dashoffset 1s linear' }} />
+    </svg>
+  );
+}
+
+export function Controls({ st, compact = false }) {
+  const sm = compact ? 'small' : '';
+  if (st.phase === 'idle') {
+    return <button class={`btn primary ${sm}`} onClick={startWork}><Icon name="play" size={compact ? 14 : 18} fill stroke={0} /> {st.ready ? 'Séance suivante' : 'Démarrer'}</button>;
+  }
+  return (
+    <div class="row" style={{ gap: 8, justifyContent: 'center' }}>
+      {st.paused
+        ? <button class={`btn primary ${sm}`} onClick={resume}><Icon name="play" size={compact ? 14 : 18} fill stroke={0} /> Reprendre</button>
+        : <button class={`btn outline ${sm}`} onClick={pause}>⏸ Pause</button>}
+      {st.phase === 'break'
+        ? <button class={`btn ghost ${sm}`} onClick={startWork} title="Passer la pause">Passer ⏭</button>
+        : <button class={`btn ghost ${sm}`} onClick={() => stop(logFocus)} title="Arrêter (le temps déjà fait compte)"><Icon name="stop" size={compact ? 14 : 16} /> {compact ? '' : 'Arrêter'}</button>}
+    </div>
+  );
+}
+
+export function Focus() {
+  const st = useFocus();
+  const focus = useStore((s) => s.kv.focus || []);
+  const today = useStore((s) => s.today);
+  const prefs = focusPrefs();
+  const left = remaining(st);
+  const total = st.total || prefs.work * 60000;
+  const color = st.phase === 'break' ? 'var(--mint)' : 'var(--primary-2)';
+  const todays = focus.filter((f) => !f.deleted && f.day === today);
+  const minToday = todays.reduce((a, f) => a + f.min, 0);
+  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  const minWeek = focus.filter((f) => !f.deleted && f.day >= week[0]).reduce((a, f) => a + f.min, 0);
+  const perDay = week.map((d) => focus.filter((f) => !f.deleted && f.day === d).reduce((a, f) => a + f.min, 0));
+  const maxDay = Math.max(30, ...perDay);
+  const DAYS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+
+  return (
+    <div class="focus-page">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">Mode concentration</div>
+          <h1>Une chose à la fois</h1>
+        </div>
+      </div>
+      <div class="focus-grid">
+        <section class={`card focus-main ${st.phase}`}>
+          <div class="focus-dial">
+            <Ring value={st.phase === 'idle' ? 0 : 1 - left / total} color={color} />
+            <div class="focus-center">
+              <div class="eyebrow">{st.phase === 'break' ? (st.long ? 'Grande pause' : 'Pause') : PHASE[st.phase]}{st.paused ? ' · en pause' : ''}</div>
+              <div class="focus-time">{mmss(st.phase === 'idle' ? prefs.work * 60000 : left)}</div>
+              <div class="focus-dots" title={`Grande pause après ${LONG_EVERY} séances`}>
+                {Array.from({ length: LONG_EVERY }, (_, i) => <i class={i < (st.cycle || 0) % LONG_EVERY || (st.phase === 'break' && st.long) ? 'on' : ''} />)}
+              </div>
+            </div>
+          </div>
+          <Controls st={st} />
+          {st.phase === 'work' && <div class="small muted center" style={{ marginTop: 12 }}>Téléphone retourné, une seule tâche. Tu peux naviguer dans Braise, le minuteur continue.</div>}
+          {st.phase === 'break' && <div class="small muted center" style={{ marginTop: 12 }}>Lève-toi, étire-toi, bois un verre d’eau. Pas d’écran si tu peux 🙂</div>}
+          {st.phase === 'idle' && (
+            <div class="stack" style={{ gap: 10, marginTop: 18, alignItems: 'center' }}>
+              <div class="seg">{PRESETS.map((p) => <button class={prefs.id === p.id ? 'on' : ''} onClick={() => setFocusPreset(p.id)}>{p.label}</button>)}</div>
+              <div class="tiny faint">minutes de travail / de pause · grande pause de {prefs.long} min toutes les {LONG_EVERY} séances</div>
+            </div>
+          )}
+        </section>
+
+        <aside class="stack focus-side">
+          <div class="stats focus-stats">
+            <div class="stat"><span>Aujourd’hui</span><b>{minToday} min</b><em>{todays.filter((f) => f.full).length} séance{todays.filter((f) => f.full).length > 1 ? 's' : ''} 🍅</em></div>
+            <div class="stat"><span>7 derniers jours</span><b>{Math.floor(minWeek / 60)} h {String(minWeek % 60).padStart(2, '0')}</b><em>de concentration</em></div>
+          </div>
+          <div class="card">
+            <b class="small">Ta semaine</b>
+            <div class="focus-week">
+              {week.map((d, i) => (
+                <div class={d === today ? 'today' : ''} title={`${perDay[i]} min`}>
+                  <span class="fw-bar"><i style={{ height: `${(perDay[i] / maxDay) * 100}%` }} /></span>
+                  <span class="tiny">{DAYS[new Date(d + 'T12:00').getDay()]}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div class="card">
+            <b class="small">Pendant la séance</b>
+            <div class="stack" style={{ gap: 8, marginTop: 10 }}>
+              <a class="btn outline small" href="#/session"><Icon name="play" size={14} fill stroke={0} /> Exercices du jour</a>
+              <a class="btn outline small" href="#/cards"><Icon name="cards" size={15} /> Réviser des cartes</a>
+              <a class="btn outline small" href="#/colles"><Icon name="mic" size={15} /> Préparer une colle</a>
+            </div>
+          </div>
+          <div class="card set-row" style={{ padding: '12px 16px' }}>
+            <div><b class="small">Son à la fin</b><div class="tiny muted">+ notification si Braise est en arrière-plan</div></div>
+            <button class={`switch ${focusSound() ? 'on' : ''}`} onClick={() => setFocusSound(!focusSound())} aria-label="Son" />
+          </div>
+          {(st.cycle || 0) > 0 && st.phase === 'idle' && <button class="btn ghost small" onClick={resetCycle}>Remettre le compteur de séances à zéro</button>}
+          <p class="tiny faint">Chaque séance complète rapporte 3 HX. Le temps compte aussi si tu arrêtes en cours de route.</p>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/** Barre latérale (ordinateur). */
+export function FocusNav({ active }) {
+  const st = useFocus();
+  const running = st.phase !== 'idle';
+  return (
+    <div class={`focus-nav ${running ? 'running' : ''} ${st.phase} ${active ? 'on' : ''}`}>
+      <a href="#/focus" title="Mode concentration (Pomodoro)">
+        <Icon name="clock" size={21} />
+        {running
+          ? <span class="grow fn-run"><b>{mmss(remaining(st))}</b><small>{st.paused ? 'en pause' : st.phase === 'work' ? 'concentration' : 'pause'}</small></span>
+          : <span class="grow">Concentration</span>}
+      </a>
+      {running && (
+        <button class="focus-nav-btn" onClick={st.paused ? resume : pause} aria-label={st.paused ? 'Reprendre' : 'Pause'}>{st.paused ? '▶' : '⏸'}</button>
+      )}
+    </div>
+  );
+}
+
+/** Pastille flottante (téléphone) pendant une séance. */
+export function FocusPill({ hidden }) {
+  const st = useFocus();
+  if (hidden || st.phase === 'idle') return null;
+  return (
+    <a class={`focus-pill ${st.phase}`} href="#/focus">
+      {st.phase === 'work' ? '🍅' : '☕'} {mmss(remaining(st))}{st.paused ? ' ⏸' : ''}
+    </a>
+  );
+}

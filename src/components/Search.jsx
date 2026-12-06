@@ -1,0 +1,234 @@
+// Recherche globale (Ctrl+K, « / » ou la loupe) : pages, chapitres, exercices,
+// encadrés du cours, cartes perso, programmes de colle, vocabulaire, planning.
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useStore, getState, programmes } from '../lib/store.js';
+import { planningEvents } from '../lib/planning.js';
+import { THEMES } from '../data/vocab.js';
+import { addDays } from '../lib/dates.js';
+import { Icon } from './Icon.jsx';
+import { Crop } from './Crop.jsx';
+import { MathText } from './MathText.jsx';
+
+const subs = new Set();
+export const openSearch = () => subs.forEach((f) => f(true));
+
+export const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’']/g, ' ');
+
+const PAGES = [
+  ['Aujourd’hui', '#/', 'home', 'accueil maison'],
+  ['Séance du jour', '#/session', 'play', 'exercices du jour seance commencer'],
+  ['Fiches (bibliothèque)', '#/library', 'book', 'bibliotheque chapitres cours td'],
+  ['Importer des fiches (PDF)', '#/library?import=1', 'upload', 'ajouter pdf importer'],
+  ['Cartes de révision', '#/cards', 'cards', 'flashcards paquets reviser'],
+  ['Colles', '#/colles', 'mic', 'oral kholle simulation'],
+  ['Simuler une colle de maths', '#/colles?s=maths', 'mic', 'demonstrations'],
+  ['Colles d’anglais', '#/colles?s=anglais', 'mic', 'article press review'],
+  ['Épreuve chronométrée', '#/exam', 'clock', 'ds devoir examen'],
+  ['Mode concentration (Pomodoro)', '#/focus', 'clock', 'pomodoro minuteur focus timer travail'],
+  ['Planning', '#/planning', 'calendar', 'agenda colloscope ds semaine'],
+  ['Statistiques', '#/stats', 'chart', 'progression activite'],
+  ['Historique', '#/stats?tab=history', 'history', 'journal'],
+  ['Trophées et badges', '#/stats?tab=trophies', 'trophy', 'niveau badges'],
+  ['Boutique', '#/shop', 'bag', 'hx cosmetiques gels couleurs'],
+  ['Réglages', '#/settings', 'gear', 'parametres compte theme objectif'],
+  ['Compte Google et classe', '#/settings', 'gear', 'connexion synchro classe invitation'],
+  ['Clé Gemini', '#/settings', 'sparkle', 'gemini ia corrige'],
+  ['Installer Braise (PC, Mac, iPhone…)', '#/telecharger', 'download', 'telecharger installer application'],
+];
+
+const TYPE = {
+  page: { label: 'Pages', icon: 'home', max: 5 },
+  chapter: { label: 'Chapitres', icon: 'book', max: 6 },
+  ex: { label: 'Exercices', icon: 'doc', max: 8 },
+  card: { label: 'Cours et cartes', icon: 'cards', max: 8 },
+  prog: { label: 'Colles', icon: 'mic', max: 5 },
+  event: { label: 'Planning', icon: 'calendar', max: 4 },
+  vocab: { label: 'Vocabulaire anglais', icon: 'globe', max: 6 },
+};
+
+function buildIndex(s) {
+  const out = [];
+  const subjName = (id) => s.kv.subjects.find((x) => x.id === id)?.short || s.kv.subjects.find((x) => x.id === id)?.name || id;
+  for (const [title, href, icon, kw] of PAGES) out.push({ type: 'page', title, href, icon, text: kw });
+  for (const ch of s.library.chapters) {
+    const sub = `${subjName(ch.subjectId)} · ${ch.exercises.filter((e) => e.statement).length} exercices · ${ch.cards.length} cartes`;
+    out.push({ type: 'chapter', title: `${ch.label}${ch.title ? ` · ${ch.title}` : ''}`, sub, href: `#/chapter/${encodeURIComponent(ch.key)}`, text: subjName(ch.subjectId) });
+    if (ch.subjectId !== 'anglais' && ch.cards.some((c) => c.auto)) out.push({ type: 'chapter', title: `Carte mentale · ${ch.title || ch.label}`, sub: ch.label, href: `#/mindmap/${encodeURIComponent(ch.key)}`, text: 'carte mentale mindmap', icon: 'mindmap' });
+  }
+  for (const ex of s.library.exercises.values()) {
+    if (!ex.statement) continue;
+    const ch = s.library.chapterMap.get(ex.chapterKey);
+    out.push({
+      type: 'ex', num: String(ex.num), title: `Exercice ${ex.num}${ex.title ? ` · ${ex.title}` : ''}`,
+      sub: [subjName(ex.subjectId), ch?.label, ex.section, ex.correction ? 'corrigé' : 'sans corrigé'].filter(Boolean).join(' · '),
+      href: `#/ex/${encodeURIComponent(ex.id)}`, text: `${ch?.title || ''} ${ex.section || ''}`,
+    });
+  }
+  for (const c of s.cards.values()) {
+    if (c.vocab || c.gram) continue;
+    const ch = c.chapterKey && s.library.chapterMap.get(c.chapterKey);
+    const title = c.auto ? `${c.label}${c.title ? ` · ${c.title}` : ''}` : (c.front || '').replace(/\$/g, '').slice(0, 90);
+    out.push({ type: 'card', title, sub: [subjName(c.subjectId), ch?.label, c.auto ? c.context : 'carte perso'].filter(Boolean).join(' · '), card: c, text: `${c.snippet || ''} ${c.back || ''} ${c.context || ''}` });
+  }
+  for (const p of [...programmes('maths'), ...programmes('physique')]) {
+    out.push({ type: 'prog', title: `${p.num ? `Colle ${p.num} · ` : ''}${p.title}`, sub: `${p.subject === 'physique' ? 'Physique' : 'Maths'} · programme de colle`, href: `#/prog/${encodeURIComponent(p.id)}`, text: (p.demos || []).map((d) => (d.title || '').replace(/\$/g, '')).join(' ') });
+  }
+  try {
+    for (const e of planningEvents(s.kv, s.today, addDays(s.today, 120))) {
+      if (e.kind !== 'ds' && e.kind !== 'colle' && e.kind !== 'task') continue;
+      out.push({ type: 'event', title: e.title, sub: `${new Date(e.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${e.start ? ` · ${e.start.replace(':', 'h')}` : ''}${e.who ? ` · ${e.who}` : ''}`, href: `#/planning?d=${e.date}`, text: `${e.who || ''} ${e.room || ''}`, date: e.date });
+    }
+  } catch { /* planning indisponible */ }
+  for (const t of THEMES) for (const [en, fr] of t.words) out.push({ type: 'vocab', title: en, sub: `${fr} · ${t.emoji} ${t.name}`, href: '#/deck/anglais', text: fr });
+  for (const o of out) { o.nt = norm(o.title); o.ns = norm(`${o.sub || ''} ${o.text || ''}`); }
+  return out;
+}
+
+function search(index, q) {
+  const nq = norm(q).trim();
+  if (!nq) return [];
+  const toks = nq.split(/\s+/).filter(Boolean);
+  const res = [];
+  for (const it of index) {
+    let score = 0, ok = true;
+    for (const t of toks) {
+      const i = it.nt.indexOf(t);
+      if (i === 0) score += 30;
+      else if (i > 0) score += /[\s·(«-]/.test(it.nt[i - 1]) ? 20 : 10;
+      else if (it.ns.includes(t)) score += 3;
+      else { ok = false; break; }
+    }
+    if (!ok) continue;
+    if (it.type === 'ex' && it.num === nq) score += 60;
+    if (it.type === 'page') score += 4;
+    if (it.type === 'vocab') score -= 6;
+    res.push({ it, score });
+  }
+  res.sort((a, b) => b.score - a.score);
+  // groupes, dans l'ordre du meilleur résultat de chaque type
+  const groups = new Map();
+  for (const r of res) {
+    const g = groups.get(r.it.type) || [];
+    if (g.length < TYPE[r.it.type].max) g.push(r.it);
+    groups.set(r.it.type, g);
+  }
+  return [...groups.entries()].map(([type, items]) => ({ type, items }));
+}
+
+export function SearchPalette() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const f = (v) => setOpen(v);
+    subs.add(f);
+    const onKey = (e) => {
+      const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); setOpen((o) => !o); }
+      else if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); setOpen(true); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => { subs.delete(f); window.removeEventListener('keydown', onKey); };
+  }, []);
+  if (!open) return null;
+  return <Palette onClose={() => setOpen(false)} />;
+}
+
+function Palette({ onClose }) {
+  const s = useStore();
+  const index = useMemo(() => buildIndex(getState()), [s.library, s.cards, s.kv]);
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(0);
+  const [preview, setPreview] = useState(null);
+  const input = useRef(null);
+  const list = useRef(null);
+  const groups = useMemo(() => search(index, q), [index, q]);
+  const flat = groups.flatMap((g) => g.items);
+  useEffect(() => { input.current?.focus(); }, []);
+  useEffect(() => { setSel(0); }, [q]);
+  // le bouton cliqué disparaît : on rend le focus au champ (Échap, flèches)
+  useEffect(() => { input.current?.focus({ preventScroll: true }); }, [preview]);
+  useEffect(() => { list.current?.querySelector('.sr-item.on')?.scrollIntoView({ block: 'nearest' }); }, [sel]);
+
+  const go = (it) => {
+    if (!it) return;
+    if (it.type === 'card') { setPreview(it.card); return; }
+    location.hash = it.href;
+    onClose();
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); if (preview) setPreview(null); else onClose(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setSel((i) => Math.min(flat.length - 1, i + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((i) => Math.max(0, i - 1)); }
+    else if (e.key === 'Enter') { e.preventDefault(); go(flat[sel]); }
+  };
+  const suggestions = ['Planning', 'théorème', 'Exercice 3.1', 'concentration', 'DS', 'impédance'];
+  let k = -1;
+
+  return (
+    <div class="overlay sr-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div class="sr-box" role="dialog" aria-label="Rechercher" onKeyDown={onKey}>
+        <div class="sr-input">
+          <Icon name="search" size={20} />
+          <input ref={input} value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder="Chapitre, exercice, théorème, mot anglais, page…" aria-label="Rechercher" autocomplete="off" spellcheck={false} />
+          <kbd class="desk-kbd">Échap</kbd>
+          <button class="btn icon ghost mobile-only" onClick={onClose} aria-label="Fermer"><Icon name="close" size={18} /></button>
+        </div>
+        {preview ? (
+          <CardPreview card={preview} onBack={() => setPreview(null)} onClose={onClose} />
+        ) : (
+          <div class="sr-list" ref={list}>
+            {!q.trim() && (
+              <div class="sr-empty">
+                <div class="small muted">Essaie :</div>
+                <div class="row wrap" style={{ gap: 6, marginTop: 8 }}>{suggestions.map((t) => <button class="chip-btn" onClick={() => setQ(t)}>{t}</button>)}</div>
+              </div>
+            )}
+            {q.trim() && !flat.length && <div class="sr-empty small muted">Rien trouvé pour « {q} ».</div>}
+            {groups.map((g) => (
+              <div class="sr-group">
+                <div class="sr-head">{TYPE[g.type].label}</div>
+                {g.items.map((it) => {
+                  k++;
+                  const i = k;
+                  return (
+                    <button class={`sr-item ${i === sel ? 'on' : ''}`} onMouseMove={() => sel !== i && setSel(i)} onClick={() => go(it)}>
+                      <span class="sr-ic"><Icon name={it.icon || TYPE[g.type].icon} size={17} /></span>
+                      <span class="grow" style={{ minWidth: 0 }}>
+                        <span class="sr-t">{it.title}</span>
+                        {it.sub && <span class="sr-s">{it.sub}</span>}
+                      </span>
+                      {i === sel && <span class="sr-enter">↵</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
+        <div class="sr-foot desk-kbd"><span><kbd>↑</kbd><kbd>↓</kbd> naviguer</span><span><kbd>↵</kbd> ouvrir</span><span><kbd>Ctrl</kbd>+<kbd>K</kbd> ou <kbd>/</kbd> pour rechercher partout</span></div>
+      </div>
+    </div>
+  );
+}
+
+function CardPreview({ card, onBack, onClose }) {
+  const ch = card.chapterKey && getState().library.chapterMap.get(card.chapterKey);
+  const go = (h) => { location.hash = h; onClose(); };
+  return (
+    <div class="sr-preview">
+      <button class="btn ghost small" onClick={onBack} style={{ marginLeft: -8 }}><Icon name="back" size={16} /> Résultats</button>
+      <div class="eyebrow" style={{ marginTop: 6 }}>{card.context || ch?.label || 'Carte'}</div>
+      <h3 style={{ margin: '4px 0 10px' }}>{card.auto ? `${card.label}${card.title ? ` · ${card.title}` : ''}` : 'Carte perso'}</h3>
+      {card.part ? <Crop part={card.part} /> : (
+        <div class="card tint">
+          <MathText text={card.front || ''} />
+          {card.back && <><hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '10px 0' }} /><MathText text={card.back} /></>}
+        </div>
+      )}
+      <div class="row wrap" style={{ gap: 8, marginTop: 12 }}>
+        {ch && <button class="btn outline small" onClick={() => go(`#/chapter/${encodeURIComponent(ch.key)}`)}><Icon name="book" size={15} /> Le chapitre</button>}
+        {ch && card.auto && ch.subjectId !== 'anglais' && <button class="btn outline small" onClick={() => go(`#/mindmap/${encodeURIComponent(ch.key)}`)}><Icon name="mindmap" size={15} /> Carte mentale</button>}
+        <button class="btn primary small" onClick={() => go(`#/deck/${encodeURIComponent(card.subjectId)}`)}><Icon name="cards" size={15} /> Le paquet</button>
+      </div>
+    </div>
+  );
+}

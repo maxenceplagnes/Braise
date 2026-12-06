@@ -8,6 +8,8 @@ import { useInstall } from '../lib/install.js';
 import { Flame } from '../components/Flame.jsx';
 import { Ring } from '../components/Ring.jsx';
 import { Stars } from '../components/Stars.jsx';
+import { openSearch } from '../components/Search.jsx';
+import { useFocus, mmss, remaining } from '../lib/focus.js';
 import { Icon } from '../components/Icon.jsx';
 import { HxPill } from './Shop.jsx';
 import { equipped } from '../lib/shop.js';
@@ -66,6 +68,8 @@ export function Home() {
           </a>
         </div>
       </div>
+
+      <button class="m-search mobile-only" onClick={openSearch} aria-label="Rechercher"><Icon name="search" size={18} /> Chapitre, exercice, théorème, mot anglais…</button>
 
       {install !== 'installed' && !installHidden && (
         <InstallPrompt variant="card" onDismiss={() => { localStorage.setItem('braise-install-later', new Date().toDateString()); setInstallHidden(true); }} />
@@ -231,7 +235,7 @@ export function Home() {
                 </div>
               );
             })()}
-            <div class="hb desk-block" style={{ order: 10 }}><QuickLinks /></div>
+            <div class="hb" style={{ order: 10 }}><QuickLinks /></div>
           </aside>
         </div>
       )}
@@ -356,11 +360,14 @@ function Mastery() {
   );
 }
 
-/** Raccourcis (ordinateur). */
+/** Raccourcis. */
 function QuickLinks() {
+  const st = useFocus();
   const items = [
+    ['#/focus', 'clock', st.phase === 'idle' ? 'Mode concentration' : `${st.phase === 'work' ? 'Concentration' : 'Pause'} · ${mmss(remaining(st))}`],
+    [null, 'search', 'Rechercher partout'],
     ['#/colles', 'mic', 'Simuler une colle'],
-    ['#/exam', 'clock', 'Épreuve chronométrée'],
+    ['#/exam', 'doc', 'Épreuve chronométrée'],
     ['#/library?import=1', 'upload', 'Importer des fiches'],
     ['#/shop', 'trophy', 'Boutique'],
   ];
@@ -368,7 +375,9 @@ function QuickLinks() {
     <>
       <div class="section-title"><h2>Raccourcis</h2></div>
       <div class="quick-grid">
-        {items.map(([href, ic, t]) => <a class="card click quick" href={href}><Icon name={ic} size={20} /><span class="small">{t}</span></a>)}
+        {items.map(([href, ic, t]) => href
+          ? <a class="card click quick" href={href}><Icon name={ic} size={20} /><span class="small">{t}</span></a>
+          : <button class="card click quick" onClick={openSearch}><Icon name={ic} size={20} /><span class="small">{t}</span></button>)}
       </div>
     </>
   );

@@ -24,7 +24,7 @@ let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [] },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [] },
   challenges: null,
   hx: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
@@ -169,7 +169,7 @@ const reminderDone = () => (state.game?.doneToday || 0) > 0;
 
 // ---------------- Initialisation ----------------
 export async function init() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -188,6 +188,7 @@ export async function init() {
     db.get('kv', 'events'),
     db.get('kv', 'planningEdits'),
     db.get('kv', 'colloscopes'),
+    db.get('kv', 'focus'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -204,6 +205,7 @@ export async function init() {
     events: events || [],
     planningEdits: planningEdits || [],
     colloscopes: colloscopesKv || [],
+    focus: focusKv || [],
   };
   // le paquet d'anglais (vocabulaire + grammaire) est toujours là
   if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
@@ -471,6 +473,15 @@ export function planBySubject() {
     return { subj, ...st, goal: subjectGoal(subj.id) };
   });
 }
+
+// ---------------- Mode concentration ----------------
+/** Enregistre une séance de concentration (minutes travaillées). */
+export function logFocus({ min, full }) {
+  const item = { id: uid(), ts: Date.now(), day: dayKey(), min, full: !!full, updatedAt: Date.now() };
+  saveKv({ focus: [...(state.kv.focus || []), item] });
+  if (full) toast({ icon: '🍅', title: `${min} min de concentration`, text: '+3 HX · Fais une vraie pause !' });
+}
+export const focusOfDay = (day = dayKey()) => (state.kv.focus || []).filter((f) => !f.deleted && f.day === day);
 
 // ---------------- Enregistrer une tentative ----------------
 export async function logReview({ exId, rating, usedHint, usedCorrection, durationSec }) {
