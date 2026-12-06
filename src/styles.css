@@ -1158,3 +1158,69 @@ kbd { font: 700 12px/1 ui-monospace, monospace; padding: 2px 6px; border-radius:
 @media (min-width: 920px) { .m-search { display: none !important; } }
 @media (min-width: 920px) { .focus-nav.running.on a { background: none; } .focus-nav.running.on { box-shadow: inset 0 0 0 1.5px currentColor; color: var(--primary); } }
 .flash-q.course-q { font-size: 20px; line-height: 1.35; }
+
+/* ================= v1.2 : points faibles ================= */
+.wk-high { --wk: #e5484d; } .wk-mid { --wk: #f08c00; } .wk-low { --wk: #e3b008; } .wk-ok { --wk: #30a46c; } .wk-new { --wk: var(--line); }
+.wk-row { padding: 0; overflow: hidden; border-left: 4px solid var(--wk); }
+.wk-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.wk-head > .grow > * { display: block; }
+.wk-title { font-size: 15.5px; margin: 1px 0 2px; }
+.wk-rank { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: color-mix(in srgb, var(--wk) 16%, var(--surface)); color: var(--wk); }
+.wk-badge { flex: none; font-size: 11.5px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--wk) 15%, var(--surface)); color: color-mix(in srgb, var(--wk) 80%, var(--ink)); }
+.wk-body { padding: 0 16px 16px 58px; }
+.wk-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.wk-items li { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; }
+.wk-items li a { color: var(--ink); }
+.wk-items em { flex: none; font-style: normal; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.wk-items .katex { font-size: 1em; }
+.wk-ic { flex: none; }
+.wk-legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--ink-3); }
+.wk-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 4px; background: var(--wk); vertical-align: -1px; margin-right: 3px; }
+.wk-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.wk-tile {
+  display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; text-decoration: none; color: var(--ink);
+  background: color-mix(in srgb, var(--wk) 16%, var(--surface)); border: 1px solid color-mix(in srgb, var(--wk) 45%, transparent); min-height: 78px;
+}
+.wk-tile.wk-new { background: var(--surface-2); }
+.wk-tile b { font-size: 14px; }
+.wk-tile span { font-size: 12px; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wk-tile em { margin-top: auto; font-style: normal; font-size: 11px; font-weight: 800; color: var(--ink-3); }
+.wk-tile:hover { transform: translateY(-1px); }
+.wk-dot { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff; background: var(--wk); }
+a.wk-mini { text-decoration: none; color: inherit; gap: 12px; }
+.wk-cols { display: grid; gap: 22px; }
+@media (min-width: 1150px) { .wk-cols { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; } }
+@media (max-width: 600px) { .wk-body { padding-left: 16px; } .wk-badge { display: none; } }
+
+/* ================= v1.2 : visite guidée ================= */
+.tour { position: fixed; inset: 0; z-index: 120; }
+.tour-shade { position: absolute; inset: 0; background: rgba(10, 18, 40, 0.55); animation: fade 0.2s; }
+.tour-shade.clear { background: transparent; }
+.tour-spot {
+  position: fixed; border-radius: 16px; pointer-events: none;
+  box-shadow: 0 0 0 3px var(--primary-2), 0 0 0 9999px rgba(10, 18, 40, 0.55);
+  transition: left 0.3s, top 0.3s, width 0.3s, height 0.3s;
+}
+.tour-card {
+  position: fixed; width: min(380px, calc(100vw - 20px)); padding: 16px 18px 16px; border-radius: 22px;
+  background: var(--surface); color: var(--ink); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35); opacity: 0;
+}
+.tour-card.in { opacity: 1; animation: rise 0.22s ease-out; transition: left 0.25s, top 0.25s; }
+.tour-card p { margin: 6px 0 0; line-height: 1.5; color: var(--ink-2); }
+.tour-title { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.tour-title h3 { margin: 0; font-size: 19px; }
+.tour-ic { font-size: 26px; line-height: 1; }
+.tour-count { font-weight: 800; color: var(--primary); }
+.tour-bar { height: 4px; border-radius: 9px; background: var(--surface-2); margin-top: 14px; overflow: hidden; }
+.tour-bar i { display: block; height: 100%; background: var(--primary-2); transition: width 0.3s; }
+.tour-invite { display: flex; align-items: center; gap: 12px; }
+.tour-invite .ti-ic { font-size: 28px; }
+/* 4 onglets de stats sur téléphone : on resserre, puis on fait défiler si besoin */
+@media (max-width: 600px) {
+  .subtabs { overflow-x: auto; scrollbar-width: none; }
+  .subtabs::-webkit-scrollbar { display: none; }
+  .subtabs button { flex: 1 0 auto; padding: 9px 10px; font-size: 13px; gap: 5px; }
+}
+@media (max-width: 460px) { .subtabs button svg { display: none; } }
+.install-btns { margin-top: 10px; gap: 6px; }
+.install-card .grow { min-width: 0; }

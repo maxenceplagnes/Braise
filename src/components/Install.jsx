@@ -51,7 +51,7 @@ export function InstallPrompt({ variant = 'card', onDismiss }) {
           <div class="grow">
             <b>Installe Braise sur ton {/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'téléphone' : 'ordinateur'}</b>
             <div class="small muted">Une icône sur l’écran d’accueil, en plein écran, même hors-ligne.</div>
-            <div class="row" style={{ marginTop: 10 }}>
+            <div class="row wrap install-btns">
               <button class="btn primary small" onClick={act}><Icon name="download" size={16} /> Installer</button>
               <a class="btn ghost small" href="#/telecharger">Autres appareils</a>
               {onDismiss && <button class="btn ghost small" onClick={onDismiss}>Plus tard</button>}

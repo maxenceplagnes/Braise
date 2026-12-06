@@ -6,6 +6,7 @@ import { planningEvents } from '../lib/planning.js';
 import { THEMES } from '../data/vocab.js';
 import { addDays } from '../lib/dates.js';
 import { Icon } from './Icon.jsx';
+import { startTour } from './Tour.jsx';
 import { Crop } from './Crop.jsx';
 import { MathText } from './MathText.jsx';
 
@@ -27,12 +28,14 @@ const PAGES = [
   ['Mode concentration (Pomodoro)', '#/focus', 'clock', 'pomodoro minuteur focus timer travail'],
   ['Planning', '#/planning', 'calendar', 'agenda colloscope ds semaine'],
   ['Statistiques', '#/stats', 'chart', 'progression activite'],
+  ['Points faibles', '#/stats?tab=weak', 'bulb', 'lacunes revoir retravailler faiblesses difficultes carte des chapitres'],
   ['Historique', '#/stats?tab=history', 'history', 'journal'],
   ['Trophées et badges', '#/stats?tab=trophies', 'trophy', 'niveau badges'],
   ['Boutique', '#/shop', 'bag', 'hx cosmetiques gels couleurs'],
   ['Réglages', '#/settings', 'gear', 'parametres compte theme objectif'],
   ['Compte Google et classe', '#/settings', 'gear', 'connexion synchro classe invitation'],
   ['Clé Gemini', '#/settings', 'sparkle', 'gemini ia corrige'],
+  ['Visite guidée (tutoriel)', '#/tour', 'sparkle', 'tutoriel aide decouvrir fonctionnalites visite guide'],
   ['Installer Braise (PC, Mac, iPhone…)', '#/telecharger', 'download', 'telecharger installer application'],
 ];
 
@@ -151,6 +154,7 @@ function Palette({ onClose }) {
   const go = (it) => {
     if (!it) return;
     if (it.type === 'card') { setPreview(it.card); return; }
+    if (it.href === '#/tour') { onClose(); startTour(); return; }
     location.hash = it.href;
     onClose();
   };

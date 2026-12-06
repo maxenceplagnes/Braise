@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
   useStore, deckStats, deckCards, cardQueue, logCard, previewCardIntervals,
-  saveUserCard, deleteUserCard, editAutoCard, toast,
+  saveUserCard, deleteUserCard, editAutoCard, toast, getState,
 } from '../lib/store.js';
 import { CARD_RATINGS, statusOf } from '../lib/srs.js';
 import { flameTier, CARDS_FOR_DAY } from '../lib/game.js';
@@ -390,7 +390,8 @@ export function Review({ subjectId, query }) {
   const listId = query.get('list') || null;
   const s = useStore();
   const subj = s.kv.subjects.find((x) => x.id === subjectId);
-  const [queue, setQueue] = useState(() => cardQueue(subjectId, { chKey, sub, list: listId }));
+  const idList = query.get('ids');
+  const [queue, setQueue] = useState(() => (idList ? idList.split(',').filter((id) => getState().cards.has(id)) : cardQueue(subjectId, { chKey, sub, list: listId })));
   const [typed, setTyped] = useState('');
   const [total, setTotal] = useState(queue.length);
   const [shown, setShown] = useState(false);
@@ -399,7 +400,7 @@ export function Review({ subjectId, query }) {
   const card = queue[0] && s.cards.get(queue[0]);
   const elapsed = useElapsed(queue[0] + ':' + queue.length);
   const ivs = useMemo(() => (card ? previewCardIntervals(card.id) : []), [card?.id, s.cardSrs.get(card?.id)]);
-  const back = chKey ? `#/chapter/${encodeURIComponent(chKey)}` : subjectId === 'anglais' ? `#/deck/anglais${sub === 'grammar' ? '?tab=grammar' : ''}` : '#/cards';
+  const back = query.get('back') || (chKey ? `#/chapter/${encodeURIComponent(chKey)}` : subjectId === 'anglais' ? `#/deck/anglais${sub === 'grammar' ? '?tab=grammar' : ''}` : '#/cards');
 
   useEffect(() => {
     document.body.classList.add('session-mode');

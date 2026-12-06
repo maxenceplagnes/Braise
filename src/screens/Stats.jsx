@@ -5,6 +5,7 @@ import { RATINGS, CARD_RATINGS, statusOf } from '../lib/srs.js';
 import { addDays, parseDay, prettyDay, dayKey } from '../lib/dates.js';
 import { Flame } from '../components/Flame.jsx';
 import { Stars } from '../components/Stars.jsx';
+import { WeakPanel } from './Weak.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { ColumnChart, LineChart, SegBar, Legend, DataTable } from '../components/Charts.jsx';
 
@@ -347,12 +348,13 @@ export function Stats({ query }) {
         </div>
       </div>
       <div class="subtabs">
-        {[['overview', 'chart', 'Vue d’ensemble'], ['history', 'history', 'Historique'], ['trophies', 'trophy', 'Trophées']].map(([k, ic, l]) => (
+        {[['overview', 'chart', 'Vue d’ensemble'], ['weak', 'bulb', 'Points faibles'], ['history', 'history', 'Historique'], ['trophies', 'trophy', 'Trophées']].map(([k, ic, l]) => (
           <button class={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon name={ic} size={16} /> {l}</button>
         ))}
       </div>
       {tab !== 'trophies' && <Filters subject={subject} setSubject={setSubject} period={period} setPeriod={setPeriod} subjects={s.kv.subjects} showPeriod={tab === 'overview'} />}
       {tab === 'overview' && <Overview s={s} subject={subject} period={period} />}
+      {tab === 'weak' && <WeakPanel subject={subject} />}
       {tab === 'history' && <History s={s} subject={subject} />}
       {tab === 'trophies' && <Trophies s={s} />}
     </div>

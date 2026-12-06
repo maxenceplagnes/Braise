@@ -9,6 +9,8 @@ import { Flame } from '../components/Flame.jsx';
 import { Ring } from '../components/Ring.jsx';
 import { Stars } from '../components/Stars.jsx';
 import { openSearch } from '../components/Search.jsx';
+import { WeakHome } from './Weak.jsx';
+import { startTour, tourDone } from '../components/Tour.jsx';
 import { useFocus, mmss, remaining } from '../lib/focus.js';
 import { Icon } from '../components/Icon.jsx';
 import { HxPill } from './Shop.jsx';
@@ -156,6 +158,7 @@ export function Home() {
           })}
         </div>
       </div></div>
+            <TourInvite />
             <div class="hb" style={{ order: 2 }}><DayPlan plan={plan} bySubject={bySubject} /></div>
 
             {plan.items.length > 0 && (
@@ -200,6 +203,7 @@ export function Home() {
                 </div>
               </div>
             )}
+            <div class="hb" style={{ order: 3 }}><WeakHome /></div>
             <div class="hb desk-block" style={{ order: 8 }}><WeekActivity logs={s.logs} today={today} /></div>
             <div class="hb desk-block" style={{ order: 9 }}><Mastery /></div>
           </div>
@@ -404,5 +408,25 @@ function Challenges({ ch, today }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** Invitation à la visite guidée (utilisateurs déjà installés, une seule fois). */
+function TourInvite() {
+  const [hidden, setHidden] = useState(() => tourDone() || !!localStorage.getItem('braise-tour-invite'));
+  const isNew = useStore((st) => !st.logs.length && !st.library.chapters.length);
+  if (hidden || isNew || tourDone()) return null;
+  const later = () => { localStorage.setItem('braise-tour-invite', '1'); setHidden(true); };
+  return (
+    <div class="hb" style={{ order: 1 }}>
+      <div class="card tint tour-invite">
+        <span class="ti-ic">🧭</span>
+        <div class="grow"><b>Découvre tout Braise en 2 minutes</b><div class="small muted">Visite guidée de toutes les fonctionnalités.</div></div>
+        <div class="row" style={{ gap: 6 }}>
+          <button class="btn ghost small" onClick={later}>Plus tard</button>
+          <button class="btn primary small" onClick={() => { later(); startTour(); }}>Lancer</button>
+        </div>
+      </div>
+    </div>
   );
 }

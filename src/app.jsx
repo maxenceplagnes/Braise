@@ -6,7 +6,7 @@ import { levelFor } from './lib/game.js';
 import { isStandalone } from './lib/install.js';
 import { Toasts } from './components/Toasts.jsx';
 import { Home } from './screens/Home.jsx';
-import { Session, Practice } from './screens/Session.jsx';
+import { Session, Practice, Drill } from './screens/Session.jsx';
 import { Library } from './screens/Library.jsx';
 import { Chapter } from './screens/Chapter.jsx';
 import { Stats } from './screens/Stats.jsx';
@@ -27,6 +27,7 @@ import { Download } from './screens/Download.jsx';
 import { Focus, FocusRunner, FocusNav, FocusPill } from './screens/Focus.jsx';
 import { SearchPalette, openSearch } from './components/Search.jsx';
 import { DropZone } from './components/DropZone.jsx';
+import { Tour } from './components/Tour.jsx';
 
 function useRoute() {
   const read = () => {
@@ -100,6 +101,7 @@ export function App() {
   switch (top) {
     case 'session': screen = <Session query={query} key={query.get('s') || ''} />; break;
     case 'ex': screen = <Practice id={arg} />; break;
+    case 'drill': screen = <Drill query={query} key={location.hash} />; break;
     case 'library': screen = <Library query={query} />; break;
     case 'chapter': screen = <Chapter chapterKey={arg} />; break;
     case 'progress':
@@ -149,6 +151,7 @@ export function App() {
       <FocusPill hidden={top === 'focus'} />
       <SearchPalette />
       <DropZone />
+      <Tour />
       <Toasts />
       {!['telecharger', 'install', 'download'].includes(top) && <Welcome />}
     </div>

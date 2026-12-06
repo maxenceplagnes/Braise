@@ -231,3 +231,49 @@ export function Practice({ id }) {
     </div>
   );
 }
+
+/** Séance ciblée sur une liste d'exercices (points faibles) : #/drill?ids=a,b&t=Titre */
+export function Drill({ query }) {
+  const ids = (query.get('ids') || '').split(',').filter(Boolean);
+  const title = query.get('t') || 'Séance ciblée';
+  const back = query.get('back') || '#/stats?tab=weak';
+  const exercises = useStore((s) => s.library.exercises);
+  const game = useStore((s) => s.game);
+  const [queue, setQueue] = useState(() => ids.filter((id) => exercises.has(id)));
+  const [total] = useState(queue.length);
+  const [summary, setSummary] = useState({ count: 0, xp: 0, ok: 0 });
+  useEffect(() => {
+    document.body.classList.add('session-mode');
+    return () => document.body.classList.remove('session-mode');
+  }, []);
+  const current = queue[0] && exercises.get(queue[0]);
+  if (!current) {
+    return (
+      <div class="celebrate">
+        {summary.count > 0 && <Confetti />}
+        <div class="pop"><Flame streak={game.streak} size={100} /></div>
+        <h1>{summary.count ? 'Point faible attaqué !' : 'Rien à retravailler ici'}</h1>
+        <p class="muted">{summary.count ? `${summary.count} exercice${summary.count > 1 ? 's' : ''} · ${summary.ok} réussi${summary.ok > 1 ? 's' : ''} · +${summary.xp} XP. Braise les reproposera au bon moment.` : 'Ces exercices ne sont plus dans ta bibliothèque.'}</p>
+        <div class="stack" style={{ maxWidth: 360, margin: '20px auto 0' }}>
+          <a class="btn primary big" href={back}>Retour aux points faibles</a>
+          <a class="btn outline" href="#/">Accueil</a>
+        </div>
+      </div>
+    );
+  }
+  const onRated = (res) => {
+    rewardToasts(res);
+    setSummary((x) => ({ count: x.count + 1, xp: x.xp + res.xp, ok: x.ok + (res.log?.rating >= 2 ? 1 : 0) }));
+    setQueue((q) => q.slice(1));
+  };
+  return (
+    <div>
+      <div class="session-top">
+        <a class="btn icon ghost" href={back} aria-label="Quitter"><Icon name="close" /></a>
+        <div class="progress"><div style={{ width: `${(summary.count / Math.max(1, total)) * 100}%` }} /></div>
+        <span class="small muted" style={{ whiteSpace: 'nowrap', maxWidth: '40vw', overflow: 'hidden', textOverflow: 'ellipsis' }}>🎯 {title}</span>
+      </div>
+      <ExercisePlayer ex={current} onRated={onRated} position={`${summary.count + 1} / ${total}`} />
+    </div>
+  );
+}

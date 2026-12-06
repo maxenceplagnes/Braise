@@ -4,6 +4,7 @@ import { syncAvailable } from '../lib/sync.js';
 import { GoogleButton, ClassCard } from './Account.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { InstallPrompt } from '../components/Install.jsx';
+import { startTour } from '../components/Tour.jsx';
 import { GeminiKeyForm } from '../components/Gemini.jsx';
 import { getGeminiKey } from '../lib/gemini.js';
 import { reminderSupport, askPermission } from '../lib/reminder.js';
@@ -85,7 +86,8 @@ export function Settings() {
         </details>
       </div>
 
-      <a class="card click row" style={{ gap: 12, marginTop: 18 }} href="#/shop"><img src="./hx-coin.png" width="34" height="34" alt="" /><div class="grow"><b>Boutique</b><div class="small muted">Couleurs, flammes, fonds, titres… avec tes HX</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
+      <button class="card click row tour-invite" style={{ gap: 12, marginTop: 18, width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit' }} onClick={startTour}><span class="ti-ic">🧭</span><div class="grow"><b>Revoir le tutoriel</b><div class="small muted">La visite guidée de toutes les fonctionnalités</div></div><Icon name="play" size={16} fill stroke={0} /></button>
+      <a class="card click row" style={{ gap: 12, marginTop: 12 }} href="#/shop"><img src="./hx-coin.png" width="34" height="34" alt="" /><div class="grow"><b>Boutique</b><div class="small muted">Couleurs, flammes, fonds, titres… avec tes HX</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
       </div><div class="set-col">
       <div class="section-title"><h2>Rythme</h2></div>
       <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
@@ -191,7 +193,7 @@ export function Settings() {
         </button>
       </div>
       </div></div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v1.1 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v1.2 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }
