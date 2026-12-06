@@ -7,6 +7,7 @@ import { RATINGS } from '../lib/srs.js';
 import { dayKey } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
 import { MathText } from '../components/MathText.jsx';
+import { GeminiButton } from '../components/Gemini.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { Stars } from '../components/Stars.jsx';
 import { Confetti } from '../components/Toasts.jsx';
@@ -81,7 +82,9 @@ function ExBlock({ ex, n, onHint, onCorr, used, onReroll, locked }) {
       {ex.statement ? <Crop part={ex.statement} /> : null}
       <div class="reveal-row">
         <button class={`btn ${used.hint ? 'toggled' : ''}`} disabled={!ex.hint} onClick={onHint}><Icon name="bulb" size={17} /> {ex.hint ? 'Indication' : 'Pas d’indication'}</button>
-        <button class={`btn ${used.corr ? 'toggled' : ''}`} disabled={!ex.correction} onClick={onCorr}><Icon name="key" size={17} /> {ex.correction ? 'Correction' : 'Pas de corrigé'}</button>
+        {ex.correction || !ex.statement
+          ? <button class={`btn ${used.corr ? 'toggled' : ''}`} disabled={!ex.correction} onClick={onCorr}><Icon name="key" size={17} /> {ex.correction ? 'Correction' : 'Pas de corrigé'}</button>
+          : <GeminiButton ex={ex} label="Corrigé par Gemini" onOpen={() => !used.corr && onCorr()} />}
       </div>
       {used.hint && ex.hint && <Crop part={ex.hint} variant="hint" />}
       {used.corr && ex.correction && <Crop part={ex.correction} variant="corr" />}

@@ -8,7 +8,7 @@
 // Ce module ne dépend pas du DOM : il tourne aussi sous Node pour les tests.
 // Le rognage des marges blanches (au pixel près) est injecté via `trimSegment`.
 
-export const PARSER_VERSION = 2;
+export const PARSER_VERSION = 3;
 const ANCHOR_RE = /^\s*Exercice\s+(\d+)(?:\s*\.\s*(\d+))?\s*\.?(?=\s|$)/i;
 const STAR_RUN_RE = /^[HI]{5}$/; // police LaTeX à étoiles : H = pleine, I = vide
 const STAR_UNICODE_RE = /^[★☆✩✭✮⭐]{1,5}$/u;
@@ -325,7 +325,7 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
           ...base, type: 'heading', section: isSection,
           big: pg.num === 1 && l.size > docBody * 1.3,
           fullWidth: !!pg.split && (l.fullWidth || l.right > pg.split + 4 || l.y > colMaxY1),
-          text: l.text.replace(/^\d+(\.\d+)*\s+/, ''),
+          text: l.text.replace(/^\d+(\.\d+)*\s+/, ''), raw: l.text, size: l.minSize,
         });
         continue;
       }
@@ -335,7 +335,7 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
         continue;
       }
       if (STOP_RE.test(t) && (t.length < 40 || /^\S+(\s+\S+){0,3}\s*:/.test(t))) { marks.push({ ...base, type: 'stop', text: t }); continue; }
-      if (COURSE_HEAD_RE.test(t) && t.length < 75 && !/[.;,:=]\s*$/.test(t) && l.size >= pg.body * 0.95) marks.push({ ...base, type: 'chead', text: t });
+      if (COURSE_HEAD_RE.test(t) && t.length < 75 && !/[.;,:=]\s*$/.test(t) && l.size >= pg.body * 0.95) marks.push({ ...base, type: 'chead', text: t, size: l.size });
     }
     // grands blancs (fin probable d'un encadré sans bordure)
     if (!pg.split) {
@@ -407,6 +407,25 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
   }
 
   // ---- Cartes de révision (encadrés du cours) ----
+  let outline = null;
+  // texte d'un encadré (sans son étiquette), pour les cartes mentales
+  const boxText = (segments, m) => {
+    const out = [];
+    for (const sg of segments) {
+      const pg = pages[sg.page - 1];
+      for (const l of pg.content) {
+        const top = pg.H - l.y - l.size;
+        if (top < sg.y0 - 2 || top > sg.y1 || l.x < sg.x0 - 4 || l.x > sg.x1) continue;
+        out.push(l.text);
+      }
+    }
+    let t = out.join(' ').replace(/\s+/g, ' ').trim();
+    const at = t.toLowerCase().indexOf(m.label.toLowerCase().slice(0, 12));
+    if (at >= 0 && at < 40) t = t.slice(at + m.label.length);
+    if (m.title) t = t.replace(m.title, '');
+    t = t.replace(/^[\s()–—:.\-]+/, '').trim();
+    return t.length > 160 ? t.slice(0, 160).replace(/\s+\S*$/, '') + '…' : t || null;
+  };
   if (kind === 'td' || kind === 'cours') {
     const boxCache = new Map();
     const boxesOf = async (pg) => {
@@ -466,10 +485,12 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
       items.push({
         role: 'card', chapter, num: `${slug}#${n}`, label: m.label, title: m.title,
         context: [head, sub].filter(Boolean).join(' › ') || null,
+        snippet: boxText(segments, m), at: i,
         order: order++, segments,
       });
     }
     if (kind === 'td' && !items.some((it) => it.role === 'statement') && items.some((it) => it.role === 'card')) kind = 'cours';
+    if (items.some((it) => it.role === 'card')) outline = courseOutline(marks);
   }
   for (const pg of pages) delete pg.page;
 
@@ -508,5 +529,41 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
     }
   }
 
-  return { version: PARSER_VERSION, kind, chapter, chapterTitle, pages: pages.length, items };
+  return { version: PARSER_VERSION, kind, chapter, chapterTitle, pages: pages.length, items, outline };
+}
+
+/** Plan du cours (titres de parties et sous-parties) pour les cartes mentales. */
+function courseOutline(marks) {
+  const heads = marks.map((m, at) => ({ m, at })).filter(({ m }) => (m.type === 'heading' && !m.big && !m.section) || m.type === 'chead');
+  const sizes = [...new Set(heads.filter(({ m }) => m.type === 'heading').map(({ m }) => Math.round(m.size || 0)))].sort((a, b) => b - a);
+  const roman = heads.some(({ m }) => /^[IVX]{1,4}[.)]\s/.test(m.raw || m.text));
+  const NUM_RE = /^([IVX]{1,4}[.)]|[A-Ha-h][.)]|\d{1,2}(\.\d+)*[.)]?)\s+\S/;
+  // si le cours numérote ses titres, les lignes non numérotées sont du bruit (questions, formules)
+  const numbered = heads.filter(({ m }) => NUM_RE.test(m.raw || m.text)).length >= 3;
+  // titres numérotés en gros caractères (« 1.2 Implication ») : les autres lignes numérotées sont des listes
+  const strong = heads.filter(({ m }) => m.type === 'heading' && /^\d+\.\d+\s/.test(m.raw || m.text)).length >= 2;
+  const out = [];
+  for (const { m, at } of heads) {
+    const raw = m.raw || m.text;
+    // la fiche de TD qui suit le cours dans le même PDF
+    if (/^(\d+\.?\s+)?(Feuille de TD|Exercices|Indications|Travaux dirigés|Corrigés?)\b/i.test(raw)) break;
+    if (numbered && !NUM_RE.test(raw)) continue;
+    if (strong && m.type === 'chead') continue;
+    // questions posées aux élèves dans le cours (« Comment appelle-t-on… ? »)
+    if (/\?\s*$/.test(raw) && !/^([IVX]{1,4}|[A-Ha-h]|\d{1,2}(\.\d+)*)[.)]?\s/.test(raw)) continue;
+    let level, text = m.text;
+    const num = raw.match(/^(\d+(?:\.\d+)*)\.?\s+\S/);
+    if (/^[IVX]{1,4}[.)]\s*/.test(raw)) level = 1;
+    else if (num && roman && !num[1].includes('.')) level = 2; // « I. … » puis « 1. … »
+    else if (num) level = num[1].split('.').length;
+    else if (/^[A-H][.)]\s*/.test(raw) || /^\d{1,2}[.)]\s*/.test(raw)) level = 2;
+    else if (/^[a-h][.)]\s*/.test(raw)) level = 3;
+    else level = m.type === 'heading' ? Math.min(3, sizes.indexOf(Math.round(m.size || 0)) + 1) || 1 : 2;
+    text = text.replace(/^([IVX]{1,4}|[A-Ha-h]|\d{1,2})[.)]\s*/, '').trim();
+    if (!text || text.length < 3) continue;
+    // même titre repéré deux fois (police plus grosse + numérotation)
+    if (out.length && out[out.length - 1].text === text) continue;
+    out.push({ level, text, at });
+  }
+  return out;
 }

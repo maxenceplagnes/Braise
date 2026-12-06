@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useStore, getState, planStatus, logReview, previewIntervals, toast, addExtraToPlan } from '../lib/store.js';
 import { RATINGS } from '../lib/srs.js';
+import { GeminiButton } from '../components/Gemini.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { Stars } from '../components/Stars.jsx';
 import { Icon } from '../components/Icon.jsx';
@@ -76,9 +77,11 @@ function ExercisePlayer({ ex, onRated, position }) {
         <button class={`btn ${hint ? 'toggled' : ''}`} disabled={!ex.hint} onClick={() => setHint(!hint)} aria-pressed={hint}>
           <Icon name="bulb" size={18} /> {ex.hint ? 'Indication' : 'Pas d’indication'}
         </button>
-        <button class={`btn ${corr ? 'toggled' : ''}`} disabled={!ex.correction} onClick={() => setCorr(!corr)} aria-pressed={corr}>
-          <Icon name="key" size={18} /> {ex.correction ? 'Correction' : 'Pas de corrigé'}
-        </button>
+        {ex.correction || !ex.statement ? (
+          <button class={`btn ${corr ? 'toggled' : ''}`} disabled={!ex.correction} onClick={() => setCorr(!corr)} aria-pressed={corr}>
+            <Icon name="key" size={18} /> {ex.correction ? 'Correction' : 'Pas de corrigé'}
+          </button>
+        ) : <GeminiButton ex={ex} label="Corrigé par Gemini" />}
       </div>
 
       {hint && ex.hint && (

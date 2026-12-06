@@ -20,6 +20,8 @@ import { SciColle } from './screens/SciColle.jsx';
 import { Exam } from './screens/Exam.jsx';
 import { Planning } from './screens/Planning.jsx';
 import { Welcome, Join } from './screens/Account.jsx';
+import { MindMap } from './screens/MindMap.jsx';
+import { Download } from './screens/Download.jsx';
 
 function useRoute() {
   const read = () => {
@@ -51,6 +53,17 @@ export function App() {
   const { parts, query } = useRoute();
   const [top, arg] = parts;
 
+  // ordinateur : Alt+1…7 pour changer d'onglet
+  useEffect(() => {
+    const on = (e) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      const n = parseInt(e.code?.replace('Digit', '') || e.key, 10);
+      if (n >= 1 && n <= TABS.length) { e.preventDefault(); location.hash = `#/${TABS[n - 1][0]}`; }
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
+
   if (!ready) {
     return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh' }}><img class="splash-logo" src="./logo-mark.png" alt="Braise" width="88" height="88" /></div>;
   }
@@ -73,28 +86,33 @@ export function App() {
     case 'prog': screen = <ProgrammePage id={arg} key={arg} />; break;
     case 'sci': screen = <SciColle query={query} key={location.hash} />; break;
     case 'exam': screen = <Exam query={query} />; break;
+    case 'mindmap': screen = <MindMap chapterKey={arg} key={arg} />; wide = true; break;
     case 'join': screen = <Join query={query} />; break;
-    case 'planning': screen = <Planning query={query} key={query.get('d') || ''} />; break;
+    case 'install':
+    case 'download':
+    case 'telecharger': screen = <Download />; wide = true; break;
+    case 'planning': screen = <Planning query={query} key={query.get('d') || ''} />; wide = true; break;
     case 'colle': screen = <Colle articleId={arg} query={query} key={arg} />; break;
     case 'read': screen = <Reader docId={arg} />; break;
-    default: screen = <Home />;
+    default: screen = <Home />; wide = true;
   }
-  const activeTab = ['chapter', 'read'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'prog', 'sci', 'exam', 'english'].includes(top) ? 'colles' : top === 'progress' ? 'stats' : top || '';
+  const activeTab = ['chapter', 'read', 'mindmap'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'prog', 'sci', 'exam', 'english'].includes(top) ? 'colles' : top === 'progress' ? 'stats' : top || '';
 
   return (
     <div class="app">
       <nav class="nav">
         <div class="brand"><img src="./logo-mark.png" alt="" width="30" height="30" /> Braise <Flame streak={Math.max(1, streak)} size={20} animate={false} /></div>
         {TABS.map(([path, icon, label, cls = '']) => (
-          <a href={`#/${path}`} class={`${cls} ${activeTab === path ? 'on' : ''}`}>
+          <a href={`#/${path}`} class={`${cls} ${activeTab === path ? 'on' : ''}`} title={`${label} (Alt+${TABS.findIndex((t) => t[0] === path) + 1})`}>
             <Icon name={icon} size={23} stroke={activeTab === path ? 2.4 : 2} />
             {label}
           </a>
         ))}
+        <a class="kbd-hint desk-only" href="#/telecharger" title="Installer Braise sur ce PC ou un autre appareil"><Icon name="download" size={16} /> Installer l’appli</a>
       </nav>
       <main class={`main ${wide ? 'wide' : ''}`}>{screen}</main>
       <Toasts />
-      <Welcome />
+      {!['telecharger', 'install', 'download'].includes(top) && <Welcome />}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { Stars } from '../components/Stars.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { chapterProgress, ProgressBar } from './Library.jsx';
+import { hasMindMap } from './MindMap.jsx';
 
 const STATUS = {
   new: ['new', 'Nouveau'],
@@ -81,6 +82,7 @@ export function Chapter({ chapterKey }) {
           </label>
         </div>
         <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
+          {hasMindMap(ch) && <a class="btn small primary" href={`#/mindmap/${encodeURIComponent(ch.key)}`}><Icon name="mindmap" size={16} /> Carte mentale</a>}
           {td && <a class="btn small" href={`#/read/${td.id}`}><Icon name="read" size={16} /> Lire le cours</a>}
           {nCards > 0 && <a class="btn small" href={`#/review/${encodeURIComponent(ch.subjectId)}?chapter=${encodeURIComponent(ch.key)}`}><Icon name="cards" size={16} /> {nCards} cartes</a>}
           {ch.docs.map((d) => (

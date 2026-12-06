@@ -6,6 +6,7 @@ import { pickExercises } from '../lib/sciColle.js';
 import { RATINGS } from '../lib/srs.js';
 import { dayKey } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
+import { GeminiButton } from '../components/Gemini.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { Stars } from '../components/Stars.jsx';
 import { Confetti } from '../components/Toasts.jsx';
@@ -148,7 +149,7 @@ export function Exam({ query }) {
             <Crop part={ex.statement} />
             {step === 'corr' && (
               <>
-                {ex.correction ? <><div class="part-label" style={{ marginTop: 12 }}><Icon name="key" size={16} /> Correction</div><Crop part={ex.correction} variant="corr" /></> : <p class="tiny faint">Pas de corrigé importé pour cet exercice.</p>}
+                {ex.correction ? <><div class="part-label" style={{ marginTop: 12 }}><Icon name="key" size={16} /> Correction</div><Crop part={ex.correction} variant="corr" /></> : <div class="row wrap" style={{ gap: 10, marginTop: 10 }}><span class="tiny faint grow">Pas de corrigé importé pour cet exercice.</span><GeminiButton ex={ex} class="small" /></div>}
                 <div class="rate-grid" style={{ marginTop: 10 }}>
                   {RATINGS.map((r) => <button class={`rate ${r.tone} ${rates[i] === r.v ? 'picked' : ''}`} onClick={() => setRates((x) => ({ ...x, [i]: r.v }))}>{r.label}</button>)}
                 </div>

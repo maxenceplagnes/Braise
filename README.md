@@ -5,11 +5,12 @@ en **répétition espacée** : tu importes les PDF de ton prof, l'appli découpe
 exercices, les indications et les corrections, puis te propose chaque jour quelques exercices et
 te les représente au bon moment selon ta réussite.
 
-- 100 % indépendante : aucune IA ni service externe nécessaire, tout tourne sur l'appareil.
+- 100 % indépendante : aucune IA ni service externe nécessaire, tout tourne sur l'appareil
+  (Gemini n'est utilisé que si l'élève le demande, pour un exercice sans corrigé).
 - Fonctionne **hors-ligne** et s'installe comme une vraie appli (Android, iPhone, Windows, Mac, Linux).
 - Connexion Google **facultative** pour retrouver sa progression sur tous ses appareils.
 
-## Fonctionnalités (v0.7)
+## Fonctionnalités (v0.8)
 
 | | |
 |---|---|
@@ -30,6 +31,9 @@ te les représente au bon moment selon ta réussite.
 | **Anglais dans les cartes** 🇬🇧 | Le paquet Anglais propose deux sous-paquets. **Vocabulaire** : environ 1 400 mots niveau prépa en 39 listes à activer (actualité, institutions britanniques et américaines, ingénierie, maths et physique en anglais, mots de liaison, verbes pour argumenter, chiffres et tendances, verbes à particule, expressions, faux amis…), plus tes mots perso. Chaque mot donne deux cartes : anglais → français, puis français → anglais le lendemain. « Je connais » retire un mot. **Grammaire** : 270 cartes en 16 chapitres (temps, modaux, passif, discours indirect, relatives, hypothèses, verbes irréguliers…) avec la règle au verso. Réponse écrite facultative, vérifiée automatiquement. |
 | **Boutique** 🛍️ | La monnaie **HX** se gagne en travaillant : exercices, cartes, jours de flamme, badges, colles, épreuves, défis. On la dépense en cosmétiques (couleurs de l'appli, flammes, fonds, style des cartes, célébrations, titres), en gels de série, et dans la **Collection Or** : objets dorés très chers (de 3 000 à 12 000 HX). |
 | **Compte et classe** 🎒 | Connexion Google proposée dès le premier lancement (facultative) : la progression, les réglages, les colles et le planning suivent sur tous les appareils. **Bibliothèque de classe** : un élève crée la classe et envoie le lien d'invitation ; les PDF importés par l'un apparaissent chez les autres, ajoutés en un appui. Chaque PDF n'est stocké qu'une fois dans le cloud, quel que soit le nombre d'élèves. La progression reste personnelle. |
+| **Cartes mentales** 🧠 | Pour chaque chapitre de maths, de physique-chimie ou de SI dont le cours est importé : le plan du cours (parties I., 1., a)…) donne les branches, les encadrés (définitions, théorèmes, « À retenir ») les feuilles, colorées selon leur révision (maîtrisée, en cours, à revoir). Zoom (molette, pincement, + / −), déplacement, branches à déplier, chaque encadré s'ouvre tel qu'il est dans le PDF. Export en image PNG. |
+| **Corrigé par Gemini** ✨ | Quand un exercice n'a pas (encore) de corrigé, le bouton *Corrigé par Gemini* : sur téléphone, envoie l'énoncé (image) et la consigne à l'**app Gemini** via le partage ; sur ordinateur, copie l'énoncé et ouvre **gemini.google.com**. Avec une **clé Gemini gratuite** (Google AI Studio, gardée sur l'appareil, jamais synchronisée), la correction s'affiche directement dans Braise, formules comprises, et reste enregistrée. |
+| **Ordinateur** 💻 | Barre latérale, accueil sur deux colonnes, planning en vue semaine, raccourcis clavier (Alt+1…7 pour les onglets, 1-4 pour noter, flèches et + / − dans la carte mentale), survols. Page **Télécharger** (`/Braise/telecharger/`) : détection de l'appareil, installation en un clic quand le navigateur le permet, marche à suivre pour Windows, Mac, Android et iPhone. |
 | **Données** | Stockage local (IndexedDB), sauvegarde/restauration en fichier, synchro Google optionnelle (cartes perso comprises). |
 
 ## Essayer sur son ordinateur
@@ -55,6 +59,8 @@ L'appli est un site statique : n'importe quel hébergeur gratuit convient.
 2. Sur [app.netlify.com/drop](https://app.netlify.com/drop), glisse le dossier `dist/`.
 
 ### Installer l'appli
+Le plus simple : la page **https://maxenceplagnes.github.io/Braise/telecharger/** (détecte l'appareil et guide pas à pas).
+
 - **Android (Chrome)** : ouvrir l'adresse → menu ⋮ → *Installer l'application*.
 - **iPhone (Safari)** : bouton Partager → *Sur l'écran d'accueil*.
 - **Ordinateur (Chrome / Edge)** : icône d'installation dans la barre d'adresse.
@@ -104,6 +110,8 @@ src/
   lib/challenges.js défis de la semaine
   lib/programme.js  lecture d'un PDF de programme de colle
   lib/sciColle.js   tirage des colles de maths / physique
+  lib/mindmap.js    carte mentale : arbre (plan du cours + encadrés) et mise en page
+  lib/gemini.js     « Corrigé par Gemini » : partage, presse-papiers, API avec la clé de l'élève
   lib/reminder.js   rappel quotidien, pastille de l'icône (+ public/sw-reminder.js)
   scripts/fetch-news.mjs  récupère les articles d'actualité (GitHub Actions, chaque matin)
   screens/          Aujourd'hui, Séance, Bibliothèque, Cartes, Colles, Stats, Boutique, Réglages

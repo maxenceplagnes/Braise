@@ -4,12 +4,15 @@ import { syncAvailable } from '../lib/sync.js';
 import { GoogleButton, ClassCard } from './Account.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { InstallPrompt } from '../components/Install.jsx';
+import { GeminiKeyForm } from '../components/Gemini.jsx';
+import { getGeminiKey } from '../lib/gemini.js';
 import { reminderSupport, askPermission } from '../lib/reminder.js';
 
 export function Settings() {
   const s = useStore();
   const st = s.kv.settings;
   const file = useRef(null);
+  const [, force] = useState(0);
   const syncLabel = { idle: 'Prêt', syncing: 'Synchronisation…', ok: 'À jour', error: 'Erreur', loading: 'Chargement…', signedout: 'Non connecté' }[s.sync.status];
 
   return (
@@ -56,9 +59,21 @@ export function Settings() {
 
       {syncAvailable && <><div class="section-title"><h2>Ma classe</h2></div><ClassCard /></>}
 
+      <div class="section-title"><h2>Gemini (exercices sans corrigé)</h2></div>
+      <div class="card stack" style={{ gap: 10 }}>
+        <div class="small muted">Quand un exercice n’a pas de corrigé, le bouton <b>Corrigé par Gemini</b> ouvre l’app ou le site Gemini avec l’énoncé. Avec une clé gratuite, la correction s’affiche directement dans Braise.</div>
+        <div class="small">{getGeminiKey() ? '✅ Réponse dans Braise activée sur cet appareil.' : 'Réponse dans Braise : pas encore activée.'}</div>
+        <details class="help">
+          <summary>{getGeminiKey() ? 'Changer la clé' : 'Activer (2 minutes, gratuit)'}</summary>
+          <div style={{ marginTop: 8 }}><GeminiKeyForm onSaved={() => force((x) => x + 1)} /></div>
+        </details>
+        <div class="tiny faint">La clé reste sur cet appareil, elle n’est jamais synchronisée. L’énoncé est envoyé directement à Google.</div>
+      </div>
+
       <div class="section-title"><h2>Appli sur l’écran d’accueil</h2></div>
       <div class="card">
         <InstallPrompt variant="row" />
+        <a class="btn outline small" style={{ marginTop: 10 }} href="#/telecharger"><Icon name="monitor" size={16} /> Installer sur un autre appareil (PC, Mac, iPhone…)</a>
         <details class="help">
           <summary>L’icône sur l’écran d’accueil n’a pas changé ?</summary>
           <ol class="small muted">
@@ -171,7 +186,7 @@ export function Settings() {
           <Icon name="trash" size={16} /> Tout effacer sur cet appareil
         </button>
       </div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.7 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.8 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }

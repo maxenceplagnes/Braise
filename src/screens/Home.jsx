@@ -102,7 +102,7 @@ export function Home() {
         <InstallPrompt variant="card" onDismiss={() => { localStorage.setItem('braise-install-later', new Date().toDateString()); setInstallHidden(true); }} />
       )}
 
-      <UpcomingCard />
+      {empty && <UpcomingCard />}
 
       {empty ? (
         <div class="card welcome rise">
@@ -118,7 +118,9 @@ export function Home() {
           <a class="btn outline" style={{ marginTop: 10 }} href="#/colles"><Icon name="mic" size={18} /> Ou commencer par les colles : programme de maths, anglais…</a>
         </div>
       ) : (
-        <>
+        <div class="home-grid">
+         <div class="home-main">
+          <div class="hb" style={{ order: 2 }}>
           <div class="card goal-card rise">
             <Ring value={plan.total ? plan.done / plan.total : 0}>
               <span style={{ fontSize: 18 }}>{plan.done}/{plan.total}</span>
@@ -137,9 +139,10 @@ export function Home() {
               ) : null}
             </div>
           </div>
+          </div>
 
           {decks.length > 0 && (
-            <>
+            <div class="hb" style={{ order: 3 }}>
               <div class="section-title"><h2>Cartes du jour</h2><a class="small" href="#/cards">Tous les paquets</a></div>
               <div class="deck-row">
                 {decks.map(({ subj, c }) => (
@@ -153,43 +156,11 @@ export function Home() {
                   </a>
                 ))}
               </div>
-            </>
+            </div>
           )}
 
-          <Challenges ch={s.challenges} today={today} />
-
-          {(() => {
-            const cur = currentProgramme(programmes('maths'), today);
-            if (!cur || !cur.from || diffDays(cur.from, today) > 7 || diffDays(today, cur.to) > 0) return null;
-            return (
-              <a class="card click row colle-chip" href={`#/prog/${encodeURIComponent(cur.id)}`} style={{ gap: 12 }}>
-                <span class="deck-ic"><Icon name="mic" size={18} /></span>
-                <div class="grow" style={{ minWidth: 0 }}>
-                  <div class="tiny faint">{cur.num ? `Colle ${cur.num}` : 'Colle'} de maths · {cur.from <= today ? 'cette semaine' : 'la semaine prochaine'}</div>
-                  <div class="small" style={{ fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cur.title}</div>
-                </div>
-                <span class="small" style={{ color: 'var(--primary)', fontWeight: 800 }}>Réviser →</span>
-              </a>
-            );
-          })()}
-
-          {s.news?.articles?.length > 0 && (() => {
-            const done = new Set((kv.colles || []).map((c) => c.articleId));
-            const a = s.news.articles.find((x) => !done.has(x.id)) || s.news.articles[0];
-            return (
-              <>
-                <div class="section-title"><h2>Article du jour</h2><a class="small" href="#/colles?s=anglais">Colles d’anglais</a></div>
-                <a class="card click art-day" href={`#/colle/${encodeURIComponent(a.id)}`}>
-                  <div class="tiny faint">🇬🇧 {a.source} · {a.words} mots · {Math.max(1, Math.round(a.words / 200))} min</div>
-                  <div class="art-day-t">{a.title}</div>
-                  <div class="small" style={{ color: 'var(--primary)', fontWeight: 800, marginTop: 6 }}>Lire et préparer la colle →</div>
-                </a>
-              </>
-            );
-          })()}
-
           {plan.items.length > 0 && (
-            <>
+            <div class="hb" style={{ order: 7 }}>
               <div class="section-title"><h2>Au programme</h2><span class="small faint">{kv.settings.dailyGoal} / jour</span></div>
               <div>
                 {plan.items.map(({ ex, done, state }) => (
@@ -205,9 +176,44 @@ export function Home() {
                   </a>
                 ))}
               </div>
-            </>
+            </div>
           )}
-        </>
+         </div>
+         <aside class="home-side">
+          <div class="hb" style={{ order: 1 }}><UpcomingCard /></div>
+          <div class="hb" style={{ order: 4 }}><Challenges ch={s.challenges} today={today} /></div>
+
+          {(() => {
+            const cur = currentProgramme(programmes('maths'), today);
+            if (!cur || !cur.from || diffDays(cur.from, today) > 7 || diffDays(today, cur.to) > 0) return null;
+            return (
+              <div class="hb" style={{ order: 5 }}><a class="card click row colle-chip" href={`#/prog/${encodeURIComponent(cur.id)}`} style={{ gap: 12 }}>
+                <span class="deck-ic"><Icon name="mic" size={18} /></span>
+                <div class="grow" style={{ minWidth: 0 }}>
+                  <div class="tiny faint">{cur.num ? `Colle ${cur.num}` : 'Colle'} de maths · {cur.from <= today ? 'cette semaine' : 'la semaine prochaine'}</div>
+                  <div class="small" style={{ fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cur.title}</div>
+                </div>
+                <span class="small" style={{ color: 'var(--primary)', fontWeight: 800 }}>Réviser →</span>
+              </a></div>
+            );
+          })()}
+
+          {s.news?.articles?.length > 0 && (() => {
+            const done = new Set((kv.colles || []).map((c) => c.articleId));
+            const a = s.news.articles.find((x) => !done.has(x.id)) || s.news.articles[0];
+            return (
+              <div class="hb" style={{ order: 6 }}>
+                <div class="section-title"><h2>Article du jour</h2><a class="small" href="#/colles?s=anglais">Colles d’anglais</a></div>
+                <a class="card click art-day" href={`#/colle/${encodeURIComponent(a.id)}`}>
+                  <div class="tiny faint">🇬🇧 {a.source} · {a.words} mots · {Math.max(1, Math.round(a.words / 200))} min</div>
+                  <div class="art-day-t">{a.title}</div>
+                  <div class="small" style={{ color: 'var(--primary)', fontWeight: 800, marginTop: 6 }}>Lire et préparer la colle →</div>
+                </a>
+              </div>
+            );
+          })()}
+         </aside>
+        </div>
       )}
     </div>
   );

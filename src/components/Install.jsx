@@ -40,6 +40,7 @@ export function InstallPrompt({ variant = 'card', onDismiss }) {
   }
   const act = async () => {
     if (state === 'prompt') await promptInstall();
+    else if (state === 'manual' && !/Android/i.test(navigator.userAgent)) location.hash = '#/telecharger';
     else setHelp(true);
   };
   return (
@@ -48,10 +49,11 @@ export function InstallPrompt({ variant = 'card', onDismiss }) {
         <div class="card install-card rise">
           <img src="braise-icon-192.png" alt="" width="52" height="52" style={{ borderRadius: 14 }} />
           <div class="grow">
-            <b>Installe Braise sur ton téléphone</b>
+            <b>Installe Braise sur ton {/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'téléphone' : 'ordinateur'}</b>
             <div class="small muted">Une icône sur l’écran d’accueil, en plein écran, même hors-ligne.</div>
             <div class="row" style={{ marginTop: 10 }}>
               <button class="btn primary small" onClick={act}><Icon name="download" size={16} /> Installer</button>
+              <a class="btn ghost small" href="#/telecharger">Autres appareils</a>
               {onDismiss && <button class="btn ghost small" onClick={onDismiss}>Plus tard</button>}
             </div>
           </div>

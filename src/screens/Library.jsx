@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { dayKey } from '../lib/dates.js';
 import { ClassShelf } from './Account.jsx';
+import { hasMindMap } from './MindMap.jsx';
 
 const KIND_LABEL = { td: 'Fiche de TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
 const STATUS_COLORS = { mastered: 'var(--st-mastered)', learning: 'var(--st-learning)', due: 'var(--st-due)', new: 'var(--surface-2)' };
@@ -195,6 +196,7 @@ export function Library({ query }) {
                     <div class="small muted">{[c.total && `${c.total} exercices`, nHint && `${nHint} indications`, nCorr && `${nCorr} corrigés`, nCards && `${nCards} cartes`].filter(Boolean).join(' · ') || 'Rien de détecté'}</div>
                   </div>
                 </a>
+                {hasMindMap(ch) && <a class="btn small outline mm-chip" href={`#/mindmap/${encodeURIComponent(ch.key)}`}><Icon name="mindmap" size={15} /> Carte mentale</a>}
                 {c.total > 0 && <><div style={{ marginTop: 14 }}><ProgressBar c={c} /></div>
                 <div class="legend" style={{ marginTop: 10 }}>
                   <span><i style={{ background: 'var(--st-mastered)' }} />{c.mastered} maîtrisés</span>

@@ -112,7 +112,7 @@ export function Planning({ query }) {
   };
 
   return (
-    <div class="stack planning">
+    <div class="stack planning planning-wide">
       <div class="page-head" style={{ marginBottom: 6 }}>
         <div>
           <div class="eyebrow">Planning{info.ecolle ? ` · semaine de colle ${info.ecolle}` : ''}</div>
@@ -170,7 +170,7 @@ export function Planning({ query }) {
         </button>
       )}
 
-      <div class="days" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <div class="days" style={{ '--cols': days.filter((d) => dowOf(d) < 5 || byDay[d].length).length }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {days.map((d) => {
           const evs = byDay[d];
           const weekend = dowOf(d) >= 5;

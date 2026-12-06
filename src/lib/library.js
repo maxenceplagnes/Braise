@@ -57,7 +57,7 @@ export function buildLibrary(docs) {
   const cards = new Map();
   const getChapter = (subjectId, num) => {
     const key = chapterKey(subjectId, num);
-    if (!chapters.has(key)) chapters.set(key, { key, subjectId, num, title: null, docs: [], exercises: [], cards: [] });
+    if (!chapters.has(key)) chapters.set(key, { key, subjectId, num, title: null, docs: [], exercises: [], cards: [], outlines: [] });
     return chapters.get(key);
   };
   for (const doc of [...docs].sort((a, b) => a.addedAt - b.addedAt)) {
@@ -68,6 +68,7 @@ export function buildLibrary(docs) {
     for (const n of chapNums) {
       const ch = getChapter(doc.subjectId, n);
       if (!ch.docs.includes(doc)) ch.docs.push(doc);
+      if (doc.parsed.outline?.length && !ch.outlines.some((o) => o.docId === doc.id)) ch.outlines.push({ docId: doc.id, outline: doc.parsed.outline });
       if (chapterTitle && (!ch.title || doc.kind === 'td' || (doc.kind === 'cours' && !ch.docs.some((d) => d.kind === 'td')))) ch.title = chapterTitle;
     }
     for (const it of items) {
@@ -77,7 +78,7 @@ export function buildLibrary(docs) {
         if (cards.has(id)) continue;
         const card = {
           id, auto: true, subjectId: doc.subjectId, chapterKey: chapterKey(doc.subjectId, chNum), chapter: chNum,
-          label: it.label, title: it.title, context: it.context, part: { docId: doc.id, segments: it.segments }, order: it.order,
+          label: it.label, title: it.title, context: it.context, snippet: it.snippet || null, at: it.at ?? null, part: { docId: doc.id, segments: it.segments }, order: it.order,
         };
         cards.set(id, card);
         getChapter(doc.subjectId, chNum).cards.push(card);

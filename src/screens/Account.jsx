@@ -38,6 +38,7 @@ export function Welcome() {
         </ul>
         <GoogleButton />
         <button class="btn ghost" onClick={skip}>Plus tard (tout reste sur ce téléphone)</button>
+        <a class="tiny" href="#/telecharger" onClick={skip} style={{ color: 'inherit', fontWeight: 700 }}>Installer Braise sur ton PC, Mac ou iPhone →</a>
         <p class="tiny faint">Braise ne garde que ton nom, ton e-mail et ta progression, visibles par toi seul.</p>
       </div>
     </div>
