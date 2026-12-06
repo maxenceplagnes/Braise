@@ -19,6 +19,7 @@ const PAGES = [
   ['Aujourd’hui', '#/', 'home', 'accueil maison'],
   ['Séance du jour', '#/session', 'play', 'exercices du jour seance commencer'],
   ['Fiches (bibliothèque)', '#/library', 'book', 'bibliotheque chapitres cours td'],
+  ['Chat de la classe', '#/chat', 'chat', 'discussion messages classe camarades chat'],
   ['Importer des fiches (PDF)', '#/library?import=1', 'upload', 'ajouter pdf importer'],
   ['Cartes de révision', '#/cards', 'cards', 'flashcards paquets reviser'],
   ['Colles', '#/colles', 'mic', 'oral kholle simulation'],

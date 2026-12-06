@@ -1,0 +1,360 @@
+// Chat de la classe : messages en temps réel, réponses, réactions, mentions @prénom,
+// formules $…$, liens, fiches partagées, message épinglé, modération par les admins.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useStore, loadClassroom, addClassDoc, updateSettings, toast } from '../lib/store.js';
+import { syncAvailable } from '../lib/sync.js';
+import { useChat, allMessages, markRead, loadOlder, sendMessage, editMessage, deleteMessage, react, pinMessage, REACTIONS, firstName, mentionsMe } from '../lib/chat.js';
+import { mathToHtml } from '../components/MathText.jsx';
+import { Icon } from '../components/Icon.jsx';
+import { Sheet } from '../components/Toasts.jsx';
+import { GoogleButton, MembersSheet, Avatar } from './Account.jsx';
+
+const KIND = { td: 'TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hue = (t) => [...String(t || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+
+/** Texte d'un message en HTML : formules (KaTeX), liens cliquables, @mentions. */
+function chatHtml(text, names) {
+  const keep = [];
+  const hold = (html) => `\u0001${keep.push(html) - 1}\u0001`;
+  let t = String(text || '').replace(/\bhttps?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]/g, (u) => hold(`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.length > 60 ? `${u.slice(0, 57)}…` : u)}</a>`));
+  if (names.length) {
+    const re = new RegExp(`@(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\d])`, 'giu');
+    t = t.replace(re, (m) => hold(`<span class="mention">${esc(m)}</span>`));
+  }
+  t = t.replace(/\*\*([^*\n]+)\*\*/g, (_, b) => hold(`<b>${esc(b)}</b>`));
+  return mathToHtml(t).replace(/\u0001(\d+)\u0001/g, (_, i) => keep[+i]);
+}
+
+const dayLabel = (ts) => {
+  const d = new Date(ts), now = new Date();
+  const k = (x) => x.toDateString();
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (k(d) === k(now)) return 'Aujourd’hui';
+  if (k(d) === k(y)) return 'Hier';
+  return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+};
+const hhmm = (ts) => new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+export function Chat() {
+  const s = useStore();
+  const c = useChat();
+  const st = s.kv.settings;
+  if (!syncAvailable) return <p class="muted">Le chat n’est pas disponible sur cette version.</p>;
+  if (!s.user) return (
+    <div class="stack chat-empty">
+      <div style={{ fontSize: 46 }}>💬</div>
+      <h1>Chat de classe</h1>
+      <p class="muted">Connecte-toi pour discuter avec ta classe.</p>
+      <GoogleButton />
+    </div>
+  );
+  if (!st.classCode) return (
+    <div class="stack chat-empty">
+      <div style={{ fontSize: 46 }}>💬</div>
+      <h1>Chat de classe</h1>
+      <p class="muted">Rejoins ou crée ta classe pour discuter avec tes camarades, partager des fiches et t’entraider.</p>
+      <a class="btn primary big" href="#/settings">Ma classe (Réglages)</a>
+    </div>
+  );
+  return <ChatRoom c={c} />;
+}
+
+function ChatRoom({ c }) {
+  const s = useStore();
+  const me = s.user.uid;
+  const cls = s.classroom || {};
+  const isAdmin = !!cls.me?.admin;
+  const msgs = useMemo(() => allMessages(c), [c.live, c.older]);
+  const members = cls.members?.filter((m) => !(cls.banned || []).includes(m.uid)) || [];
+  const names = useMemo(() => [...new Set(members.map((m) => firstName(m.name)).filter(Boolean))], [cls.members]);
+  const [sel, setSel] = useState(null);
+  const [reply, setReply] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [showMembers, setShowMembers] = useState(false);
+  const [attach, setAttach] = useState(false);
+  const [flash, setFlash] = useState(null);
+  const [below, setBelow] = useState(0);
+  const box = useRef(null);
+  const atBottom = useRef(true);
+  const firstUnread = useRef(undefined);
+  const lastCount = useRef(0);
+  const prevHeight = useRef(null);
+
+  useEffect(() => { loadClassroom(); }, []);
+  // repère « nouveaux messages » : fixé à l'ouverture
+  if (firstUnread.current === undefined && c.ready) {
+    // pas de repère pour un nouveau venu (tout est nouveau) ni quand il y a trop de messages en retard
+    const unread = msgs.filter((m) => m.at > c.lastRead && m.by !== me);
+    firstUnread.current = c.lastRead && unread.length && unread.length <= 40 ? unread[0].id : null;
+  }
+
+  // défilement : en bas à l'ouverture et quand on y est déjà ; position gardée quand on charge l'historique
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    if (prevHeight.current != null) { el.scrollTop += el.scrollHeight - prevHeight.current; prevHeight.current = null; lastCount.current = msgs.length; return; }
+    const grew = msgs.length > lastCount.current;
+    const mine = grew && msgs[msgs.length - 1]?.by === me;
+    if (lastCount.current === 0 && msgs.length) {
+      const target = firstUnread.current && el.querySelector(`[data-id="${firstUnread.current}"]`);
+      if (target) el.scrollTop = target.offsetTop - 80; else el.scrollTop = el.scrollHeight;
+    } else if (grew && (atBottom.current || mine)) el.scrollTop = el.scrollHeight;
+    else if (grew) setBelow((n) => n + (msgs.length - lastCount.current));
+    lastCount.current = msgs.length;
+  }, [msgs.length, c.ready]);
+
+  useEffect(() => {
+    if (atBottom.current && document.visibilityState === 'visible') markRead();
+  }, [c.live]);
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === 'visible' && atBottom.current) markRead(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { document.removeEventListener('visibilitychange', onVis); markRead(); };
+  }, []);
+
+  const onScroll = () => {
+    const el = box.current;
+    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (atBottom.current) { setBelow(0); markRead(); }
+    if (el.scrollTop < 60 && c.hasMore && !c.loadingOlder && msgs.length >= 20) older();
+  };
+  const older = () => { prevHeight.current = box.current?.scrollHeight ?? null; loadOlder().then(() => { if (prevHeight.current != null && !c.loadingOlder) { /* rien de plus */ } }); };
+  const toBottom = () => { const el = box.current; el.scrollTop = el.scrollHeight; setBelow(0); };
+  const jump = (id) => {
+    const el = box.current?.querySelector(`[data-id="${id}"]`);
+    if (!el) { toast({ icon: '🔎', title: 'Message trop ancien', text: 'Remonte dans la conversation pour le retrouver.' }); return; }
+    box.current.scrollTop = el.offsetTop - 120;
+    setFlash(id); setTimeout(() => setFlash(null), 1600);
+  };
+
+  const pinned = cls.pinned;
+  return (
+    <div class="chat">
+      <header class="chat-head">
+        <span class="chat-ic">🎒</span>
+        <div class="grow" style={{ minWidth: 0 }}>
+          <h1 class="chat-title">{cls.name || s.kv.settings.className || 'Ma classe'}</h1>
+          <button class="chat-sub tiny" onClick={() => setShowMembers(true)}>{members.length ? `${members.length} membre${members.length > 1 ? 's' : ''}` : 'Membres'} · voir</button>
+        </div>
+        <NotifyToggle />
+      </header>
+      {pinned && (
+        <button class="chat-pin" onClick={() => jump(pinned.id)}>
+          <span>📌</span>
+          <span class="grow" style={{ minWidth: 0 }}><b class="tiny">Épinglé · {pinned.name}</b><span class="small chat-pin-t">{pinned.text}</span></span>
+          {isAdmin && <span class="chat-pin-x" role="button" aria-label="Désépingler" onClick={(e) => { e.stopPropagation(); pinMessage(null); }}><Icon name="close" size={15} /></span>}
+        </button>
+      )}
+      <div class="chat-scroll" ref={box} onScroll={onScroll}>
+        {!c.ready && <p class="small muted center" style={{ marginTop: 30 }}>Chargement…</p>}
+        {c.error && <div class="card tint small" style={{ margin: '20px 0' }}>Chat indisponible pour le moment ({c.error}). Si ça dure, demande au créateur de l’appli de mettre à jour les règles Firebase.</div>}
+        {c.ready && !c.error && c.hasMore && msgs.length >= 20 && <div class="center"><button class="btn ghost small" onClick={older} disabled={c.loadingOlder}>{c.loadingOlder ? 'Chargement…' : 'Messages plus anciens'}</button></div>}
+        {c.ready && !c.error && !msgs.length && (
+          <div class="chat-hello">
+            <div style={{ fontSize: 40 }}>👋</div>
+            <b>Lance la conversation !</b>
+            <p class="small muted">Pose une question sur un exercice, partage une fiche avec 📎, écris une formule entre $ (ex. $\int_0^1 x\,dx$) ou mentionne quelqu’un avec @.</p>
+          </div>
+        )}
+        {msgs.map((m, i) => {
+          const prev = msgs[i - 1];
+          const newDay = !prev || new Date(prev.at).toDateString() !== new Date(m.at).toDateString();
+          const grouped = !newDay && prev && prev.by === m.by && m.at - prev.at < 5 * 60000 && !prev.deleted;
+          return (
+            <>
+              {newDay && <div class="chat-day"><span>{dayLabel(m.at)}</span></div>}
+              {firstUnread.current === m.id && <div class="chat-new"><span>Nouveaux messages</span></div>}
+              <Message m={m} mine={m.by === me} grouped={grouped} names={names} isAdmin={isAdmin} selected={sel === m.id} flash={flash === m.id}
+                onSelect={() => setSel(sel === m.id ? null : m.id)}
+                onReply={() => { setReply(m); setEditing(null); setSel(null); }}
+                onEdit={() => { setEditing(m); setReply(null); setSel(null); }}
+                onJump={jump} pinnedId={pinned?.id} />
+            </>
+          );
+        })}
+      </div>
+      {below > 0 && <button class="chat-below" onClick={toBottom}>↓ {below} nouveau{below > 1 ? 'x' : ''} message{below > 1 ? 's' : ''}</button>}
+      <Composer reply={reply} editing={editing} members={members} onCancel={() => { setReply(null); setEditing(null); }} onAttach={() => setAttach(true)} onSent={() => { setReply(null); setEditing(null); atBottom.current = true; }} />
+      {showMembers && <MembersSheet onClose={() => setShowMembers(false)} />}
+      {attach && <AttachSheet onClose={() => setAttach(false)} onPick={async (doc) => { setAttach(false); const ok = await sendMessage({ text: '', doc, replyTo: reply }); if (ok) { setReply(null); atBottom.current = true; } }} />}
+    </div>
+  );
+}
+
+function NotifyToggle() {
+  const s = useStore();
+  const on = s.kv.settings.chatNotify !== false;
+  const toggle = async () => {
+    if (!on) {
+      updateSettings({ chatNotify: true });
+      if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch { /* refusé */ } }
+      toast({ icon: '🔔', title: 'Notifications du chat activées' });
+    } else { updateSettings({ chatNotify: false }); toast({ icon: '🔕', title: 'Notifications du chat coupées', text: 'Le compteur de messages non lus reste affiché.' }); }
+  };
+  return <button class="btn ghost small chat-bell" onClick={toggle} title={on ? 'Couper les notifications' : 'Activer les notifications'} aria-pressed={on}>{on ? '🔔' : '🔕'}</button>;
+}
+
+function Message({ m, mine, grouped, names, isAdmin, selected, flash, onSelect, onReply, onEdit, onJump, pinnedId }) {
+  const s = useStore();
+  const me = s.user.uid;
+  const html = useMemo(() => (m.deleted ? '' : chatHtml(m.text, names)), [m.text, m.deleted, names.join('|')]);
+  const reacts = Object.entries(m.reactions || {}).filter(([, u]) => u?.length);
+  const ment = !mine && mentionsMe(m);
+  const copy = async () => { try { await navigator.clipboard.writeText(m.text || ''); toast({ icon: '📋', title: 'Copié' }); } catch { /* refusé */ } onSelect(); };
+  return (
+    <div class={`msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''} ${ment ? 'ment' : ''} ${flash ? 'flash' : ''} ${m.pending ? 'pending' : ''}`} data-id={m.id}>
+      {!mine && <div class="msg-av">{!grouped && <Avatar m={{ uid: m.by, name: m.name, photo: m.photo }} size={32} />}</div>}
+      <div class="msg-col">
+        {!mine && !grouped && <div class="msg-name" style={{ color: `hsl(${hue(m.by)} 50% 42%)` }}>{m.name}</div>}
+        <div class={`msg-bubble ${m.deleted ? 'deleted' : ''}`} onClick={m.deleted ? undefined : onSelect} role={m.deleted ? undefined : 'button'} tabIndex={m.deleted ? undefined : 0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onSelect()}>
+          {m.deleted ? <i>{m.deletedBy && m.deletedBy !== m.by ? 'Message supprimé par un admin' : 'Message supprimé'}</i> : (
+            <>
+              {m.replyTo && <span class="msg-quote" onClick={(e) => { e.stopPropagation(); onJump(m.replyTo.id); }}><b>{m.replyTo.name}</b><span>{m.replyTo.text}</span></span>}
+              {m.doc && <DocCard d={m.doc} />}
+              {m.text && <div class="msg-text math-text" dangerouslySetInnerHTML={{ __html: html }} />}
+              <span class="msg-meta">{pinnedId === m.id && '📌 '}{m.editedAt ? 'modifié · ' : ''}{m.pending ? 'envoi…' : hhmm(m.at)}</span>
+            </>
+          )}
+        </div>
+        {reacts.length > 0 && (
+          <div class="msg-reacts">
+            {reacts.map(([e, u]) => <button class={`react ${u.includes(me) ? 'on' : ''}`} onClick={() => react(m, e)} title={`${u.length} réaction${u.length > 1 ? 's' : ''}`}>{e} {u.length}</button>)}
+          </div>
+        )}
+        {selected && (
+          <div class="msg-actions" ref={(el) => el && requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))}>
+            <div class="msg-emojis">{REACTIONS.map((e) => <button onClick={() => { react(m, e); onSelect(); }} aria-label={`Réagir ${e}`}>{e}</button>)}</div>
+            <div class="row wrap" style={{ gap: 6 }}>
+              <button class="btn small outline" onClick={onReply}>↩︎ Répondre</button>
+              {m.text && <button class="btn small ghost" onClick={copy}>Copier</button>}
+              {mine && m.text && <button class="btn small ghost" onClick={onEdit}>Modifier</button>}
+              {isAdmin && <button class="btn small ghost" onClick={() => { pinMessage(pinnedId === m.id ? null : m); onSelect(); }}>{pinnedId === m.id ? 'Désépingler' : '📌 Épingler'}</button>}
+              {(mine || isAdmin) && <button class="btn small ghost danger" onClick={() => { if (confirm(mine ? 'Supprimer ce message ?' : `Supprimer le message de ${m.name} ?`)) deleteMessage(m); onSelect(); }}>Supprimer</button>}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DocCard({ d }) {
+  const s = useStore();
+  const [busy, setBusy] = useState(false);
+  const have = s.docs.some((x) => x.id === d.id);
+  const add = async (e) => {
+    e.stopPropagation();
+    setBusy(true);
+    try {
+      const r = await addClassDoc({ id: d.id, name: d.name, kind: d.kind, subjectId: d.subjectId || 'maths' });
+      if (r?.status === 'error') throw new Error(r.error);
+      toast({ icon: '📚', title: 'Fiche ajoutée', text: d.name });
+    } catch (err) { toast({ icon: '⚠️', title: 'Ajout impossible', text: /absent/.test(err.message) ? 'Le PDF n’est pas encore dans le cloud : réessaie dans un moment.' : err.message }); }
+    setBusy(false);
+  };
+  const subj = s.kv.subjects.find((x) => x.id === d.subjectId);
+  return (
+    <span class="msg-doc" onClick={(e) => e.stopPropagation()}>
+      <span class="msg-doc-ic">📄</span>
+      <span class="grow" style={{ minWidth: 0 }}>
+        <b class="small">{d.name}</b>
+        <span class="tiny faint">{[KIND[d.kind], subj?.short || subj?.name || d.subjectId, d.chapter ? `chap. ${d.chapter}` : null].filter(Boolean).join(' · ')}</span>
+      </span>
+      {have ? <a class="btn small outline" href={`#/read/${encodeURIComponent(d.id)}`}>Ouvrir</a>
+        : <button class="btn small primary" disabled={busy} onClick={add}>{busy ? '…' : 'Ajouter'}</button>}
+    </span>
+  );
+}
+
+const coarse = () => window.matchMedia?.('(pointer: coarse)').matches;
+
+function Composer({ reply, editing, members, onCancel, onAttach, onSent }) {
+  const [text, setText] = useState('');
+  const [mention, setMention] = useState(null); // { q, start }
+  const ta = useRef(null);
+  useEffect(() => { if (editing) { setText(editing.text || ''); ta.current?.focus(); } }, [editing?.id]);
+  useEffect(() => { if (reply) ta.current?.focus(); }, [reply?.id]);
+  useLayoutEffect(() => { const el = ta.current; if (!el) return; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 140)}px`; }, [text]);
+
+  const detect = (val, caret) => {
+    const before = val.slice(0, caret);
+    const m = before.match(/(^|\s)@([\p{L}\d-]*)$/u);
+    setMention(m ? { q: m[2].toLowerCase(), start: caret - m[2].length - 1 } : null);
+  };
+  const cands = mention ? members.filter((m) => firstName(m.name).toLowerCase().startsWith(mention.q)).slice(0, 6) : [];
+  const pick = (m) => {
+    const el = ta.current;
+    const caret = el.selectionStart;
+    const ins = `@${firstName(m.name)} `;
+    const val = text.slice(0, mention.start) + ins + text.slice(caret);
+    setText(val); setMention(null);
+    requestAnimationFrame(() => { el.focus(); const p = mention.start + ins.length; el.setSelectionRange(p, p); });
+  };
+  const submit = async () => {
+    const t = text.trim();
+    if (!t) return;
+    if (editing) { await editMessage(editing, t); setText(''); onSent(); return; }
+    const ok = await sendMessage({ text: t, replyTo: reply });
+    if (ok) { setText(''); setMention(null); onSent(); }
+  };
+  const onKey = (e) => {
+    if (cands.length && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey))) { e.preventDefault(); pick(cands[0]); return; }
+    if (e.key === 'Escape') { if (mention) setMention(null); else if (reply || editing) { onCancel(); setText(editing ? '' : text); } return; }
+    if (e.key === 'Enter' && !e.shiftKey && !coarse()) { e.preventDefault(); submit(); }
+  };
+  const focus = (on) => document.body.classList.toggle('chat-typing', on && coarse());
+  useEffect(() => () => document.body.classList.remove('chat-typing'), []);
+  return (
+    <div class="chat-compose">
+      {(reply || editing) && (
+        <div class="compose-ctx">
+          <span class="grow" style={{ minWidth: 0 }}>
+            <b class="tiny">{editing ? 'Modifier le message' : `Répondre à ${reply.name}`}</b>
+            {!editing && <span class="tiny faint compose-ctx-t">{reply.text || (reply.doc ? `📎 ${reply.doc.name}` : '')}</span>}
+          </span>
+          <button class="btn ghost small" onClick={() => { onCancel(); if (editing) setText(''); }} aria-label="Annuler"><Icon name="close" size={15} /></button>
+        </div>
+      )}
+      {cands.length > 0 && (
+        <div class="mention-pop">
+          {cands.map((m) => <button onMouseDown={(e) => e.preventDefault()} onClick={() => pick(m)}><Avatar m={m} size={24} /> <b>{firstName(m.name)}</b> <span class="tiny faint">{m.name}</span></button>)}
+        </div>
+      )}
+      <div class="compose-row">
+        {!editing && <button class="btn ghost compose-btn" onClick={onAttach} title="Partager une fiche" aria-label="Partager une fiche">📎</button>}
+        <textarea ref={ta} rows={1} maxLength={2000} value={text} placeholder="Écrire un message…"
+          onInput={(e) => { setText(e.target.value); detect(e.target.value, e.target.selectionStart); }}
+          onKeyDown={onKey} onFocus={() => focus(true)} onBlur={() => { focus(false); setTimeout(() => setMention(null), 150); }} aria-label="Message" />
+        <button class="btn primary compose-send" onClick={submit} disabled={!text.trim()} aria-label="Envoyer"><Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} /></button>
+      </div>
+      {text.length > 1800 && <div class="tiny faint" style={{ textAlign: 'right' }}>{text.length} / 2000</div>}
+    </div>
+  );
+}
+
+function AttachSheet({ onClose, onPick }) {
+  const s = useStore();
+  const [q, setQ] = useState('');
+  const docs = s.docs.filter((d) => !q || d.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+  return (
+    <Sheet onClose={onClose}>
+      <h2>Partager une fiche</h2>
+      <p class="small muted">Tes camarades pourront l’ajouter à leur bibliothèque d’un appui.</p>
+      {s.docs.length > 6 && <input class="search" type="search" placeholder="Chercher une fiche…" value={q} onInput={(e) => setQ(e.target.value)} />}
+      {!s.docs.length && <p class="small muted">Tu n’as encore importé aucune fiche.</p>}
+      <div class="list" style={{ marginTop: 6 }}>
+        {docs.slice(0, 80).map((d) => {
+          const subj = s.kv.subjects.find((x) => x.id === d.subjectId);
+          return (
+            <button class="list-item as-btn" onClick={() => onPick(d)}>
+              <span class="chip">{KIND[d.kind] || 'PDF'}</span>
+              <span class="grow small" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
+              <span class="tiny faint">{subj?.short || ''}</span>
+            </button>
+          );
+        })}
+      </div>
+    </Sheet>
+  );
+}

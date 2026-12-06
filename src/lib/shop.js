@@ -81,6 +81,10 @@ export const boughtFreezeDays = (purchases) => (purchases || []).filter((p) => !
 export const DEFAULT_EQUIP = { accent: 'accent:night', flame: 'flame:default', bg: 'bg:none', card: 'card:default', confetti: 'confetti:default', title: 'title:none' };
 
 export const WELCOME_HX = 50;
+/** Mode concentration : 1 HX toutes les 5 minutes (cumulées, même les séances interrompues). */
+export const FOCUS_MIN_PER_HX = 5;
+export const focusMinutes = (focus) => (focus || []).reduce((a, f) => a + (f.deleted ? 0 : f.min || 0), 0);
+export const focusHx = (focus) => Math.floor(focusMinutes(focus) / FOCUS_MIN_PER_HX);
 
 /** Gains (détaillés) à partir de l'historique, des séries, des badges et des colles. */
 export function hxEarnings({ logs, game, badges, colles, challenges, focus }) {
@@ -98,7 +102,7 @@ export function hxEarnings({ logs, game, badges, colles, challenges, focus }) {
     { label: 'Badges (15 chacun)', hx: (badges?.length || 0) * 15 },
     { label: 'Colles (10 par simulation, 5 par colle notée)', hx: (colles || []).filter((c) => !c.deleted && c.kind !== 'exam' && c.kind !== 'demo').reduce((a, c) => a + (c.kind === 'real' ? 5 : 10), 0) },
     { label: 'Épreuves chronométrées (10 chacune)', hx: (colles || []).filter((c) => !c.deleted && c.kind === 'exam').length * 10 },
-    { label: 'Mode concentration (3 par séance complète)', hx: (focus || []).filter((f) => !f.deleted && f.full).length * 3 },
+    { label: 'Mode concentration (1 toutes les 5 minutes)', hx: focusHx(focus) },
     { label: `Défis de la semaine (${challenges?.completed || 0} réussis)`, hx: challenges?.earned || 0 },
   ];
   return { rows, total: rows.reduce((a, r) => a + r.hx, 0) };

@@ -2,9 +2,9 @@
 import { useState } from 'preact/hooks';
 import {
   useStore, deckStats, deckCards, vocabWords, normWord, addVocab, setVocabList, setGrammarChapter,
-  hideBuiltinWord, builtinWordId, toast,
+  hideBuiltinWord, builtinWordId, toast, updateSettings,
 } from '../lib/store.js';
-import { THEMES, THEME_BY_ID, GROUPS } from '../data/vocab.js';
+import { THEMES, THEME_BY_ID, GROUPS, MIXES } from '../data/vocab.js';
 import { GRAMMAR } from '../data/grammar.js';
 import { statusOf } from '../lib/srs.js';
 import { Icon } from '../components/Icon.jsx';
@@ -21,7 +21,8 @@ function Progress({ c }) {
 function listProgress(s, theme) {
   let seen = 0, mastered = 0;
   for (const [en] of theme.words) {
-    const st = s.cardSrs.get(`${builtinWordId(en)}:ef`);
+    const id = builtinWordId(en);
+    const st = s.cardSrs.get(`${id}:ef`) || s.cardSrs.get(`${id}:fe`);
     if (st) { seen++; if (st.interval >= 21) mastered++; }
   }
   return { seen, mastered, total: theme.words.length };
@@ -45,7 +46,7 @@ export function EnglishDeck({ query }) {
       <div class="choice-row">
         <button class={`choice ${tab === 'vocab' ? 'on' : ''}`} onClick={() => go('vocab')}>
           <span class="choice-e">🗂️</span><b>Vocabulaire</b>
-          <span class="tiny">{v.todo ? `${v.todo} à revoir` : `${v.total / 2 | 0} mots`}</span>
+          <span class="tiny">{v.todo ? `${v.todo} à revoir` : `${wordCount()} mots`}</span>
         </button>
         <button class={`choice ${tab === 'grammar' ? 'on' : ''}`} onClick={() => go('grammar')}>
           <span class="choice-e">✍️</span><b>Grammaire</b>
@@ -55,6 +56,11 @@ export function EnglishDeck({ query }) {
       {tab === 'grammar' ? <Grammar c={g} /> : <Vocab c={v} />}
     </div>
   );
+}
+
+/** Nombre de mots (et non de cartes) en révision. */
+function wordCount() {
+  return new Set(deckCards('anglais', null, { sub: 'vocab' }).map((c) => c.wordId)).size;
 }
 
 // ---------------- Vocabulaire ----------------
@@ -76,14 +82,22 @@ function Vocab({ c }) {
       <div class="card">
         <div class="row between wrap" style={{ gap: 10 }}>
           <div>
-            <h3>{c.total / 2 | 0} mots en révision</h3>
+            <h3>{wordCount()} mots en révision</h3>
             <div class="small muted">{actives.length} liste{actives.length > 1 ? 's' : ''} · {mine.length} mot{mine.length > 1 ? 's' : ''} perso · {c.mastered} cartes sues</div>
           </div>
           {c.todo > 0 ? <a class="btn primary" href="#/review/anglais?sub=vocab"><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.todo}</a>
             : c.total > 0 ? <span class="small muted">✓ À jour</span> : null}
         </div>
         {c.total > 0 && <div style={{ marginTop: 12 }}><Progress c={c} /></div>}
-        <p class="tiny faint" style={{ marginTop: 10 }}>Chaque mot se révise dans les deux sens : 🇬🇧 → 🇫🇷, puis 🇫🇷 → 🇬🇧 à partir du lendemain. {s.kv.settings.newCardsPerDay ?? 10} nouvelles cartes par jour (réglable).</p>
+        <div class="dir-pick" role="group" aria-label="Sens de révision">
+          <span class="tiny faint">Sens</span>
+          {[['both', '🇬🇧 ⇄ 🇫🇷', 'Les deux'], ['ef', '🇬🇧 → 🇫🇷', 'Anglais → français'], ['fe', '🇫🇷 → 🇬🇧', 'Français → anglais']].map(([k, f, l]) => (
+            <button class={`dir-btn ${(s.kv.settings.vocabDir || 'both') === k ? 'on' : ''}`} onClick={() => updateSettings({ vocabDir: k })} title={l} aria-pressed={(s.kv.settings.vocabDir || 'both') === k}><b>{f}</b><span>{l}</span></button>
+          ))}
+        </div>
+        <p class="tiny faint" style={{ marginTop: 8 }}>{(s.kv.settings.vocabDir || 'both') === 'both'
+          ? 'Chaque mot se révise dans les deux sens : 🇬🇧 → 🇫🇷, puis 🇫🇷 → 🇬🇧 quelques cartes plus loin, chacun à son rythme.'
+          : s.kv.settings.vocabDir === 'fe' ? 'Tu révises seulement du français vers l’anglais (tu écris le mot anglais).' : 'Tu révises seulement de l’anglais vers le français.'} {s.kv.settings.newCardsPerDay ?? 10} nouvelles cartes par jour (réglable).</p>
       </div>
 
       {!actives.length && (
@@ -121,6 +135,7 @@ function Vocab({ c }) {
         {GROUPS.map((gr) => (
           <div>
             <h3 class="muted grp-h">{gr.name}</h3>
+            {gr.id === 'mix' && <p class="tiny faint" style={{ margin: '-4px 0 8px' }}>Des mots de tous les thèmes ({MIXES[MIXES.length - 1].words.length} au total), dans le désordre : idéal pour réviser beaucoup de vocabulaire sans rester sur un seul sujet.</p>}
             <div class="theme-grid">
               {THEMES.filter((t) => t.group === gr.id).map((t) => (
                 <button class={`theme-tile ${active[t.id] ? 'on' : ''}`} onClick={() => setOpen(t.id)}>
@@ -183,13 +198,14 @@ function ListSheet({ theme, onClose }) {
   const edits = s.kv.cardEdits || {};
   const mineSet = new Set(vocabWords().map((w) => normWord(w.en)));
   const [q, setQ] = useState('');
+  const [shown, setShown] = useState(200);
   const words = theme.words.filter(([en, fr]) => !q || (en + fr).toLowerCase().includes(q.toLowerCase()));
   const st = deckStats('anglais', null, { sub: 'vocab', list: theme.id });
   return (
     <Sheet onClose={onClose}>
       <div class="row" style={{ gap: 10 }}>
         <span style={{ fontSize: 30 }}>{theme.emoji}</span>
-        <div class="grow"><h2>{theme.name}</h2><div class="small muted">{theme.words.length} mots</div></div>
+        <div class="grow"><h2>{theme.name}</h2><div class="small muted">{theme.words.length} mots{theme.mix ? ' · tous les thèmes mélangés' : ''}</div></div>
       </div>
       <div class="row wrap" style={{ gap: 8, marginTop: 14 }}>
         {on ? (
@@ -204,14 +220,14 @@ function ListSheet({ theme, onClose }) {
       <p class="tiny faint" style={{ marginTop: 8 }}>{on ? 'Touche « Je connais » pour retirer un mot que tu maîtrises déjà.' : 'Les mots arriveront petit à petit (selon ton quota de nouvelles cartes par jour), dans les deux sens.'}</p>
       {theme.words.length > 20 && <input class="search" style={{ marginTop: 6 }} type="search" placeholder="Chercher…" value={q} onInput={(e) => setQ(e.target.value)} />}
       <div class="list" style={{ marginTop: 6 }}>
-        {words.map(([en, fr]) => {
+        {words.slice(0, shown).map(([en, fr, src]) => {
           const wid = builtinWordId(en);
           const hidden = edits[`${wid}:ef`]?.off;
           const mine = mineSet.has(normWord(en));
           return (
             <div class={`list-item word-row ${hidden ? 'faded' : ''}`}>
               <SpeakBtn text={en} />
-              <div class="grow"><div class="w-en">{en}</div><div class="small muted">{fr}</div></div>
+              <div class="grow"><div class="w-en">{en}</div><div class="small muted">{fr}{src && THEME_BY_ID[src] ? <span class="tiny faint"> · {THEME_BY_ID[src].emoji} {THEME_BY_ID[src].name}</span> : null}</div></div>
               {mine ? <span class="tiny faint">dans mes mots</span>
                 : on ? <><WordStatus id={wid} /><button class="btn small ghost" onClick={() => hideBuiltinWord(wid, !hidden)}>{hidden ? 'Réafficher' : 'Je connais'}</button></>
                   : null}
@@ -219,6 +235,7 @@ function ListSheet({ theme, onClose }) {
           );
         })}
       </div>
+      {words.length > shown && <button class="btn outline small" style={{ width: '100%', marginTop: 10 }} onClick={() => setShown(shown + 300)}>Afficher plus ({words.length - shown} mots restants)</button>}
     </Sheet>
   );
 }

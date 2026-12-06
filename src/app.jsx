@@ -28,6 +28,8 @@ import { Focus, FocusRunner, FocusNav, FocusPill } from './screens/Focus.jsx';
 import { SearchPalette, openSearch } from './components/Search.jsx';
 import { DropZone } from './components/DropZone.jsx';
 import { Tour } from './components/Tour.jsx';
+import { Chat } from './screens/Chat.jsx';
+import { startChat, useChat, unreadCount } from './lib/chat.js';
 
 function useRoute() {
   const read = () => {
@@ -53,6 +55,21 @@ const TABS = [
   ['shop', 'bag', 'Boutique', 'desk-only'],
   ['settings', 'gear', 'Réglages', 'desk-only'],
 ];
+
+/** Lien « Classe » (chat), visible quand on est dans une classe, avec les messages non lus. */
+function ChatNav({ active }) {
+  const s = useStore();
+  const c = useChat();
+  useEffect(() => { startChat(); }, []);
+  if (!s.kv.settings.classCode) return null;
+  const { n, mentions } = active ? { n: 0, mentions: 0 } : unreadCount(c);
+  return (
+    <a href="#/chat" class={`nav-chat ${active ? 'on' : ''}`} title="Chat de la classe">
+      <span class="nav-ic"><Icon name="chat" size={23} stroke={active ? 2.4 : 2} />{n > 0 && <span class={`nav-badge ${mentions ? 'ment' : ''}`}>{mentions ? '@' : n > 99 ? '99+' : n}</span>}</span>
+      Classe
+    </a>
+  );
+}
 
 /** Bas de la barre latérale (ordinateur) : profil, série, niveau, HX. */
 function NavFoot() {
@@ -119,6 +136,7 @@ export function App() {
     case 'mindmap': screen = <MindMap chapterKey={arg} key={arg} />; wide = true; break;
     case 'join': screen = <Join query={query} />; narrow = true; break;
     case 'focus': screen = <Focus />; wide = true; break;
+    case 'chat': screen = <Chat />; break;
     case 'install':
     case 'download':
     case 'telecharger': screen = <Download />; wide = true; break;
@@ -143,6 +161,7 @@ export function App() {
             {label}
           </a>
         ))}
+        <ChatNav active={top === 'chat'} />
         <FocusNav active={top === 'focus'} />
         <NavFoot />
       </nav>

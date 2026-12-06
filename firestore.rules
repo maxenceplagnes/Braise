@@ -39,7 +39,7 @@ service cloud.firestore {
         && request.resource.data.owner in request.resource.data.admins
         && !request.resource.data.banned.hasAny(request.resource.data.admins)
         && (isOwner() || request.resource.data.admins.hasAll(resource.data.admins))
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'admins', 'banned', 'owner']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'admins', 'banned', 'owner', 'pinned']);
 
       // Membres : visibles par les membres. Chacun s'inscrit lui-même (sauf s'il a été retiré).
       match /members/{uid} {
@@ -48,6 +48,29 @@ service cloud.firestore {
           && !(uid in cls().banned)
           && request.resource.data.keys().hasOnly(['name', 'photo', 'joinedAt', 'lastSeen']);
         allow delete: if signedIn() && request.auth.uid == uid;
+      }
+
+      // Chat de la classe : réservé aux membres. On écrit sous son nom ; on modifie ou
+      // supprime ses propres messages ; un admin peut supprimer n'importe quel message ;
+      // tout membre peut ajouter ou retirer une réaction. Rien n'est effacé pour de bon.
+      match /messages/{id} {
+        function textOk(d) { return d.text is string && d.text.size() <= 2000; }
+        allow read: if isMember();
+        allow create: if isMember()
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.at == request.time
+          && textOk(request.resource.data)
+          && (request.resource.data.text.size() > 0 || 'doc' in request.resource.data)
+          && request.resource.data.name is string && request.resource.data.name.size() <= 80
+          && request.resource.data.keys().hasOnly(['by', 'name', 'photo', 'text', 'at', 'replyTo', 'doc', 'mentions']);
+        allow update: if isMember() && textOk(request.resource.data) && (
+          (resource.data.by == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt', 'deleted', 'replyTo', 'doc', 'mentions']))
+          || (isAdmin()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'deleted', 'deletedBy', 'replyTo', 'doc', 'mentions']))
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+        );
+        allow delete: if false;
       }
 
       // Bibliothèque de la classe : réservée aux membres.

@@ -10,6 +10,7 @@
 //   classes/{code}                    la classe : nom, créateur (owner), admins, élèves retirés
 //   classes/{code}/members/{uid}      un membre : nom et photo Google, date d'arrivée
 //   classes/{code}/docs/{empreinte}   bibliothèque d'une classe (réservée aux membres)
+//   classes/{code}/messages/{id}      chat de la classe (réservé aux membres)
 // Les PDF sont re-découpés localement après téléchargement : seul l'historique
 // voyage, le planning est recalculé à l'identique sur chaque appareil.
 import { firebaseConfig } from '../firebase-config.js';
@@ -162,6 +163,7 @@ export async function updateClass(code, patch) {
   if (patch.ban) up.banned = fs.arrayUnion(patch.ban);
   if (patch.unban) up.banned = fs.arrayRemove(patch.unban);
   if (patch.owner) up.owner = patch.owner;
+  if ('pinned' in patch) up.pinned = patch.pinned || fs.deleteField();
   await fs.updateDoc(fs.doc(db, 'classes', code), up);
 }
 
@@ -175,6 +177,43 @@ export async function exitClass(code, uid) {
 export async function unshareDoc(code, id) {
   const { db, fs } = await load();
   await fs.deleteDoc(fs.doc(db, 'classes', code, 'docs', id));
+}
+
+// ------------------------------------------------------------ chat
+const toMsg = (d) => {
+  const x = d.data({ serverTimestamps: 'estimate' });
+  return { ...x, id: d.id, at: x.at?.toMillis?.() || Date.now(), editedAt: x.editedAt?.toMillis?.() || null, pending: d.metadata.hasPendingWrites };
+};
+/** Écoute les derniers messages (du plus récent au plus ancien). Renvoie la fonction d'arrêt. */
+export async function watchMessages(code, n, cb, onErr) {
+  const { db, fs } = await load();
+  const q = fs.query(fs.collection(db, 'classes', code, 'messages'), fs.orderBy('at', 'desc'), fs.limit(n));
+  return fs.onSnapshot(q, { includeMetadataChanges: true }, (snap) => cb(snap.docs.map(toMsg)), onErr);
+}
+/** Messages plus anciens qu'une date. */
+export async function olderMessages(code, beforeMs, n = 50) {
+  const { db, fs } = await load();
+  const q = fs.query(fs.collection(db, 'classes', code, 'messages'), fs.orderBy('at', 'desc'), fs.where('at', '<', fs.Timestamp.fromMillis(beforeMs)), fs.limit(n));
+  return (await fs.getDocs(q)).docs.map(toMsg);
+}
+export async function postMessage(code, msg) {
+  const { db, fs } = await load();
+  const clean = Object.fromEntries(Object.entries(msg).filter(([, v]) => v != null));
+  await fs.addDoc(fs.collection(db, 'classes', code, 'messages'), { ...clean, at: fs.serverTimestamp() });
+}
+/** Modifier / supprimer un message (texte, deleted…) ou basculer une réaction. */
+export async function patchMessage(code, id, patch) {
+  const { db, fs } = await load();
+  const ref = fs.doc(db, 'classes', code, 'messages', id);
+  if (patch.react) {
+    const { emoji, uid, on } = patch.react;
+    await fs.updateDoc(ref, new fs.FieldPath('reactions', emoji), on ? fs.arrayUnion(uid) : fs.arrayRemove(uid));
+    return;
+  }
+  const up = { ...patch };
+  if (up.text != null && !up.deleted) up.editedAt = fs.serverTimestamp();
+  if (up.deleted) { up.text = ''; up.replyTo = fs.deleteField(); up.doc = fs.deleteField(); }
+  await fs.updateDoc(ref, up);
 }
 
 /** Fiches partagées par la classe. */

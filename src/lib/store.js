@@ -10,7 +10,7 @@ import { dayKey } from './dates.js';
 import * as sync from './sync.js';
 import { THEMES } from '../data/vocab.js';
 import { GRAMMAR } from '../data/grammar.js';
-import { hxState, ITEM_BY_ID, equipped, boughtFreezeDays } from './shop.js';
+import { hxState, ITEM_BY_ID, equipped, boughtFreezeDays, focusHx } from './shop.js';
 import { challengeState } from './challenges.js';
 import { MATHS_PROGRAMMES } from '../data/colles-maths.js';
 import { guessChapters } from './sciColle.js';
@@ -18,7 +18,7 @@ import { parseProgramme } from './programme.js';
 import { syncReminder, setBadge } from './reminder.js';
 import { parseColloscope } from './colloscope.js';
 
-export const DEFAULT_SETTINGS = { dailyGoal: 3, newCardsPerDay: 10, vocabLists: {}, grammarOff: {}, theme: 'auto', newOrder: 'easy', activeChapters: {}, overrides: {} };
+export const DEFAULT_SETTINGS = { dailyGoal: 3, newCardsPerDay: 10, vocabLists: {}, vocabDir: 'both', grammarOff: {}, theme: 'auto', newOrder: 'easy', activeChapters: {}, overrides: {} };
 
 let state = {
   ready: false,
@@ -44,6 +44,8 @@ let state = {
 const listeners = new Set();
 
 export const getState = () => state;
+/** S'abonner aux changements du store (hors composants). */
+export const onStore = (f) => { listeners.add(f); return () => listeners.delete(f); };
 function set(patch) {
   state = { ...state, ...patch };
   listeners.forEach((l) => l(state));
@@ -98,7 +100,7 @@ function derive(partial = {}) {
     if (u.deleted) continue;
     if (u.kind === 'vocab') {
       // un mot = deux cartes : anglais → français et français → anglais
-      for (const dir of ['ef', 'fe']) cards.set(`${u.id}:${dir}`, { ...u, id: `${u.id}:${dir}`, wordId: u.id, dir, vocab: true, sub: 'vocab', auto: false, chapterKey: null, order: 1e7 + u.createdAt / 1e6 + (dir === 'fe' ? 0.5 : 0) });
+      for (const dir of vocabDirs(s.kv.settings)) cards.set(`${u.id}:${dir}`, { ...u, id: `${u.id}:${dir}`, wordId: u.id, dir, vocab: true, sub: 'vocab', auto: false, chapterKey: null, order: 1e7 + u.createdAt / 1e6 + (dir === 'fe' ? 0.5 : 0) });
       continue;
     }
     const chKey = u.chapter != null && u.chapter !== '' ? chapterKey(u.subjectId, u.chapter) : null;
@@ -108,18 +110,22 @@ function derive(partial = {}) {
   if (s.kv.subjects.some((x) => x.id === 'anglais')) {
     const userWords = new Set((s.kv.userCards || []).filter((u) => u.kind === 'vocab' && !u.deleted).map((u) => normWord(u.en)));
     const lists = s.kv.settings.vocabLists || {};
-    const seen = new Set();
+    const seen = new Map(); // slug → listes actives qui contiennent le mot
+    const dirs = vocabDirs(s.kv.settings);
     THEMES.forEach((t, ti) => {
       if (!lists[t.id]) return;
-      t.words.forEach(([en, fr], wi) => {
+      t.words.forEach(([en, fr, src], wi) => {
         const n = normWord(en);
         const slug = wordSlug(en);
-        if (!slug || userWords.has(n) || seen.has(slug)) return;
-        seen.add(slug);
-        for (const dir of ['ef', 'fe']) {
+        if (!slug || userWords.has(n)) return;
+        if (seen.has(slug)) { seen.get(slug).push(t.id); return; }
+        const inLists = [t.id];
+        seen.set(slug, inLists);
+        for (const dir of dirs) {
           const id = `voc:${slug}:${dir}`;
           if (edits[id]?.off) continue;
-          cards.set(id, { id, wordId: `voc:${slug}`, dir, vocab: true, builtin: true, auto: false, en, fr, theme: t.id, sub: 'vocab', subjectId: 'anglais', chapterKey: null, order: ti * 1000 + wi + (dir === 'fe' ? 0.5 : 0) });
+          // un mot des listes mélangées garde son thème d'origine (pour l'affichage)
+          cards.set(id, { id, wordId: `voc:${slug}`, dir, vocab: true, builtin: true, auto: false, en, fr, theme: src || t.id, lists: inLists, sub: 'vocab', subjectId: 'anglais', chapterKey: null, order: ti * 1000 + wi + (dir === 'fe' ? 0.5 : 0) });
         }
       });
     });
@@ -479,8 +485,12 @@ export function planBySubject() {
 /** Enregistre une séance de concentration (minutes travaillées). */
 export function logFocus({ min, full }) {
   const item = { id: uid(), ts: Date.now(), day: dayKey(), min, full: !!full, updatedAt: Date.now() };
+  const before = focusHx(state.kv.focus);
   saveKv({ focus: [...(state.kv.focus || []), item] });
-  if (full) toast({ icon: '🍅', title: `${min} min de concentration`, text: '+3 HX · Fais une vraie pause !' });
+  const gain = focusHx(state.kv.focus) - before;
+  const hx = gain > 0 ? `+${gain} HX` : '';
+  if (full) toast({ icon: '🍅', title: `${min} min de concentration`, text: `${hx ? `${hx} · ` : ''}Fais une vraie pause !` });
+  else if (gain > 0) toast({ icon: '🪙', title: `${min} min de concentration`, text: hx });
 }
 export const focusOfDay = (day = dayKey()) => (state.kv.focus || []).filter((f) => !f.deleted && f.day === day);
 
@@ -519,7 +529,18 @@ export function previewIntervals(exId) {
 export const subOf = (c) => c.sub || (c.subjectId === 'anglais' ? 'vocab' : null);
 export function deckCards(subjectId, chKey = null, { sub = null, list = null } = {}) {
   return [...state.cards.values()].filter((c) => c.subjectId === subjectId && (!chKey || c.chapterKey === chKey)
-    && (!sub || subOf(c) === sub) && (!list || c.theme === list || c.chapter === list));
+    && (!sub || subOf(c) === sub) && (!list || c.theme === list || c.chapter === list || c.lists?.includes(list)));
+}
+
+/** Sens de révision du vocabulaire : les deux (par défaut), anglais → français ou français → anglais. */
+export function vocabDirs(settings = state.kv.settings) {
+  const d = settings?.vocabDir;
+  return d === 'ef' ? ['ef'] : d === 'fe' ? ['fe'] : ['ef', 'fe'];
+}
+/** Le sens 🇫🇷 → 🇬🇧 d'un mot arrive une fois le sens 🇬🇧 → 🇫🇷 vu (dès la même séance). */
+function siblingReady(c) {
+  if (!c.vocab || c.dir !== 'fe' || state.kv.settings.vocabDir === 'fe') return true;
+  return state.cardSrs.has(`${c.wordId}:ef`) || state.cards.get(`${c.wordId}:ef`) == null;
 }
 
 const cardChapterActive = (c) => !c.chapterKey || isChapterActive(c.chapterKey);
@@ -550,7 +571,7 @@ export function deckStats(subjectId, chKey = null, opts = {}) {
     const st = statusOf(state.cardSrs.get(card.id), today);
     c[st]++;
   }
-  const newOk = list.filter((x) => !state.cardSrs.has(x.id) && cardChapterActive(x) && (!x.vocab || x.dir === 'ef' || (state.cardSrs.get(`${x.wordId}:ef`)?.first || '9') < today)).length;
+  const newOk = list.filter((x) => !state.cardSrs.has(x.id) && cardChapterActive(x) && siblingReady(x)).length;
   const budget = chKey || opts.list ? Infinity : Math.max(0, (state.kv.settings.newCardsPerDay ?? 10) - newCardsSeenToday(subjectId, opts.sub));
   c.newAvail = Math.min(newOk, budget);
   c.todo = c.due + c.newAvail;
@@ -565,12 +586,6 @@ export function cardQueue(subjectId, { chKey = null, all = false, sub = null, li
   const list = deckCards(subjectId, chKey, opts);
   const due = list.filter((c) => { const s = state.cardSrs.get(c.id); return s && s.due <= today; })
     .sort((a, b) => state.cardSrs.get(a.id).due.localeCompare(state.cardSrs.get(b.id).due));
-  // vocabulaire : le sens français → anglais n'arrive que le lendemain du premier passage dans l'autre sens
-  const siblingReady = (c) => {
-    if (!c.vocab || c.dir !== 'fe') return true;
-    const sib = state.cardSrs.get(`${c.wordId}:ef`);
-    return sib && sib.first < today;
-  };
   const fresh = list.filter((c) => !state.cardSrs.has(c.id) && (chKey || cardChapterActive(c)) && siblingReady(c))
     .sort((a, b) => (a.chapterKey || '').localeCompare(b.chapterKey || '', 'fr', { numeric: true }) || (b.dir === 'fe') - (a.dir === 'fe') || a.order - b.order);
   const { newAvail } = deckStats(subjectId, chKey, opts);
@@ -857,6 +872,7 @@ export function toast(t) {
 
 // ---------------- Synchronisation ----------------
 let syncTimer = null;
+export const scheduleSyncSoon = () => scheduleSync();
 function scheduleSync() {
   if (!state.user) return;
   clearTimeout(syncTimer);

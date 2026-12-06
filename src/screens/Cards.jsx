@@ -414,14 +414,22 @@ export function Review({ subjectId, query }) {
   const rate = async (rating) => {
     if (busy || !card) return;
     setBusy(true);
+    const wasNew = !getState().cardSrs.has(card.id);
     const res = await logCard({ cardId: card.id, rating, durationSec: elapsed() });
     setBusy(false);
     for (const b of res.newBadges) toast({ icon: b.icon, title: `Badge : ${b.name}`, text: b.desc });
     if (res.streakUp) toast({ icon: '🔥', title: `${res.streak} jour${res.streak > 1 ? 's' : ''} d’affilée !`, text: flameTier(res.streak).name });
     setSum((x) => ({ n: x.n + 1, xp: x.xp + res.xp, ok: x.ok + (rating >= 2 ? 1 : 0) }));
+    // vocabulaire : un mot découvert 🇬🇧 → 🇫🇷 revient quelques cartes plus loin dans l'autre sens
+    const sib = wasNew && card.vocab && card.dir === 'ef' ? `${card.wordId}:fe` : null;
+    const addSib = sib && getState().cards.has(sib) && !getState().cardSrs.has(sib) && !queue.includes(sib);
     // « À revoir » : la carte revient en fin de séance
-    setQueue((q) => (rating === 0 ? [...q.slice(1), q[0]] : q.slice(1)));
-    if (rating === 0) setTotal((t) => t + 1);
+    setQueue((q) => {
+      const rest = rating === 0 ? [...q.slice(1), q[0]] : q.slice(1);
+      if (addSib) rest.splice(Math.min(3, rest.length), 0, sib);
+      return rest;
+    });
+    setTotal((t) => t + (rating === 0 ? 1 : 0) + (addSib ? 1 : 0));
   };
 
   useEffect(() => {

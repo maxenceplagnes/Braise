@@ -96,6 +96,7 @@ export function Focus() {
             <div class="focus-center">
               <div class="eyebrow">{st.phase === 'break' ? (st.long ? 'Grande pause' : 'Pause') : PHASE[st.phase]}{st.paused ? ' · en pause' : ''}</div>
               <div class="focus-time">{mmss(st.phase === 'idle' ? prefs.work * 60000 : left)}</div>
+              {st.phase === 'work' && <div class="focus-hx" title="1 HX toutes les 5 minutes">🪙 +{Math.floor((total - left) / 60000 / 5)} HX</div>}
               <div class="focus-dots" title={`Grande pause après ${LONG_EVERY} séances`}>
                 {Array.from({ length: LONG_EVERY }, (_, i) => <i class={i < (st.cycle || 0) % LONG_EVERY || (st.phase === 'break' && st.long) ? 'on' : ''} />)}
               </div>
@@ -141,7 +142,7 @@ export function Focus() {
             <button class={`switch ${focusSound() ? 'on' : ''}`} onClick={() => setFocusSound(!focusSound())} aria-label="Son" />
           </div>
           {(st.cycle || 0) > 0 && st.phase === 'idle' && <button class="btn ghost small" onClick={resetCycle}>Remettre le compteur de séances à zéro</button>}
-          <p class="tiny faint">Chaque séance complète rapporte 3 HX. Le temps compte aussi si tu arrêtes en cours de route.</p>
+          <p class="tiny faint">1 HX toutes les 5 minutes de concentration 🪙, même si tu arrêtes en cours de route (les minutes s’additionnent d’une séance à l’autre).</p>
         </aside>
       </div>
     </div>

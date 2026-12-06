@@ -92,6 +92,7 @@ export function ClassCard() {
             <button class="btn small outline" onClick={() => confirm(s.classroom?.me?.owner ? 'Quitter la classe ? Tu en restes le créateur : tu pourras revenir avec le code. Tes fiches restent dans ta bibliothèque.' : 'Quitter la classe ? Tes fiches restent dans ta bibliothèque.') && leaveClass()}>Quitter</button>
           </div>
           {s.user && <MembersPreview onOpen={() => setMembers(true)} />}
+          {s.user && <a class="btn outline" style={{ width: '100%', marginTop: 10 }} href="#/chat"><Icon name="chat" size={17} /> Chat de la classe</a>}
           <button class="btn primary" style={{ width: '100%', marginTop: 12 }} onClick={share}><Icon name="link" size={17} /> Inviter mes camarades</button>
           <div class="set-row" style={{ marginTop: 10 }}>
             <span class="small">Partager mes fiches importées avec la classe<br /><span class="tiny faint">Seulement les PDF, jamais ta progression</span></span>
@@ -122,7 +123,7 @@ const sortMembers = (list, cls) => [...list].sort((a, b) =>
 
 const hue = (t) => [...String(t || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 
-function Avatar({ m, size = 36 }) {
+export function Avatar({ m, size = 36 }) {
   const st = { width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.42)}px` };
   return m.photo
     ? <img class="avatar" style={st} src={m.photo} alt="" referrerpolicy="no-referrer" loading="lazy" />
@@ -150,7 +151,7 @@ function MembersPreview({ onOpen }) {
   );
 }
 
-function MembersSheet({ onClose }) {
+export function MembersSheet({ onClose }) {
   const s = useStore();
   const c = s.classroom || {};
   const me = s.user?.uid;

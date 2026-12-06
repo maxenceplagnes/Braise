@@ -7,7 +7,7 @@ export function Toasts() {
   return (
     <div class="toasts">
       {toasts.map((t) => (
-        <div class="toast" key={t.id}>
+        <div class={`toast ${t.href ? 'click' : ''}`} key={t.id} onClick={t.href ? () => { location.hash = t.href; } : undefined} role={t.href ? 'button' : undefined}>
           <span class="ic">{t.icon}</span>
           <div>
             <b>{t.title}</b>

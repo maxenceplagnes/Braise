@@ -218,16 +218,47 @@ const BASE = [
 const parseWords = (txt) => txt.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.indexOf('|'); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; });
 
 export const GROUPS = [
+  { id: 'mix', name: 'Listes mélangées (tous thèmes confondus)' },
   { id: 'actu', name: 'Thèmes d’actualité' },
   { id: 'civi', name: 'Civilisation' },
   { id: 'sciences', name: 'Sciences & technique' },
   { id: 'langue', name: 'Outils pour s’exprimer' },
 ];
 
-export const THEMES = [
+const THEMATIC = [
   ...BASE.map((t) => ({ ...t, group: ['colle', 'false-friends'].includes(t.id) ? 'langue' : t.id === 'science' ? 'sciences' : 'actu' })),
   ...LISTS.map((l) => ({ ...l, words: parseWords(l.words) })),
 ];
+
+// Listes mélangées : tous les thèmes confondus, dans un ordre aléatoire (mais le même
+// pour tout le monde), pour réviser beaucoup de mots sans rester sur un seul sujet.
+const MIX_SIZE = 150;
+function mixLists() {
+  const seen = new Set();
+  const all = [];
+  for (const t of THEMATIC) {
+    if (t.id === 'colle') continue; // phrases toutes faites pour la colle, pas du vocabulaire
+    for (const [en, fr] of t.words) {
+      const k = en.toLowerCase();
+      if (!seen.has(k)) { seen.add(k); all.push([en, fr, t.id]); }
+    }
+  }
+  // mélange déterministe (graine fixe)
+  let x = 20262027;
+  const rnd = () => ((x = (x * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+  const n = Math.round(all.length / MIX_SIZE);
+  const size = Math.ceil(all.length / n);
+  const out = [];
+  for (let i = 0; i < n; i++) out.push({ id: `mix-${i + 1}`, name: `Mélange n°${i + 1}`, emoji: '🎲', group: 'mix', mix: true, words: all.slice(i * size, (i + 1) * size) });
+  out.push({ id: 'mix-all', name: 'Tout le vocabulaire', emoji: '🌍', group: 'mix', mix: true, words: all });
+  return out;
+}
+
+export const MIXES = mixLists();
+export const THEMES = [...THEMATIC, ...MIXES];
+/** Listes thématiques seulement (sans les mélanges). */
+export const THEMATIC_LISTS = THEMATIC;
 
 export const THEME_BY_ID = Object.fromEntries(THEMES.map((t) => [t.id, t]));
 
@@ -237,7 +268,7 @@ export function lexiconIndex() {
   if (LEX) return LEX;
   const idx = new Map();
   // vocabulaire thématique seulement (pas les mots de liaison, chiffres, maths…)
-  for (const t of THEMES) {
+  for (const t of THEMATIC) {
     if (t.group === 'langue' || t.id === 'stem' || t.id === 'colle') continue;
     for (const [en, fr] of t.words) {
       const key = en.toLowerCase().replace(/^(a|an|the|to)\s+/, '').replace(/\s*\(.*?\)\s*/g, ' ').split(/\s*\/\s*/)[0].trim();

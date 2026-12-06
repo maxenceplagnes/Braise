@@ -229,7 +229,7 @@ export function WordEditor({ word = null, initial = {}, onClose }) {
       <label class="field"><span>Thème</span>
         <select value={theme} onChange={(e) => setTheme(e.target.value)}>
           <option value="">Sans thème</option>
-          {THEMES.map((t) => <option value={t.id}>{t.emoji} {t.name}</option>)}
+          {THEMES.filter((t) => !t.mix).map((t) => <option value={t.id}>{t.emoji} {t.name}</option>)}
         </select>
       </label>
       <div class="row" style={{ marginTop: 16, gap: 8 }}>
@@ -260,7 +260,7 @@ export function BatchSheet({ onClose }) {
       <label class="field"><span>Thème</span>
         <select value={theme} onChange={(e) => setTheme(e.target.value)}>
           <option value="">Sans thème</option>
-          {THEMES.map((t) => <option value={t.id}>{t.emoji} {t.name}</option>)}
+          {THEMES.filter((t) => !t.mix).map((t) => <option value={t.id}>{t.emoji} {t.name}</option>)}
         </select>
       </label>
       <div class="row between" style={{ marginTop: 16 }}>
