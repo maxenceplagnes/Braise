@@ -15,11 +15,47 @@ service cloud.firestore {
         allow create: if request.auth != null;
       }
     }
-    // Bibliothèque d'une classe : il faut connaître le code de la classe.
-    match /classes/{code}/docs/{sha} {
-      allow read: if request.auth != null && code.size() >= 8;
-      allow create: if request.auth != null && request.resource.data.by == request.auth.uid;
-      allow delete: if request.auth != null && resource.data.by == request.auth.uid;
+    // Classe : on lit sa fiche si on connaît le code. Le créateur (owner) est admin ;
+    // les admins nomment d'autres admins et retirent des élèves. Seul le créateur
+    // peut retirer le titre d'admin ou transmettre son rôle (à un admin). Le créateur reste toujours admin.
+    match /classes/{code} {
+      function signedIn() { return request.auth != null; }
+      function cls() { return get(/databases/$(database)/documents/classes/$(code)).data; }
+      function isAdmin() { return signedIn() && request.auth.uid in cls().admins; }
+      function isOwner() { return signedIn() && cls().owner == request.auth.uid; }
+      function isMember() {
+        return signedIn()
+          && exists(/databases/$(database)/documents/classes/$(code)/members/$(request.auth.uid))
+          && !(request.auth.uid in cls().banned);
+      }
+
+      allow get: if signedIn() && code.size() >= 8;
+      allow create: if signedIn() && code.size() >= 8
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.admins == [request.auth.uid]
+        && request.resource.data.banned == [];
+      allow update: if isAdmin()
+        && (request.resource.data.owner == resource.data.owner || isOwner())
+        && request.resource.data.owner in request.resource.data.admins
+        && !request.resource.data.banned.hasAny(request.resource.data.admins)
+        && (isOwner() || request.resource.data.admins.hasAll(resource.data.admins))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'admins', 'banned', 'owner']);
+
+      // Membres : visibles par les membres. Chacun s'inscrit lui-même (sauf s'il a été retiré).
+      match /members/{uid} {
+        allow read: if isMember();
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && !(uid in cls().banned)
+          && request.resource.data.keys().hasOnly(['name', 'photo', 'joinedAt', 'lastSeen']);
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+
+      // Bibliothèque de la classe : réservée aux membres.
+      match /docs/{sha} {
+        allow read: if isMember();
+        allow create: if isMember() && request.resource.data.by == request.auth.uid;
+        allow delete: if signedIn() && (resource.data.by == request.auth.uid || isAdmin());
+      }
     }
   }
 }

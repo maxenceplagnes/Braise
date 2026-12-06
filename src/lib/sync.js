@@ -7,7 +7,9 @@
 // Les PDF eux-mêmes sont rangés une seule fois, quel que soit le nombre d'élèves :
 //   files/{empreinte}            taille, nombre de morceaux (lisible seulement si on connaît l'empreinte)
 //   files/{empreinte}/chunks/{i} le PDF découpé en morceaux de 700 Ko
-//   classes/{code}/docs/{empreinte}  bibliothèque d'une classe (il faut connaître le code)
+//   classes/{code}                    la classe : nom, créateur (owner), admins, élèves retirés
+//   classes/{code}/members/{uid}      un membre : nom et photo Google, date d'arrivée
+//   classes/{code}/docs/{empreinte}   bibliothèque d'une classe (réservée aux membres)
 // Les PDF sont re-découpés localement après téléchargement : seul l'historique
 // voyage, le planning est recalculé à l'identique sur chaque appareil.
 import { firebaseConfig } from '../firebase-config.js';
@@ -101,6 +103,80 @@ async function shareDoc(code, doc, uid) {
   });
 }
 
+// ------------------------------------------------------------ classe
+/** La classe (null si elle n'a pas encore de fiche : ancienne classe ou code inconnu). */
+export async function getClass(code) {
+  const { db, fs } = await load();
+  const snap = await fs.getDoc(fs.doc(db, 'classes', code));
+  return snap.exists() ? { code, ...snap.data() } : null;
+}
+
+const memberData = (user, fs, first) => ({
+  name: user.name || 'Élève', photo: user.photo || null, lastSeen: fs.serverTimestamp(),
+  ...(first ? { joinedAt: fs.serverTimestamp() } : {}),
+});
+
+/**
+ * S'inscrit comme membre de la classe. Si la classe n'a pas encore de fiche,
+ * on la crée et on en devient le créateur (admin).
+ * @returns {{ cls, status: 'ok'|'banned' }}
+ */
+export async function enterClass(code, user, name) {
+  const { db, fs } = await load();
+  let cls = await getClass(code);
+  if (!cls) {
+    const data = { name: (name || 'Ma classe').slice(0, 60), owner: user.uid, admins: [user.uid], banned: [], createdAt: fs.serverTimestamp() };
+    try {
+      await fs.setDoc(fs.doc(db, 'classes', code), data);
+      cls = { code, ...data };
+    } catch (e) {
+      // quelqu'un l'a créée en même temps
+      cls = await getClass(code);
+      if (!cls) throw e;
+    }
+  }
+  if ((cls.banned || []).includes(user.uid)) return { cls, status: 'banned' };
+  const ref = fs.doc(db, 'classes', code, 'members', user.uid);
+  const snap = await fs.getDoc(ref).catch(() => null);
+  await fs.setDoc(ref, memberData(user, fs, !snap?.exists()), { merge: true });
+  return { cls, status: 'ok' };
+}
+
+/** Membres de la classe (réservé aux membres). */
+export async function listMembers(code) {
+  const { db, fs } = await load();
+  const snap = await fs.getDocs(fs.query(fs.collection(db, 'classes', code, 'members'), fs.limit(300)));
+  return snap.docs.map((d) => {
+    const x = d.data();
+    return { uid: d.id, name: x.name, photo: x.photo, joinedAt: x.joinedAt?.toMillis?.() || null, lastSeen: x.lastSeen?.toMillis?.() || null };
+  });
+}
+
+/** Modifie la classe (admins) : nom, admins, élèves retirés. */
+export async function updateClass(code, patch) {
+  const { db, fs } = await load();
+  const up = {};
+  if (patch.name != null) up.name = String(patch.name).slice(0, 60);
+  if (patch.addAdmin) up.admins = fs.arrayUnion(patch.addAdmin);
+  if (patch.removeAdmin) up.admins = fs.arrayRemove(patch.removeAdmin);
+  if (patch.ban) up.banned = fs.arrayUnion(patch.ban);
+  if (patch.unban) up.banned = fs.arrayRemove(patch.unban);
+  if (patch.owner) up.owner = patch.owner;
+  await fs.updateDoc(fs.doc(db, 'classes', code), up);
+}
+
+/** Quitter la classe : on retire sa fiche de membre. */
+export async function exitClass(code, uid) {
+  const { db, fs } = await load();
+  await fs.deleteDoc(fs.doc(db, 'classes', code, 'members', uid));
+}
+
+/** Retire une fiche de la bibliothèque de la classe (celui qui l'a partagée ou un admin). */
+export async function unshareDoc(code, id) {
+  const { db, fs } = await load();
+  await fs.deleteDoc(fs.doc(db, 'classes', code, 'docs', id));
+}
+
 /** Fiches partagées par la classe. */
 export async function listClassDocs(code) {
   const { db, fs } = await load();
@@ -183,7 +259,8 @@ export async function syncNow(uid, local) {
     const shared = new Set(JSON.parse(localStorage.getItem(shKey) || '[]'));
     for (const doc of local.docs) {
       if (shared.has(doc.id) || deleted.has(doc.id) || !uploaded.has(doc.id)) continue;
-      await shareDoc(code, doc, uid).catch((e) => console.warn('partage', e));
+      const ok = await shareDoc(code, doc, uid).then(() => true, (e) => { console.warn('partage', e); return false; });
+      if (!ok) break; // pas (encore) membre : on réessaiera à la prochaine synchro
       shared.add(doc.id);
       localStorage.setItem(shKey, JSON.stringify([...shared]));
     }

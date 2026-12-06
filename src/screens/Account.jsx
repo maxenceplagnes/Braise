@@ -1,7 +1,7 @@
 // Compte et classe : écran de bienvenue (connexion Google), invitation dans une
 // classe, et bibliothèque partagée (les fiches importées par les camarades).
 import { useEffect, useState } from 'preact/hooks';
-import { useStore, signIn, createClass, joinClass, leaveClass, inviteLink, prettyCode, normCode, classDocs, addClassDoc, updateSettings, ensureSubject, toast } from '../lib/store.js';
+import { useStore, signIn, createClass, joinClass, leaveClass, inviteLink, prettyCode, normCode, classDocs, addClassDoc, updateSettings, ensureSubject, toast, loadClassroom, makeAdmin, removeAdmin, removeMember, readmitMember, renameClass, transferOwner, unshareClassDoc } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
@@ -72,6 +72,8 @@ export function ClassCard() {
   const st = s.kv.settings;
   const [joining, setJoining] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [members, setMembers] = useState(false);
+  useEffect(() => { if (st.classCode && s.user) loadClassroom(); }, [st.classCode, s.user?.uid]);
   const share = async () => {
     const url = inviteLink();
     const text = `Rejoins ${st.className || 'la classe'} sur Braise (fiches de TD, colles, planning) : ${url}`;
@@ -87,8 +89,9 @@ export function ClassCard() {
           <div class="row">
             <span style={{ fontSize: 26 }}>🎒</span>
             <div class="grow"><b>{st.className || 'Ma classe'}</b><div class="small muted">Code : <b class="mono">{prettyCode(st.classCode)}</b></div></div>
-            <button class="btn small outline" onClick={() => confirm('Quitter la classe ? Tes fiches restent dans ta bibliothèque.') && leaveClass()}>Quitter</button>
+            <button class="btn small outline" onClick={() => confirm(s.classroom?.me?.owner ? 'Quitter la classe ? Tu en restes le créateur : tu pourras revenir avec le code. Tes fiches restent dans ta bibliothèque.' : 'Quitter la classe ? Tes fiches restent dans ta bibliothèque.') && leaveClass()}>Quitter</button>
           </div>
+          {s.user && <MembersPreview onOpen={() => setMembers(true)} />}
           <button class="btn primary" style={{ width: '100%', marginTop: 12 }} onClick={share}><Icon name="link" size={17} /> Inviter mes camarades</button>
           <div class="set-row" style={{ marginTop: 10 }}>
             <span class="small">Partager mes fiches importées avec la classe<br /><span class="tiny faint">Seulement les PDF, jamais ta progression</span></span>
@@ -106,7 +109,136 @@ export function ClassCard() {
       )}
       {joining && <JoinSheet onClose={() => setJoining(false)} />}
       {creating && <CreateSheet onClose={() => setCreating(false)} />}
+      {members && <MembersSheet onClose={() => setMembers(false)} />}
     </div>
+  );
+}
+
+// ------------------------------------------------------------ membres
+const sortMembers = (list, cls) => [...list].sort((a, b) =>
+  (b.uid === cls.owner) - (a.uid === cls.owner)
+  || (cls.admins || []).includes(b.uid) - (cls.admins || []).includes(a.uid)
+  || String(a.name).localeCompare(String(b.name), 'fr'));
+
+const hue = (t) => [...String(t || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+
+function Avatar({ m, size = 36 }) {
+  const st = { width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.42)}px` };
+  return m.photo
+    ? <img class="avatar" style={st} src={m.photo} alt="" referrerpolicy="no-referrer" loading="lazy" />
+    : <span class="avatar initial" style={{ ...st, '--av': `hsl(${hue(m.uid || m.name)} 55% 52%)` }}>{(m.name || '?')[0].toUpperCase()}</span>;
+}
+
+function seenLabel(ts) {
+  if (!ts) return null;
+  const d = Math.floor((Date.now() - ts) / 86400000);
+  return d <= 0 ? 'actif aujourd’hui' : d === 1 ? 'actif hier' : d < 30 ? `actif il y a ${d} j` : 'inactif depuis longtemps';
+}
+
+/** Ligne « Membres » de la carte Ma classe : quelques avatars et le nombre. */
+function MembersPreview({ onOpen }) {
+  const s = useStore();
+  const c = s.classroom;
+  if (c?.error && !c.members) return <div class="tiny faint" style={{ marginTop: 10 }}>Liste des membres indisponible pour le moment.</div>;
+  const list = c?.members ? sortMembers(c.members.filter((m) => !(c.banned || []).includes(m.uid)), c) : null;
+  return (
+    <button class="members-preview" onClick={onOpen}>
+      <span class="av-stack">{(list || []).slice(0, 5).map((m) => <Avatar m={m} size={28} />)}</span>
+      <span class="grow small"><b>{list ? `${list.length} membre${list.length > 1 ? 's' : ''}` : 'Membres'}</b>{c?.me?.owner ? ' · tu es le créateur' : c?.me?.admin ? ' · tu es admin' : ''}</span>
+      <span class="link small">Voir</span>
+    </button>
+  );
+}
+
+function MembersSheet({ onClose }) {
+  const s = useStore();
+  const c = s.classroom || {};
+  const me = s.user?.uid;
+  const [open, setOpen] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [renaming, setRenaming] = useState(null);
+  const [shared, setShared] = useState({});
+  useEffect(() => { loadClassroom(); classDocs().then((l) => { const m = {}; for (const d of l) m[d.by] = (m[d.by] || 0) + 1; setShared(m); }).catch(() => {}); }, []);
+  const banned = new Set(c.banned || []);
+  const admins = new Set(c.admins || []);
+  const all = c.members ? sortMembers(c.members, c) : null;
+  const active = all?.filter((m) => !banned.has(m.uid)) || [];
+  const removed = all?.filter((m) => banned.has(m.uid)) || [];
+  const run = async (f, m) => { setBusy(true); await f(m); setBusy(false); setOpen(null); };
+  const isAdmin = !!c.me?.admin, isOwner = !!c.me?.owner;
+
+  const actions = (m) => {
+    if (!isAdmin || m.uid === me || m.uid === c.owner) return [];
+    const a = [];
+    if (!admins.has(m.uid)) a.push({ label: 'Nommer admin', icon: '⭐', cls: 'outline', f: makeAdmin });
+    else if (isOwner) {
+      a.push({ label: 'Retirer le titre d’admin', icon: '👤', cls: 'outline', f: removeAdmin });
+      a.push({ label: 'Transférer le rôle de créateur', icon: '👑', cls: 'outline', confirm: `Faire de ${m.name} le créateur de la classe ? Tu resteras admin, mais seul le nouveau créateur pourra retirer le titre d’admin.`, f: transferOwner });
+    }
+    if (!admins.has(m.uid) || isOwner) a.push({ label: 'Retirer de la classe', icon: '🚪', cls: 'outline danger', confirm: `Retirer ${m.name} de la classe ? Cette personne n’aura plus accès aux fiches partagées et ne pourra pas revenir avec le code (tu pourras la réintégrer).`, f: removeMember });
+    return a;
+  };
+
+  return (
+    <Sheet onClose={onClose}>
+      <div class="row between" style={{ alignItems: 'center' }}>
+        {renaming == null ? <h2 style={{ margin: 0 }}>{c.name || s.kv.settings.className || 'Ma classe'}</h2> : (
+          <div class="row grow" style={{ gap: 8 }}>
+            <input class="grow" value={renaming} onInput={(e) => setRenaming(e.target.value)} maxLength={60} aria-label="Nom de la classe" />
+            <button class="btn small primary" disabled={!renaming.trim() || busy} onClick={async () => { setBusy(true); await renameClass(renaming); setBusy(false); setRenaming(null); }}>OK</button>
+          </div>
+        )}
+        {isAdmin && renaming == null && <button class="btn ghost small" onClick={() => setRenaming(c.name || s.kv.settings.className || '')}>Renommer</button>}
+      </div>
+      <p class="small muted" style={{ marginTop: 6 }}>
+        {isOwner ? 'Tu as créé cette classe : tu es admin. Tu peux nommer d’autres admins et retirer des élèves.'
+          : isAdmin ? 'Tu es admin : tu peux nommer d’autres admins et retirer des élèves.'
+          : 'Les admins peuvent retirer des élèves et nommer d’autres admins.'}
+      </p>
+      {c.error && !all && <div class="card tint small">Liste des membres indisponible ({c.error}).</div>}
+      {!all && !c.error && <p class="small muted">Chargement…</p>}
+      {all && (
+        <div class="list members-list">
+          {active.map((m) => {
+            const acts = actions(m);
+            const n = shared[m.uid] || 0;
+            return (
+              <div class="member">
+                <button class="member-row" onClick={() => acts.length && setOpen(open === m.uid ? null : m.uid)} disabled={!acts.length} aria-expanded={open === m.uid}>
+                  <Avatar m={m} />
+                  <span class="grow" style={{ minWidth: 0 }}>
+                    <b class="member-name">{m.name}{m.uid === me && <span class="faint"> (toi)</span>}</b>
+                    <span class="tiny faint">{[seenLabel(m.lastSeen), n ? `${n} fiche${n > 1 ? 's' : ''} partagée${n > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  {m.uid === c.owner ? <span class="role-badge owner">Créateur</span> : admins.has(m.uid) ? <span class="role-badge">Admin</span> : null}
+                  {acts.length > 0 && <span class="member-more" aria-hidden="true">⋯</span>}
+                </button>
+                {open === m.uid && (
+                  <div class="member-actions row wrap">
+                    {acts.map((a) => <button class={`btn small ${a.cls}`} disabled={busy} onClick={() => (!a.confirm || confirm(a.confirm)) && run(a.f, m)}>{a.icon} {a.label}</button>)}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {isAdmin && removed.length > 0 && (
+        <>
+          <div class="eyebrow" style={{ marginTop: 16 }}>Retirés de la classe</div>
+          <div class="list members-list">
+            {removed.map((m) => (
+              <div class="member-row static">
+                <Avatar m={m} size={30} />
+                <span class="grow small">{m.name}</span>
+                <button class="btn small outline" disabled={busy} onClick={() => run(readmitMember, m)}>Réintégrer</button>
+              </div>
+            ))}
+          </div>
+          <p class="tiny faint">Une fois réintégrée, la personne pourra revenir avec le lien d’invitation.</p>
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -187,6 +319,7 @@ export function ClassShelf({ subjectId, onSubject }) {
               <span class="chip">{KIND_LABEL[d.kind] || 'PDF'}</span>
               <span class="grow small" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
               <button class="btn small outline" disabled={busy[d.id]} onClick={() => add(d)}>{busy[d.id] ? '…' : <><Icon name="plus" size={14} /> Ajouter</>}</button>
+              {(s.classroom?.me?.admin || d.by === s.user?.uid) && <button class="btn small ghost" title="Retirer de la classe" aria-label="Retirer cette fiche de la classe" onClick={async () => { if (!confirm(`Retirer « ${d.name} » des fiches de la classe ? Elle restera chez ceux qui l’ont déjà ajoutée.`)) return; await unshareClassDoc(d); setList((l) => l.filter((x) => x.id !== d.id)); }}><Icon name="trash" size={14} /></button>}
             </div>
           ))}
         </div>

@@ -75,7 +75,7 @@ export function Settings() {
       <div class="section-title"><h2>Appli sur l’écran d’accueil</h2></div>
       <div class="card">
         <InstallPrompt variant="row" />
-        <a class="btn outline small" style={{ marginTop: 10 }} href="#/telecharger"><Icon name="monitor" size={16} /> Installer sur un autre appareil (PC, Mac, iPhone…)</a>
+        <a class="btn outline small" style={{ marginTop: 10, whiteSpace: "normal", maxWidth: "100%", textAlign: "center" }} href="#/telecharger"><Icon name="monitor" size={16} /> Installer sur un autre appareil (PC, Mac, iPhone…)</a>
         <details class="help">
           <summary>L’icône sur l’écran d’accueil n’a pas changé ?</summary>
           <ol class="small muted">
@@ -193,7 +193,7 @@ export function Settings() {
         </button>
       </div>
       </div></div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v1.2 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v1.3 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }

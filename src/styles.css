@@ -1224,3 +1224,26 @@ a.wk-mini { text-decoration: none; color: inherit; gap: 12px; }
 @media (max-width: 460px) { .subtabs button svg { display: none; } }
 .install-btns { margin-top: 10px; gap: 6px; }
 .install-card .grow { min-width: 0; }
+
+/* ---------- v1.3 : membres de la classe ---------- */
+.members-preview { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.av-stack { display: flex; flex: none; }
+.av-stack .avatar { border: 2px solid var(--surface-2); margin-left: -8px; }
+.av-stack .avatar:first-child { margin-left: 0; }
+.av-stack:empty { display: none; }
+.members-list { margin-top: 10px; }
+.member { border-bottom: 1px solid var(--line); }
+.member:last-child { border-bottom: 0; }
+.member-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 2px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.member-row:disabled { cursor: default; opacity: 1; }
+.member-row.static { border-bottom: 1px solid var(--line); cursor: default; }
+.member-row .avatar { flex: none; }
+.member-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-row .tiny { display: block; }
+.member-more { flex: none; font-weight: 900; color: var(--muted); padding: 0 4px; }
+.role-badge { flex: none; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 99px; background: var(--surface-2); color: var(--muted); }
+.role-badge.owner { background: color-mix(in srgb, var(--flame) 18%, transparent); color: var(--flame); }
+.member-actions { gap: 8px; padding: 0 2px 12px 50px; }
+.sheet { min-width: 0; }
+.member-row > .grow { overflow: hidden; }
+.avatar.initial { color: #fff; background: var(--av, var(--lilac)); }

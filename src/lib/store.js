@@ -36,6 +36,7 @@ let state = {
   game: null,
   badges: [],
   user: null,
+  classroom: null, // { code, name, owner, admins, banned, members, me: { admin, owner }, error }
   sync: { status: sync.syncAvailable ? 'idle' : 'off', at: null, error: null },
   toasts: [],
   today: dayKey(),
@@ -869,6 +870,7 @@ export async function syncNow() {
   set({ sync: { ...state.sync, status: 'syncing', error: null } });
   try {
     const lastPull = (await db.get('kv', 'lastPull')) || 0;
+    await enterClassNow(); // il faut être membre pour partager ses fiches avec la classe
     const res = await sync.syncNow(state.user.uid, {
       logs: state.logs, docs: state.docs, kv: state.kv, lastPull,
       getBlob: (id) => db.get('blobs', id),
@@ -924,6 +926,8 @@ export function createClass(name = 'Ma classe') {
   const rnd = crypto.getRandomValues(new Uint8Array(10));
   const code = [...rnd].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
   updateSettings({ classCode: code, className: name.trim() || 'Ma classe' });
+  resetClass();
+  enterClassNow(); // la fiche de la classe est créée tout de suite : on en est le créateur
   scheduleSync();
   return code;
 }
@@ -931,13 +935,109 @@ export function joinClass(code, name) {
   const c = normCode(code);
   if (c.length < 8) return false;
   updateSettings({ classCode: c, className: (name || '').trim() || state.kv.settings.className || 'Ma classe' });
-  classCache = null;
+  resetClass();
+  enterClassNow();
   scheduleSync();
   return true;
 }
 export function leaveClass() {
+  const code = state.kv.settings.classCode;
+  if (code && state.user) sync.exitClass(code, state.user.uid).catch((e) => console.warn('quitter la classe', e));
   updateSettings({ classCode: null, className: null });
-  classCache = null;
+  resetClass();
+}
+function resetClass() { classCache = null; entered = null; set({ classroom: null }); }
+
+// --- membres et admins ---
+let entered = null; // { code, uid, at, p } : inscription comme membre (une fois par session et par jour)
+/** S'inscrit dans la classe (crée sa fiche si besoin) ; détecte si on en a été retiré. */
+export function enterClassNow(force = false) {
+  const code = state.kv.settings.classCode;
+  const user = state.user;
+  if (!code || !user || !sync.syncAvailable) return Promise.resolve(null);
+  if (!force && entered && entered.code === code && entered.uid === user.uid && Date.now() - entered.at < 6 * 3600_000) return entered.p;
+  const p = sync.enterClass(code, user, state.kv.settings.className).then((r) => {
+    if (state.kv.settings.classCode !== code) return r;
+    if (r.status === 'banned') {
+      const name = r.cls.name || state.kv.settings.className || 'la classe';
+      updateSettings({ classCode: null, className: null });
+      resetClass();
+      toast({ icon: '🚪', title: `Tu as été retiré de ${name}`, text: 'Tes fiches restent dans ta bibliothèque.', duration: 6000 });
+      return r;
+    }
+    if (r.cls.name && r.cls.name !== state.kv.settings.className) updateSettings({ className: r.cls.name });
+    setClassroom(r.cls);
+    return r;
+  }).catch((e) => {
+    console.warn('classe', e);
+    entered = null;
+    set({ classroom: { ...(state.classroom || {}), code, error: e.message } });
+    return null;
+  });
+  entered = { code, uid: user.uid, at: Date.now(), p };
+  return p;
+}
+
+function setClassroom(cls, members) {
+  const uid = state.user?.uid;
+  const prev = state.classroom?.code === cls.code ? state.classroom : null;
+  set({
+    classroom: {
+      ...(prev || {}), ...cls, error: null,
+      members: members || prev?.members || null,
+      me: { admin: (cls.admins || []).includes(uid), owner: cls.owner === uid },
+    },
+  });
+}
+
+/** Recharge la classe et la liste des membres. */
+export async function loadClassroom() {
+  const code = state.kv.settings.classCode;
+  if (!code || !state.user) return;
+  try {
+    const r = await enterClassNow();
+    if (!r || r.status !== 'ok') return;
+    const [cls, members] = await Promise.all([sync.getClass(code), sync.listMembers(code)]);
+    if (cls && state.kv.settings.classCode === code) setClassroom(cls, members);
+  } catch (e) {
+    console.warn('membres', e);
+    set({ classroom: { ...(state.classroom || {}), code, error: e.message } });
+  }
+}
+
+async function classAction(patch, ok) {
+  const code = state.kv.settings.classCode;
+  try {
+    await sync.updateClass(code, patch);
+    if (ok) toast(ok);
+  } catch (e) {
+    toast({ icon: '⚠️', title: 'Action impossible', text: /permission/i.test(e.message) ? 'Tu n’as pas les droits pour ça.' : e.message });
+  }
+  await loadClassroom();
+}
+export const makeAdmin = (m) => classAction({ addAdmin: m.uid }, { icon: '⭐', title: `${m.name} est maintenant admin` });
+export const removeAdmin = (m) => classAction({ removeAdmin: m.uid }, { icon: '👤', title: `${m.name} n’est plus admin` });
+/** Retire un élève : il perd l'accès aux fiches de la classe et ne peut plus revenir avec le code. */
+export const removeMember = (m) => classAction({ ban: m.uid, ...(state.classroom?.admins?.includes(m.uid) ? { removeAdmin: m.uid } : {}) }, { icon: '🚪', title: `${m.name} a été retiré de la classe` });
+/** Transmet le rôle de créateur à un admin (on reste admin). */
+export const transferOwner = (m) => classAction({ owner: m.uid }, { icon: '👑', title: `${m.name} est maintenant le créateur de la classe` });
+export const readmitMember = (m) => classAction({ unban: m.uid }, { icon: '✅', title: `${m.name} peut revenir dans la classe` });
+export async function renameClass(name) {
+  const n = String(name || '').trim();
+  if (!n) return;
+  await classAction({ name: n }, { icon: '✏️', title: 'Classe renommée' });
+  updateSettings({ className: n });
+}
+/** Retire une fiche de la bibliothèque de la classe (admins, ou celui qui l'a partagée). */
+export async function unshareClassDoc(meta) {
+  const code = state.kv.settings.classCode;
+  try {
+    await sync.unshareDoc(code, meta.id);
+    if (classCache) classCache = { ...classCache, list: classCache.list.filter((d) => d.id !== meta.id) };
+    toast({ icon: '🗑️', title: 'Fiche retirée de la classe' });
+  } catch (e) {
+    toast({ icon: '⚠️', title: 'Suppression impossible', text: e.message });
+  }
 }
 export const inviteLink = () => {
   const st = state.kv.settings;
@@ -950,7 +1050,16 @@ export async function classDocs(force = false) {
   const code = state.kv.settings.classCode;
   if (!code || !state.user) return [];
   if (!force && classCache && classCache.code === code && Date.now() - classCache.at < 5 * 60_000) return classCache.list;
-  const list = await sync.listClassDocs(code);
+  await enterClassNow(); // la bibliothèque est réservée aux membres
+  if (state.kv.settings.classCode !== code) return [];
+  let list;
+  try {
+    list = await sync.listClassDocs(code);
+  } catch (e) {
+    // accès refusé : on a peut-être été retiré de la classe
+    if (/permission/i.test(e.message || '')) { await enterClassNow(true); if (state.kv.settings.classCode !== code) return []; }
+    throw e;
+  }
   classCache = { code, at: Date.now(), list };
   return list;
 }
