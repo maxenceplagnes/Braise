@@ -1,5 +1,5 @@
 import { useRef, useState } from 'preact/hooks';
-import { useStore, updateSettings, signOut, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject } from '../lib/store.js';
+import { useStore, updateSettings, exerciseSubjects, subjectGoal, setSubjectGoal, signOut, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
 import { GoogleButton, ClassCard } from './Account.jsx';
 import { Icon } from '../components/Icon.jsx';
@@ -24,6 +24,7 @@ export function Settings() {
         </div>
       </div>
 
+      <div class="set-cols"><div class="set-col">
       <div class="section-title" style={{ marginTop: 6 }}><h2>Compte</h2></div>
       <div class="card">
         {!syncAvailable ? (
@@ -85,19 +86,22 @@ export function Settings() {
       </div>
 
       <a class="card click row" style={{ gap: 12, marginTop: 18 }} href="#/shop"><img src="./hx-coin.png" width="34" height="34" alt="" /><div class="grow"><b>Boutique</b><div class="small muted">Couleurs, flammes, fonds, titres… avec tes HX</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
+      </div><div class="set-col">
       <div class="section-title"><h2>Rythme</h2></div>
       <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
-        <div class="set-row">
-          <div>
-            <b>Objectif quotidien</b>
-            <div class="small muted">exercices proposés par jour</div>
+        {(exerciseSubjects().length ? exerciseSubjects() : [{ id: null, name: 'Exercices' }]).map((subj) => (
+          <div class="set-row">
+            <div>
+              <b>Objectif quotidien{subj.id ? ` · ${subj.short || subj.name}` : ''}</b>
+              <div class="small muted">exercices proposés par jour (tu peux toujours en faire plus)</div>
+            </div>
+            <div class="stepper">
+              <button onClick={() => (subj.id ? setSubjectGoal(subj.id, subjectGoal(subj.id) - 1) : updateSettings({ dailyGoal: Math.max(1, st.dailyGoal - 1) }))}>−</button>
+              <b>{subj.id ? subjectGoal(subj.id) : st.dailyGoal}</b>
+              <button onClick={() => (subj.id ? setSubjectGoal(subj.id, subjectGoal(subj.id) + 1) : updateSettings({ dailyGoal: Math.min(12, st.dailyGoal + 1) }))}>+</button>
+            </div>
           </div>
-          <div class="stepper">
-            <button onClick={() => updateSettings({ dailyGoal: Math.max(1, st.dailyGoal - 1) })}>−</button>
-            <b>{st.dailyGoal}</b>
-            <button onClick={() => updateSettings({ dailyGoal: Math.min(12, st.dailyGoal + 1) })}>+</button>
-          </div>
-        </div>
+        ))}
         <div class="set-row">
           <div>
             <b>Nouvelles cartes</b>
@@ -186,7 +190,8 @@ export function Settings() {
           <Icon name="trash" size={16} /> Tout effacer sur cet appareil
         </button>
       </div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.8 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      </div></div>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v0.9 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }

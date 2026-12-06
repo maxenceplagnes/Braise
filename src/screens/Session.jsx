@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { useStore, getState, planStatus, logReview, previewIntervals, toast, addExtraToPlan } from '../lib/store.js';
+import { useStore, getState, planStatus, planBySubject, logReview, previewIntervals, toast, addExtraToPlan } from '../lib/store.js';
 import { RATINGS } from '../lib/srs.js';
 import { GeminiButton } from '../components/Gemini.jsx';
 import { Crop } from '../components/Crop.jsx';
@@ -71,8 +71,11 @@ function ExercisePlayer({ ex, onRated, position }) {
         </div>
       </div>
 
+      <div class="player-cols">
+      <div class="player-main">
       {ex.statement ? <Crop part={ex.statement} /> : <div class="card muted">Énoncé introuvable : importe la fiche de TD de ce chapitre.</div>}
-
+      </div>
+      <div class="player-side">
       <div class="reveal-row">
         <button class={`btn ${hint ? 'toggled' : ''}`} disabled={!ex.hint} onClick={() => setHint(!hint)} aria-pressed={hint}>
           <Icon name="bulb" size={18} /> {ex.hint ? 'Indication' : 'Pas d’indication'}
@@ -111,6 +114,8 @@ function ExercisePlayer({ ex, onRated, position }) {
           ))}
         </div>
       </div>
+      </div>
+      </div>
     </div>
   );
 }
@@ -122,11 +127,13 @@ function rewardToasts(res) {
 }
 
 /** Séance du jour. */
-export function Session() {
+export function Session({ query }) {
   useStore((s) => s.plan);
-  const [queue, setQueue] = useState(() => planStatus().items.filter((x) => !x.done).map((x) => x.ex.id));
+  const sid = query?.get('s') || null;
+  const pending = (id = sid) => planStatus(id).items.filter((x) => !x.done).map((x) => x.ex.id);
+  const [queue, setQueue] = useState(() => pending());
   const [summary, setSummary] = useState({ count: 0, xp: 0, rewards: [] });
-  const total = useMemo(() => planStatus().total, [queue.length === 0]);
+  const total = useMemo(() => planStatus(sid).total, [queue.length === 0, queue.length > 0 && queue[queue.length - 1]]);
   const exercises = useStore((s) => s.library.exercises);
   const game = useStore((s) => s.game);
 
@@ -136,7 +143,10 @@ export function Session() {
   }, []);
 
   const current = queue[0] && exercises.get(queue[0]);
-  const doneCount = planStatus().done;
+  const doneCount = planStatus(sid).done;
+  const subjName = (id) => getState().kv.subjects.find((x) => x.id === id)?.name || id;
+  const more = (n) => { const had = new Set(queue); if (addExtraToPlan(n, sid)) { const add = pending().filter((id) => !had.has(id)); setQueue((q) => [...q, ...add]); toast({ icon: '➕', title: `${add.length} exercice${add.length > 1 ? 's' : ''} en plus`, duration: 1600 }); } else toast({ icon: '📭', title: 'Plus rien en réserve', text: 'Active d’autres chapitres ou importe de nouvelles fiches.' }); };
+  const others = sid ? planBySubject().filter((x) => x.subj.id !== sid && x.done < x.total) : [];
 
   const onRated = (res) => {
     rewardToasts(res);
@@ -154,7 +164,7 @@ export function Session() {
         {summary.count > 0 && <Confetti />}
         <div class="pop"><Flame streak={game.streak} size={110} /></div>
         <h1>{summary.count ? 'Séance terminée !' : 'Rien à faire pour l’instant'}</h1>
-        <p class="muted">{summary.count ? `${summary.count} exercice${summary.count > 1 ? 's' : ''} · +${summary.xp} XP · ${game.streak} jour${game.streak > 1 ? 's' : ''} d’affilée` : 'Ta séance du jour est déjà faite. Reviens demain, ou ajoute un exercice bonus.'}</p>
+        <p class="muted">{summary.count ? `${summary.count} exercice${summary.count > 1 ? 's' : ''} · +${summary.xp} XP · ${game.streak} jour${game.streak > 1 ? 's' : ''} d’affilée` : 'Ta séance du jour est déjà faite. Tu peux en faire autant que tu veux en plus : l’objectif n’est pas une limite.'}</p>
         <div class="reward-list">
           {summary.rewards.map((r, i) => (
             <div class="reward rise" style={{ animationDelay: `${i * 0.12}s` }}><span class="ic">{r.ic}</span><b>{r.t}</b></div>
@@ -162,9 +172,13 @@ export function Session() {
         </div>
         <div class="stack" style={{ maxWidth: 360, margin: '0 auto' }}>
           <a class="btn primary big" href="#/">Retour à l’accueil</a>
-          <button class="btn outline" onClick={() => { if (addExtraToPlan(1)) setQueue(planStatus().items.filter((x) => !x.done).map((x) => x.ex.id)); else toast({ icon: '📭', title: 'Plus rien en réserve', text: 'Active d’autres chapitres ou importe de nouvelles fiches.' }); }}>
-            <Icon name="plus" size={16} /> Un exercice bonus
-          </button>
+          {others.map((o) => (
+            <a class="btn outline" href={`#/session?s=${encodeURIComponent(o.subj.id)}`}><Icon name="play" size={15} fill stroke={0} /> Continuer en {o.subj.name} ({o.total - o.done})</a>
+          ))}
+          <div class="row" style={{ gap: 8 }}>
+            <button class="btn outline grow" onClick={() => more(1)}><Icon name="plus" size={16} /> Encore un{sid ? ` (${subjName(sid)})` : ''}</button>
+            <button class="btn outline grow" onClick={() => more(3)}><Icon name="plus" size={16} /> 3 de plus</button>
+          </div>
         </div>
       </div>
     );
@@ -175,6 +189,7 @@ export function Session() {
       <div class="session-top">
         <a class="btn icon ghost" href="#/" aria-label="Quitter la séance"><Icon name="close" /></a>
         <div class="progress"><div style={{ width: `${(doneCount / Math.max(1, total)) * 100}%` }} /></div>
+        <button class="btn small ghost" onClick={() => more(1)} title="Ajouter un exercice à la séance (en plus de l’objectif)" aria-label="Un exercice de plus"><Icon name="plus" size={16} /></button>
         <button class="btn small ghost" onClick={skip} disabled={queue.length < 2} title="Le garder pour la fin">
           Plus tard <Icon name="skip" size={14} />
         </button>

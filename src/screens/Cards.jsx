@@ -243,7 +243,7 @@ export function Cards() {
         Un paquet par matière, jamais mélangés. Les encadrés de tes cours (définitions, théorèmes, « À retenir »…) deviennent des cartes automatiquement ; tu peux aussi écrire les tiennes.
         {' '}{totalTodo ? <b>{totalTodo} carte{totalTodo > 1 ? 's' : ''} à revoir aujourd’hui.</b> : null}
       </p>
-      <div class="stack" style={{ marginTop: 14 }}>
+      <div class="stack deck-grid" style={{ marginTop: 14 }}>
         {decks.map(({ subj, c }) => (
           <div class="card deck">
             <div class="row" style={{ alignItems: 'flex-start' }}>

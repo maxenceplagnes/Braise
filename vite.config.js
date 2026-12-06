@@ -18,6 +18,7 @@ export default defineConfig({
         start_url: './',
         scope: './',
         display: 'standalone',
+        display_override: ['window-controls-overlay', 'standalone'],
         background_color: '#001133',
         theme_color: '#001133',
         id: './',

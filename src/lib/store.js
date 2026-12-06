@@ -256,7 +256,7 @@ export function updateSettings(patch) {
   saveKv({ settings, settingsUpdatedAt: Date.now() });
   if ('theme' in patch || 'cosmetics' in patch) applyTheme(settings.theme);
   if ('reminder' in patch) syncReminder(settings, reminderDone);
-  if ('dailyGoal' in patch || 'activeChapters' in patch || 'newOrder' in patch) ensurePlan(true);
+  if ('dailyGoal' in patch || 'dailyGoals' in patch || 'activeChapters' in patch || 'newOrder' in patch) ensurePlan(true);
 }
 
 export function toggleTheme() {
@@ -389,9 +389,9 @@ export async function deleteDoc(docId) {
 
 // ---------------- Planning du jour ----------------
 /** Les `count` prochains exercices conseillés : d'abord les révisions dues, puis des nouveaux. */
-function nextExercises(count, exclude = new Set()) {
+function nextExercises(count, exclude = new Set(), subjectId = null) {
   const today = dayKey();
-  const all = [...state.library.exercises.values()].filter((e) => e.statement && !exclude.has(e.id));
+  const all = [...state.library.exercises.values()].filter((e) => e.statement && !exclude.has(e.id) && (!subjectId || e.subjectId === subjectId));
   const due = all
     .filter((e) => { const s = state.srs.get(e.id); return s && s.due <= today; })
     .sort((a, b) => state.srs.get(a.id).due.localeCompare(state.srs.get(b.id).due) || (diff5(a) || 3) - (diff5(b) || 3));
@@ -410,6 +410,17 @@ function nextExercises(count, exclude = new Set()) {
   return [...due, ...fresh].slice(0, count).map((e) => e.id);
 }
 
+/** Matières qui ont des exercices (maths, physique-chimie, SI…), dans l'ordre de la bibliothèque. */
+export function exerciseSubjects() {
+  const has = new Set([...state.library.exercises.values()].filter((e) => e.statement).map((e) => e.subjectId));
+  return state.kv.subjects.filter((x) => has.has(x.id));
+}
+/** Objectif quotidien d'une matière (réglable matière par matière). */
+export const subjectGoal = (sid) => state.kv.settings.dailyGoals?.[sid] ?? (state.kv.settings.dailyGoal || 3);
+export function setSubjectGoal(sid, n) {
+  updateSettings({ dailyGoals: { ...(state.kv.settings.dailyGoals || {}), [sid]: Math.max(0, Math.min(12, n)) } });
+}
+
 const doneTodaySet = () => new Set(state.logs.filter((l) => !l.cardId && dayKey(l.ts) === dayKey()).map((l) => l.exId));
 
 function savePlan(plan) {
@@ -418,31 +429,47 @@ function savePlan(plan) {
   return plan;
 }
 
+const PLAN_V = 2; // v2 : un objectif par matière
 export function ensurePlan(force = false) {
   const today = dayKey();
   const p = state.plan;
-  if (!force && p && p.day === today && p.ids.length) return p;
-  // on garde ce qui a déjà été fait aujourd'hui
+  if (!force && p && p.day === today && p.v === PLAN_V && p.ids.length) return p;
+  // on garde ce qui a déjà été fait aujourd'hui (et les exercices en plus demandés)
   const done = doneTodaySet();
   const keep = p && p.day === today ? p.ids.filter((id) => done.has(id)) : [];
-  const goal = state.kv.settings.dailyGoal || 3;
-  const ids = [...keep, ...nextExercises(Math.max(0, goal - keep.length), new Set([...keep, ...done]))];
-  return savePlan({ day: today, ids });
+  const ids = [...keep];
+  for (const subj of exerciseSubjects()) {
+    const mine = keep.filter((id) => state.library.exercises.get(id)?.subjectId === subj.id).length;
+    ids.push(...nextExercises(Math.max(0, subjectGoal(subj.id) - mine), new Set([...ids, ...done]), subj.id));
+  }
+  return savePlan({ day: today, v: PLAN_V, ids });
 }
 
-export function addExtraToPlan(n = 1) {
+/** Exercices en plus de l'objectif (autant qu'on veut). Renvoie le nombre ajouté. */
+export function addExtraToPlan(n = 1, subjectId = null) {
   const p = ensurePlan();
-  const extra = nextExercises(n, new Set([...p.ids, ...doneTodaySet()]));
+  const extra = nextExercises(n, new Set([...p.ids, ...doneTodaySet()]), subjectId);
   savePlan({ ...p, ids: [...p.ids, ...extra] });
-  return extra.length > 0;
+  return extra.length;
 }
 
-export function planStatus() {
+export function planStatus(subjectId = null) {
   const today = dayKey();
   const plan = state.plan && state.plan.day === today ? state.plan : { ids: [] };
   const doneToday = doneTodaySet();
-  const items = plan.ids.map((id) => ({ ex: state.library.exercises.get(id), done: doneToday.has(id), state: state.srs.get(id) })).filter((x) => x.ex);
-  return { items, done: items.filter((x) => x.done).length, total: items.length };
+  let items = plan.ids.map((id) => ({ ex: state.library.exercises.get(id), done: doneToday.has(id), state: state.srs.get(id) })).filter((x) => x.ex);
+  if (subjectId) items = items.filter((x) => x.ex.subjectId === subjectId);
+  // exercices faits hors séance (bibliothèque) : comptent aussi pour la journée
+  const extraDone = [...doneToday].filter((id) => !plan.ids.includes(id) && (!subjectId || state.library.exercises.get(id)?.subjectId === subjectId)).length;
+  return { items, done: items.filter((x) => x.done).length, total: items.length, extraDone };
+}
+
+/** Avancement de la journée, matière par matière. */
+export function planBySubject() {
+  return exerciseSubjects().map((subj) => {
+    const st = planStatus(subj.id);
+    return { subj, ...st, goal: subjectGoal(subj.id) };
+  });
 }
 
 // ---------------- Enregistrer une tentative ----------------

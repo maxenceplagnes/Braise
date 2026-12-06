@@ -135,7 +135,7 @@ function MathsSection() {
   const chs = cur ? programmeChapters(cur) : [];
   const nEx = chs.reduce((a, k) => a + (s.library.chapterMap.get(k)?.exercises.filter((e) => e.statement).length || 0), 0);
   return (
-    <div class="stack">
+    <div class="stack colle-cols">
       {cur ? (
         <div class="card hero-en">
           <div class="eyebrow">{progName(cur)} · {cur.from && cur.from <= s.today && s.today <= cur.to ? 'cette semaine' : weekLabel(cur)}</div>

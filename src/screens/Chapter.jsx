@@ -63,7 +63,7 @@ export function Chapter({ chapterKey }) {
   }
 
   return (
-    <div>
+    <div class="chapter-page">
       <a class="btn ghost small" href="#/library" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Bibliothèque</a>
       <div class="page-head" style={{ marginTop: 4 }}>
         <div>

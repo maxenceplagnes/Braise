@@ -143,7 +143,7 @@ function AddSubjectSheet({ onClose }) {
 
 export function Library({ query }) {
   const s = useStore();
-  const [subject, setSubject] = useState(() => sessionStorage.getItem('subject') || 'maths');
+  const [subject, setSubject] = useState(() => query.get('s') || sessionStorage.getItem('subject') || 'maths');
   const [importing, setImporting] = useState(false);
   const [adding, setAdding] = useState(false);
   useEffect(() => { if (query.get('import')) { setImporting(true); history.replaceState(null, '', '#/library'); } }, []);
@@ -180,7 +180,7 @@ export function Library({ query }) {
           <button class="btn primary" onClick={() => setImporting(true)}><Icon name="upload" size={18} /> Importer des PDF</button>
         </div>
       ) : (
-        <div class="stack" style={{ marginTop: 12 }}>
+        <div class="stack chapter-grid" style={{ marginTop: 12 }}>
           {chapters.map((ch) => {
             const c = chapterProgress(ch, s.srs, s.today);
             const active = isChapterActive(ch.key);

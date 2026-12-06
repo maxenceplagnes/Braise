@@ -1,6 +1,56 @@
 
-  VITE v8.4.1  ready in 374 ms
+  VITE v8.4.1  ready in 643 ms
 
   ➜  Local:   http://localhost:5173/
   ➜  Network: use --host to expose
-9:30:44 AM [vite] (client) hmr update /src/screens/Settings.jsx
+10:35:08 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:35:09 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:35:10 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:36:11 AM [vite] (client) page reload src/lib/store.js
+10:37:33 AM [vite] (client) hmr update /src/screens/Home.jsx
+10:37:52 AM [vite] (client) hmr update /src/screens/Library.jsx
+10:37:52 AM [vite] (client) hmr update /src/screens/Session.jsx
+10:37:52 AM [vite] (client) hmr update /src/app.jsx
+10:38:05 AM [vite] (client) hmr update /src/screens/Session.jsx
+10:38:05 AM [vite] (client) hmr update /src/screens/Settings.jsx
+10:38:53 AM [vite] (client) hmr update /src/screens/Settings.jsx
+10:39:06 AM [vite] (client) hmr update /src/screens/Library.jsx
+10:39:06 AM [vite] (client) hmr update /src/screens/Cards.jsx
+10:39:06 AM [vite] (client) hmr update /src/screens/Colles.jsx
+10:39:21 AM [vite] (client) hmr update /src/screens/Session.jsx
+10:39:21 AM [vite] (client) hmr update /src/screens/Chapter.jsx
+10:39:41 AM [vite] (client) hmr update /src/components/Icon.jsx
+10:39:41 AM [vite] (client) hmr update /src/app.jsx
+10:40:30 AM [vite] (client) hmr update /src/app.jsx
+10:40:30 AM [vite] (client) hmr update /src/styles.css
+10:40:47 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:40:48 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:40:49 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:41:25 AM [vite] (client) hmr update /src/styles.css
+10:41:25 AM [vite] (client) hmr update /src/screens/Home.jsx
+10:41:49 AM [vite] vite.config.js changed, restarting server...
+10:41:49 AM [vite] (client) hmr update /src/app.jsx
+10:41:49 AM [vite] (client) hmr update /src/styles.css
+10:41:49 AM [vite] server restarted.
+10:42:29 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:42:30 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:42:31 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:42:33 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:42:34 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:42:48 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:42:49 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:42:50 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:43:12 AM [vite] (client) hmr update /src/styles.css
+10:43:19 AM [vite] (client) hmr update /src/styles.css
+10:43:26 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:43:27 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:43:27 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:43:29 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:43:30 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:43:44 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:43:45 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:43:45 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:44:44 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:44:57 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:44:57 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32
+10:45:00 AM [vite] (client) [console.warn] Warning: TT: undefined function: 32

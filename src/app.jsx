@@ -2,6 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { useStore } from './lib/store.js';
 import { Icon } from './components/Icon.jsx';
 import { Flame } from './components/Flame.jsx';
+import { levelFor } from './lib/game.js';
+import { isStandalone } from './lib/install.js';
 import { Toasts } from './components/Toasts.jsx';
 import { Home } from './screens/Home.jsx';
 import { Session, Practice } from './screens/Session.jsx';
@@ -44,8 +46,31 @@ const TABS = [
   ['colles', 'mic', 'Colle'],
   ['stats', 'chart', 'Stats'],
   ['planning', 'calendar', 'Planning', 'desk-only'],
+  ['shop', 'bag', 'Boutique', 'desk-only'],
   ['settings', 'gear', 'Réglages', 'desk-only'],
 ];
+
+/** Bas de la barre latérale (ordinateur) : profil, série, niveau, HX. */
+function NavFoot() {
+  const user = useStore((s) => s.user);
+  const game = useStore((s) => s.game);
+  const hx = useStore((s) => s.hx.balance);
+  const lv = levelFor(game?.xp || 0);
+  const installed = isStandalone();
+  return (
+    <div class="nav-foot">
+      <a class="nav-me" href="#/stats?tab=trophies" title="Ta progression">
+        {user?.photo ? <img src={user.photo} alt="" width="38" height="38" referrerpolicy="no-referrer" /> : <span class="nav-av"><Flame streak={Math.max(1, game?.streak || 0)} size={24} animate={false} /></span>}
+        <span class="grow" style={{ minWidth: 0 }}>
+          <b>{user?.name?.split(' ')[0] || 'Toi'}</b>
+          <small>Niveau {lv.level} · {game?.streak || 0} j 🔥 · {hx} HX</small>
+          <span class="nav-lv"><i style={{ width: `${Math.round(lv.progress * 100)}%` }} /></span>
+        </span>
+      </a>
+      {!installed && <a class="kbd-hint" href="#/telecharger" title="Installer Braise sur ce PC ou un autre appareil"><Icon name="download" size={16} /> Installer l’appli</a>}
+    </div>
+  );
+}
 
 export function App() {
   const ready = useStore((s) => s.ready);
@@ -68,31 +93,31 @@ export function App() {
     return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh' }}><img class="splash-logo" src="./logo-mark.png" alt="Braise" width="88" height="88" /></div>;
   }
 
-  let screen, wide = false;
+  let screen, wide = false, narrow = false;
   switch (top) {
-    case 'session': screen = <Session />; break;
+    case 'session': screen = <Session query={query} key={query.get('s') || ''} />; break;
     case 'ex': screen = <Practice id={arg} />; break;
     case 'library': screen = <Library query={query} />; break;
     case 'chapter': screen = <Chapter chapterKey={arg} />; break;
     case 'progress':
     case 'stats': screen = <Stats query={query} />; wide = true; break;
     case 'cards': screen = <Cards />; break;
-    case 'deck': screen = arg === 'anglais' ? <EnglishDeck query={query} /> : <Deck subjectId={arg} />; break;
-    case 'review': screen = <Review subjectId={arg} query={query} key={location.hash} />; break;
+    case 'deck': screen = arg === 'anglais' ? <EnglishDeck query={query} /> : <Deck subjectId={arg} />; narrow = true; break;
+    case 'review': screen = <Review subjectId={arg} query={query} key={location.hash} />; narrow = true; break;
     case 'settings': screen = <Settings />; break;
     case 'shop': screen = <Shop />; break;
-    case 'english': screen = <English query={query} />; break;
+    case 'english': screen = <English query={query} />; narrow = true; break;
     case 'colles': screen = <Colles query={query} />; break;
-    case 'prog': screen = <ProgrammePage id={arg} key={arg} />; break;
-    case 'sci': screen = <SciColle query={query} key={location.hash} />; break;
-    case 'exam': screen = <Exam query={query} />; break;
+    case 'prog': screen = <ProgrammePage id={arg} key={arg} />; narrow = true; break;
+    case 'sci': screen = <SciColle query={query} key={location.hash} />; narrow = true; break;
+    case 'exam': screen = <Exam query={query} />; narrow = true; break;
     case 'mindmap': screen = <MindMap chapterKey={arg} key={arg} />; wide = true; break;
-    case 'join': screen = <Join query={query} />; break;
+    case 'join': screen = <Join query={query} />; narrow = true; break;
     case 'install':
     case 'download':
     case 'telecharger': screen = <Download />; wide = true; break;
     case 'planning': screen = <Planning query={query} key={query.get('d') || ''} />; wide = true; break;
-    case 'colle': screen = <Colle articleId={arg} query={query} key={arg} />; break;
+    case 'colle': screen = <Colle articleId={arg} query={query} key={arg} />; narrow = true; break;
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />; wide = true;
   }
@@ -100,6 +125,7 @@ export function App() {
 
   return (
     <div class="app">
+      <div class="titlebar" aria-hidden="true" />
       <nav class="nav">
         <div class="brand"><img src="./logo-mark.png" alt="" width="30" height="30" /> Braise <Flame streak={Math.max(1, streak)} size={20} animate={false} /></div>
         {TABS.map(([path, icon, label, cls = '']) => (
@@ -108,9 +134,9 @@ export function App() {
             {label}
           </a>
         ))}
-        <a class="kbd-hint desk-only" href="#/telecharger" title="Installer Braise sur ce PC ou un autre appareil"><Icon name="download" size={16} /> Installer l’appli</a>
+        <NavFoot />
       </nav>
-      <main class={`main ${wide ? 'wide' : ''}`}>{screen}</main>
+      <main class={`main ${wide ? 'wide' : ''} ${narrow ? 'narrow' : ''} page-${top || 'home'}`}>{screen}</main>
       <Toasts />
       {!['telecharger', 'install', 'download'].includes(top) && <Welcome />}
     </div>
