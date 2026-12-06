@@ -14,6 +14,7 @@ import { MathText } from '../components/MathText.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { ColleHub, ColleHistory, subjLabel } from './English.jsx';
+import { printProgramme } from '../components/PrintDocs.jsx';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const short = (d) => { if (!d) return ''; const [, m, j] = d.split('-').map(Number); return `${j} ${MONTHS[m - 1]}`; };
@@ -115,6 +116,20 @@ function ImportProgramme({ subject = 'maths', label = 'Importer un programme (PD
   );
 }
 
+function GammesCard({ tab }) {
+  const phys = tab === 'physique';
+  return (
+    <a class="card click row exam-card" href={`#/gammes?tab=${tab}`} style={{ gap: 14 }}>
+      <span class="deck-ic big-ic"><Icon name="bolt" size={22} /></span>
+      <div class="grow">
+        <h3>{phys ? 'Physique express' : 'Gammes de calcul'}</h3>
+        <div class="small muted">{phys ? 'Unités, homogénéité, ordres de grandeur et constantes à connaître : des QCM rapides.' : 'Dérivées, primitives, DL, limites, complexes, matrices… des séries chronométrées de 2 à 10 minutes.'}</div>
+      </div>
+      <Icon name="play" size={16} fill stroke={0} />
+    </a>
+  );
+}
+
 function ExamCard({ subject }) {
   return (
     <a class="card click row exam-card" href={`#/exam?subject=${encodeURIComponent(subject)}`} style={{ gap: 14 }}>
@@ -156,6 +171,7 @@ function MathsSection() {
         <div class="card tint small">Aucun programme de colle. Importe le PDF de ton professeur pour commencer.</div>
       )}
       <ExamCard subject="maths" />
+      <GammesCard tab="maths" />
       <div>
         <div class="section-title"><h2>Programmes de colle</h2><span class="tiny faint">{progs.length}</span></div>
         {progs.length > 0 && (
@@ -193,6 +209,7 @@ export function ProgrammePage({ id }) {
         <div class="row wrap" style={{ gap: 8, marginTop: 12 }}>
           <a class="btn primary" href={`#/sci?prog=${encodeURIComponent(prog.id)}`}><Icon name="mic" size={17} /> Lancer une colle</a>
           {!builtin && <button class="btn outline" onClick={() => setEdit(true)}><Icon name="edit" size={16} /> Modifier</button>}
+          <button class="btn ghost" onClick={() => printProgramme(prog, `${subjLabel(prog.subject || 'maths', s).replace(/^\S+\s/, '')} · ${progName(prog)}${prog.from ? ` · semaine ${weekLabel(prog)}` : ''}`)}><Icon name="print" size={16} /> Imprimer</button>
         </div>
       </div>
 
@@ -431,6 +448,7 @@ function PhysicsSection() {
         </div>
       )}
       <ExamCard subject={subject} />
+      {subject === 'physique' && <GammesCard tab="physique" />}
       <div>
         <div class="section-title"><h2>Programmes de colle</h2><span class="tiny faint">facultatif</span></div>
         {progs.length > 0 && (

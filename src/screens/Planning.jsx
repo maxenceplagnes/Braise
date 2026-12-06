@@ -290,6 +290,7 @@ function prepLinks(e) {
   if (e.kind === 'colle' && e.subject === 'anglais') out.push({ href: '#/colles?s=anglais', icon: 'play', label: 'S’entraîner sur un article', primary: true });
   if (e.kind === 'ds' && (e.subject === 'maths' || e.subject === 'physique')) out.push({ href: `#/exam?subject=${e.subject}`, icon: 'clock', label: 'Épreuve chronométrée', primary: true });
   if (e.kind === 'ds' && e.subject === 'anglais') out.push({ href: '#/deck/anglais', icon: 'cards', label: 'Réviser le vocabulaire et la grammaire', primary: true });
+  if (e.kind === 'ds' && e.date <= dayKey()) { out.forEach((o) => { o.primary = false; }); out.unshift({ href: `#/stats?tab=grades&add=${encodeURIComponent(`${e.subject}|${e.date}|${e.title}`)}`, icon: 'note', label: 'Saisir ma note', primary: true }); }
   return out;
 }
 

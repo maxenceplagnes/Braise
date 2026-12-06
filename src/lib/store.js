@@ -24,7 +24,7 @@ let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [] },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [] },
   challenges: null,
   hx: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
@@ -176,7 +176,7 @@ const reminderDone = () => (state.game?.doneToday || 0) > 0;
 
 // ---------------- Initialisation ----------------
 export async function init() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -197,6 +197,8 @@ export async function init() {
     db.get('kv', 'colloscopes'),
     db.get('kv', 'focus'),
     db.get('kv', 'seasons'),
+    db.get('kv', 'gammes'),
+    db.get('kv', 'grades'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -215,6 +217,8 @@ export async function init() {
     colloscopes: colloscopesKv || [],
     focus: focusKv || [],
     seasons: seasonsKv || [],
+    gammes: gammesKv || [],
+    grades: gradesKv || [],
   };
   // le paquet d'anglais (vocabulaire + grammaire) est toujours là
   if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
@@ -499,6 +503,20 @@ export function addSeasonResult(r) {
   if ((state.kv.seasons || []).some((x) => x.id === r.id)) return;
   saveKv({ seasons: [...(state.kv.seasons || []), r] });
 }
+
+/** Gammes de calcul et quiz express : un résultat par série. */
+export function addGammeResult(r) {
+  const item = { id: `g:${uid()}`, ts: Date.now(), day: dayKey(), updatedAt: Date.now(), ...r };
+  saveKv({ gammes: [...(state.kv.gammes || []), item] });
+  return item;
+}
+/** Notes de DS (et autres notes) : ajout, modification, suppression (douce). */
+export function saveGrade(g) {
+  const item = { ...g, id: g.id || `ds:${uid()}`, updatedAt: Date.now() };
+  saveKv({ grades: [...(state.kv.grades || []).filter((x) => x.id !== item.id), item] });
+  return item;
+}
+export const deleteGrade = (id) => saveKv({ grades: (state.kv.grades || []).map((x) => (x.id === id ? { ...x, deleted: true, updatedAt: Date.now() } : x)) });
 
 export const focusOfDay = (day = dayKey()) => (state.kv.focus || []).filter((f) => !f.deleted && f.day === day);
 
@@ -860,7 +878,7 @@ export function deleteColloscope(id) {
 // ---------------- Boutique ----------------
 export function buyItem(itemId) {
   const item = ITEM_BY_ID[itemId];
-  if (!item || state.hx.balance < item.price) return false;
+  if (!item || item.season || item.price == null || state.hx.balance < item.price) return false;
   if (item.cat === 'freeze' ? state.game.freezes >= MAX_FREEZES : state.hx.owned.has(itemId)) return false;
   saveKv({ purchases: [...(state.kv.purchases || []), { id: `buy:${uid()}`, item: itemId, price: item.price, ts: Date.now(), day: dayKey(), updatedAt: Date.now() }] });
   return true;

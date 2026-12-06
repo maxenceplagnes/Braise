@@ -8,6 +8,7 @@ import { Stars } from '../components/Stars.jsx';
 import { WeakPanel } from './Weak.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { ColumnChart, LineChart, SegBar, Legend, DataTable } from '../components/Charts.jsx';
+import { Grades } from './Grades.jsx';
 
 const PERIODS = [[7, '7 j'], [30, '30 j'], [90, '90 j'], [0, 'Tout']];
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -348,15 +349,16 @@ export function Stats({ query }) {
         </div>
       </div>
       <div class="subtabs">
-        {[['overview', 'chart', 'Vue d’ensemble'], ['weak', 'bulb', 'Points faibles'], ['history', 'history', 'Historique'], ['trophies', 'trophy', 'Trophées']].map(([k, ic, l]) => (
+        {[['overview', 'chart', 'Vue d’ensemble'], ['grades', 'note', 'Notes'], ['weak', 'bulb', 'Points faibles'], ['history', 'history', 'Historique'], ['trophies', 'trophy', 'Trophées']].map(([k, ic, l]) => (
           <button class={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon name={ic} size={16} /> {l}</button>
         ))}
       </div>
-      {tab !== 'trophies' && <Filters subject={subject} setSubject={setSubject} period={period} setPeriod={setPeriod} subjects={s.kv.subjects} showPeriod={tab === 'overview'} />}
+      {tab !== 'trophies' && tab !== 'grades' && <Filters subject={subject} setSubject={setSubject} period={period} setPeriod={setPeriod} subjects={s.kv.subjects} showPeriod={tab === 'overview'} />}
       {tab === 'overview' && <Overview s={s} subject={subject} period={period} />}
       {tab === 'weak' && <WeakPanel subject={subject} />}
       {tab === 'history' && <History s={s} subject={subject} />}
       {tab === 'trophies' && <Trophies s={s} />}
+      {tab === 'grades' && <Grades query={query} />}
     </div>
   );
 }

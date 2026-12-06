@@ -8,8 +8,9 @@ import { ChatRoom, ClassGate, NotifyToggle } from './Chat.jsx';
 import { MembersPanel, ClassInfoSheet } from './Account.jsx';
 import { FramedAvatar, Name, openProfile, memberData } from '../components/Profile.jsx';
 import { Icon } from '../components/Icon.jsx';
+import { GamesPanel } from './Live.jsx';
 
-const TABS = [['chat', 'Discussion', 'chat'], ['rank', 'Classement', 'trophy'], ['members', 'Membres', 'gear']];
+const TABS = [['chat', 'Discussion', 'chat'], ['rank', 'Classement', 'trophy'], ['games', 'Jeux', 'game'], ['members', 'Membres', 'gear']];
 
 export function Classe({ query }) {
   const s = useStore();
@@ -48,6 +49,7 @@ export function Classe({ query }) {
       </div>
       {tab === 'chat' && <ChatRoom c={c} />}
       {tab === 'rank' && <Ranking query={query} />}
+      {tab === 'games' && <GamesPanel query={query} />}
       {tab === 'members' && <div class="card" style={{ marginTop: 12 }}><MembersPanel /></div>}
       {info && <ClassInfoSheet onClose={() => { setInfo(false); if (wantInfo) location.replace(tab === 'chat' ? '#/classe' : `#/classe?tab=${tab}`); }} />}
     </div>

@@ -230,6 +230,44 @@ export async function patchMessage(code, id, patch) {
   await fs.updateDoc(ref, up);
 }
 
+// ------------------------------------------------------------ quiz en direct
+const ms = (t) => t?.toMillis?.() ?? (typeof t === 'number' ? t : null);
+const toQuiz = (d) => { const x = d.data({ serverTimestamps: 'estimate' }); return { ...x, id: d.id, createdAt: ms(x.createdAt) || Date.now(), qStart: ms(x.qStart) }; };
+/** Quiz récents de la classe (moins de 3 h). */
+export async function watchQuizzes(code, cb, onErr) {
+  const { db, fs } = await load();
+  const q = fs.query(fs.collection(db, 'classes', code, 'quiz'), fs.where('createdAt', '>', fs.Timestamp.fromMillis(Date.now() - 3 * 3600e3)), fs.orderBy('createdAt', 'desc'), fs.limit(6));
+  return fs.onSnapshot(q, (snap) => cb(snap.docs.map(toQuiz)), onErr);
+}
+export async function watchQuiz(code, id, cb, onErr) {
+  const { db, fs } = await load();
+  return fs.onSnapshot(fs.doc(db, 'classes', code, 'quiz', id), (d) => cb(d.exists() ? toQuiz(d) : null), onErr);
+}
+export async function watchPlayers(code, id, cb, onErr) {
+  const { db, fs } = await load();
+  return fs.onSnapshot(fs.collection(db, 'classes', code, 'quiz', id, 'players'), (snap) => cb(snap.docs.map((d) => ({ ...d.data(), uid: d.id }))), onErr);
+}
+export async function createQuiz(code, data) {
+  const { db, fs } = await load();
+  const ref = await fs.addDoc(fs.collection(db, 'classes', code, 'quiz'), { ...data, createdAt: fs.serverTimestamp() });
+  return ref.id;
+}
+/** `qStart: 'now'` devient l'heure du serveur. */
+export async function updateQuiz(code, id, patch) {
+  const { db, fs } = await load();
+  const up = { ...patch };
+  if (up.qStart === 'now') up.qStart = fs.serverTimestamp();
+  await fs.updateDoc(fs.doc(db, 'classes', code, 'quiz', id), up);
+}
+export async function joinQuiz(code, id, uid, player) {
+  const { db, fs } = await load();
+  await fs.setDoc(fs.doc(db, 'classes', code, 'quiz', id, 'players', uid), player, { merge: true });
+}
+export async function answerQuiz(code, id, uid, i, ans) {
+  const { db, fs } = await load();
+  await fs.updateDoc(fs.doc(db, 'classes', code, 'quiz', id, 'players', uid), new fs.FieldPath('answers', String(i)), ans);
+}
+
 /** Fiches partagées par la classe. */
 export async function listClassDocs(code) {
   const { db, fs } = await load();
@@ -343,6 +381,8 @@ export function mergeKv(a = {}, b = {}) {
     colloscopes: mergeById(a.colloscopes, b.colloscopes),
     focus: mergeById(a.focus, b.focus),
     seasons: mergeById(a.seasons, b.seasons),
+    gammes: mergeById(a.gammes, b.gammes),
+    grades: mergeById(a.grades, b.grades),
     docsMeta: mergeById(a.docsMeta, b.docsMeta),
   };
 }

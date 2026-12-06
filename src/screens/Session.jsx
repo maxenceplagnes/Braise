@@ -9,6 +9,8 @@ import { Flame } from '../components/Flame.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { flameTier } from '../lib/game.js';
 import { inDays, prettyDay } from '../lib/dates.js';
+import { mascotSay, MascotSpeech } from '../components/Mascot.jsx';
+import { CopyPhotos } from '../components/CopyPhotos.jsx';
 
 function useTimer(key) {
   const [t, setT] = useState(0);
@@ -74,6 +76,7 @@ function ExercisePlayer({ ex, onRated, position }) {
       <div class="player-cols">
       <div class="player-main">
       {ex.statement ? <Crop part={ex.statement} /> : <div class="card muted">Énoncé introuvable : importe la fiche de TD de ce chapitre.</div>}
+      <CopyPhotos ex={ex} hasCorrection={!!ex.correction} onShowCorrection={() => setCorr(true)} />
       </div>
       <div class="player-side">
       <div class="reveal-row">
@@ -120,7 +123,14 @@ function ExercisePlayer({ ex, onRated, position }) {
   );
 }
 
-function rewardToasts(res) {
+/** La mascotte réagit à l'exercice qu'on vient de noter. */
+function mascotReact(res) {
+  const r = res.log?.rating ?? 2, hard = (res.log?.stars || 0) >= 4;
+  mascotSay(r >= 2 && hard ? 'ex-hard' : r === 3 ? 'ex-easy' : r === 2 ? 'ex-good' : r === 1 ? 'ex-help' : 'ex-fail', { ms: 2800 });
+}
+
+function rewardToasts(res, last = false) {
+  if (!last) mascotReact(res);
     if (res.freezeEarned) toast({ icon: '❄️', title: 'Gel de série gagné !', text: res.log.stars === 5 ? 'Exercice le plus difficile réussi, chapeau.' : 'Une semaine complète, bravo.' });
   for (const b of res.newBadges) toast({ icon: b.icon, title: `Badge : ${b.name}`, text: b.desc });
   if (res.streakUp) toast({ icon: '🔥', title: `${res.streak} jour${res.streak > 1 ? 's' : ''} d’affilée !`, text: flameTier(res.streak).name });
@@ -149,7 +159,7 @@ export function Session({ query }) {
   const others = sid ? planBySubject().filter((x) => x.subj.id !== sid && x.done < x.total) : [];
 
   const onRated = (res) => {
-    rewardToasts(res);
+    rewardToasts(res, queue.length <= 1);
     setSummary((s) => ({
       count: s.count + 1, xp: s.xp + res.xp,
       rewards: [...s.rewards, ...(res.freezeEarned ? [{ ic: '❄️', t: 'Gel de série gagné' }] : []), ...res.newBadges.map((b) => ({ ic: b.icon, t: `Badge « ${b.name} »` }))],
@@ -162,7 +172,7 @@ export function Session({ query }) {
     return (
       <div class="celebrate">
         {summary.count > 0 && <Confetti />}
-        <div class="pop"><Flame streak={game.streak} size={110} /></div>
+        {summary.count > 0 ? <MascotSpeech kind={summary.count >= 6 ? 'series-big' : 'series-done'} /> : <div class="pop"><Flame streak={game.streak} size={110} /></div>}
         <h1>{summary.count ? 'Séance terminée !' : 'Rien à faire pour l’instant'}</h1>
         <p class="muted">{summary.count ? `${summary.count} exercice${summary.count > 1 ? 's' : ''} · +${summary.xp} XP · ${game.streak} jour${game.streak > 1 ? 's' : ''} d’affilée` : 'Ta séance du jour est déjà faite. Tu peux en faire autant que tu veux en plus : l’objectif n’est pas une limite.'}</p>
         <div class="reward-list">
@@ -217,7 +227,7 @@ export function Practice({ id }) {
       </div>
       {result ? (
         <div class="celebrate">
-          <div class="pop"><Flame streak={getState().game.streak} size={90} /></div>
+          <MascotSpeech kind={result.log.rating >= 2 && result.log.stars >= 4 ? 'ex-hard' : ['ex-fail', 'ex-help', 'ex-good', 'ex-easy'][result.log.rating] || 'ex-good'} size={100} />
           <h1>C’est noté !</h1>
           <p class="muted">Braise te le reproposera {prettyDay(result.next.due)} ({inDays(result.next.interval)}).</p>
           <div class="stack" style={{ maxWidth: 360, margin: '20px auto 0' }}>
@@ -226,7 +236,7 @@ export function Practice({ id }) {
           </div>
         </div>
       ) : (
-        <ExercisePlayer ex={ex} onRated={(res) => { rewardToasts(res); setResult(res); }} />
+        <ExercisePlayer ex={ex} onRated={(res) => { rewardToasts(res, true); setResult(res); }} />
       )}
     </div>
   );
@@ -251,7 +261,7 @@ export function Drill({ query }) {
     return (
       <div class="celebrate">
         {summary.count > 0 && <Confetti />}
-        <div class="pop"><Flame streak={game.streak} size={100} /></div>
+        {summary.count > 0 ? <MascotSpeech kind="series-done" /> : <div class="pop"><Flame streak={game.streak} size={100} /></div>}
         <h1>{summary.count ? 'Point faible attaqué !' : 'Rien à retravailler ici'}</h1>
         <p class="muted">{summary.count ? `${summary.count} exercice${summary.count > 1 ? 's' : ''} · ${summary.ok} réussi${summary.ok > 1 ? 's' : ''} · +${summary.xp} XP. Braise les reproposera au bon moment.` : 'Ces exercices ne sont plus dans ta bibliothèque.'}</p>
         <div class="stack" style={{ maxWidth: 360, margin: '20px auto 0' }}>
@@ -262,7 +272,7 @@ export function Drill({ query }) {
     );
   }
   const onRated = (res) => {
-    rewardToasts(res);
+    rewardToasts(res, queue.length <= 1);
     setSummary((x) => ({ count: x.count + 1, xp: x.xp + res.xp, ok: x.ok + (res.log?.rating >= 2 ? 1 : 0) }));
     setQueue((q) => q.slice(1));
   };

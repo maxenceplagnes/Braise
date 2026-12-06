@@ -10,6 +10,8 @@ export const CATEGORIES = [
   { id: 'card', name: 'Style des cartes', desc: 'L’apparence des cartes de révision.' },
   { id: 'confetti', name: 'Célébrations', desc: 'Ce qui pleut quand tu termines une séance.' },
   { id: 'title', name: 'Titres', desc: 'Affiché sous le bonjour, sur l’écran d’accueil, et sur ton profil.' },
+  { id: 'mhat', name: 'Chapeaux de ta mascotte', desc: 'Ta mascotte les porte partout : accueil, fins de séance, et sur ton profil.', mascot: true },
+  { id: 'macc', name: 'Accessoires de ta mascotte', desc: 'Lunettes, écharpe, nœud pap’… à combiner avec un chapeau.', mascot: true },
   { id: 'pbg', name: 'Fonds de profil', desc: 'La grande bannière en haut de ton profil, vue par toute la classe.', profile: true },
   { id: 'frame', name: 'Cadres d’avatar', desc: 'Autour de ta photo : sur ton profil, dans le chat et dans le classement.', profile: true },
   { id: 'namefx', name: 'Couleur du pseudo', desc: 'La couleur de ton nom dans le chat, le classement et sur ton profil.', profile: true },
@@ -108,18 +110,63 @@ export const ITEMS = [
   { id: 'name:rainbow', cat: 'namefx', name: 'Arc-en-ciel', price: 600, gradient: 'linear-gradient(90deg,#e8613c,#e3a234,#2f9e74,#3a85cf,#7c68d4)' },
   { id: 'name:gold', cat: 'namefx', name: 'Lettres d’or', price: 3500, gold: true, desc: 'Ton nom en lettres d’or, partout dans la classe.' },
 
+  // ---- mascotte ----
+  { id: 'mhat:none', cat: 'mhat', name: 'Tête nue', price: 0 },
+  { id: 'mhat:beret', cat: 'mhat', name: 'Béret', price: 120 },
+  { id: 'mhat:cap', cat: 'mhat', name: 'Casquette', price: 120 },
+  { id: 'mhat:flower', cat: 'mhat', name: 'Fleur', price: 150 },
+  { id: 'mhat:chef', cat: 'mhat', name: 'Toque', price: 200 },
+  { id: 'mhat:santa', cat: 'mhat', name: 'Bonnet de Noël', price: 200 },
+  { id: 'mhat:grad', cat: 'mhat', name: 'Mortier de diplômé', price: 350, desc: 'Pour la remise des diplômes… dans quelques années.' },
+  { id: 'mhat:wizard', cat: 'mhat', name: 'Chapeau de magicien', price: 450, desc: 'Les intégrales n’ont plus de secret.' },
+  { id: 'mhat:crown', cat: 'mhat', name: 'Couronne royale', price: 2500, gold: true, desc: 'Une couronne d’or pour ta mascotte.' },
+  { id: 'macc:none', cat: 'macc', name: 'Aucun', price: 0 },
+  { id: 'macc:glasses', cat: 'macc', name: 'Lunettes rondes', price: 100 },
+  { id: 'macc:bow', cat: 'macc', name: 'Nœud papillon', price: 100 },
+  { id: 'macc:mustache', cat: 'macc', name: 'Moustache', price: 120 },
+  { id: 'macc:scarf', cat: 'macc', name: 'Écharpe', price: 150 },
+  { id: 'macc:headphones', cat: 'macc', name: 'Casque audio', price: 200 },
+  { id: 'macc:goggles', cat: 'macc', name: 'Lunettes de labo', price: 250 },
+  { id: 'macc:medal', cat: 'macc', name: 'Médaille', price: 400 },
+
   { id: 'showcase:3', cat: 'showcase', name: '3 badges', price: 0, slots: 3 },
   { id: 'showcase:6', cat: 'showcase', name: '6 badges', price: 300, slots: 6 },
   { id: 'showcase:all', cat: 'showcase', name: 'Tous les badges', price: 900, slots: 99, desc: 'Expose tous tes succès, avec ton record de flamme mis en avant.' },
 ];
 
+/** Cosmétiques de saison : un cadre et un titre par mois, réservés au podium de la saison. */
+export const SEASON_COSMETICS = [
+  { m: 1, frame: 'Couronne de givre', title: 'Roi·Reine du givre ❄️' },
+  { m: 2, frame: 'Cœur de Cupidon', title: 'Cœur ardent 💘' },
+  { m: 3, frame: 'Bourgeons', title: 'Pousse prometteuse 🌱' },
+  { m: 4, frame: 'Fleurs de cerisier', title: 'Fleur de cerisier 🌸' },
+  { m: 5, frame: 'Marguerites', title: 'Porte-bonheur de mai 🌼' },
+  { m: 6, frame: 'Solstice', title: 'Enfant du soleil ☀️' },
+  { m: 7, frame: 'Lagon', title: 'Roi·Reine de l’été 🏖️' },
+  { m: 8, frame: 'Tournesols', title: 'Tournesol de la prépa 🌻' },
+  { m: 9, frame: 'Feuilles de la rentrée', title: 'Major de la rentrée 🍂' },
+  { m: 10, frame: 'Citrouille', title: 'Sorcier·e des intégrales 🎃' },
+  { m: 11, frame: 'Érable', title: 'Gardien·ne de l’automne 🍁' },
+  { m: 12, frame: 'Étoile du sapin', title: 'Étoile de décembre 🎄' },
+];
+const mm = (m) => String(m).padStart(2, '0');
+export const seasonItemIds = (m) => [`frame:s${mm(m)}`, `title:s${mm(m)}`];
+for (const c of SEASON_COSMETICS) {
+  ITEMS.push({ id: `frame:s${mm(c.m)}`, cat: 'frame', name: c.frame, price: null, season: c.m });
+  ITEMS.push({ id: `title:s${mm(c.m)}`, cat: 'title', name: c.title, price: null, season: c.m });
+}
+/** Mois (1–12) dont on a gagné les cosmétiques (podium de la saison, n'importe quelle année). */
+export function seasonMonthsWon(seasons) {
+  return new Set((seasons || []).filter((x) => !x.deleted && x.rank && x.rank <= 3 && x.month).map((x) => Number(x.month.slice(5, 7))));
+}
+
 export const ITEM_BY_ID = Object.fromEntries([...ITEMS, FREEZE_ITEM].map((i) => [i.id, i]));
 
 /** Jours d'achat des gels de série (pris en compte dans le calcul de la flamme). */
 export const boughtFreezeDays = (purchases) => (purchases || []).filter((p) => !p.deleted && p.item === 'freeze').map((p) => p.day).filter(Boolean);
-export const DEFAULT_EQUIP = { accent: 'accent:night', flame: 'flame:default', bg: 'bg:none', card: 'card:default', confetti: 'confetti:default', title: 'title:none', pbg: 'pbg:none', frame: 'frame:none', namefx: 'name:default', showcase: 'showcase:3' };
+export const DEFAULT_EQUIP = { accent: 'accent:night', flame: 'flame:default', bg: 'bg:none', card: 'card:default', confetti: 'confetti:default', title: 'title:none', pbg: 'pbg:none', frame: 'frame:none', namefx: 'name:default', showcase: 'showcase:3', mhat: 'mhat:none', macc: 'macc:none' };
 /** Cosmétiques visibles sur le profil (publiés pour la classe). */
-export const PROFILE_CATS = ['pbg', 'frame', 'namefx', 'showcase', 'title', 'flame'];
+export const PROFILE_CATS = ['pbg', 'frame', 'namefx', 'showcase', 'title', 'flame', 'mhat', 'macc'];
 
 export const WELCOME_HX = 50;
 /** Mode concentration : 1 HX toutes les 5 minutes (cumulées, même les séances interrompues). */
@@ -128,7 +175,17 @@ export const focusMinutes = (focus) => (focus || []).reduce((a, f) => a + (f.del
 export const focusHx = (focus) => Math.floor(focusMinutes(focus) / FOCUS_MIN_PER_HX);
 
 /** Gains (détaillés) à partir de l'historique, des séries, des badges et des colles. */
-export function hxEarnings({ logs, game, badges, colles, challenges, focus, seasons }) {
+/** Gammes et quiz express : 1 HX pour 5 bonnes réponses, au plus 20 HX par jour. */
+export const GAMME_HX_DAY = 20;
+export function gammesHx(gammes) {
+  const perDay = new Map();
+  for (const g of gammes || []) if (!g.deleted) perDay.set(g.day, (perDay.get(g.day) || 0) + (g.ok || 0));
+  let hx = 0;
+  for (const ok of perDay.values()) hx += Math.min(GAMME_HX_DAY, Math.floor(ok / 5));
+  return hx;
+}
+
+export function hxEarnings({ logs, game, badges, colles, challenges, focus, seasons, gammes }) {
   let ex = 0, cards = 0;
   for (const l of logs) {
     if (isCard(l)) cards++;
@@ -145,16 +202,18 @@ export function hxEarnings({ logs, game, badges, colles, challenges, focus, seas
     { label: 'Épreuves chronométrées (10 chacune)', hx: (colles || []).filter((c) => !c.deleted && c.kind === 'exam').length * 10 },
     { label: 'Mode concentration (1 toutes les 5 minutes)', hx: focusHx(focus) },
     { label: `Défis de la semaine (${challenges?.completed || 0} réussis)`, hx: challenges?.earned || 0 },
+    { label: `Gammes et quiz express (1 pour 5 bonnes réponses, ${GAMME_HX_DAY} max par jour)`, hx: gammesHx(gammes) },
     { label: 'Saisons de la classe (podium et participation)', hx: (seasons || []).filter((x) => !x.deleted).reduce((a, x) => a + (x.hx || 0), 0) },
   ];
   return { rows, total: rows.reduce((a, r) => a + r.hx, 0) };
 }
 
 export function hxState({ logs, game, badges, kv, challenges }) {
-  const earned = hxEarnings({ logs, game, badges, colles: kv.colles, challenges, focus: kv.focus, seasons: kv.seasons });
+  const earned = hxEarnings({ logs, game, badges, colles: kv.colles, challenges, focus: kv.focus, seasons: kv.seasons, gammes: kv.gammes });
   const purchases = (kv.purchases || []).filter((p) => !p.deleted);
   const spent = purchases.reduce((a, p) => a + (p.price || 0), 0);
   const owned = new Set([...ITEMS.filter((i) => i.price === 0).map((i) => i.id), ...purchases.filter((p) => p.item !== 'freeze').map((p) => p.item)]);
+  for (const m of seasonMonthsWon(kv.seasons)) seasonItemIds(m).forEach((id) => owned.add(id));
   return { earned: earned.total, rows: earned.rows, spent, balance: earned.total - spent, owned };
 }
 

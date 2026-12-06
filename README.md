@@ -10,7 +10,7 @@ te les représente au bon moment selon ta réussite.
 - Fonctionne **hors-ligne** et s'installe comme une vraie appli (Android, iPhone, Windows, Mac, Linux).
 - Connexion Google **facultative** pour retrouver sa progression sur tous ses appareils.
 
-## Fonctionnalités (v0.9)
+## Fonctionnalités (v1.7)
 
 | | |
 |---|---|
@@ -32,7 +32,7 @@ te les représente au bon moment selon ta réussite.
 | **Visite guidée** 🧭 | Au premier lancement, un tutoriel passable fait le tour de toutes les fonctionnalités en mettant en lumière chaque endroit (flamme, séance du jour, fiches, cartes, colles, planning, points faibles, stats, concentration, recherche, boutique, réglages, installation). Flèches ← → et Échap au clavier ; on peut le relancer depuis les Réglages ou la recherche. |
 | **Membres de la classe** 🎒 | Réglages → Ma classe → Membres : la liste des élèves de la classe (activité, fiches partagées). Celui qui crée la classe en est le créateur et admin : il peut nommer d’autres admins, retirer le titre d’admin, transmettre son rôle de créateur, retirer des élèves (ils perdent l’accès aux fiches partagées et ne peuvent pas revenir avec le code, sauf réintégration) et renommer la classe. Les admins peuvent aussi retirer des élèves et des fiches partagées. Tout est vérifié par les règles Firestore. |
 | **Chat de classe** 💬 | Onglet « Classe » (dès qu'on est dans une classe) : messages en temps réel, réponses avec citation, réactions (👍 ❤️ 😂 😮 🎉 🙏), mentions @prénom (avec suggestions et mise en avant chez la personne mentionnée), formules $…$ rendues comme dans les cours, liens cliquables, **gras**, partage d'une fiche avec 📎 (les autres l'ajoutent à leur bibliothèque d'un appui), modifier ou supprimer ses messages, historique complet. Les admins épinglent un message et suppriment ceux des autres. Compteur de messages non lus dans la barre de navigation, repère « Nouveaux messages », notification dans l'appli (ou du système si Braise est en arrière-plan), qu'on peut couper. Réservé aux membres (règles Firestore). |
-| **Onglet Classe** 🎒 | Un seul onglet regroupe Discussion, Classement et Membres. Touche le nom de la classe en haut pour sa fiche : code (à copier), invitation, partage de tes fiches, renommer (admins), quitter. |
+| **Onglet Classe** 🎒 | Un seul onglet regroupe Discussion, Classement, Jeux et Membres. Touche le nom de la classe en haut pour sa fiche : code (à copier), invitation, partage de tes fiches, renommer (admins), quitter. |
 | **Saison du mois** 🗓️ | Un second classement qui repart à zéro le 1er de chaque mois. À la fin de la saison : 300 / 200 / 100 HX pour le podium, 30 HX pour tous dès 200 points. Les podiums restent affichés sur le profil. |
 | **Classement de la semaine** 🏆 | Podium et liste des membres, remis à zéro chaque lundi : points (XP + minutes de concentration), exercices, cartes, concentration, flamme. Champion·ne de la semaine passée, écart avec la personne juste devant toi. Les profils privés n'y figurent pas. |
 | **Sondages** 📊 | Dans la discussion : une question, de 2 à 6 choix, choix unique ou multiple, résultats en direct avec la liste des votants. L'auteur ou un admin peut le clôturer. |
@@ -48,6 +48,15 @@ te les représente au bon moment selon ta réussite.
 | **Recherche globale** 🔍 | `Ctrl+K` (ou `/`, la loupe de la barre latérale, la barre de recherche de l'accueil sur téléphone) : chapitres, exercices (par numéro ou par titre), définitions et théorèmes du cours avec aperçu, cartes perso, cartes mentales, programmes de colle, vocabulaire anglais, colles et DS du planning, pages et réglages. Sans accents ni majuscules, navigation au clavier. |
 | **Glisser-déposer** 📥 | Sur ordinateur, dépose des PDF n'importe où dans la fenêtre : l'import s'ouvre avec les fichiers, il ne reste qu'à vérifier la matière. |
 | **Ordinateur** 💻 | Toute la largeur de l'écran : barre latérale avec profil (niveau, série, HX) et onglet Boutique, accueil sur trois colonnes (séance, cartes du jour, activité des 14 derniers jours, maîtrise par matière, agenda, défis, raccourcis), fiches, paquets et exercices en grille, colles et réglages sur deux colonnes, séance avec l'énoncé à gauche et indication / correction / évaluation à droite, barre de titre intégrée une fois installée, planning en vue semaine, raccourcis clavier (Alt+1…8 pour les onglets, Ctrl+K pour rechercher, 1-4 pour noter, flèches et + / − dans la carte mentale), survols. Page **Télécharger** (`/Braise/telecharger/`) : détection de l'appareil, installation en un clic quand le navigateur le permet, marche à suivre pour Windows, Mac, Android et iPhone. |
+| **Gammes de calcul** ⚡ | Colle → Gammes : séries chronométrées (2, 5 ou 10 min) de calculs générés à l'infini et vérifiés par Braise : dérivées, primitives, limites, DL en 0, complexes, matrices, trigonométrie, sommes, ou tout mélangé. QCM à 4 choix (touches 1-4 sur ordinateur), explication en cas d'erreur, liste « À revoir » à la fin, record par thème et par durée. 1 HX pour 5 bonnes réponses (20 HX par jour au plus). |
+| **Physique express** ⚛️ | Unités SI, homogénéité (analyse dimensionnelle), ordres de grandeur et constantes, en séries de 10 ou 20 questions. Fiche **Constantes à connaître** (33 constantes avec unités, ★ pour celles à savoir par cœur) avec un mode « cache » pour s'interroger, impression A4 et test. |
+| **Photo de ma copie** 📷 | Sous l'énoncé d'un exercice : photographie ta copie (gardée sur l'appareil, jamais envoyée à la classe), compare-la au corrigé côte à côte, ou fais-la relire par **Gemini** (partage de l'énoncé, des photos et d'une consigne de correction). |
+| **Notes de DS** 📝 | Stats → Notes : DS, DM, interros, concours blancs, avec coefficient, rang et moyenne de classe. Moyenne générale et par matière avec tendance, courbe sur /20, notes de colles en option. Les DS passés du planning sont proposés à la saisie (« Saisir ma note »). Les notes restent privées. |
+| **Impression A4** 🖨️ | Article et fiche de colle d'anglais, programme de colle (démonstrations), sujet d'épreuve (avec ou sans corrigé), fiche des constantes : mise en page A4 dédiée, ou « Enregistrer en PDF ». |
+| **Quiz en direct** 🎮 | Classe → Jeux : un élève lance un quiz (gammes, physique express, vocabulaire et grammaire anglaise, ou ses cartes perso), la classe rejoint et répond en même temps sur les téléphones avec 4 boutons de couleur. Plus on répond vite, plus on marque (jusqu'à 1 000 points), réponse révélée quand tout le monde a répondu, classement entre les questions et podium. Les bonnes réponses restent chez l'animateur jusqu'à leur révélation. |
+| **Mascotte Braisou** 🔥 | Une petite flamme qui grandit avec ton niveau (étincelle, flammèche, flamme, brasier, feu bleu, phénix), qu'on renomme et qu'on habille avec des chapeaux et accessoires de la boutique. Elle félicite ou encourage à la fin des exercices, des séries, des gammes, des révisions et des quiz (messages désactivables dans les Réglages) et se montre sur ton profil. |
+| **Cosmétiques de saison** 🗓️ | Un cadre et un titre exclusifs pour chaque mois de l'année (sapin en décembre, givre en janvier, cerisier en avril…), réservés au podium (top 3) de la saison de la classe : impossibles à acheter, à toi pour toujours une fois gagnés. |
+| **Ambiances sonores** 🌧️ | Mode concentration : pluie, orage, feu de cheminée, vagues, vent, salle d'examen, bruit brun, rose ou blanc, fabriqués en direct sur l'appareil (fonctionne hors ligne). Silence par défaut ; l'ambiance choisie se lance avec le minuteur et se coupe pendant les pauses, volume réglable. |
 | **Données** | Stockage local (IndexedDB), sauvegarde/restauration en fichier, synchro Google optionnelle (cartes perso comprises). |
 
 ## Essayer sur son ordinateur
@@ -127,6 +136,11 @@ src/
   lib/mindmap.js    carte mentale : arbre (plan du cours + encadrés) et mise en page
   lib/gemini.js     « Corrigé par Gemini » : partage, presse-papiers, API avec la clé de l'élève
   lib/reminder.js   rappel quotidien, pastille de l'icône (+ public/sw-reminder.js)
+  lib/gammes.js     générateurs de calculs (gammes) et QCM
+  data/physique-express.js  unités, homogénéité, ordres de grandeur, constantes
+  lib/live.js       quiz en direct : sources de questions, points, classement
+  lib/print.jsx     impression A4 (+ components/PrintDocs.jsx)
+  lib/ambience.js   ambiances sonores (Web Audio)
   scripts/fetch-news.mjs  récupère les articles d'actualité (GitHub Actions, chaque matin)
   screens/          Aujourd'hui, Séance, Bibliothèque, Cartes, Colles, Stats, Boutique, Réglages
   components/       Flamme, étoiles, anneau de progression, découpe PDF…

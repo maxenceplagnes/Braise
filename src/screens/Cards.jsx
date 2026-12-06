@@ -11,6 +11,7 @@ import { Crop } from '../components/Crop.jsx';
 import { MathText } from '../components/MathText.jsx';
 import { courseQuestion, cleanHeading } from '../lib/courseQuestion.js';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
+import { MascotSpeech } from '../components/Mascot.jsx';
 import { Flame } from '../components/Flame.jsx';
 import { SpeakBtn, WordEditor } from './English.jsx';
 import { speak } from '../lib/speech.js';
@@ -449,7 +450,7 @@ export function Review({ subjectId, query }) {
     return (
       <div class="celebrate">
         {sum.n > 0 && <Confetti />}
-        <div class="pop"><Flame streak={s.game.streak} size={100} /></div>
+        {sum.n > 0 ? <MascotSpeech kind="cards-done" /> : <div class="pop"><Flame streak={s.game.streak} size={100} /></div>}
         <h1>{sum.n ? 'Paquet révisé !' : 'Rien à revoir'}</h1>
         <p class="muted">
           {sum.n

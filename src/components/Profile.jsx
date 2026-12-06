@@ -4,7 +4,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { useStore, getState, updateSettings, equipItem, loadClassroom } from '../lib/store.js';
 import { ITEM_BY_ID, ITEMS, CATEGORIES, DEFAULT_EQUIP } from '../lib/shop.js';
 import { BADGES, levelFor } from '../lib/game.js';
-import { myPublic, weekOf, weekKey, publishNow, periodOf, monthKey, seasonName, monthName } from '../lib/social.js';
+import { myPublic, weekOf, weekKey, publishNow, periodOf, monthKey, seasonName, monthName, seasonEmoji } from '../lib/social.js';
+import { Mascot } from './Mascot.jsx';
 import { Flame } from './Flame.jsx';
 import { Sheet } from './Toasts.jsx';
 
@@ -42,6 +43,7 @@ export function FramedAvatar({ m, size = 36, onClick }) {
       {inner}
       {frame === 'aurum' && size >= 30 && <span class="fav-crown">👑</span>}
       {frame === 'laurel' && size >= 30 && <span class="fav-laurel" />}
+      {/^s\d\d$/.test(frame) && size >= 30 && <span class="fav-orn">{seasonEmoji(`2000-${frame.slice(1)}`)}</span>}
     </Tag>
   );
 }
@@ -100,12 +102,13 @@ export function ProfileSheet({ uid, onClose }) {
       <div class={`prof-banner pbg-${pbg}`}>
         {pbg === 'embers' && <span class="embers">{Array.from({ length: 14 }, (_, i) => <i style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.37) % 3}s` }} />)}</span>}
         {lvl && <span class="prof-level" title={`Niveau ${lvl.level}`}><b>{lvl.level}</b><span>niv.</span></span>}
+        {lvl && !hiddenForOthers && <span class="prof-mascot"><Mascot size={70} level={lvl.level} hat={cos(m, 'mhat')?.id || ''} acc={cos(m, 'macc')?.id || ''} skin={flame?.colors ? flame : null} mood="happy" /></span>}
       </div>
       <div class="prof-head">
         <FramedAvatar m={m} size={84} />
         <div class="grow" style={{ minWidth: 0 }}>
           <h2 class="prof-name"><Name m={m} /></h2>
-          {title && title.id !== 'title:none' && <div class={`prof-title ${title.gold ? 'gold-text' : ''}`}>{title.name}</div>}
+          {title && title.id !== 'title:none' && <div class={`prof-title ${title.gold ? 'gold-text' : ''} ${title.season ? 'season-text' : ''}`}>{title.name}</div>}
           {m.joinedAt && <div class="tiny faint">Dans la classe depuis le {new Date(m.joinedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</div>}
         </div>
       </div>

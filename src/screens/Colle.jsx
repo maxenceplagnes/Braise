@@ -8,6 +8,7 @@ import { Icon } from '../components/Icon.jsx';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { SpeakBtn, WordEditor, colleSheet, fmt } from './English.jsx';
 import { readAloud, canSpeak } from '../lib/speech.js';
+import { printArticle } from '../components/PrintDocs.jsx';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const keyOf = (en) => en.toLowerCase().replace(/^(a|an|the|to)\s+/, '').replace(/\s*\(.*?\)\s*/g, ' ').split(/\s*\/\s*/)[0].replace(/…/g, '').trim();
@@ -122,6 +123,7 @@ export function Colle({ articleId, query }) {
   const [seed, setSeed] = useState(1);
   const [word, setWord] = useState(null);
   const [reading, setReading] = useState(-1);
+  const [printing, setPrinting] = useState(false);
   const built = useMemo(() => (article ? buildColle(article, seed) : null), [article, seed]);
   if (!article) {
     return (
@@ -142,7 +144,19 @@ export function Colle({ articleId, query }) {
       <div class="row wrap" style={{ gap: 8, margin: '14px 0' }}>
         <button class="btn primary" onClick={() => setTab('run')}><Icon name="mic" size={17} /> Simuler la colle</button>
         {article.url && <a class="btn outline" href={article.url} target="_blank" rel="noopener"><Icon name="link" size={16} /> Article original</a>}
+        <button class="btn ghost" onClick={() => setPrinting(true)}><Icon name="print" size={16} /> Imprimer</button>
       </div>
+      {printing && (
+        <Sheet onClose={() => setPrinting(false)}>
+          <h2>Imprimer en A4</h2>
+          <p class="small muted">Pour annoter le texte au stylo comme le jour de la colle. Tu peux aussi choisir « Enregistrer en PDF ».</p>
+          <div class="stack" style={{ gap: 8, marginTop: 10 }}>
+            <button class="btn primary big" onClick={() => { setPrinting(false); printArticle(article); }}><Icon name="doc" size={18} /> L’article seul (une page)</button>
+            <button class="btn outline" onClick={() => { setPrinting(false); printArticle(article, { fiche: <><h1>Fiche de colle</h1><ColleFiche article={article} built={built} compact /></> }); }}><Icon name="bulb" size={17} /> L’article + la fiche de colle</button>
+            <button class="btn ghost" onClick={() => setPrinting(false)}>Annuler</button>
+          </div>
+        </Sheet>
+      )}
       <div class="subtabs">
         <button class={tab === 'text' ? 'on' : ''} onClick={() => setTab('text')}><Icon name="doc" size={16} /> Texte</button>
         <button class={tab === 'sheet' ? 'on' : ''} onClick={() => setTab('sheet')}><Icon name="bulb" size={16} /> Fiche de colle</button>

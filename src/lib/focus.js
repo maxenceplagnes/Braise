@@ -20,6 +20,9 @@ const save = () => { localStorage.setItem(KEY, JSON.stringify(st)); subs.forEach
 
 export const focusPrefs = () => PRESETS.find((p) => p.id === read(PREFS, {}).preset) || PRESETS[0];
 export function setFocusPreset(id) { localStorage.setItem(PREFS, JSON.stringify({ ...read(PREFS, {}), preset: id })); subs.forEach((f) => f()); }
+/** Ambiance sonore pendant les séances (choix de l'élève, silence par défaut). */
+export const ambiencePrefs = () => { const p = read(PREFS, {}); return { ambience: p.ambience || 'none', ambVol: p.ambVol ?? 0.5 }; };
+export function setAmbience(patch) { localStorage.setItem(PREFS, JSON.stringify({ ...read(PREFS, {}), ...patch })); subs.forEach((f) => f()); }
 export const focusSound = () => read(PREFS, {}).sound !== false;
 export function setFocusSound(on) { localStorage.setItem(PREFS, JSON.stringify({ ...read(PREFS, {}), sound: on })); subs.forEach((f) => f()); }
 

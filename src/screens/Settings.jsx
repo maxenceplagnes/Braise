@@ -149,6 +149,14 @@ export function Settings() {
 
       <Reminder st={st} />
 
+      <div class="section-title"><h2>Mascotte</h2></div>
+      <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
+        <div class="set-row">
+          <div><b>Messages de {st.mascotName || 'Braisou'}</b><div class="small muted">félicitations et remarques à la fin des exercices et des séries</div></div>
+          <button class={`switch ${st.mascot !== false ? 'on' : ''}`} onClick={() => updateSettings({ mascot: st.mascot === false })} aria-label="Messages de la mascotte" />
+        </div>
+      </div>
+
       <div class="section-title"><h2>Colles</h2></div>
       <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
         <div class="set-row">
@@ -201,7 +209,7 @@ export function Settings() {
         </button>
       </div>
       </div></div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v1.6.1 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v1.7 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }

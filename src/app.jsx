@@ -32,6 +32,9 @@ import { Classe } from './screens/Classe.jsx';
 import { ProfileHost, openProfile } from './components/Profile.jsx';
 import { startSocial } from './lib/social.js';
 import { startChat, useChat, unreadCount } from './lib/chat.js';
+import { Gammes } from './screens/Gammes.jsx';
+import { MascotHost } from './components/Mascot.jsx';
+import { Ambience } from './lib/ambience.js';
 
 function useRoute() {
   const read = () => {
@@ -138,6 +141,7 @@ export function App() {
     case 'mindmap': screen = <MindMap chapterKey={arg} key={arg} />; wide = true; break;
     case 'join': screen = <Join query={query} />; narrow = true; break;
     case 'focus': screen = <Focus />; wide = true; break;
+    case 'gammes': screen = <Gammes arg={arg} query={query} key={arg || 'hub'} />; narrow = true; break;
     case 'chat': case 'classe': screen = <Classe query={top === 'chat' ? new URLSearchParams('tab=chat') : query} />; break;
     case 'install':
     case 'download':
@@ -147,7 +151,7 @@ export function App() {
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />; wide = true;
   }
-  const activeTab = ['chapter', 'read', 'mindmap'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'prog', 'sci', 'exam', 'english'].includes(top) ? 'colles' : top === 'progress' ? 'stats' : top || '';
+  const activeTab = ['chapter', 'read', 'mindmap'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'prog', 'sci', 'exam', 'english', 'gammes'].includes(top) ? 'colles' : top === 'progress' ? 'stats' : top || '';
 
   return (
     <div class="app">
@@ -174,6 +178,8 @@ export function App() {
       <DropZone />
       <Tour />
       <ProfileHost />
+      <MascotHost />
+      <Ambience />
       <Toasts />
       {!['telecharger', 'install', 'download'].includes(top) && <Welcome />}
     </div>

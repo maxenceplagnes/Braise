@@ -15,9 +15,10 @@ import { useFocus, mmss, remaining } from '../lib/focus.js';
 import { Icon } from '../components/Icon.jsx';
 import { HxPill } from './Shop.jsx';
 import { equipped } from '../lib/shop.js';
-import { flameTier, FLAME_TIERS } from '../lib/game.js';
+import { flameTier, FLAME_TIERS, levelFor } from '../lib/game.js';
 import { addDays, dayKey, longToday, parseDay, diffDays, prettyDay } from '../lib/dates.js';
 import { currentProgramme, isNextWeek } from '../lib/sciColle.js';
+import { Mascot, MascotSheet, dailyLine, mascotName, STAGES, stageFor } from '../components/Mascot.jsx';
 
 const LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
@@ -56,7 +57,7 @@ export function Home() {
         <div>
           <div class="eyebrow">{longToday()}</div>
           <h1 class="greet">{greeting()}</h1>
-          {equipped(kv.settings, 'title').price > 0 && <div class="user-title">{equipped(kv.settings, 'title').name}</div>}
+          {equipped(kv.settings, 'title').id !== 'title:none' && <div class="user-title">{equipped(kv.settings, 'title').name}</div>}
         </div>
         <div class="row" style={{ gap: 8 }}>
           <HxPill />
@@ -158,6 +159,7 @@ export function Home() {
           })}
         </div>
       </div></div>
+            <div class="hb" style={{ order: 0 }}><MascotCard /></div>
             <TourInvite />
             <div class="hb" style={{ order: 2 }}><DayPlan plan={plan} bySubject={bySubject} /></div>
 
@@ -244,6 +246,28 @@ export function Home() {
         </div>
       )}
     </div>
+  );
+}
+
+/** La mascotte et son petit mot du jour (touche-la pour la personnaliser). */
+function MascotCard() {
+  const s = useStore();
+  const [open, setOpen] = useState(false);
+  const [mood, text] = dailyLine(s);
+  const lv = levelFor(s.game?.xp || 0);
+  const st = STAGES[stageFor(lv.level)];
+  const dim = s.game.streak > 0 && !s.game.doneToday && new Date().getHours() >= 21;
+  return (
+    <>
+      <button class="card mascot-card rise" onClick={() => setOpen(true)} aria-label={`${mascotName(s.kv.settings)}, ta mascotte`}>
+        <Mascot size={78} mood={mood} dim={dim} />
+        <div class="grow" style={{ minWidth: 0 }}>
+          <div class="tiny faint"><b>{mascotName(s.kv.settings)}</b> · {st.name} · niveau {lv.level}</div>
+          <div class="mascot-bubble inline">{text}</div>
+        </div>
+      </button>
+      {open && <MascotSheet onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
@@ -372,6 +396,7 @@ function QuickLinks() {
     [null, 'search', 'Rechercher partout'],
     ['#/colles', 'mic', 'Simuler une colle'],
     ['#/exam', 'doc', 'Épreuve chronométrée'],
+    ['#/gammes', 'bolt', 'Gammes de calcul'],
     ['#/library?import=1', 'upload', 'Importer des fiches'],
     ['#/shop', 'trophy', 'Boutique'],
   ];

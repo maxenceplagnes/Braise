@@ -12,6 +12,7 @@ import { Stars } from '../components/Stars.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { useNow, useWakeLock, useHideTimer, TimeLabel, buzz } from './Colle.jsx';
 import { fmt, subjLabel } from './English.jsx';
+import { printExam } from '../components/PrintDocs.jsx';
 
 const DURATIONS = [20, 30, 45, 60, 90];
 
@@ -59,6 +60,12 @@ export function Exam({ query }) {
     setExs(pickExercises(strong.length >= count ? strong : pool, getState().srs, { count, today: getState().today }));
     setT0(Date.now());
     setStep('run');
+  };
+
+  const printSubject = (withCorr) => {
+    const strong = pool.filter((e) => e.statement && (e.stars == null || e.stars >= 2));
+    const picked = pickExercises(strong.length >= count ? strong : pool.filter((e) => e.statement), getState().srs, { count, today: getState().today });
+    printExam(picked, { dur, subject: subjLabel(subject, s).replace(/^\S+\s/, ''), withCorr });
   };
 
   const save = async () => {
@@ -126,6 +133,11 @@ export function Exam({ query }) {
               <div class="tabs wrap" style={{ marginTop: 6 }}>{[1, 2, 3].map((n) => <button class={`tab ${count === n ? 'on' : ''}`} onClick={() => setCount(n)}>{n}</button>)}</div>
             </div>
             <button class="btn primary big" disabled={!pool.some((e) => e.statement)} onClick={start}><Icon name="clock" size={18} /> Commencer l’épreuve</button>
+            <div class="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
+              <button class="btn ghost small" disabled={!pool.some((e) => e.statement)} onClick={() => printSubject(false)}><Icon name="print" size={16} /> Imprimer un sujet</button>
+              <button class="btn ghost small" disabled={!pool.some((e) => e.statement)} onClick={() => printSubject(true)}><Icon name="print" size={16} /> Sujet + corrigé</button>
+            </div>
+            <p class="tiny faint center" style={{ margin: 0 }}>Pour composer sur papier, en conditions réelles (format A4).</p>
           </>
         ) : <div class="card tint small">Aucun exercice importé pour cette matière. <a href="#/library?import=1">Importer une fiche de TD</a></div>}
       </div>

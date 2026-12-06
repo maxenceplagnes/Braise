@@ -179,7 +179,7 @@ export function startSocial() {
         addSeasonResult(r);
         const name = seasonName(r.month);
         const t = (r.rank && r.rank <= 3
-          ? { icon: ['🥇', '🥈', '🥉'][r.rank - 1], title: `${name} : ${r.rank === 1 ? '1ʳᵉ place' : `${r.rank}ᵉ place`} !`, text: `+${r.hx} HX de récompense`, href: '#/classe?tab=rank&p=month' }
+          ? { icon: ['🥇', '🥈', '🥉'][r.rank - 1], title: `${name} : ${r.rank === 1 ? '1ʳᵉ place' : `${r.rank}ᵉ place`} !`, text: `+${r.hx} HX, et le cadre et le titre ${seasonEmoji(r.month)} de la saison sont à toi (boutique)`, href: '#/shop?cat=season' }
           : r.hx ? { icon: '🏅', title: `${name} terminée`, text: `${r.rank ? `${r.rank}ᵉ sur ${r.of} · ` : ''}+${r.hx} HX de participation`, href: '#/classe?tab=rank&p=month' } : null);
         if (t) toast({ ...t, duration: 6000 });
       }, 0);

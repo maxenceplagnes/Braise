@@ -4,8 +4,9 @@ import { useEffect } from 'preact/hooks';
 import { useStore, logFocus, toast } from '../lib/store.js';
 import {
   useFocus, remaining, mmss, startWork, pause, resume, stop, tick, resetCycle,
-  PRESETS, focusPrefs, setFocusPreset, focusSound, setFocusSound, LONG_EVERY, notify, chime,
+  PRESETS, focusPrefs, setFocusPreset, focusSound, setFocusSound, LONG_EVERY, notify, chime, ambiencePrefs, setAmbience,
 } from '../lib/focus.js';
+import { SOUNDS, previewSound, stopSound, nowPlaying } from '../lib/ambience.js';
 import { addDays } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
 
@@ -137,6 +138,7 @@ export function Focus() {
               <a class="btn outline small" href="#/colles"><Icon name="mic" size={15} /> Préparer une colle</a>
             </div>
           </div>
+          <AmbienceCard st={st} />
           <div class="card set-row" style={{ padding: '12px 16px' }}>
             <div><b class="small">Son à la fin</b><div class="tiny muted">+ notification si Braise est en arrière-plan</div></div>
             <button class={`switch ${focusSound() ? 'on' : ''}`} onClick={() => setFocusSound(!focusSound())} aria-label="Son" />
@@ -145,6 +147,37 @@ export function Focus() {
           <p class="tiny faint">1 HX toutes les 5 minutes de concentration 🪙, même si tu arrêtes en cours de route (les minutes s’additionnent d’une séance à l’autre).</p>
         </aside>
       </div>
+    </div>
+  );
+}
+
+/** Choix de l'ambiance sonore (silence par défaut) et du volume. */
+function AmbienceCard({ st }) {
+  const a = ambiencePrefs();
+  const running = st.phase === 'work' && !st.paused;
+  const choose = (id) => {
+    setAmbience({ ambience: id });
+    if (id === 'none') stopSound();
+    else if (!running) previewSound(id, a.ambVol);
+  };
+  return (
+    <div class="card amb-card">
+      <div class="row between"><b class="small">Ambiance sonore</b>{a.ambience !== 'none' && <span class="tiny faint">{running ? '♪ en cours' : 'pendant les séances'}</span>}</div>
+      <div class="amb-grid">
+        {SOUNDS.map((x) => (
+          <button class={`amb-chip ${a.ambience === x.id ? 'on' : ''}`} onClick={() => choose(x.id)} aria-pressed={a.ambience === x.id}>
+            <span>{x.icon}</span>{x.name}
+          </button>
+        ))}
+      </div>
+      {a.ambience !== 'none' && (
+        <label class="amb-vol">
+          <span aria-hidden="true">🔈</span>
+          <input type="range" min="0.05" max="1" step="0.05" value={a.ambVol} onInput={(e) => setAmbience({ ambVol: Number(e.target.value) })} aria-label="Volume de l’ambiance" />
+          <span aria-hidden="true">🔊</span>
+        </label>
+      )}
+      <div class="tiny faint" style={{ marginTop: 6 }}>{a.ambience === 'none' ? 'Choisis un fond sonore si ça t’aide à te concentrer : il se lance avec le minuteur et se coupe pendant les pauses.' : `Se lance avec le minuteur et se coupe pendant les pauses.${!running && nowPlaying() ? ' (aperçu de 5 secondes)' : ''}`}</div>
     </div>
   );
 }

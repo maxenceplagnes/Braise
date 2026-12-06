@@ -1,7 +1,9 @@
 // Boutique : dépenser ses HX en éléments cosmétiques.
 import { useEffect, useState } from 'preact/hooks';
 import { useStore, buyItem, equipItem, toast } from '../lib/store.js';
-import { CATEGORIES, ITEMS, equipped, FREEZE_ITEM } from '../lib/shop.js';
+import { CATEGORIES, ITEMS, equipped, FREEZE_ITEM, SEASON_COSMETICS } from '../lib/shop.js';
+import { Mascot } from '../components/Mascot.jsx';
+import { monthKey, monthName, seasonEmoji } from '../lib/social.js';
 import { MAX_FREEZES } from '../lib/game.js';
 import { Flame } from '../components/Flame.jsx';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
@@ -33,7 +35,10 @@ function Preview({ item, big = false }) {
     case 'confetti':
       return <div class="pv pv-conf">{(item.emojis || item.symbols || ['🎊']).slice(0, 3).join(' ')}</div>;
     case 'title':
-      return <div class={`pv pv-title ${item.gold ? 'gold-text' : ''}`}>{item.price ? item.name : '—'}</div>;
+      return <div class={`pv pv-title ${item.gold ? 'gold-text' : ''} ${item.season ? 'season-text' : ''}`}>{item.price || item.season ? item.name : '—'}</div>;
+    case 'mhat':
+    case 'macc':
+      return <div class="pv pv-mascot"><Mascot size={big ? 110 : 58} animate={big} hat={item.cat === 'mhat' ? item.id : undefined} acc={item.cat === 'macc' ? item.id : undefined} /></div>;
     case 'pbg':
       return <div class={`pv pv-pbg pbg-${item.id.split(':')[1]}`} />;
     case 'frame':
@@ -57,6 +62,8 @@ export function Shop() {
   const item = open && [...ITEMS, FREEZE_ITEM].find((i) => i.id === open);
   const freezes = s.game.freezes;
   useEffect(() => { if (location.hash.includes('cat=profile')) setTimeout(() => document.getElementById('shop-profile')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 100); }, []);
+  useEffect(() => { if (location.hash.includes('cat=mascot')) setTimeout(() => document.getElementById('shop-mascot')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 100); }, []);
+  useEffect(() => { if (location.hash.includes('cat=season')) setTimeout(() => document.getElementById('shop-season')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 100); }, []);
   useEffect(() => { if (location.hash.includes('freeze=1')) setTimeout(() => document.querySelector('.freeze-card')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 100); }, []);
   const gold = ITEMS.filter((i) => i.gold);
   const buyFreeze = () => {
@@ -66,10 +73,10 @@ export function Shop() {
     const has = owned.has(it.id);
     const on = equipped(s.kv.settings, it.cat).id === it.id;
     return (
-      <button class={`shop-item ${it.gold ? 'gold' : ''} ${on ? 'on' : ''} ${!has && it.price > balance ? 'locked' : ''}`} onClick={() => setOpen(it.id)}>
+      <button class={`shop-item ${it.gold ? 'gold' : ''} ${it.season ? 'season' : ''} ${on ? 'on' : ''} ${!has && (it.season || it.price > balance) ? 'locked' : ''}`} onClick={() => setOpen(it.id)}>
         <Preview item={it} />
         <span class="si-name">{it.name}</span>
-        <span class="si-price">{on ? '✓ Équipé' : has ? 'Possédé' : <><Coin size={14} /> {it.price.toLocaleString('fr-FR')}</>}</span>
+        <span class="si-price">{on ? '✓ Équipé' : has ? 'Possédé' : it.season ? <>🔒 Podium</> : <><Coin size={14} /> {it.price.toLocaleString('fr-FR')}</>}</span>
       </button>
     );
   };
@@ -118,8 +125,19 @@ export function Shop() {
         <div class="shop-grid">{gold.map(tile)}</div>
       </div>
 
+      <SeasonCollection tile={tile} />
+
       {CATEGORIES.map((cat, ci) => (
         <div>
+          {cat.mascot && !CATEGORIES[ci - 1]?.mascot && (
+            <div class="shop-profile-head shop-mascot-head" id="shop-mascot">
+              <Mascot size={64} mood="love" />
+              <div>
+                <h2>Habille ta mascotte</h2>
+                <p class="small muted">Elle grandit avec ton niveau et t’encourage après chaque séance. Touche-la sur l’accueil pour changer sa tenue ou son nom.</p>
+              </div>
+            </div>
+          )}
           {cat.profile && !CATEGORIES[ci - 1]?.profile && (
             <div class="shop-profile-head" id="shop-profile">
               <h2>👤 Personnalise ton profil</h2>
@@ -128,19 +146,21 @@ export function Shop() {
           )}
           <div class="section-title"><h2>{cat.name}</h2></div>
           <p class="tiny faint" style={{ margin: '-6px 2px 10px' }}>{cat.desc}</p>
-          <div class="shop-grid">{ITEMS.filter((i) => i.cat === cat.id && !i.gold).map(tile)}</div>
+          <div class="shop-grid">{ITEMS.filter((i) => i.cat === cat.id && !i.gold && !i.season).map(tile)}</div>
         </div>
       ))}
       {item && (
         <Sheet onClose={() => setOpen(null)}>
           <div class="center"><Preview item={item} big /></div>
           <h2 class="center" style={{ marginTop: 10 }}>{item.name}</h2>
-          <p class="small muted center">{item.desc || CATEGORIES.find((c) => c.id === item.cat)?.desc}</p>
+          <p class="small muted center">{item.season ? `Réservé au podium (top 3) de la saison ${seasonOf(item.season)} de ta classe. Une fois gagné, il est à toi pour toujours.` : item.desc || CATEGORIES.find((c) => c.id === item.cat)?.desc}</p>
           <div class="stack" style={{ marginTop: 14 }}>
             {owned.has(item.id) ? (
               equipped(s.kv.settings, item.cat).id === item.id
                 ? <button class="btn outline big" disabled>✓ Équipé</button>
                 : <button class="btn primary big" onClick={() => { equipItem(item.id); setOpen(null); }}>Équiper</button>
+            ) : item.season ? (
+              <button class="btn outline big" disabled>🔒 Finis sur le podium de la saison</button>
             ) : (
               <button class="btn primary big" disabled={balance < item.price} onClick={() => buy(item)}>
                 {balance < item.price ? <>Encore {(item.price - balance).toLocaleString('fr-FR')} HX à gagner</> : <>Acheter pour <Coin size={18} /> {item.price.toLocaleString('fr-FR')}</>}
@@ -161,6 +181,34 @@ export function Shop() {
           <button class="btn primary big" style={{ marginTop: 14 }} onClick={() => setHow(false)}>Compris</button>
         </Sheet>
       )}
+    </div>
+  );
+}
+
+const seasonOf = (m) => { const n = monthName(`2000-${String(m).padStart(2, '0')}`); return /^[aeiouyéè]/.test(n) ? `d’${n}` : `de ${n}`; };
+
+/** Les 12 saisons : un cadre et un titre exclusifs chacune. */
+function SeasonCollection({ tile }) {
+  const s = useStore();
+  const cur = Number(monthKey().slice(5, 7));
+  const won = SEASON_COSMETICS.filter((c) => s.hx.owned.has(`frame:s${String(c.m).padStart(2, '0')}`)).length;
+  const order = [...SEASON_COSMETICS.slice(cur - 1), ...SEASON_COSMETICS.slice(0, cur - 1)];
+  return (
+    <div class="season-section" id="shop-season">
+      <div class="section-title"><h2>🏆 Collection des saisons</h2><span class="tiny faint">{won}/12 gagnées</span></div>
+      <p class="tiny faint" style={{ margin: '-6px 2px 10px' }}>Chaque mois a son cadre et son titre, impossibles à acheter : il faut finir sur le podium de la saison de ta classe. {s.kv.settings.classCode ? '' : 'Rejoins une classe pour participer.'}</p>
+      <div class="season-months">
+        {order.map((c) => {
+          const id = String(c.m).padStart(2, '0');
+          const fr = ITEMS.find((i) => i.id === `frame:s${id}`), ti = ITEMS.find((i) => i.id === `title:s${id}`);
+          return (
+            <div class={`season-month ${c.m === cur ? 'now' : ''}`}>
+              <div class="sm-head"><span>{seasonEmoji(`2000-${id}`)}</span><b class="small">{monthName(`2000-${id}`)}</b>{c.m === cur && <span class="chip new">en cours</span>}</div>
+              <div class="sm-items">{tile(fr)}{tile(ti)}</div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
