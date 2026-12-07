@@ -30,6 +30,7 @@ const PAGES = [
   ['Épreuve chronométrée', '#/exam', 'clock', 'ds devoir examen'],
   ['Mode concentration (Pomodoro)', '#/focus', 'clock', 'pomodoro minuteur focus timer travail'],
   ['Ambiance sonore (pluie, feu, bruit blanc…)', '#/focus', 'clock', 'son musique pluie orage feu vagues vent bruit blanc rose brun ambiance concentration'],
+  ['QCM de maths (façon DS)', '#/qcm', 'check', 'qcm questions de cours bareme note sur 20 corrige chapitre logique trigonometrie complexes fonctions integrales equations differentielles'],
   ['Gammes de calcul', '#/gammes', 'bolt', 'calcul derivees primitives limites dl complexes matrices trigo sommes entrainement rapide'],
   ['Physique express : unités, ordres de grandeur', '#/gammes?tab=physique', 'bolt', 'physique unites si homogeneite dimension ordres de grandeur'],
   ['Constantes à connaître', '#/gammes/constantes', 'bolt', 'constantes physiques avogadro planck boltzmann c g e valeurs par coeur'],

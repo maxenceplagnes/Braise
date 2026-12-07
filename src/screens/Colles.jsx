@@ -116,6 +116,19 @@ function ImportProgramme({ subject = 'maths', label = 'Importer un programme (PD
   );
 }
 
+function QcmCard() {
+  return (
+    <a class="card click row exam-card" href="#/qcm" style={{ gap: 14 }}>
+      <span class="deck-ic big-ic"><Icon name="check" size={22} /></span>
+      <div class="grow">
+        <h3>QCM de cours</h3>
+        <div class="small muted">Comme les QCM du prof : 10 questions inédites par chapitre, barème +2 / −2/3, note sur 20 et corrigé commenté.</div>
+      </div>
+      <Icon name="play" size={16} fill stroke={0} />
+    </a>
+  );
+}
+
 function GammesCard({ tab }) {
   const phys = tab === 'physique';
   return (
@@ -171,6 +184,7 @@ function MathsSection() {
         <div class="card tint small">Aucun programme de colle. Importe le PDF de ton professeur pour commencer.</div>
       )}
       <ExamCard subject="maths" />
+      <QcmCard />
       <GammesCard tab="maths" />
       <div>
         <div class="section-title"><h2>Programmes de colle</h2><span class="tiny faint">{progs.length}</span></div>

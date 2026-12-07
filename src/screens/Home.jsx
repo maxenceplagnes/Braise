@@ -401,6 +401,7 @@ function QuickLinks() {
     ['#/exam', 'doc', 'Épreuve chronométrée'],
     ['#/gammes', 'bolt', 'Gammes de calcul'],
     ['#/jeux?game=daily', 'game', 'Défi du jour'],
+    ['#/qcm', 'check', 'QCM de maths'],
     ['#/library?import=1', 'upload', 'Importer des fiches'],
     ['#/shop', 'trophy', 'Boutique'],
   ];

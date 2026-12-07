@@ -4,6 +4,7 @@ import { GAMMES, GAMME_MIX, gammeStream, bankStream, toChoices, shuffle } from '
 import { PHYS_QUIZZES, PHYS_BANKS } from '../data/physique-express.js';
 import { THEMATIC_LISTS } from '../data/vocab.js';
 import { GRAMMAR } from '../data/grammar.js';
+import { QCM_CHAPTERS, qcmStream } from './qcm.js';
 
 export const LIVE_DURS = [15, 20, 30];
 export const LIVE_COUNTS = [5, 10, 15];
@@ -13,6 +14,7 @@ export function liveSources(state) {
   const userCards = (state.kv.userCards || []).filter((c) => !c.deleted && c.kind !== 'vocab' && c.front && c.back && c.back.length <= 140);
   const out = [
     { group: 'Gammes de calcul', items: [GAMME_MIX, ...GAMMES].map((g) => ({ id: `m:${g.id}`, name: g.name, icon: g.icon })) },
+    { group: 'QCM de maths (cours)', items: QCM_CHAPTERS.map((c) => ({ id: `q:${c.id}`, name: c.short, icon: c.icon })) },
     { group: 'Physique express', items: PHYS_QUIZZES.map((p) => ({ id: `p:${p.id}`, name: p.name, icon: p.icon })) },
     { group: 'Anglais', items: [
       { id: 'v:all', name: 'Vocabulaire (tous thèmes)', icon: '🇬🇧' },
@@ -63,6 +65,7 @@ export function buildLive(src, n, state) {
   let next;
   if (src.startsWith('m:')) next = gammeStream(src.slice(2));
   else if (src.startsWith('p:')) next = bankStream(PHYS_BANKS[src.slice(2)] || []);
+  else if (src.startsWith('q:')) next = qcmStream(src.slice(2));
   else if (src.startsWith('v:')) next = bankStream(vocabBank(src.slice(2)));
   else if (src.startsWith('g:')) next = bankStream(grammarBank());
   else next = bankStream(cardBank(state));
