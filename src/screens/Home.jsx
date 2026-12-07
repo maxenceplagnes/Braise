@@ -87,8 +87,7 @@ export function Home() {
             <div class="streak-num">{game.streak}</div>
             <div class="streak-label">{game.streak > 1 ? 'jours d’affilée' : 'jour d’affilée'}</div>
             <div class="small muted" style={{ marginTop: 4 }}>
-              {tier.name}
-              {nextTier && <> · {nextTier.name.toLowerCase()} dans {nextTier.min - game.streak}{'\u00a0'}j</>}
+              {game.streak === 0 ? 'Un exercice ou 5 cartes pour rallumer ta flamme' : <>{tier.name}{nextTier && <> · {nextTier.name.toLowerCase()} dans {nextTier.min - game.streak}{'\u00a0'}j</>}</>}
             </div>
           </div>
         </div>
@@ -135,8 +134,7 @@ export function Home() {
             <div class="streak-num">{game.streak}</div>
             <div class="streak-label">{game.streak > 1 ? 'jours d’affilée' : 'jour d’affilée'}</div>
             <div class="small muted" style={{ marginTop: 4 }}>
-              {tier.name}
-              {nextTier && <> · {nextTier.name.toLowerCase()} dans {nextTier.min - game.streak}{'\u00a0'}j</>}
+              {game.streak === 0 ? 'Un exercice ou 5 cartes pour rallumer ta flamme' : <>{tier.name}{nextTier && <> · {nextTier.name.toLowerCase()} dans {nextTier.min - game.streak}{'\u00a0'}j</>}</>}
             </div>
           </div>
         </div>
@@ -403,6 +401,7 @@ function QuickLinks() {
     ['#/jeux?game=daily', 'game', 'Défi du jour'],
     ['#/qcm', 'check', 'QCM de maths'],
     ['#/library?import=1', 'upload', 'Importer des fiches'],
+    ['#/edt', 'calendar', 'Emploi du temps'],
     ['#/shop', 'trophy', 'Boutique'],
   ];
   return (

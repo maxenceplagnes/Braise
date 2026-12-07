@@ -138,9 +138,9 @@ export function Planning({ query }) {
           );
         })}
       </div>
-      <div class="row between" style={{ gap: 8, marginTop: -4 }}>
+      <div class="row between plan-chips" style={{ gap: 8, marginTop: -4 }}>
         <button class="chip-btn" onClick={() => setGroupSheet(true)}>
-          <Icon name="mic" size={14} /> {group ? `Groupe ${group}` : 'Choisir mon groupe de colle'}
+          <Icon name="mic" size={14} /> {group ? `Groupe ${group}` : 'Mon groupe de colle'}
         </button>
         <span class="grow" />
         {monday !== mondayOf(today) && <button class="chip-btn" onClick={() => setMonday(mondayOf(today))}>Aujourd’hui</button>}

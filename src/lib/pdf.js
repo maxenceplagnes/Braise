@@ -21,7 +21,7 @@ export function openPdf(docId) {
     cache.set(docId, db.get('blobs', docId).then((buf) => {
       if (!buf) throw new Error('PDF introuvable sur cet appareil');
       return loadPdfFromBuffer(buf);
-    }));
+    }).catch((e) => { cache.delete(docId); throw e; })); // pas d'échec gardé en cache : le PDF peut arriver plus tard
   }
   return cache.get(docId);
 }
