@@ -1,12 +1,15 @@
 // Visite guidée : fait le tour de toutes les fonctionnalités en mettant en
 // lumière l'endroit concerné, page par page. On peut la passer à tout moment
-// et la relancer depuis les Réglages (ou la recherche).
+// et la relancer depuis les Réglages (ou la recherche). Elle se lance seule au
+// premier lancement de l’appli installée, pas sur le site dans le navigateur.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { useStore } from '../lib/store.js';
 import { isStandalone } from '../lib/install.js';
 import { Icon } from './Icon.jsx';
 
 const KEY = 'braise-tour';
+// Lancement automatique : seulement au premier lancement de l'appli installée
+// (écran d'accueil, plein écran), jamais sur le site ouvert dans le navigateur.
+const APP_KEY = 'braise-tour-app';
 const subs = new Set();
 /** Lance la visite guidée depuis n'importe où. */
 export const startTour = () => subs.forEach((f) => f(0));
@@ -14,35 +17,49 @@ export const tourDone = () => !!localStorage.getItem(KEY);
 
 const STEPS = [
   { route: '#/', icon: '🔥', title: 'Bienvenue sur Braise !',
-    text: 'Petit tour de l’appli en 2 minutes pour découvrir tout ce qu’elle sait faire. Tu peux passer à tout moment, et revoir ce tutoriel dans les Réglages.' },
+    text: 'Petit tour de l’appli en 3 minutes pour découvrir tout ce qu’elle sait faire. Tu peux passer à tout moment, et revoir ce tutoriel dans les Réglages.' },
   { route: '#/', sel: ['.hero'], icon: '🔥', title: 'Ta flamme',
-    text: 'Fais au moins un exercice ou quelques cartes chaque jour pour entretenir ta série. Les gels ❄️ la protègent si tu rates un jour ; les HX 🪙 se gagnent en travaillant.' },
+    text: 'Fais au moins un exercice ou 5 cartes chaque jour pour entretenir ta série : la flamme change de couleur avec le temps. Les gels ❄️ la protègent si tu rates un jour ; les HX 🪙 se gagnent en travaillant.' },
+  { route: '#/', sel: ['.mascot-card'], icon: '✨', title: 'Braisou, ta mascotte',
+    text: 'Il t’encourage, réagit à ton travail et grandit avec ton niveau : Étincelle, Flammèche, Flamme… jusqu’au Phénix. Touche-le pour le voir de près et changer son nom ; habille-le dans la boutique.' },
   { route: '#/', sel: ['.goal-card'], icon: '▶️', title: 'La séance du jour',
-    text: 'Chaque jour, matière par matière, Braise te propose les exercices à revoir puis de nouveaux exercices des chapitres « au programme ». L’objectif n’est pas une limite : « Encore un » en ajoute à volonté.' },
+    text: 'Chaque jour, matière par matière, Braise te propose les exercices à revoir puis de nouveaux exercices des chapitres « au programme ». L’objectif n’est pas une limite : « Un de plus » en ajoute à volonté.' },
   { route: '#/library', sel: ['.page-head .btn.primary', '.nav a[href="#/library"]'], icon: '📚', title: 'Tes fiches',
-    text: 'Importe les PDF de tes cours, fiches de TD et corrigés : Braise découpe tout seul les exercices, les indications, les corrections et les encadrés du cours. Sur ordinateur, tu peux aussi glisser-déposer les PDF n’importe où.' },
+    text: 'Importe les PDF de tes cours, fiches de TD et corrigés : Braise découpe tout seul les exercices, leurs étoiles, les indications, les corrections et les encadrés du cours. Sur ordinateur, tu peux aussi glisser-déposer les PDF n’importe où.' },
   { route: '#/library', sel: ['.chapter-grid', '.nav a[href="#/library"]'], icon: '🧠', title: 'Dans chaque chapitre',
-    text: 'Exercices avec étoiles et statut, encadrés du cours, carte mentale du chapitre, et un bouton Gemini pour obtenir un corrigé quand ta fiche n’en a pas. Ta classe peut aussi partager ses fiches.' },
+    text: 'Exercices avec étoiles et statut, encadrés du cours, carte mentale, impression en A4, et un bouton Gemini pour obtenir un corrigé quand ta fiche n’en a pas. Sous chaque exercice, « Photo de ma copie » te permet de comparer ta rédaction au corrigé.' },
   { route: '#/cards', sel: ['.nav a[href="#/cards"]'], icon: '🃏', title: 'Cartes de révision',
     text: 'Les définitions, théorèmes et lois de tes cours deviennent des questions précises, reproposées juste avant que tu les oublies (répétition espacée). Avec en plus tout le vocabulaire et la grammaire d’anglais.' },
   { route: '#/colles', sel: ['.nav a[href="#/colles"]'], icon: '🎤', title: 'Colles',
     text: 'Maths : le programme de la semaine et ses démonstrations (il passe à la semaine suivante dès le samedi). Physique-chimie : de vraies questions de cours et des exercices de tes fiches. Anglais : un article du jour et sa fiche de colle. Tu peux t’enregistrer et faire des épreuves chronométrées.' },
+  { route: '#/colles', sel: ['.main a[href="#/qcm"]'], icon: '☑️', title: 'QCM de maths',
+    text: 'Des sujets au format des QCM du prof, avec des questions inédites à chaque fois : 10 questions par chapitre, une seule bonne réponse sur quatre, barème +2 / −2/3, note sur 20 et corrigé commenté. Chrono facultatif.' },
+  { route: '#/colles', sel: ['.main a[href^="#/gammes"]'], icon: '⚡', title: 'Gammes de calcul',
+    text: 'Des séries chronométrées de calculs générés à l’infini (dérivées, primitives, limites, DL, complexes…) et, côté physique, unités, ordres de grandeur et constantes. Idéal pour 5 minutes entre deux cours.' },
   { route: '#/planning', sel: ['.nav a[href="#/planning"]', '.main .page-head'], icon: '📅', title: 'Planning',
     text: 'Ton colloscope, les DS et tes propres tâches, semaine par semaine. Sur l’accueil, le bouton calendrier montre ce qui t’attend aujourd’hui.' },
+  { route: '#/planning', sel: ['.plan-chips a[href="#/edt"]'], icon: '🗓️', title: 'Ton emploi du temps',
+    text: 'Ajoute tes cours une fois pour toutes, à la main ou d’une simple photo (lue par Gemini), avec les semaines A et B. Ils s’affichent ensuite chaque semaine dans le planning, sauf pendant les vacances et les jours fériés.' },
   { route: '#/classe', sel: ['.nav a[href="#/classe"]', '.chat-head'], icon: '🎒', title: 'Ta classe', skipIf: () => !document.querySelector('.nav a[href="#/classe"]'),
-    text: 'Une fois dans une classe : la discussion (réponses, réactions, @mentions, formules, fiches, sondages), le classement de la semaine et la saison du mois, et les membres. Touche le nom de la classe pour son code et l’invitation ; touche la photo de quelqu’un pour voir son profil ; personnalise le tien dans la boutique.' },
+    text: 'Une fois dans une classe : la discussion (réponses, réactions, @mentions, formules, fiches, sondages), le classement de la semaine et la saison du mois, et les membres. Touche le nom de la classe pour son code et l’invitation ; touche la photo de quelqu’un pour voir son profil.' },
+  { route: '#/classe', sel: ['.main .btn.primary', '.main h1'], icon: '🎒', title: 'Rejoins ta classe', skipIf: () => !!document.querySelector('.nav a[href="#/classe"]'),
+    text: 'Connecte-toi avec Google, puis entre le code de ta classe ou ouvre le lien d’invitation (tu peux aussi la créer). Tu auras alors la discussion, le classement de la semaine, les fiches partagées et les défis entre camarades. Tu retrouves ça dans Réglages → Ma classe.' },
+  { route: '#/jeux', sel: ['.g-daily'], icon: '🎮', title: 'Les jeux',
+    text: 'Le défi du jour (les mêmes 10 questions pour toute la classe), le quiz en direct où chacun joue sur son téléphone, et des jeux solo : vrai ou faux, memory et pluie de calculs, avec les records de la classe.' },
   { route: '#/stats?tab=weak', sel: ['.subtabs button.on', '.nav a[href="#/stats"]'], icon: '🎯', title: 'Points faibles',
     text: 'Braise croise tes exercices ratés, tes cartes oubliées et tes colles pour te montrer les 5 notions à retravailler en priorité, avec un bouton pour t’y mettre tout de suite. En dessous, la carte de tous tes chapitres.' },
+  { route: '#/stats?tab=grades', sel: ['.subtabs button.on', '.nav a[href="#/stats"]'], icon: '📝', title: 'Tes notes',
+    text: 'Note tes DS, DM, colles et interros pour suivre tes moyennes par matière et leur évolution. Tes notes restent sur ton compte : elles ne sont jamais montrées à la classe.' },
   { route: '#/stats', sel: ['.nav a[href="#/stats"]'], icon: '📈', title: 'Statistiques et trophées',
-    text: 'Activité, temps de travail et de concentration, maîtrise par matière, historique complet, niveaux et badges.' },
-  { route: '#/focus', sel: ['.focus-nav', '.focus-dial'], icon: '🍅', title: 'Mode concentration',
-    text: 'Un minuteur Pomodoro (25/5, 45/10 ou 50/10) qui continue pendant que tu navigues. Le temps est compté dans tes stats et rapporte 1 HX toutes les 5 minutes.' },
+    text: 'Activité, temps de travail et de concentration, maîtrise par chapitre, historique complet, niveaux et badges.' },
+  { route: '#/focus', sel: ['.focus-dial', '.focus-nav'], icon: '🍅', title: 'Mode concentration',
+    text: 'Un minuteur Pomodoro (25/5, 45/10 ou 50/10) qui continue pendant que tu navigues, avec des ambiances sonores (pluie, orage, feu de cheminée, vagues…). Le temps est compté dans tes stats et rapporte 1 HX toutes les 5 minutes.' },
   { route: '#/', sel: ['.nav-search', '.m-search'], icon: '🔍', title: 'Rechercher partout',
     text: 'Un chapitre, un exercice (« 3.4 »), un théorème, un mot d’anglais, une date de DS… Tout se retrouve ici. Sur ordinateur : Ctrl+K ou la touche /.' },
   { route: '#/shop', sel: ['.nav a[href="#/shop"]', '.main .page-head'], icon: '🛍️', title: 'La boutique',
-    text: 'Dépense tes HX en couleurs, flammes, titres et gels de série. Ils se gagnent uniquement en travaillant : séances, cartes, colles, défis de la semaine.' },
+    text: 'Dépense tes HX en couleurs, flammes, titres, tenues pour Braisou et gels de série ; chaque mois, des objets de saison n’apparaissent que quelques semaines. Les HX se gagnent uniquement en travaillant.' },
   { route: '#/settings', sel: ['.nav a[href="#/settings"]', '.main .page-head'], icon: '⚙️', title: 'Réglages',
-    text: 'Connecte ton compte Google pour retrouver ta progression sur tous tes appareils, règle tes objectifs par matière, ajoute ta clé Gemini et choisis le thème clair ou sombre.' },
+    text: 'Connecte ton compte Google pour retrouver ta progression sur tous tes appareils, règle tes objectifs par matière, ajoute ta clé Gemini et choisis le thème clair ou sombre. C’est aussi ici que tu peux revoir ce tutoriel.' },
   { route: '#/', icon: '📲', title: 'Installe Braise', skipIf: () => isStandalone(),
     text: 'Installe l’appli sur ton téléphone et ton ordinateur : elle marche hors connexion, avec son icône et en plein écran. Le lien « Installer l’appli » est en bas de la barre latérale, ou dans le menu du navigateur.' },
   { route: '#/', icon: '🚀', title: 'À toi de jouer !',
@@ -54,7 +71,6 @@ const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.lef
 const findTarget = (sels = []) => { for (const s of sels) { const el = [...document.querySelectorAll(s)].find(visible); if (el) return el; } return null; };
 
 export function Tour() {
-  const s = useStore();
   const [i, setI] = useState(null);
   const [rect, setRect] = useState(null);
   const [pos, setPos] = useState(null);
@@ -63,17 +79,18 @@ export function Tour() {
 
   // lancement manuel
   useEffect(() => { const f = (n) => setI(n); subs.add(f); return () => subs.delete(f); }, []);
-  // lancement automatique pour un nouvel utilisateur, une fois l'écran de bienvenue passé
+  // lancement automatique au premier lancement de l'appli installée, une fois l'écran de bienvenue passé
   useEffect(() => {
-    if (tourDone()) return;
-    const isNew = !s.logs.length && !s.library.chapters.length;
-    if (!isNew) return;
+    if (!isStandalone() || localStorage.getItem(APP_KEY)) return;
     const id = setInterval(() => {
-      if (tourDone()) { clearInterval(id); return; }
-      if (!document.querySelector('.welcome-screen') && document.querySelector('.nav') && !document.body.classList.contains('session-mode')) { clearInterval(id); setI(0); }
+      if (localStorage.getItem(APP_KEY)) { clearInterval(id); return; }
+      const route = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+      const ready = !document.querySelector('.welcome-screen, .sheet, .m-evolve') && document.querySelector('.nav')
+        && !document.body.classList.contains('session-mode') && !['telecharger', 'download', 'install', 'join'].includes(route);
+      if (ready) { clearInterval(id); setI(0); }
     }, 800);
     return () => clearInterval(id);
-  }, [s.logs.length === 0 && s.library.chapters.length === 0]);
+  }, []);
 
   const step = i == null ? null : steps[i];
   // aller sur la page, trouver l'élément, le centrer
@@ -113,7 +130,12 @@ export function Tour() {
     setPos({ left: Math.min(Math.max(8, left), vw - cw - 8), top });
   }, [rect, i]);
 
-  const close = () => { localStorage.setItem(KEY, new Date().toISOString()); setI(null); setRect(null); };
+  const close = () => {
+    const now = new Date().toISOString();
+    localStorage.setItem(KEY, now);
+    if (isStandalone()) localStorage.setItem(APP_KEY, now);
+    setI(null); setRect(null);
+  };
   const next = () => (i >= steps.length - 1 ? (close(), (location.hash = '#/')) : setI(i + 1));
   const prev = () => i > 0 && setI(i - 1);
   useEffect(() => {
