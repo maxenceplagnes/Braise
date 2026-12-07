@@ -2185,3 +2185,56 @@ a.chip-btn { text-decoration: none; }
 .fb-item.done { opacity: .6; }
 .fb-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; font-size: 14.5px; line-height: 1.45; }
 .fb-rate { color: #f5b301; letter-spacing: 1px; }
+
+/* =====================================================================
+   Mode sobre : noir et blanc, sans animations ni décorations.
+   Tout passe en niveaux de gris (même les emojis et les couleurs des
+   matières), les animations sont coupées (les éléments arrivent
+   directement dans leur état final), les ombres deviennent de fins traits.
+   ===================================================================== */
+:root[data-sober='1'] {
+  --bg: #f7f7f7; --bg-glow: #f7f7f7;
+  --surface: #ffffff; --surface-2: #f0f0f0;
+  --ink: #111111; --ink-2: #4d4d4d; --ink-3: #8a8a8a; --muted: #6b6b6b;
+  --line: #e2e2e2;
+  --primary: #111111; --primary-2: #3a3a3a; --primary-ink: #ffffff; --primary-soft: #ececec;
+  --flame: #111111; --flame-2: #555555; --gold: #444444; --star: #222222; --ice: #777777;
+  --lilac: #333333; --lilac-soft: #efefef; --mint: #111111; --mint-soft: #ededed;
+  --rose: #333333; --rose-soft: #efefef; --sky: #333333; --sky-soft: #efefef;
+  --st-mastered: #111111; --st-learning: #8c8c8c; --st-due: #4a4a4a; --due-soft: #eeeeee;
+  --viz-1: #222222; --viz-h1: #e4e4e4; --viz-h2: #b5b5b5; --viz-h3: #777777; --viz-h4: #222222;
+  --shadow: 0 0 0 1px #e4e4e4; --shadow-lg: 0 0 0 1px #d0d0d0, 0 12px 40px rgba(0, 0, 0, 0.12);
+  filter: grayscale(1);
+}
+:root[data-sober='1'][data-theme='dark'] {
+  --bg: #000000; --bg-glow: #000000;
+  --surface: #0f0f0f; --surface-2: #181818;
+  --ink: #f2f2f2; --ink-2: #ababab; --ink-3: #6f6f6f; --muted: #8a8a8a;
+  --line: #262626;
+  --primary: #f2f2f2; --primary-2: #cfcfcf; --primary-ink: #000000; --primary-soft: #222222;
+  --flame: #f2f2f2; --flame-2: #aaaaaa; --gold: #bbbbbb; --star: #e6e6e6; --ice: #888888;
+  --lilac: #cccccc; --lilac-soft: #1c1c1c; --mint: #f2f2f2; --mint-soft: #1c1c1c;
+  --rose: #cccccc; --rose-soft: #1c1c1c; --sky: #cccccc; --sky-soft: #1c1c1c;
+  --st-mastered: #f2f2f2; --st-learning: #7a7a7a; --st-due: #b5b5b5; --due-soft: #1d1d1d;
+  --viz-1: #e6e6e6; --viz-h1: #1e1e1e; --viz-h2: #4a4a4a; --viz-h3: #8a8a8a; --viz-h4: #e6e6e6;
+  --shadow: 0 0 0 1px #242424; --shadow-lg: 0 0 0 1px #333333, 0 12px 40px rgba(0, 0, 0, 0.6);
+}
+:root[data-sober='1'] body { background: var(--bg); background-image: none; }
+/* plus aucune animation ni transition : l'état final s'affiche tout de suite */
+:root[data-sober='1'] *, :root[data-sober='1'] *::before, :root[data-sober='1'] *::after {
+  animation-duration: 0.001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-duration: 0s !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+}
+/* décorations et récompenses */
+:root[data-sober='1'] .confetti, :root[data-sober='1'] .mascot-pop, :root[data-sober='1'] .m-evolve,
+:root[data-sober='1'] .hx-pill, :root[data-sober='1'] .freeze-pill, :root[data-sober='1'] .user-title,
+:root[data-sober='1'] .nav-lv, :root[data-sober='1'] .glow, :root[data-sober='1'] .sparkle { display: none !important; }
+:root[data-sober='1'] .hero { background: var(--surface); }
+:root[data-sober='1'] .hero-flame { gap: 0; }
+:root[data-sober='1'] .streak-num { font-size: 44px; }
+:root[data-sober='1'] .week .dot.on { background: var(--ink); }
+:root[data-sober='1'] .week .dot.ice { background: var(--ink-3); }
+:root[data-sober='1'] .card, :root[data-sober='1'] .btn { box-shadow: var(--shadow); }
+:root[data-sober='1'] .btn.primary { background: var(--primary); color: var(--primary-ink); box-shadow: none; }
+:root[data-sober='1'] .nav-av { background: var(--surface-2); color: var(--ink); font-weight: 800; display: grid; place-items: center; }
+.sober-note { margin: 10px auto; max-width: 420px; }

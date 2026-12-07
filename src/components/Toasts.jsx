@@ -20,6 +20,7 @@ export function Toasts() {
 }
 
 export function Confetti({ count = 60, skin }) {
+  if (getState().kv?.settings?.sober) return null; // mode sobre
   const colors = ['#ff7a59', '#ffb36b', '#9b84ea', '#3fb57f', '#ec6f93', '#6cc3f0'];
   const sk = skin || equipped(getState().kv?.settings, 'confetti');
   const glyphs = sk?.emojis || sk?.symbols;

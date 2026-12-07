@@ -61,10 +61,10 @@ export function Home() {
           {equipped(kv.settings, 'title').id !== 'title:none' && <div class="user-title">{equipped(kv.settings, 'title').name}</div>}
         </div>
         <div class="row" style={{ gap: 8 }}>
-          <HxPill />
-          <a class="freeze-pill" href="#/shop?freeze=1" title="Gels de série : protègent ta flamme si tu rates un jour (achetables à la boutique)">
+          {!kv.settings.sober && <HxPill />}
+          {!kv.settings.sober && <a class="freeze-pill" href="#/shop?freeze=1" title="Gels de série : protègent ta flamme si tu rates un jour (achetables à la boutique)">
             <Icon name="snow" size={16} /> {game.freezes}
-          </a>
+          </a>}
           <a class="btn icon theme-btn mobile-only" href="#/settings" aria-label="Réglages" title="Réglages"><Icon name="gear" size={19} /></a>
           <a class="btn icon theme-btn cal-btn" href="#/planning" aria-label="Planning" title="Planning">
             <Icon name="calendar" size={20} stroke={2.1} />
@@ -90,7 +90,7 @@ export function Home() {
             <div class="streak-num">{game.streak}</div>
             <div class="streak-label">{game.streak > 1 ? 'jours d’affilée' : 'jour d’affilée'}</div>
             <div class="small muted" style={{ marginTop: 4 }}>
-              {game.streak === 0 ? 'Un exercice ou 5 cartes pour rallumer ta flamme' : <>{tier.name}{nextTier && <> · {nextTier.name.toLowerCase()} dans {nextTier.min - game.streak}{'\u00a0'}j</>}</>}
+              {kv.settings.sober ? (game.streak === 0 ? 'Un exercice ou 5 cartes par jour pour tenir ta série' : `record : ${game.best}\u00a0j`) : game.streak === 0 ? 'Un exercice ou 5 cartes pour rallumer ta flamme' : <>{tier.name}{nextTier && <> · {nextTier.name.toLowerCase()} dans {nextTier.min - game.streak}{'\u00a0'}j</>}</>}
             </div>
           </div>
         </div>
@@ -106,7 +106,7 @@ export function Home() {
               <div class="d">
                 {LETTERS[parseDay(d).getDay()]}
                 <span class={`dot ${on ? 'on' : ''} ${ice ? 'ice' : ''} ${d === today ? 'today' : ''}`}>
-                  {on ? '🔥' : ice ? '❄' : ''}
+                  {on ? (kv.settings.sober ? '' : '🔥') : ice ? (kv.settings.sober ? '' : '❄') : ''}
                 </span>
               </div>
             );
@@ -137,7 +137,7 @@ export function Home() {
             <div class="streak-num">{game.streak}</div>
             <div class="streak-label">{game.streak > 1 ? 'jours d’affilée' : 'jour d’affilée'}</div>
             <div class="small muted" style={{ marginTop: 4 }}>
-              {game.streak === 0 ? 'Un exercice ou 5 cartes pour rallumer ta flamme' : <>{tier.name}{nextTier && <> · {nextTier.name.toLowerCase()} dans {nextTier.min - game.streak}{'\u00a0'}j</>}</>}
+              {kv.settings.sober ? (game.streak === 0 ? 'Un exercice ou 5 cartes par jour pour tenir ta série' : `record : ${game.best}\u00a0j`) : game.streak === 0 ? 'Un exercice ou 5 cartes pour rallumer ta flamme' : <>{tier.name}{nextTier && <> · {nextTier.name.toLowerCase()} dans {nextTier.min - game.streak}{'\u00a0'}j</>}</>}
             </div>
           </div>
         </div>
@@ -153,14 +153,14 @@ export function Home() {
               <div class="d">
                 {LETTERS[parseDay(d).getDay()]}
                 <span class={`dot ${on ? 'on' : ''} ${ice ? 'ice' : ''} ${d === today ? 'today' : ''}`}>
-                  {on ? '🔥' : ice ? '❄' : ''}
+                  {on ? (kv.settings.sober ? '' : '🔥') : ice ? (kv.settings.sober ? '' : '❄') : ''}
                 </span>
               </div>
             );
           })}
         </div>
       </div></div>
-            <div class="hb" style={{ order: 0 }}><MascotCard /></div>
+            {!kv.settings.sober && <div class="hb" style={{ order: 0 }}><MascotCard /></div>}
             <TourInvite />
             <div class="hb" style={{ order: 2 }}><DayPlan plan={plan} bySubject={bySubject} /></div>
 
@@ -213,7 +213,7 @@ export function Home() {
 
           <aside class="home-side">
             <div class="hb" style={{ order: 1 }}><UpcomingCard /></div>
-            <div class="hb" style={{ order: 4 }}><Challenges ch={s.challenges} today={today} /></div>
+            {!kv.settings.sober && <div class="hb" style={{ order: 4 }}><Challenges ch={s.challenges} today={today} /></div>}
             {(() => {
               const cur = currentProgramme(programmes('maths'), today);
               if (!cur || !cur.from || diffDays(cur.from, today) > 7 || diffDays(today, cur.to) > 0) return null;

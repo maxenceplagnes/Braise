@@ -291,7 +291,7 @@ const subs = new Set();
 /** Fait parler la mascotte (bulle en bas de l'écran). */
 export function mascotSay(kind, ctx = {}) {
   const set = getState().kv.settings;
-  if (set.mascot === false) return;
+  if (set.mascot === false || set.sober) return;
   const [mood, text] = ctx.text ? [ctx.mood || 'happy', ctx.text] : pickOne(LINES[kind] || LINES['ex-good']);
   subs.forEach((f) => f({ id: Date.now(), mood, text: text.replace('{n}', mascotName(set)), ms: ctx.ms || Math.max(3600, 1600 + text.length * 45) }));
 }
@@ -317,7 +317,7 @@ export function MascotHost() {
   }, []);
   useEffect(() => {
     if (!s.ready || !s.game) return;
-    if (seen == null) updateSettings({ mascotStage: si });
+    if (seen == null || (s.kv.settings.sober && si > seen)) updateSettings({ mascotStage: si }); // mode sobre : pas d'animation d'évolution
     else if (si > seen && !evolve) setEvolve({ from: Math.max(0, Math.min(seen, si)), to: si });
   }, [s.ready, si, seen]);
   return (
@@ -364,6 +364,7 @@ function Evolution({ from, to, onDone }) {
 
 /** Grande mascotte avec bulle (écrans de fin). */
 export function MascotSpeech({ kind, mood, text, size = 120 }) {
+  if (getState().kv.settings.sober) return text ? <p class="small muted center sober-note">{text}</p> : null;
   const [line] = useState(() => (text ? [mood || 'happy', text] : mascotLine(kind)));
   const [extra, setExtra] = useState(null);
   const on = useStore((st) => st.kv.settings.mascot !== false);

@@ -109,7 +109,7 @@ function Overview({ s, subject, period }) {
   return (
     <div>
       <div class="stats">
-        <div class="stat"><span>Série actuelle</span><b>🔥 {game.streak}</b><em>record {game.best} j</em></div>
+        <div class="stat"><span>Série actuelle</span><b>{s.kv.settings.sober ? '' : '🔥 '}{game.streak}</b><em>record {game.best} j</em></div>
         <div class="stat"><span>Exercices</span><b>{ex.length}</b><em>{solo} sans aide</em></div>
         <div class="stat"><span>Réussite</span><b>{rate == null ? '—' : `${rate} %`}</b><em>des exercices</em></div>
         <div class="stat"><span>Cartes</span><b>{cards.length}</b><em>{cards.length ? `${Math.round((cards.filter(isSuccess).length / cards.length) * 100)} % sues` : 'révisées'}</em></div>

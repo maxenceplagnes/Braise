@@ -147,6 +147,13 @@ export function Settings() {
             ))}
           </div>
         </div>
+        <div class="set-row">
+          <div>
+            <b>Mode sobre</b>
+            <div class="small muted">Noir et blanc, sans animations, flammes, mascotte ni récompenses : juste l’essentiel pour travailler. Marche en clair comme en sombre.</div>
+          </div>
+          <button class={`switch ${st.sober ? 'on' : ''}`} role="switch" aria-checked={!!st.sober} aria-label="Mode sobre" onClick={() => updateSettings({ sober: !st.sober })} />
+        </div>
       </div>
 
       <Reminder st={st} />

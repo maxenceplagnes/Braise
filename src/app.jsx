@@ -87,14 +87,15 @@ function NavFoot() {
   const hx = useStore((s) => s.hx.balance);
   const lv = levelFor(game?.xp || 0);
   const installed = isStandalone();
+  const sober = useStore((s) => !!s.kv.settings.sober);
   return (
     <div class="nav-foot">
       <a class="nav-me" href="#/stats?tab=trophies" title={user ? 'Mon profil' : 'Ta progression'} onClick={user ? (e) => { e.preventDefault(); openProfile(user.uid); } : undefined}>
-        {user?.photo ? <img src={user.photo} alt="" width="38" height="38" referrerpolicy="no-referrer" /> : <span class="nav-av"><Flame streak={Math.max(1, game?.streak || 0)} size={24} animate={false} /></span>}
+        {user?.photo ? <img src={user.photo} alt="" width="38" height="38" referrerpolicy="no-referrer" /> : <span class="nav-av">{sober ? (user?.name || 'T')[0].toUpperCase() : <Flame streak={Math.max(1, game?.streak || 0)} size={24} animate={false} />}</span>}
         <span class="grow" style={{ minWidth: 0 }}>
           <b>{user?.name?.split(' ')[0] || 'Toi'}</b>
-          <small>Niveau {lv.level} · {game?.streak || 0} j 🔥 · {hx} HX</small>
-          <span class="nav-lv"><i style={{ width: `${Math.round(lv.progress * 100)}%` }} /></span>
+          <small>{sober ? `${game?.streak || 0} j d’affilée` : <>Niveau {lv.level} · {game?.streak || 0} j 🔥 · {hx} HX</>}</small>
+          {!sober && <span class="nav-lv"><i style={{ width: `${Math.round(lv.progress * 100)}%` }} /></span>}
         </span>
       </a>
       {!installed && <a class="kbd-hint" href="#/telecharger" title="Installer Braise sur ce PC ou un autre appareil"><Icon name="download" size={16} /> Installer l’appli</a>}
@@ -105,6 +106,7 @@ function NavFoot() {
 export function App() {
   const ready = useStore((s) => s.ready);
   const streak = useStore((s) => s.game?.streak ?? 0);
+  const sober = useStore((s) => !!s.kv.settings.sober);
   const { parts, query } = useRoute();
   const [top, arg] = parts;
 
@@ -169,7 +171,7 @@ export function App() {
         <button class="nav-search" onClick={openSearch} title="Rechercher partout (Ctrl+K)">
           <Icon name="search" size={18} /><span class="grow">Rechercher</span><kbd>Ctrl K</kbd>
         </button>
-        {TABS.map(([path, icon, label, cls = '']) => (
+        {TABS.filter((t) => !(sober && t[0] === 'shop')).map(([path, icon, label, cls = '']) => (
           <a href={`#/${path}`} class={`${cls} ${activeTab === path ? 'on' : ''}`} title={`${label} (Alt+${TABS.findIndex((t) => t[0] === path) + 1})`}>
             <Icon name={icon} size={23} stroke={activeTab === path ? 2.4 : 2} />
             {label}

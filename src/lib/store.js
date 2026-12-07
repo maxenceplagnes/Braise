@@ -279,7 +279,7 @@ async function saveKv(patch) {
 export function updateSettings(patch) {
   const settings = { ...state.kv.settings, ...patch };
   saveKv({ settings, settingsUpdatedAt: Date.now() });
-  if ('theme' in patch || 'cosmetics' in patch) applyTheme(settings.theme);
+  if ('theme' in patch || 'cosmetics' in patch || 'sober' in patch) applyTheme(settings.theme);
   if ('reminder' in patch) syncReminder(settings, reminderDone);
   if ('dailyGoal' in patch || 'dailyGoals' in patch || 'activeChapters' in patch || 'newOrder' in patch) ensurePlan(true);
 }
@@ -293,22 +293,27 @@ window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',
   if (state.kv.settings.theme === 'auto') applyTheme();
 });
 
+/** Mode sobre : noir et blanc, sans animations ni flammes, mascotte ou récompenses. */
+export const isSober = () => !!state.kv?.settings?.sober;
+
 export function applyTheme(theme = state.kv.settings.theme) {
   const dark = theme === 'dark' || (theme === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
   const root = document.documentElement;
   root.dataset.theme = dark ? 'dark' : 'light';
-  // cosmétiques de la boutique
   const st = state.kv.settings;
+  const sober = !!st.sober;
+  root.dataset.sober = sober ? '1' : '';
+  // cosmétiques de la boutique (ignorés en mode sobre)
   const acc = equipped(st, 'accent');
   const vars = ['--primary', '--primary-2', '--primary-soft'];
-  if (acc && acc.id !== 'accent:night') vars.forEach((v, i) => root.style.setProperty(v, acc.colors[(dark ? 3 : 0) + i]));
+  if (!sober && acc && acc.id !== 'accent:night') vars.forEach((v, i) => root.style.setProperty(v, acc.colors[(dark ? 3 : 0) + i]));
   else vars.forEach((v) => root.style.removeProperty(v));
-  root.dataset.bg = equipped(st, 'bg').id.split(':')[1];
-  root.dataset.card = equipped(st, 'card').id.split(':')[1];
-  root.dataset.gold = acc.gold ? '1' : '';
+  root.dataset.bg = sober ? 'sober' : equipped(st, 'bg').id.split(':')[1];
+  root.dataset.card = sober ? 'sober' : equipped(st, 'card').id.split(':')[1];
+  root.dataset.gold = !sober && acc.gold ? '1' : '';
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
     m.removeAttribute('media');
-    m.setAttribute('content', dark ? '#071230' : '#f8f5ef');
+    m.setAttribute('content', sober ? (dark ? '#000000' : '#fafafa') : dark ? '#071230' : '#f8f5ef');
   });
 }
 
@@ -919,7 +924,10 @@ export function equipItem(itemId) {
 }
 
 // ---------------- Notifications in-app ----------------
+// en mode sobre, pas de notifications « récompense » (HX, niveaux, défis, badges, records)
+const FUN_TOAST = /\bHX\b|niveau|défi réussi|badge|trophée|record|palier|série de/i;
 export function toast(t) {
+  if (isSober() && (t.fun || FUN_TOAST.test(`${t.title || ''}`))) return;
   const item = { id: uid(), ...t };
   set({ toasts: [...state.toasts, item] });
   setTimeout(() => set({ toasts: state.toasts.filter((x) => x.id !== item.id) }), t.duration || 3200);

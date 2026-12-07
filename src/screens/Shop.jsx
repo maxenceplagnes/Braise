@@ -27,7 +27,7 @@ function Preview({ item, big = false }) {
       return <div class="pv pv-accent"><span style={{ background: c[0] }} /><span style={{ background: c[1] }} /><span style={{ background: c[2] }} /></div>;
     }
     case 'flame':
-      return <div class="pv pv-flame"><Flame streak={item.id === 'flame:default' ? Math.max(1, s.game.streak) : 30} size={big ? 64 : 34} animate={big} skin={item.colors ? item : { id: 'x' }} /></div>;
+      return <div class="pv pv-flame"><Flame keep streak={item.id === 'flame:default' ? Math.max(1, s.game.streak) : 30} size={big ? 64 : 34} animate={big} skin={item.colors ? item : { id: 'x' }} /></div>;
     case 'bg':
       return <div class={`pv pv-bg bgp-${item.id.split(':')[1]}`} />;
     case 'card':

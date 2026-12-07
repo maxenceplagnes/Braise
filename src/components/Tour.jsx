@@ -22,7 +22,7 @@ const STEPS = [
     text: 'Petit tour de l’appli en 3 minutes pour découvrir tout ce qu’elle sait faire. Tu peux passer à tout moment, et revoir ce tutoriel dans les Réglages.' },
   { route: '#/', sel: ['.hero'], icon: '🔥', title: 'Ta flamme',
     text: 'Fais au moins un exercice ou 5 cartes chaque jour pour entretenir ta série : la flamme change de couleur avec le temps. Les gels ❄️ la protègent si tu rates un jour ; les HX 🪙 se gagnent en travaillant.' },
-  { route: '#/', sel: ['.mascot-card'], icon: '✨', title: 'Braisou, ta mascotte',
+  { route: '#/', sel: ['.mascot-card'], icon: '✨', title: 'Braisou, ta mascotte', skipIf: () => document.documentElement.dataset.sober === '1',
     text: 'Il t’encourage, réagit à ton travail et grandit avec ton niveau : Étincelle, Flammèche, Flamme… jusqu’au Phénix. Touche-le pour le voir de près et changer son nom ; habille-le dans la boutique.' },
   { route: '#/', sel: ['.goal-card'], icon: '▶️', title: 'La séance du jour',
     text: 'Chaque jour, matière par matière, Braise te propose les exercices à revoir puis de nouveaux exercices des chapitres « au programme ». L’objectif n’est pas une limite : « Un de plus » en ajoute à volonté.' },
