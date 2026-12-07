@@ -4,6 +4,8 @@
 // premier lancement de l’appli installée, pas sur le site dans le navigateur.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { isStandalone } from '../lib/install.js';
+import { getState } from '../lib/store.js';
+import { syncAvailable } from '../lib/sync.js';
 import { Icon } from './Icon.jsx';
 
 const KEY = 'braise-tour';
@@ -79,13 +81,17 @@ export function Tour() {
 
   // lancement manuel
   useEffect(() => { const f = (n) => setI(n); subs.add(f); return () => subs.delete(f); }, []);
-  // lancement automatique au premier lancement de l'appli installée, une fois l'écran de bienvenue passé
+  // lancement automatique au premier lancement de l'appli installée, une fois la question de la
+  // connexion réglée : connecté (et la première synchro finie) ou « Plus tard » choisi sur l'écran de bienvenue
   useEffect(() => {
     if (!isStandalone() || localStorage.getItem(APP_KEY)) return;
     const id = setInterval(() => {
       if (localStorage.getItem(APP_KEY)) { clearInterval(id); return; }
       const route = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
-      const ready = !document.querySelector('.welcome-screen, .sheet, .m-evolve') && document.querySelector('.nav')
+      const st = getState();
+      const authDone = !syncAvailable || (st.user ? ['ok', 'error'].includes(st.sync.status)
+        : st.sync.status === 'signedout' && !!localStorage.getItem('braise-welcome'));
+      const ready = st.ready && authDone && !document.querySelector('.welcome-screen, .sheet, .m-evolve') && document.querySelector('.nav')
         && !document.body.classList.contains('session-mode') && !['telecharger', 'download', 'install', 'join'].includes(route);
       if (ready) { clearInterval(id); setI(0); }
     }, 800);
