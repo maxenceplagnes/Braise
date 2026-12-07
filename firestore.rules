@@ -61,7 +61,20 @@ service cloud.firestore {
         && request.resource.data.owner in request.resource.data.admins
         && !request.resource.data.banned.hasAny(request.resource.data.admins)
         && (isOwner() || request.resource.data.admins.hasAll(resource.data.admins))
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'admins', 'banned', 'owner', 'pinned']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'admins', 'banned', 'owner', 'pinned', 'links'])
+        && (!('links' in request.resource.data) || (request.resource.data.links is list && request.resource.data.links.size() <= 12));
+
+      // Présence (pastille en ligne) : un seul document { uid: { s, t } } ; chacun ne touche qu'à sa clé.
+      match /presence/{id} {
+        function entryOk() {
+          let e = request.resource.data[request.auth.uid];
+          return e.keys().hasOnly(['s', 't']) && e.s in ['on', 'away', 'focus', 'off'] && e.t == request.time;
+        }
+        allow get: if isMember();
+        allow create: if isMember() && id == 'all' && request.resource.data.keys().hasOnly([request.auth.uid]) && entryOk();
+        allow update: if isMember() && id == 'all'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([request.auth.uid]) && entryOk();
+      }
 
       // Membres : visibles par les membres. Chacun s'inscrit lui-même (sauf s'il a été retiré)
       // et publie son profil (statistiques, bio, personnalisation) pour la classe.

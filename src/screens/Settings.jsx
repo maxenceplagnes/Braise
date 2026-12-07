@@ -67,6 +67,12 @@ export function Settings({ query }) {
                 <button class="btn primary big" style={{ width: '100%', marginTop: 14 }} onClick={closeId}>Terminé</button>
               </Sheet>
             )}
+            {st.classCode && (
+              <div class="set-row" style={{ marginTop: 8 }}>
+                <span class="small"><span class={`pres pres-${st.showOnline !== false ? 'on' : 'off'} inline`} style={{ '--pd': '10px' }} /> <b>Montrer quand je suis en ligne</b><br /><span class="tiny faint">{st.showOnline !== false ? 'Ta classe voit une pastille verte quand tu es dans l’appli' : 'Invisible : tu apparais hors ligne pour la classe'}</span></span>
+                <button class={`switch ${st.showOnline !== false ? 'on' : ''}`} role="switch" aria-checked={st.showOnline !== false} aria-label="Montrer quand je suis en ligne" onClick={() => updateSettings({ showOnline: st.showOnline === false })} />
+              </div>
+            )}
             <div class="set-row" style={{ marginTop: 8 }}>
               <span class="small"><Icon name="cloud" size={16} /> {syncLabel}{s.sync.at ? ` · ${new Date(s.sync.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}{s.sync.error ? ` — ${s.sync.error}` : ''}</span>
               <button class="btn small" onClick={syncNow} disabled={s.sync.status === 'syncing'}><Icon name="refresh" size={16} /> Synchroniser</button>

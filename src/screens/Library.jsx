@@ -197,6 +197,12 @@ export function Library({ query }) {
         <button class="tab" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Matière</button>
       </div>
 
+      <a class="res-entry" href="#/ressources">
+        <span class="res-entry-ico"><Icon name="folder" size={19} /></span>
+        <span class="grow" style={{ minWidth: 0 }}><b>Ressources</b><span class="tiny faint ellipsis">Tous les documents à lire, le site de la classe, tes liens</span></span>
+        <Icon name="chevron" size={17} />
+      </a>
+
       <ClassShelf subjectId={subj.id} onSubject={setSubject} />
 
       {chapters.length === 0 ? (

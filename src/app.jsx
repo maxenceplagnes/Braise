@@ -1,3 +1,5 @@
+import { startPresence } from './lib/presence.js';
+import { Resources } from './screens/Resources.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import { useStore } from './lib/store.js';
 import { Icon } from './components/Icon.jsx';
@@ -62,6 +64,7 @@ const TABS = [
   ['colles', 'mic', 'Colle'],
   ['stats', 'chart', 'Stats'],
   ['planning', 'calendar', 'Planning', 'desk-only'],
+  ['ressources', 'folder', 'Ressources', 'desk-only'],
   ['shop', 'bag', 'Boutique', 'desk-only'],
   ['settings', 'gear', 'Réglages', 'desk-only'],
 ];
@@ -70,7 +73,7 @@ const TABS = [
 function ChatNav({ active }) {
   const s = useStore();
   const c = useChat();
-  useEffect(() => { startChat(); startSocial(); }, []);
+  useEffect(() => { startChat(); startSocial(); startPresence(); }, []);
   if (!s.kv.settings.classCode) return null;
   const { n, mentions } = active ? { n: 0, mentions: 0 } : unreadCount(c);
   return (
@@ -140,6 +143,7 @@ export function App() {
     case 'review': screen = <Review subjectId={arg} query={query} key={location.hash} />; narrow = true; break;
     case 'settings': screen = <Settings query={query} />; break;
     case 'avis': screen = <Feedback />; narrow = true; break;
+    case 'ressources': screen = <Resources query={query} key={location.hash} />; break;
     case 'erreurs': screen = <Mistakes query={query} key={location.hash} />; narrow = true; break;
     case 'shop': screen = <Shop />; break;
     case 'english': screen = <English query={query} />; narrow = true; break;

@@ -9,6 +9,8 @@ import { isStandalone, browserInfo, chromeIntent } from '../lib/install.js';
 import { Sheet } from '../components/Toasts.jsx';
 import { qrMatrix, qrPath, qrPng } from '../lib/qr.js';
 import { FramedAvatar, Name, openProfile } from '../components/Profile.jsx';
+import { usePresence, presenceText } from '../lib/presence.js';
+import { CLASS_SITE } from './Resources.jsx';
 
 const KIND_LABEL = { td: 'TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
 
@@ -229,8 +231,16 @@ export function ClassInfoSheet({ onClose }) {
           <span class="small"><b>Partager mes fiches avec la classe</b><br /><span class="tiny faint">Seulement les PDF importés, jamais ta progression</span></span>
           <button class={`switch ${st.shareDocs !== false ? 'on' : ''}`} onClick={() => updateSettings({ shareDocs: st.shareDocs === false })} aria-label="Partager mes fiches" />
         </div>
-        <a class="set-row link-row" href="#/library" onClick={onClose}>
-          <span class="small"><b>Fiches de la classe</b><br /><span class="tiny faint">Dans la bibliothèque, rubrique « De la classe »</span></span>
+        <div class="set-row">
+          <span class="small"><b>Montrer quand je suis en ligne</b><br /><span class="tiny faint">Pastille verte sur ta photo. Désactivé : tu apparais hors ligne</span></span>
+          <button class={`switch ${st.showOnline !== false ? 'on' : ''}`} onClick={() => updateSettings({ showOnline: st.showOnline === false })} aria-label="Montrer quand je suis en ligne" />
+        </div>
+        <a class="set-row link-row" href={CLASS_SITE.u} target="_blank" rel="noopener noreferrer">
+          <span class="small"><b>🏫 Site de la classe</b><br /><span class="tiny faint">{CLASS_SITE.u.replace(/^https:\/\/|\/$/g, '')}</span></span>
+          <Icon name="external" size={16} />
+        </a>
+        <a class="set-row link-row" href="#/ressources" onClick={onClose}>
+          <span class="small"><b>Ressources de la classe</b><br /><span class="tiny faint">Site de la classe, liens et tous les documents</span></span>
           <Icon name="back" size={16} style={{ transform: 'rotate(180deg)' }} />
         </a>
       </div>
@@ -288,7 +298,12 @@ export function MembersPanel() {
   const banned = new Set(c.banned || []);
   const admins = new Set(c.admins || []);
   const all = c.members ? sortMembers(c.members, c) : null;
-  const active = all?.filter((m) => !banned.has(m.uid)) || [];
+  const presence = usePresence();
+  const activeAll = all?.filter((m) => !banned.has(m.uid)) || [];
+  const pres = Object.fromEntries(activeAll.map((m) => [m.uid, presence(m.uid)]));
+  const RANK = { on: 0, focus: 1, away: 2, off: 3 };
+  const active = [...activeAll].sort((a, b) => RANK[pres[a.uid].st] - RANK[pres[b.uid].st]);
+  const nOnline = active.filter((m) => pres[m.uid].st !== 'off').length;
   const removed = all?.filter((m) => banned.has(m.uid)) || [];
   const run = async (f, m) => { setBusy(true); await f(m); setBusy(false); setOpen(null); };
   const isAdmin = !!c.me?.admin, isOwner = !!c.me?.owner;
@@ -317,16 +332,19 @@ export function MembersPanel() {
       {!all && !c.error && <p class="small muted">Chargement…</p>}
       {all && (
         <div class="list members-list">
-          {active.map((m) => {
+          {active.map((m, i) => {
             const acts = actions(m);
+            const p = pres[m.uid];
+            const head = i === 0 ? (p.st !== 'off' ? `En ligne — ${nOnline}` : `Hors ligne — ${active.length}`) : (p.st === 'off' && pres[active[i - 1].uid].st !== 'off' ? `Hors ligne — ${active.length - nOnline}` : null);
             const n = shared[m.uid] || 0;
             return (
-              <div class="member">
+              <>{head && <div class="members-group">{head}</div>}
+              <div class={`member ${p.st === 'off' ? 'is-off' : ''}`}>
                 <button class="member-row" onClick={() => (acts.length ? setOpen(open === m.uid ? null : m.uid) : openProfile(m.uid))} aria-expanded={acts.length ? open === m.uid : undefined}>
-                  <FramedAvatar m={m} size={38} onClick={() => openProfile(m.uid)} />
+                  <FramedAvatar m={m} size={38} onClick={() => openProfile(m.uid)} status={p.st} />
                   <span class="grow" style={{ minWidth: 0 }}>
                     <b class="member-name"><Name m={m} />{m.uid === me && <span class="faint"> (toi)</span>}</b>
-                    <span class="tiny faint">{[seenLabel(m.lastSeen), n ? `${n} fiche${n > 1 ? 's' : ''} partagée${n > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ')}</span>
+                    <span class="tiny faint">{[p.st !== 'off' || p.hidden ? presenceText(p) : p.t ? presenceText(p, m.lastSeen) : seenLabel(m.lastSeen), n ? `${n} fiche${n > 1 ? 's' : ''} partagée${n > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ')}</span>
                   </span>
                   {m.uid === c.owner ? <span class="role-badge owner">Créateur</span> : admins.has(m.uid) ? <span class="role-badge">Admin</span> : null}
                   {acts.length > 0 && <span class="member-more" aria-hidden="true">⋯</span>}
@@ -337,7 +355,7 @@ export function MembersPanel() {
                     {acts.map((a) => <button class={`btn small ${a.cls}`} disabled={busy} onClick={() => (!a.confirm || confirm(a.confirm)) && run(a.f, m)}>{a.icon} {a.label}</button>)}
                   </div>
                 )}
-              </div>
+              </div></>
             );
           })}
         </div>

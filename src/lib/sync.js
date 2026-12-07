@@ -178,7 +178,23 @@ export async function updateClass(code, patch) {
   if (patch.unban) up.banned = fs.arrayRemove(patch.unban);
   if (patch.owner) up.owner = patch.owner;
   if ('pinned' in patch) up.pinned = patch.pinned || fs.deleteField();
+  if ('links' in patch) up.links = patch.links?.length ? patch.links : fs.deleteField();
   await fs.updateDoc(fs.doc(db, 'classes', code), up);
+}
+
+// ------------------------------------------------------------ présence (en ligne / absent)
+// Un seul document par classe, { uid: { s, t } } : chacun ne met à jour que sa clé.
+// Lu à la demande (pas d'écoute en direct) pour ménager le quota gratuit.
+export async function beatPresence(code, uid, s) {
+  const { db, fs } = await load();
+  await fs.setDoc(fs.doc(db, 'classes', code, 'presence', 'all'), { [uid]: { s, t: fs.serverTimestamp() } }, { merge: true });
+}
+export async function getPresence(code) {
+  const { db, fs } = await load();
+  const snap = await fs.getDoc(fs.doc(db, 'classes', code, 'presence', 'all'));
+  const out = {};
+  if (snap.exists()) for (const [uid, v] of Object.entries(snap.data({ serverTimestamps: 'estimate' }) || {})) out[uid] = { s: v?.s, t: v?.t?.toMillis?.() || 0 };
+  return out;
 }
 
 /** Quitter la classe : on retire sa fiche de membre. */

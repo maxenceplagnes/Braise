@@ -7,6 +7,7 @@ import { addDays, diffDays, dayKey } from '../lib/dates.js';
 import { ChatRoom, ClassGate, NotifyToggle } from './Chat.jsx';
 import { MembersPanel, ClassInfoSheet } from './Account.jsx';
 import { FramedAvatar, Name, openProfile, memberData } from '../components/Profile.jsx';
+import { usePresence, onlineCount } from '../lib/presence.js';
 import { Icon } from '../components/Icon.jsx';
 import { GamesPanel } from './Live.jsx';
 
@@ -25,6 +26,8 @@ export function Classe({ query }) {
   const cls = s.classroom || {};
   const members = cls.members?.filter((m) => !(cls.banned || []).includes(m.uid)) || [];
   const unread = tab === 'chat' ? 0 : unreadCount(c).n;
+  const presence = usePresence();
+  const nOn = onlineCount(members.map((m) => m.uid));
   return (
     <div class={`classe ${tab === 'chat' ? 'full' : ''}`}>
       <header class="chat-head">
@@ -32,11 +35,11 @@ export function Classe({ query }) {
           <span class="chat-ic">🎒</span>
           <span class="grow" style={{ minWidth: 0 }}>
             <span class="chat-title">{cls.name || s.kv.settings.className || 'Ma classe'} <Icon name="back" size={15} class="title-chev" /></span>
-            <span class="chat-sub tiny">{members.length ? `${members.length} membre${members.length > 1 ? 's' : ''}` : 'Classe'}{cls.me?.owner ? ' · tu es le créateur' : cls.me?.admin ? ' · admin' : ''} · infos et invitation</span>
+            <span class="chat-sub tiny">{members.length ? `${members.length} membre${members.length > 1 ? 's' : ''}` : 'Classe'}{nOn > 0 && <> · <span class="pres pres-on inline" style={{ '--pd': '8px' }} /> {nOn} en ligne</>}{cls.me?.owner ? ' · tu es le créateur' : cls.me?.admin ? ' · admin' : ''} · infos et invitation</span>
           </span>
         </button>
         <button class="me-chip" onClick={() => openProfile(s.user.uid)} title="Mon profil">
-          <FramedAvatar m={memberData(s.user.uid, s)} size={34} />
+          <FramedAvatar m={memberData(s.user.uid, s)} size={34} status={presence(s.user.uid).st} />
         </button>
         {tab === 'chat' && <NotifyToggle />}
       </header>

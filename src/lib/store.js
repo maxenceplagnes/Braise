@@ -1289,6 +1289,10 @@ export const removeMember = (m) => classAction({ ban: m.uid, ...(state.classroom
 /** Transmet le rôle de créateur à un admin (on reste admin). */
 export const transferOwner = (m) => classAction({ owner: m.uid }, { icon: '👑', title: `${m.name} est maintenant le créateur de la classe` });
 export const readmitMember = (m) => classAction({ unban: m.uid }, { icon: '✅', title: `${m.name} peut revenir dans la classe` });
+/** Liens de la classe (site de la classe…) : [{ id, t, u }], modifiables par les admins. */
+export const setClassLinks = (links, ok) => classAction({ links: links.slice(0, 12).map((l) => ({ id: l.id, t: String(l.t || '').slice(0, 60), u: String(l.u).slice(0, 500) })) }, ok);
+/** Liens personnels (gardés dans les réglages, synchronisés). */
+export function setMyLinks(links) { updateSettings({ links: links.slice(0, 30) }); }
 export async function renameClass(name) {
   const n = String(name || '').trim();
   if (!n) return;

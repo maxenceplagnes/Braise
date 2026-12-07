@@ -16,7 +16,7 @@ export const LONG_EVERY = 4;
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
 let st = read(KEY, { phase: 'idle', cycle: 0 });
 const subs = new Set();
-const save = () => { localStorage.setItem(KEY, JSON.stringify(st)); subs.forEach((f) => f()); };
+const save = () => { localStorage.setItem(KEY, JSON.stringify(st)); subs.forEach((f) => f()); window.dispatchEvent(new Event('braise-focus')); };
 
 export const focusPrefs = () => PRESETS.find((p) => p.id === read(PREFS, {}).preset) || PRESETS[0];
 export function setFocusPreset(id) { localStorage.setItem(PREFS, JSON.stringify({ ...read(PREFS, {}), preset: id })); subs.forEach((f) => f()); }

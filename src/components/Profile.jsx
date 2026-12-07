@@ -9,6 +9,7 @@ import { Mascot } from './Mascot.jsx';
 import { Flame } from './Flame.jsx';
 import { Sheet } from './Toasts.jsx';
 import { Icon } from './Icon.jsx';
+import { PRESENCE, usePresence, presenceText } from '../lib/presence.js';
 
 const hue = (t) => [...String(t || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 const item = (cat, id) => ITEM_BY_ID[id] || ITEM_BY_ID[DEFAULT_EQUIP[cat]];
@@ -31,8 +32,16 @@ export function Name({ m, class: cls = '' }) {
   return <span class={`uname ${nameClass(m)} ${cls}`} style={style}>{m?.name || 'Élève'}</span>;
 }
 
-/** Avatar avec le cadre équipé. `m` : { uid, name, photo, profile }. */
-export function FramedAvatar({ m, size = 36, onClick }) {
+/** Pastille de présence (en ligne, absent, concentration, hors ligne). */
+export function PresenceDot({ st, size = 36 }) {
+  if (!st) return null;
+  const p = PRESENCE[st] || PRESENCE.off;
+  const d = Math.max(10, Math.round(size * 0.3));
+  return <span class={`pres pres-${st}`} style={{ '--pd': `${d}px` }} title={p.label} role="img" aria-label={p.label} />;
+}
+
+/** Avatar avec le cadre équipé. `m` : { uid, name, photo, profile }. `status` : pastille de présence. */
+export function FramedAvatar({ m, size = 36, onClick, status }) {
   const frame = cos(m, 'frame')?.id?.split(':')[1] || 'none';
   const st = { width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.42)}px` };
   const inner = m?.photo
@@ -40,11 +49,12 @@ export function FramedAvatar({ m, size = 36, onClick }) {
     : <span class="avatar initial" style={{ ...st, '--av': `hsl(${hue(m?.uid || m?.name)} 55% 52%)` }}>{(m?.name || '?')[0].toUpperCase()}</span>;
   const Tag = onClick ? 'button' : 'span';
   return (
-    <Tag class={`fav frame-${frame} ${onClick ? 'fav-btn' : ''}`} style={{ '--fs': `${size}px` }} onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined} aria-label={onClick ? `Profil de ${m?.name || ''}` : undefined}>
+    <Tag class={`fav frame-${frame} ${onClick ? 'fav-btn' : ''} ${status ? 'has-pres' : ''}`} style={{ '--fs': `${size}px` }} onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined} aria-label={onClick ? `Profil de ${m?.name || ''}` : undefined}>
       {inner}
       {frame === 'aurum' && size >= 30 && <span class="fav-crown">👑</span>}
       {frame === 'laurel' && size >= 30 && <span class="fav-laurel" />}
       {/^s\d\d$/.test(frame) && size >= 30 && <span class="fav-orn">{seasonEmoji(`2000-${frame.slice(1)}`)}</span>}
+      <PresenceDot st={status} size={size} />
     </Tag>
   );
 }
@@ -98,6 +108,9 @@ export function ProfileSheet({ uid, onClose }) {
   const show = slots >= 99 ? BADGES.filter((b) => owned.has(b.id)) : (chosen.length ? chosen : [...owned]).slice(0, slots).map((id) => BADGES.find((b) => b.id === id)).filter(Boolean);
   const lvl = st ? levelFor(st.xp || 0) : null;
   const wk = st ? weekOf(m) : null;
+  const presence = usePresence();
+  const inClass = !!(s.user && s.kv.settings.classCode && (m.me || s.classroom?.members?.some((x) => x.uid === m.uid)));
+  const pres = inClass ? presence(m.uid) : null;
   const rank = st && s.classroom?.members ? rankOf(m.uid, m.me ? (s.classroom.members.map((x) => (x.uid === m.uid ? m : x))) : s.classroom.members) : null;
   return (
     <Sheet onClose={onClose}>
@@ -107,9 +120,10 @@ export function ProfileSheet({ uid, onClose }) {
         {lvl && !hiddenForOthers && <span class="prof-mascot"><Mascot size={70} level={lvl.level} hat={cos(m, 'mhat')?.id || ''} acc={cos(m, 'macc')?.id || ''} skin={flame?.colors ? flame : null} mood="happy" /></span>}
       </div>
       <div class="prof-head">
-        <FramedAvatar m={m} size={84} />
+        <FramedAvatar m={m} size={84} status={pres?.st} />
         <div class="grow" style={{ minWidth: 0 }}>
           <h2 class="prof-name"><Name m={m} /></h2>
+          {pres && <div class={`pres-line pres-l-${pres.st}`}><span class={`pres pres-${pres.st} inline`} style={{ '--pd': '10px' }} />{presenceText(pres, m.lastSeen)}</div>}
           {title && title.id !== 'title:none' && <div class={`prof-title ${title.gold ? 'gold-text' : ''} ${title.season ? 'season-text' : ''}`}>{title.name}</div>}
           {m.joinedAt && <div class="tiny faint">Dans la classe depuis le {new Date(m.joinedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</div>}
         </div>
