@@ -32,6 +32,8 @@ function load() {
   return fbp;
 }
 
+// précharge Firebase : au clic sur « Continuer avec Google », la fenêtre s'ouvre tout de suite
+// (sinon certains navigateurs la bloquent, faute de geste de l'utilisateur assez récent)
 export async function watchAuth(cb) {
   if (!syncAvailable) return () => {};
   const f = await load();
@@ -44,12 +46,16 @@ export async function watchAuth(cb) {
 export async function signIn() {
   const f = await load();
   const provider = new f.authMod.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
   try {
     await f.authMod.signInWithPopup(f.auth, provider);
   } catch (e) {
-    if (/popup|operation-not-supported|cancelled-popup/.test(e.code || '')) {
-      await f.authMod.signInWithRedirect(f.auth, provider);
-    } else throw e;
+    // La connexion par redirection passe par un autre domaine (firebaseapp.com) que les navigateurs
+    // récents bloquent : elle recharge la page sans connecter. On ne la tente que dans l'appli
+    // installée sur iPhone, où la fenêtre de connexion ne peut pas s'ouvrir.
+    const iosApp = /iphone|ipad|ipod/i.test(navigator.userAgent) && navigator.standalone === true;
+    if (iosApp && /popup|operation-not-supported/.test(e.code || '')) await f.authMod.signInWithRedirect(f.auth, provider);
+    else throw e;
   }
 }
 

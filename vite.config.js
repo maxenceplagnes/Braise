@@ -23,6 +23,7 @@ export default defineConfig({
         theme_color: '#001133',
         id: './',
         categories: ['education', 'productivity'],
+        related_applications: [{ platform: 'webapp', url: 'https://maxenceplagnes.github.io/Braise/manifest.webmanifest' }],
         shortcuts: [
           { name: 'Séance du jour', short_name: 'Séance', url: './#/session', icons: [{ src: 'braise-icon-192.png', sizes: '192x192' }] },
           { name: 'Réviser mes cartes', short_name: 'Cartes', url: './#/cards', icons: [{ src: 'braise-icon-192.png', sizes: '192x192' }] },

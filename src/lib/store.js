@@ -1145,7 +1145,18 @@ export async function addClassDoc(meta) {
   return r;
 }
 
-export const signIn = () => sync.signIn().catch((e) => toast({ icon: '⚠️', title: 'Connexion impossible', text: e.message }));
+const SIGNIN_ERR = [
+  [/popup-closed-by-user|cancelled-popup-request|user-cancelled/, null],
+  [/popup-blocked/, 'Ton navigateur a bloqué la fenêtre de connexion : autorise les fenêtres pop-up pour ce site, puis réessaie.'],
+  [/network-request-failed/, 'Pas de connexion internet. Tu peux continuer sans compte et te connecter plus tard (Réglages).'],
+  [/web-storage-unsupported|operation-not-supported|disallowed|unauthorized/, 'Ce navigateur ne permet pas la connexion Google. Ouvre Braise dans Chrome, Safari ou Edge, ou continue sans compte.'],
+  [/too-many-requests/, 'Trop de tentatives : réessaie dans quelques minutes.'],
+];
+export const signIn = () => sync.signIn().catch((e) => {
+  const hit = SIGNIN_ERR.find(([re]) => re.test(e.code || e.message || ''));
+  if (hit && !hit[1]) return; // fenêtre fermée par l'utilisateur
+  toast({ icon: '⚠️', title: 'Connexion impossible', text: hit ? hit[1] : 'Réessaie, ou continue sans compte : tu pourras te connecter plus tard dans les Réglages.', duration: 6000 });
+});
 export const signOut = () => sync.signOut();
 
 // ---------------- Sauvegarde ----------------

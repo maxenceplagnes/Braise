@@ -85,11 +85,14 @@ L'appli est un site statique : n'importe quel hébergeur gratuit convient.
 2. Sur [app.netlify.com/drop](https://app.netlify.com/drop), glisse le dossier `dist/`.
 
 ### Installer l'appli
-Le plus simple : la page **https://maxenceplagnes.github.io/Braise/telecharger/** (détecte l'appareil et guide pas à pas).
+Il suffit d'ouvrir **https://maxenceplagnes.github.io/Braise/** : au premier passage, le site propose d'abord d'**installer l'appli, sans compte** (la connexion Google se fait ensuite, dans l'appli installée). Un bouton « Installer Braise » quand le navigateur le permet, sinon la marche à suivre exacte pour le navigateur utilisé :
 
-- **Android (Chrome)** : ouvrir l'adresse → menu ⋮ → *Installer l'application*.
-- **iPhone (Safari)** : bouton Partager → *Sur l'écran d'accueil*.
-- **Ordinateur (Chrome / Edge)** : icône d'installation dans la barre d'adresse.
+- **Android** : Chrome, Brave (menu ⋮ → *Installer l'application*), Samsung Internet (☰ → *Ajouter la page à* → *Écran d'accueil*), Firefox (⋮ → *Ajouter à l'écran d'accueil*), Edge, Opera, Mi Browser ; bouton « Ouvrir dans Chrome » en secours.
+- **iPhone / iPad** : Safari, et Chrome, Edge ou Firefox depuis iOS 16.4 (Partager → *Sur l'écran d'accueil*).
+- **Ordinateur** : Chrome, Edge, Brave (icône d'installation de la barre d'adresse), Safari sur Mac (*Fichier → Ajouter au Dock*) ; depuis Firefox sous Windows, un bouton ouvre Braise dans Edge pour l'installer.
+- **Navigateur intégré** (Instagram, Snapchat…) : il ne peut ni installer ni connecter à Google ; Braise l'explique et propose d'ouvrir le vrai navigateur.
+
+La page **https://maxenceplagnes.github.io/Braise/telecharger/** donne aussi la marche à suivre pour les autres appareils.
 
 ## Connexion Google et bibliothèque de classe
 

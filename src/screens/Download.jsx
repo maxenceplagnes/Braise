@@ -3,9 +3,10 @@
 // bouton d'installation direct quand le navigateur le permet, sinon la marche
 // à suivre exacte.
 import { useState } from 'preact/hooks';
-import { useInstall, promptInstall, isIOSSafari } from '../lib/install.js';
+import { useInstall, promptInstall, browserInfo, BROWSER_NAME } from '../lib/install.js';
 import { toast } from '../lib/store.js';
 import { Icon } from '../components/Icon.jsx';
+import { Steps, InstallIco, ShareIco, HereSteps } from '../components/Install.jsx';
 
 const APP_URL = 'https://maxenceplagnes.github.io/Braise/';
 
@@ -18,10 +19,6 @@ export function detectPlatform(ua = navigator.userAgent, touch = navigator.maxTo
   if (/CrOS|Linux/i.test(ua)) return 'linux';
   return 'windows';
 }
-const browserOf = (ua = navigator.userAgent) =>
-  /Edg\//.test(ua) ? 'edge' : /OPR\//.test(ua) ? 'opera' : /Firefox\//.test(ua) ? 'firefox' : /SamsungBrowser/.test(ua) ? 'samsung'
-    : /CriOS/.test(ua) ? 'chrome-ios' : /Chrome\//.test(ua) ? 'chrome' : /Safari\//.test(ua) ? 'safari' : 'other';
-
 const OS_SVG = {
   windows: 'M3 5.5 10.5 4.4v7.1H3zM11.7 4.2 21 3v8.5h-9.3zM3 12.6h7.5v7.1L3 18.5zM11.7 12.6H21V21l-9.3-1.3z',
   mac: 'M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8s-1.9-.8-3.1-.8C6.8 7.3 5.3 8.2 4.5 9.7c-1.7 2.9-.4 7.2 1.2 9.6.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.1.8c1.3 0 2.1-1.2 2.9-2.4.9-1.3 1.3-2.6 1.3-2.7 0 0-2.6-1-2.7-4zM14.1 5.4c.6-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.4-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.3z',
@@ -33,19 +30,11 @@ const OsIcon = ({ os, size = 26 }) => (
 );
 
 const PLATFORMS = [
-  { id: 'windows', name: 'Windows', sub: 'PC · Chrome ou Edge' },
+  { id: 'windows', name: 'Windows', sub: 'PC · Edge, Chrome…' },
   { id: 'mac', name: 'Mac', sub: 'Safari, Chrome ou Edge' },
-  { id: 'android', name: 'Android', sub: 'Chrome · Xiaomi, Samsung…' },
-  { id: 'iphone', name: 'iPhone / iPad', sub: 'Safari' },
+  { id: 'android', name: 'Android', sub: 'Chrome, Samsung, Firefox…' },
+  { id: 'iphone', name: 'iPhone / iPad', sub: 'Safari, Chrome…' },
 ];
-
-const Steps = ({ items }) => <ol class="dl-steps">{items.map((t) => <li>{t}</li>)}</ol>;
-const InstallIco = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style={{ verticalAlign: '-3px' }}><rect x="3.5" y="4" width="17" height="13" rx="2" /><path d="M12 7.5v6M9.3 11l2.7 2.7 2.7-2.7M8 20.5h8" /></svg>
-);
-const ShareIco = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#2f80ed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style={{ verticalAlign: '-3px' }}><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" /></svg>
-);
 
 function Guide({ id }) {
   if (id === 'windows' || id === 'linux') {
@@ -66,7 +55,7 @@ function Guide({ id }) {
             <>Coche « Épingler à la barre des tâches » si tu veux l’avoir sous la main.</>,
           ]} />
         </div>
-        <p class="tiny faint">Firefox ne sait pas installer d’applis web : utilise Chrome ou Edge (déjà présent sur Windows).</p>
+        <p class="tiny faint">Firefox ne sait pas installer d’applis web : utilise Edge (déjà présent sur Windows) ou Chrome.</p>
       </div>
     );
   }
@@ -92,8 +81,8 @@ function Guide({ id }) {
     return (
       <div class="stack" style={{ gap: 12 }}>
         <Steps items={[
-          <>Ouvre <b>maxenceplagnes.github.io/Braise</b> dans <b>Chrome</b>.</>,
-          <>Touche <b>Installer</b> dans le bandeau qui apparaît, ou menu <b>⋮</b> → <i>Installer l’application</i> / <i>Ajouter à l’écran d’accueil</i> → <i>Installer</i>.</>,
+          <>Ouvre <b>maxenceplagnes.github.io/Braise</b> dans ton navigateur : Chrome, Samsung Internet, Firefox, Edge, Opera…</>,
+          <>Touche <b>Installer</b> sur la page qui s’affiche, ou menu du navigateur → <i>Installer l’application</i> / <i>Ajouter à l’écran d’accueil</i>.</>,
           <>L’icône Braise 🔥 arrive avec tes autres applis (et dans le tiroir d’applis).</>,
         ]} />
         <p class="tiny faint">Xiaomi / Redmi / POCO : si l’icône n’apparaît pas, autorise Chrome à créer des raccourcis : Paramètres → Applications → Chrome → Autorisations → <i>Raccourcis sur l’écran d’accueil</i>.</p>
@@ -103,7 +92,7 @@ function Guide({ id }) {
   return (
     <div class="stack" style={{ gap: 12 }}>
       <Steps items={[
-        <>Ouvre <b>maxenceplagnes.github.io/Braise</b> dans <b>Safari</b>{!isIOSSafari() && browserOf() !== 'other' ? ' (sur iOS récent, Chrome marche aussi)' : ''}.</>,
+        <>Ouvre <b>maxenceplagnes.github.io/Braise</b> dans <b>Safari</b> (ou Chrome, Edge, Firefox depuis iOS 16.4).</>,
         <>Touche le bouton <b>Partager</b> <ShareIco /> (en bas sur iPhone, en haut sur iPad).</>,
         <>Fais défiler et choisis <b>« Sur l’écran d’accueil »</b>, puis <b>Ajouter</b>.</>,
       ]} />
@@ -116,6 +105,7 @@ export function Download() {
   const detected = detectPlatform();
   const [os, setOs] = useState(detected === 'linux' ? 'windows' : detected);
   const state = useInstall();
+  const info = browserInfo();
   const here = os === detected || (detected === 'linux' && os === 'windows');
   const shareLink = async () => {
     const data = { title: 'Braise', text: 'Braise — l’appli pour réviser la prépa (gratuite, hors-ligne)', url: APP_URL };
@@ -154,15 +144,15 @@ export function Download() {
             <div class="small muted">{state === 'installed' && here ? 'Déjà installée ici ✅' : 'Installation en 30 secondes, environ 3 Mo.'}</div>
           </div>
         </div>
-        {here && state === 'prompt' && (
+        {here && state === 'prompt' && !info.inApp && (
           <button class="btn primary big block" style={{ marginBottom: 14 }} onClick={promptInstall}><Icon name="download" size={19} /> Installer Braise</button>
         )}
         {here && state === 'installed' ? (
           <a class="btn primary block" href="#/">Ouvrir Braise</a>
         ) : (
           <>
-            {here && state === 'prompt' && <div class="tiny faint" style={{ marginBottom: 6 }}>Ou à la main :</div>}
-            <Guide id={os} />
+            {here && state === 'prompt' && !info.inApp && <div class="tiny faint" style={{ marginBottom: 6 }}>Ou à la main :</div>}
+            {here ? <><div class="small" style={{ fontWeight: 800, marginBottom: 2 }}>{info.inApp ? 'Ouvre d’abord Braise dans ton navigateur' : `Avec ${BROWSER_NAME[info.browser]} (ton navigateur) :`}</div><HereSteps /></> : <Guide id={os} />}
           </>
         )}
         {!here && (

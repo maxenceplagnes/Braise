@@ -187,7 +187,7 @@ export function App() {
       <MascotHost />
       <Ambience />
       <Toasts />
-      {!['telecharger', 'install', 'download'].includes(top) && <Welcome />}
+      {!['telecharger', 'install', 'download'].includes(top) && <Welcome route={top} />}
     </div>
   );
 }

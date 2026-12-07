@@ -28,6 +28,40 @@ export const isIOS = () =>
 
 export const isIOSSafari = () => isIOS() && !/crios|fxios|edgios|opios/i.test(navigator.userAgent);
 
+/**
+ * Appareil et navigateur, pour donner la marche à suivre exacte.
+ * inApp : navigateur intégré à une appli (Instagram, Snapchat, WhatsApp…) : ni installation ni connexion Google possibles.
+ */
+export function browserInfo(ua = navigator.userAgent) {
+  const ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+  const android = /Android/i.test(ua);
+  const inApp = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Snapchat|\bLine\/|MicroMessenger|TikTok|musical_ly|BytedanceWebview|LinkedInApp|Pinterest|Twitter/i.test(ua)
+    || (android && /; wv\)/.test(ua)) || (ios && !/Safari\//.test(ua));
+  const browser = /SamsungBrowser/.test(ua) ? 'samsung' : /MiuiBrowser|XiaoMi/i.test(ua) ? 'miui' : /EdgA|EdgiOS|Edg\//.test(ua) ? 'edge'
+    : /OPR\/|OPT\/|OPiOS|Opera/.test(ua) ? 'opera' : /Firefox|FxiOS/.test(ua) ? 'firefox' : /YaBrowser/.test(ua) ? 'yandex'
+      : /CriOS/.test(ua) ? 'chrome' : /Chrome\//.test(ua) ? (navigator.brave ? 'brave' : 'chrome') : /Safari\//.test(ua) ? 'safari' : 'other';
+  const os = ios ? 'ios' : android ? 'android' : /Macintosh|Mac OS X/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'windows' : 'linux';
+  return { os, browser, inApp };
+}
+
+export const BROWSER_NAME = { chrome: 'Chrome', samsung: 'Samsung Internet', miui: 'Mi Browser', edge: 'Edge', opera: 'Opera', firefox: 'Firefox', yandex: 'Yandex', brave: 'Brave', safari: 'Safari', other: 'ton navigateur' };
+
+const appUrl = () => location.origin + location.pathname;
+/** Lien qui ouvre Braise dans Chrome depuis un autre navigateur Android (ou un navigateur intégré). */
+export const chromeIntent = () =>
+  `intent://${location.host}${location.pathname}#Intent;scheme=${location.protocol.replace(':', '')};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(appUrl())};end`;
+/** Lien qui ouvre Braise dans Edge (présent sur tous les PC Windows), depuis Firefox par exemple. */
+export const edgeLink = () => `microsoft-edge:${appUrl()}`;
+
+/** Braise est-elle déjà installée sur cet appareil ? (Chrome Android sait le dire, sinon on se souvient de l'installation.) */
+export async function alreadyInstalled() {
+  if (localStorage.getItem('braise-installed')) return true;
+  try {
+    const apps = await navigator.getInstalledRelatedApps?.();
+    return !!apps?.length;
+  } catch { return false; }
+}
+
 /** 'installed' | 'prompt' (bouton direct) | 'ios' | 'manual' */
 export function installState() {
   if (isStandalone()) return 'installed';

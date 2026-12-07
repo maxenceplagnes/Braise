@@ -2153,3 +2153,11 @@ button.lc:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.1
 a.chip-btn { text-decoration: none; }
 .plan-chips { flex-wrap: wrap; row-gap: 8px; }
 .plan-chips .chip-btn { white-space: nowrap; }
+
+/* ---------- Installation depuis le site ---------- */
+.install-welcome .welcome-inner > p { margin: 0; line-height: 1.45; }
+.here-card { text-align: left; display: flex; flex-direction: column; gap: 6px; }
+.here-steps .dl-steps { margin-top: 2px; }
+.here-steps .tiny { margin: 0; }
+.install-alt { gap: 8px; }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); font-weight: 700; text-decoration: underline; cursor: pointer; }
