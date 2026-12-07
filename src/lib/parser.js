@@ -8,7 +8,7 @@
 // Ce module ne dépend pas du DOM : il tourne aussi sous Node pour les tests.
 // Le rognage des marges blanches (au pixel près) est injecté via `trimSegment`.
 
-export const PARSER_VERSION = 3;
+export const PARSER_VERSION = 4;
 const ANCHOR_RE = /^\s*Exercice\s+(\d+)(?:\s*\.\s*(\d+))?\s*\.?(?=\s|$)/i;
 const STAR_RUN_RE = /^[HI]{5}$/; // police LaTeX à étoiles : H = pleine, I = vide
 const STAR_UNICODE_RE = /^[★☆✩✭✮⭐]{1,5}$/u;
@@ -43,6 +43,7 @@ function normalize(items) {
       y: it.transform[5], // repère PDF : y vers le haut
       w: it.width,
       size: itemSize(it),
+      font: it.fontName || '',
     }));
 }
 
@@ -89,14 +90,43 @@ function letters(s) {
   return (s.match(/\p{L}/gu) || []).length;
 }
 
+/**
+ * Difficulté écrite après « Exercice n » : police LaTeX à étoiles (« HHIII »), étoiles
+ * Unicode (★★☆☆☆), éventuellement après le titre ou découpées en plusieurs morceaux.
+ */
 function parseStars(line, anchorItemIdx) {
-  for (const it of line.items.slice(anchorItemIdx + 1, anchorItemIdx + 3)) {
-    const s = it.str.trim();
-    if (STAR_RUN_RE.test(s)) return (s.match(/H/g) || []).length;
-    if (STAR_UNICODE_RE.test(s)) return (s.match(/[★✭✮⭐]/gu) || []).length;
+  const after = line.items.slice(anchorItemIdx + 1);
+  const anchorFont = line.items[anchorItemIdx]?.font;
+  // suites de morceaux consécutifs faits uniquement de H / I (ou d'étoiles Unicode)
+  let run = '', runFont = null;
+  const flush = () => {
+    const s = run; run = ''; runFont = null;
+    if (/^[HI]{3,5}$/.test(s) && (s.length === 5 || s.includes('I'))) return (s.match(/H/g) || []).length;
+    if (/^[★☆✩✭✮⭐]{1,5}$/u.test(s)) return (s.match(/[★✭✮⭐]/gu) || []).length;
+    return null;
+  };
+  for (const it of after) {
+    const s = it.str.replace(/\s+/g, '');
+    const starish = /^[HI]+$/.test(s) ? 'HI' : /^[★☆✩✭✮⭐]+$/u.test(s) ? 'U' : null;
+    // « HI » isolé dans la police du texte : sans doute un mot (« I »), pas des étoiles
+    const ok = starish && (starish === 'U' || s.length >= 3 || (it.font && it.font !== anchorFont));
+    if (ok && (runFont == null || runFont === starish)) { run += s; runFont = starish; continue; }
+    if (run) { const n = flush(); if (n != null) return n; }
+    if (ok) { run = s; runFont = starish; }
   }
+  if (run) { const n = flush(); if (n != null) return n; }
   const m = line.text.match(/[★☆]{3,5}/u);
   if (m) return (m[0].match(/★/g) || []).length;
+  return null;
+}
+/** Étoiles posées un peu plus haut ou plus bas que « Exercice n » (autre ligne de base). */
+function nearbyStars(pg, l) {
+  for (const o of pg.content) {
+    if (o === l || o.col !== l.col || Math.abs(o.y - l.y) > l.size * 0.8 || o.x < l.x) continue;
+    const t = o.text.replace(/\s+/g, '');
+    if (/^[HI]{5}$/.test(t)) return (t.match(/H/g) || []).length;
+    if (/^[★☆✩✭✮⭐]{3,5}$/u.test(t)) return (t.match(/[★✭✮⭐]/gu) || []).length;
+  }
   return null;
 }
 
@@ -301,6 +331,7 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
         let rest = l.text.slice(m[0].length).trim();
         const idx = l.items.findIndex((it) => /Exercice/i.test(it.str));
         let stars = parseStars(l, Math.max(0, idx) + (/\d/.test(l.items[Math.max(0, idx)].str) ? 0 : 1));
+        if (stars == null) stars = nearbyStars(pg, l);
         let scale = stars == null ? null : 5, title = null;
         const dots = rest.match(DOTS_RE);
         if (stars == null && dots) {
@@ -308,7 +339,7 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
           scale = dots[1].length;
           title = rest.replace(DOTS_RE, '').replace(/[()\s]+$/, '').trim() || null;
           rest = title || '';
-        } else if (stars != null) rest = rest.replace(/^[HI★☆\s]+/u, '').trim();
+        } else if (stars != null) rest = rest.replace(/^[HI★☆\s]+(?=\s|\(|$)/u, '').replace(/\s*[HI★☆]{3,5}\s*$/u, '').trim();
         if (!title) {
           const paren = rest.match(/^\(([^)]{3,70})\)\.?$/);
           if (paren) title = paren[1];
