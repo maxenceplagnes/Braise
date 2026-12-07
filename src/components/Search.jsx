@@ -57,6 +57,8 @@ const PAGES = [
   ['Clé Gemini', '#/settings', 'sparkle', 'gemini ia corrige'],
   ['QR code pour inviter dans ma classe', '#/classe?info=1&qr=1', 'qr', 'qr code qrcode inviter invitation classe partager scanner rejoindre camarades'],
   ['Changer mon pseudo et ma photo de profil', '#/settings?profil=1', 'edit', 'pseudo nom photo profil avatar image changer modifier surnom identite'],
+  ['Carnet d’erreurs', '#/erreurs', 'edit', 'erreurs carnet fautes refaire ds revoir points vigilance oublis'],
+  ['Simulateur de moyenne (objectif de note)', '#/stats?tab=grades&sim=1', 'chart', 'simulateur moyenne objectif note prochain ds combien faut il calcul'],
   ['Donner mon avis, signaler un bug', '#/avis', 'chat', 'avis bug probleme signaler idee suggestion ameliorer report contact createur retour'],
   ['Visite guidée (tutoriel)', '#/tour', 'sparkle', 'tutoriel aide decouvrir fonctionnalites visite guide'],
   ['Installer Braise (PC, Mac, iPhone…)', '#/telecharger', 'download', 'telecharger installer application'],

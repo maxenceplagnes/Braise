@@ -170,6 +170,88 @@ export async function askGemini({ png, prompt, onText, signal }) {
   return { text, model: model.replace(/^models\//, '') };
 }
 
+// ------------------------------------------------------------------
+// Correction d'une copie (photo) : réponse structurée (JSON) pour remplir le carnet d'erreurs
+
+const ERR_TYPES = ['calcul', 'cours', 'methode', 'justif', 'raisonnement', 'enonce', 'redaction', 'autre'];
+const COPY_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    note: { type: 'NUMBER', description: 'note indicative sur 20' },
+    resume: { type: 'STRING', description: 'bilan en 1 à 2 phrases' },
+    points_forts: { type: 'ARRAY', items: { type: 'STRING' } },
+    erreurs: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          type: { type: 'STRING', enum: ERR_TYPES },
+          ou: { type: 'STRING', description: 'question ou ligne concernée' },
+          erreur: { type: 'STRING', description: 'l’erreur, en une phrase' },
+          correction: { type: 'STRING', description: 'ce qu’il fallait faire, bref' },
+        },
+        required: ['type', 'erreur', 'correction'],
+      },
+    },
+    conseil: { type: 'STRING' },
+  },
+  required: ['note', 'resume', 'erreurs', 'conseil'],
+};
+
+export function copyCheckPrompt(subj, chTitle, withCorrection) {
+  return [
+    `Tu es correcteur de concours en prépa MPSI (${subj || 'sciences'}${chTitle ? `, chapitre « ${chTitle} »` : ''}).`,
+    `Images : 1) l'énoncé${withCorrection ? ', 2) le corrigé du professeur' : ''}, puis la ou les photos de la copie manuscrite de l'élève.`,
+    'Corrige la copie avec exigence mais bienveillance :',
+    '- relève chaque erreur (calcul, cours, méthode, justification ou hypothèse manquante, raisonnement, énoncé mal lu, rédaction), en citant la question ou la ligne ;',
+    '- pour chacune, dis brièvement ce qu’il fallait faire ;',
+    '- ne compte pas comme erreur ce qui est juste mais rédigé autrement que le corrigé ;',
+    '- si la copie est illisible ou sans rapport avec l’énoncé, dis-le dans le bilan et ne liste pas d’erreurs.',
+    'Formules en LaTeX entre $…$. Réponds en français, en JSON selon le schéma.',
+  ].join('\n');
+}
+
+/** Envoie énoncé (+ corrigé) + photos de copie à Gemini ; renvoie { note, resume, points_forts, erreurs, conseil }. */
+export async function checkCopy({ images, prompt, signal }) {
+  const key = getGeminiKey();
+  if (!key) throw new Error('Pas de clé Gemini.');
+  const model = await pickModel(key);
+  const parts = [{ text: prompt }];
+  for (const img of images) parts.push({ inline_data: { mime_type: img.type || 'image/jpeg', data: await b64(img) } });
+  const body = { contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: COPY_SCHEMA } };
+  const r = await fetch(`${API}/${model}:generateContent`, {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw await apiError(r);
+  const j = await r.json();
+  if (j.promptFeedback?.blockReason) throw new Error('Gemini a refusé de corriger cette copie.');
+  const text = (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+  return { ...parseCopyCheck(text), model: model.replace(/^models\//, '') };
+}
+
+/** Lit la réponse JSON de Gemini (tolère du texte autour) et la remet en forme. */
+export function parseCopyCheck(text) {
+  let o;
+  try { o = JSON.parse(text); } catch {
+    const m = String(text).match(/\{[\s\S]*\}/);
+    if (!m) throw new Error('Réponse de Gemini illisible, réessaie.');
+    o = JSON.parse(m[0]);
+  }
+  const str = (x) => (typeof x === 'string' ? x.trim() : '');
+  const note = Number(o.note);
+  return {
+    note: isFinite(note) ? Math.max(0, Math.min(20, note)) : null,
+    resume: str(o.resume),
+    points_forts: (Array.isArray(o.points_forts) ? o.points_forts : []).map(str).filter(Boolean).slice(0, 6),
+    erreurs: (Array.isArray(o.erreurs) ? o.erreurs : []).map((e) => ({
+      type: ERR_TYPES.includes(e?.type) ? e.type : 'autre', ou: str(e?.ou), erreur: str(e?.erreur), correction: str(e?.correction),
+    })).filter((e) => e.erreur).slice(0, 15),
+    conseil: str(o.conseil),
+  };
+}
+
 // Réponses gardées sur l'appareil (pas besoin de redemander)
 export const savedAnswer = (exId) => db.get('kv', `gemini:${exId}`);
 export const saveAnswer = (exId, a) => db.put('kv', { ...a, ts: Date.now() }, `gemini:${exId}`);

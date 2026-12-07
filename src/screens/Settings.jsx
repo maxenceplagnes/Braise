@@ -156,6 +156,13 @@ export function Settings({ query }) {
         </div>
         <div class="set-row">
           <div>
+            <b>Carnet d’erreurs</b>
+            <div class="small muted">Après un exercice raté, proposer de noter ce qui a coincé</div>
+          </div>
+          <button class={`switch ${st.mistakePrompt !== false ? 'on' : ''}`} role="switch" aria-checked={st.mistakePrompt !== false} aria-label="Proposer de noter mes erreurs" onClick={() => updateSettings({ mistakePrompt: st.mistakePrompt === false })} />
+        </div>
+        <div class="set-row">
+          <div>
             <b>Thème</b>
             <div class="small muted">« Auto » suit le réglage du téléphone</div>
           </div>

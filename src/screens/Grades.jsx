@@ -87,11 +87,14 @@ export function Grades({ query }) {
             <div class="grade-subj" style={{ '--c': x.color }}>
               <span class="tiny">{x.name}</span>
               <b>{fmt(x.avg)}</b>
+              {s.kv.settings.gradeTargets?.[x.id] != null && <span class="tiny grade-target">🎯 {fmt(s.kv.settings.gradeTargets[x.id])}</span>}
               <span class={`tiny ${x.trend > 0.3 ? 'up' : x.trend < -0.3 ? 'down' : 'faint'}`}>{x.trend > 0.3 ? `▲ ${fmt(x.trend)}` : x.trend < -0.3 ? `▼ ${fmt(-x.trend)}` : `${x.n} note${x.n > 1 ? 's' : ''}`}</span>
             </div>
           ))}
         </div>
       )}
+      <GradeSimulator all={all} per={per} subs={subs} open={query?.get('sim') === '1'} />
+      <a class="card click row mk-link" href="#/erreurs"><span class="tile-ic">📓</span><div class="grow"><b>Carnet d’erreurs</b><div class="small muted">Tes erreurs à ne plus refaire, à relire avant chaque DS</div></div><Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} /></a>
       {all.length >= 2 && <div class="card"><GradeChart grades={all} subjOf={subjOf} /></div>}
       <label class="row small" style={{ gap: 8 }}>
         <input type="checkbox" checked={withColles} onChange={(e) => setWithColles(e.target.checked)} /> Compter les notes de colles (saisies dans Colle → Suivi)
@@ -117,6 +120,74 @@ export function Grades({ query }) {
         </div>
       )}
       {edit && <GradeSheet g={edit} subs={subs} onClose={() => setEdit(null)} />}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ simulateur de moyenne
+/** Note à obtenir sur les `k` prochains DS (coef c chacun) pour atteindre `target`. */
+export function neededGrade({ S, W }, target, c = 1, k = 1) {
+  return (target * (W + k * c) - S) / (k * c);
+}
+
+function GradeSimulator({ all, per, subs, open: open0 }) {
+  const s = useStore();
+  const targets = s.kv.settings.gradeTargets || {};
+  const [open, setOpen] = useState(open0 || Object.keys(targets).length > 0);
+  const [subj, setSubj] = useState(() => Object.keys(targets).find((k) => per.some((p) => p.id === k)) || per[0]?.id || 'all');
+  const list = subj === 'all' ? all : all.filter((g) => g.subject === subj);
+  const S = list.reduce((a, g) => a + g.v20 * (g.coef || 1), 0);
+  const W = list.reduce((a, g) => a + (g.coef || 1), 0);
+  const lastCoef = [...list].reverse().find((g) => g.src === 'grade')?.coef || 1;
+  const [coefStr, setCoef] = useState('');
+  const c = Math.max(0.1, parseFloat(String(coefStr || lastCoef).replace(',', '.')) || 1);
+  const target = targets[subj] ?? 12;
+  const [targetStr, setTargetStr] = useState(null);
+  const [what, setWhat] = useState(null);
+  const setTarget = (v) => {
+    setTargetStr(v);
+    const n = parseFloat(String(v).replace(',', '.'));
+    if (!isNaN(n) && n >= 0 && n <= 20) updateSettings({ gradeTargets: { ...targets, [subj]: n } });
+  };
+  const cur = W ? S / W : null;
+  const x = neededGrade({ S, W }, target, c);
+  let msg;
+  if (!W) msg = <>Pas encore de note : vise <b>{fmt(target)}</b> au premier DS.</>;
+  else if (x <= cur && x <= 0) msg = <>🎉 Objectif assuré : même avec 0 au prochain DS, tu restes à {fmt(target)} ou plus.</>;
+  else if (x <= 20) msg = <>{cur >= target ? <>Tu es à l’objectif. Pour y rester, </> : <>Pour atteindre <b>{fmt(target)}</b>, </>}il te faut au moins <b class="sim-need">{fmt(Math.max(0, x))}/20</b> au prochain DS{c !== 1 ? ` (coef ${fmt(c)})` : ''}.</>;
+  else {
+    let k = 2;
+    while (k <= 8 && neededGrade({ S, W }, target, c, k) > 20) k++;
+    msg = k <= 8
+      ? <>Impossible en un seul DS (il faudrait {fmt(x)}). Avec <b>{fmt(neededGrade({ S, W }, target, c, k))}/20 de moyenne</b> sur les {k} prochains DS, tu y es.</>
+      : <>Objectif très loin pour l’instant : vise d’abord {fmt(Math.min(20, Math.floor((cur + 2) * 2) / 2))}.</>;
+  }
+  const v = what ?? Math.min(20, Math.max(0, Math.round((x > 0 && x <= 20 ? x : cur ?? 10) * 2) / 2));
+  const after = (S + v * c) / (W + c);
+  if (!open) return <button class="btn outline" onClick={() => setOpen(true)}>🎯 Simulateur de moyenne</button>;
+  return (
+    <div class="card sim-card">
+      <div class="row between"><b>🎯 Simulateur de moyenne</b><button class="btn ghost small" onClick={() => setOpen(false)} aria-label="Fermer le simulateur"><Icon name="close" size={15} /></button></div>
+      <div class="row wrap" style={{ gap: 10, marginTop: 10 }}>
+        <label class="field grow" style={{ minWidth: 140 }}><span>Matière</span>
+          <select value={subj} onChange={(e) => { setSubj(e.target.value); setTargetStr(null); setWhat(null); setCoef(''); }}>
+            {per.map((p) => <option value={p.id}>{p.name}</option>)}
+            <option value="all">Toutes les notes</option>
+          </select>
+        </label>
+        <label class="field" style={{ width: 96 }}><span>Objectif</span><input inputMode="decimal" aria-label="Objectif de moyenne" value={targetStr ?? fmt(target)} onInput={(e) => setTarget(e.target.value)} /></label>
+        <label class="field" style={{ width: 80 }}><span>Coef DS</span><input inputMode="decimal" aria-label="Coefficient du prochain DS" value={coefStr || fmt(lastCoef)} onInput={(e) => { setCoef(e.target.value); setWhat(null); }} /></label>
+      </div>
+      <div class="small">Moyenne actuelle : <b>{fmt(cur)}</b>{W ? ` (${list.length} note${list.length > 1 ? 's' : ''})` : ''}</div>
+      <p class="sim-msg">{msg}</p>
+      {W > 0 && (
+        <div class="sim-what">
+          <label class="small" for="sim-range">Et si j’avais <b>{fmt(v)}</b> au prochain DS ?</label>
+          <input id="sim-range" type="range" min="0" max="20" step="0.5" value={v} onInput={(e) => setWhat(parseFloat(e.target.value))} aria-label="Note simulée au prochain DS" />
+          <div class="small">Ta moyenne passerait à <b>{fmt(after, 2)}</b> <span class={after >= cur ? 'up' : 'down'}>({after >= cur ? '+' : ''}{fmt(after - cur, 2)})</span>{after >= target ? ' 🎯' : ''}</div>
+        </div>
+      )}
+      <p class="tiny faint" style={{ margin: '8px 0 0' }}>Calcul sur tes notes saisies{all.some((g) => g.src === 'colle') ? ' (colles comprises si la case ci-dessous est cochée)' : ''}, coefficients compris. L’objectif est gardé pour chaque matière.</p>
     </div>
   );
 }

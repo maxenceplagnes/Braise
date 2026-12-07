@@ -94,6 +94,17 @@ function ChapterMap({ list, subjects }) {
 }
 
 /** Onglet complet (Statistiques › Points faibles). */
+function MistakesLink({ subject }) {
+  const n = useStore((s) => (s.kv.mistakes || []).filter((m) => !m.deleted && !m.solved && (!subject || m.subjectId === subject)).length);
+  return (
+    <a class="card click row mk-link" href={`#/erreurs${subject ? `?s=${encodeURIComponent(subject)}` : ''}`}>
+      <span class="tile-ic">📓</span>
+      <div class="grow"><b>Carnet d’erreurs</b><div class="small muted">{n ? `${n} erreur${n > 1 ? 's' : ''} à ne plus refaire` : 'Note ce qui coince pour ne pas le refaire en DS'}</div></div>
+      <Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} />
+    </a>
+  );
+}
+
 export function WeakPanel({ subject = null }) {
   const s = useStore();
   const { list, top: top0 } = useWeak();
@@ -103,6 +114,7 @@ export function WeakPanel({ subject = null }) {
   return (
     <div class="wk-cols">
       <div class="stack">
+        <MistakesLink subject={subject} />
         <div class="section-title"><h2>À retravailler en priorité</h2><span class="tiny faint">exercices, cartes et colles croisés</span></div>
         {top.length ? top.map((r, i) => <WeakRow r={r} rank={i + 1} subj={s.kv.subjects.find((x) => x.id === r.subjectId)} />) : (
           <div class="card welcome">

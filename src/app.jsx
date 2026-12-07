@@ -36,6 +36,7 @@ import { startChat, useChat, unreadCount } from './lib/chat.js';
 import { Gammes } from './screens/Gammes.jsx';
 import { Games } from './screens/Games.jsx';
 import { Qcm } from './screens/Qcm.jsx';
+import { Mistakes } from './screens/Mistakes.jsx';
 import { Timetable } from './screens/Timetable.jsx';
 import { MascotHost } from './components/Mascot.jsx';
 import { Ambience } from './lib/ambience.js';
@@ -139,6 +140,7 @@ export function App() {
     case 'review': screen = <Review subjectId={arg} query={query} key={location.hash} />; narrow = true; break;
     case 'settings': screen = <Settings query={query} />; break;
     case 'avis': screen = <Feedback />; narrow = true; break;
+    case 'erreurs': screen = <Mistakes query={query} key={location.hash} />; narrow = true; break;
     case 'shop': screen = <Shop />; break;
     case 'english': screen = <English query={query} />; narrow = true; break;
     case 'colles': screen = <Colles query={query} />; break;
@@ -161,7 +163,7 @@ export function App() {
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />; wide = true;
   }
-  const activeTab = ['chapter', 'read', 'mindmap'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'prog', 'sci', 'exam', 'english', 'gammes'].includes(top) ? 'colles' : top === 'progress' ? 'stats' : top === 'avis' ? 'settings' : top || '';
+  const activeTab = ['chapter', 'read', 'mindmap'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'prog', 'sci', 'exam', 'english', 'gammes'].includes(top) ? 'colles' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
 
   return (
     <div class="app">

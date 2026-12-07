@@ -3,8 +3,10 @@
 // faire relire par Gemini.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, uid } from '../lib/db.js';
-import { useStore, toast } from '../lib/store.js';
-import { partToPng, isMobile, GEMINI_WEB, copyText } from '../lib/gemini.js';
+import { useStore, toast, addMistake } from '../lib/store.js';
+import { partToPng, isMobile, GEMINI_WEB, copyText, getGeminiKey, checkCopy, copyCheckPrompt } from '../lib/gemini.js';
+import { mistakeType } from '../lib/mistakes.js';
+import { MathText } from './MathText.jsx';
 import { Crop } from './Crop.jsx';
 import { Sheet } from './Toasts.jsx';
 import { Icon } from './Icon.jsx';
@@ -102,11 +104,78 @@ export function CopyPhotos({ ex, hasCorrection }) {
   );
 }
 
+/** Correction de la copie par Gemini : note, bilan, erreurs (→ carnet), conseil. */
+function CopyCheck({ r, onAdd }) {
+  const added = new Set(r.added || []);
+  const left = r.erreurs.map((_, i) => i).filter((i) => !added.has(i));
+  return (
+    <div class="cc-box rise">
+      <div class="row" style={{ gap: 12, alignItems: 'center' }}>
+        {r.note != null && <span class="cc-note"><b>{String(Math.round(r.note * 2) / 2).replace('.', ',')}</b><small>/20</small></span>}
+        <div class="grow small"><MathText text={r.resume} /></div>
+      </div>
+      {r.points_forts?.length > 0 && <div class="cc-good small">👍 {r.points_forts.map((p, i) => <><MathText text={p} />{i < r.points_forts.length - 1 ? ' · ' : ''}</>)}</div>}
+      {r.erreurs.length > 0 ? (
+        <>
+          <div class="row between" style={{ marginTop: 10 }}>
+            <b class="small">{r.erreurs.length} erreur{r.erreurs.length > 1 ? 's' : ''}</b>
+            {left.length > 1 && <button class="btn outline small" onClick={() => onAdd(left)}>📓 Tout ajouter au carnet</button>}
+          </div>
+          {r.erreurs.map((e, i) => (
+            <div class="cc-err">
+              <div class="row between" style={{ gap: 8 }}>
+                <span class="mk-type">{mistakeType(e.type).ico} {mistakeType(e.type).label}{e.ou ? <span class="faint"> · {e.ou}</span> : null}</span>
+                {added.has(i) ? <span class="tiny faint">✓ dans le carnet</span> : <button class="btn ghost small" onClick={() => onAdd([i])}>+ Carnet</button>}
+              </div>
+              <div class="small"><MathText text={e.erreur} /></div>
+              {e.correction && <div class="small mk-fix">→ <MathText text={e.correction} /></div>}
+            </div>
+          ))}
+        </>
+      ) : <div class="small" style={{ marginTop: 8 }}>✅ Aucune erreur relevée.</div>}
+      {r.conseil && <div class="cc-tip small">💡 <MathText text={r.conseil} /></div>}
+      <div class="tiny faint" style={{ marginTop: 6 }}>Correction indicative de Gemini : en cas de doute, le corrigé du prof fait foi.</div>
+    </div>
+  );
+}
+
 function CompareSheet({ ex, list, urls, index, setIndex, onRemove, onClose }) {
   const ch = useStore((s) => s.library.chapterMap.get(ex.chapterKey));
   const subj = useStore((s) => s.kv.subjects.find((x) => x.id === ex.subjectId)?.name);
   const [showCorr, setShowCorr] = useState(false);
   const [sending, setSending] = useState(false);
+  const [check, setCheck] = useState(null); // correction de Gemini (gardée sur l'appareil)
+  const [checking, setChecking] = useState(false);
+  const hasKey = !!getGeminiKey();
+  useEffect(() => { let on = true; db.get('kv', `copycheck:${ex.id}`).then((r) => on && r && setCheck(r)); return () => { on = false; }; }, [ex.id]);
+  const correct = async () => {
+    setChecking(true);
+    try {
+      const images = [];
+      if (ex.statement) images.push(await partToPng(ex.statement));
+      if (ex.correction) images.push(await partToPng(ex.correction));
+      for (const p of list) images.push(p.blob);
+      const r = await checkCopy({ images, prompt: copyCheckPrompt(subj, ch?.title, !!ex.correction) });
+      const saved = { ...r, ts: Date.now(), added: [] };
+      await db.put('kv', saved, `copycheck:${ex.id}`);
+      setCheck(saved);
+      setTimeout(() => document.querySelector('.cc-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    } catch (e) {
+      console.error(e);
+      toast({ icon: '⚠️', title: 'Correction impossible', text: e.message, duration: 6000 });
+    } finally { setChecking(false); }
+  };
+  const addToNotebook = async (idx) => {
+    const fresh = idx.filter((i) => !(check.added || []).includes(i));
+    for (const i of fresh) {
+      const e = check.erreurs[i];
+      addMistake({ subjectId: ex.subjectId, chapterKey: ex.chapterKey, exId: ex.id, exNum: ex.num, type: e.type, text: `${e.ou ? `${e.ou} : ` : ''}${e.erreur}`, fix: e.correction || null, src: 'gemini' });
+    }
+    const next = { ...check, added: [...(check.added || []), ...fresh] };
+    setCheck(next);
+    await db.put('kv', next, `copycheck:${ex.id}`);
+    if (fresh.length) toast({ icon: '📓', title: fresh.length > 1 ? `${fresh.length} erreurs ajoutées au carnet` : 'Ajoutée au carnet d’erreurs', duration: 2000 });
+  };
   const askGemini = async () => {
     setSending(true);
     const prompt = checkPrompt(ex, ch, subj);
@@ -149,8 +218,19 @@ function CompareSheet({ ex, list, urls, index, setIndex, onRemove, onClose }) {
       </div>
       <div class="stack" style={{ marginTop: 12, gap: 8 }}>
         {ex.correction && <button class={`btn ${showCorr ? 'toggled' : 'outline'}`} onClick={() => setShowCorr(!showCorr)}><Icon name="key" size={17} /> {showCorr ? 'Masquer le corrigé' : 'Afficher le corrigé à côté'}</button>}
-        <button class="btn primary" disabled={sending} onClick={askGemini}><Icon name="sparkle" size={17} /> {sending ? 'Préparation…' : 'Faire relire ma copie par Gemini'}</button>
-        <p class="tiny faint center" style={{ margin: 0 }}>Envoie l’énoncé et ta photo à l’appli Gemini, avec la consigne « relis comme un correcteur de concours ».</p>
+        {hasKey ? (
+          <>
+            <button class="btn primary" disabled={checking} onClick={correct}><Icon name="sparkle" size={17} /> {checking ? 'Gemini corrige ta copie…' : check ? 'Corriger de nouveau' : 'Corriger ma copie avec Gemini'}</button>
+            <p class="tiny faint center" style={{ margin: 0 }}>L’énoncé{ex.correction ? ', le corrigé' : ''} et tes photos partent chez Google (avec ta clé), seulement quand tu appuies. Les erreurs trouvées peuvent aller dans ton carnet.</p>
+            <button class="btn ghost small" disabled={sending} onClick={askGemini}>{sending ? 'Préparation…' : 'Ouvrir plutôt dans l’appli Gemini'}</button>
+          </>
+        ) : (
+          <>
+            <button class="btn primary" disabled={sending} onClick={askGemini}><Icon name="sparkle" size={17} /> {sending ? 'Préparation…' : 'Faire relire ma copie par Gemini'}</button>
+            <p class="tiny faint center" style={{ margin: 0 }}>Envoie l’énoncé et ta photo à l’appli Gemini. Avec ta clé Gemini gratuite (<a class="link" href="#/settings">Réglages → Gemini</a>), la correction s’affiche ici et tes erreurs vont dans ton carnet.</p>
+          </>
+        )}
+        {check && <CopyCheck r={check} onAdd={addToNotebook} />}
         <div class="row" style={{ gap: 8 }}>
           <button class="btn ghost small grow" onClick={() => onRemove(index)}><Icon name="trash" size={15} /> Supprimer cette photo</button>
           <button class="btn ghost small grow" onClick={onClose}>Fermer</button>

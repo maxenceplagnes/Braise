@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { useStore, getState, planStatus, planBySubject, logReview, previewIntervals, toast, addExtraToPlan, rescueChapters } from '../lib/store.js';
+import { useStore, getState, planStatus, planBySubject, logReview, previewIntervals, toast, addExtraToPlan, rescueChapters, updateSettings } from '../lib/store.js';
 import { RATINGS } from '../lib/srs.js';
 import { GeminiButton } from '../components/Gemini.jsx';
 import { Crop } from '../components/Crop.jsx';
@@ -11,6 +11,7 @@ import { flameTier } from '../lib/game.js';
 import { inDays, prettyDay } from '../lib/dates.js';
 import { mascotSay, MascotSpeech } from '../components/Mascot.jsx';
 import { CopyPhotos } from '../components/CopyPhotos.jsx';
+import { MistakePrompt } from './Mistakes.jsx';
 
 function useTimer(key) {
   const [t, setT] = useState(0);
@@ -29,6 +30,7 @@ function ExercisePlayer({ ex, onRated, position }) {
   const [hint, setHint] = useState(false);
   const [corr, setCorr] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState(null); // exercice raté : on propose de noter l'erreur
   const elapsed = useTimer(ex.id);
   const srsState = useStore((s) => s.srs.get(ex.id));
   const chapter = useStore((s) => s.library.chapterMap.get(ex.chapterKey));
@@ -41,12 +43,13 @@ function ExercisePlayer({ ex, onRated, position }) {
     setBusy(true);
     const res = await logReview({ exId: ex.id, rating, usedHint: hint, usedCorrection: corr, durationSec: elapsed });
     setBusy(false);
-    onRated(res);
+    if (rating <= 1 && getState().kv.settings.mistakePrompt !== false) setAsked({ res, rating });
+    else onRated(res);
   };
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.target.tagName === 'INPUT') return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || asked) return;
       if (['1', '2', '3', '4'].includes(e.key)) rate(Number(e.key) - 1);
       if (e.key === 'h' && ex.hint) setHint((v) => !v);
       if (e.key === 'c' && ex.correction) setCorr((v) => !v);
@@ -74,6 +77,8 @@ function ExercisePlayer({ ex, onRated, position }) {
         </div>
       </div>
 
+      {asked && <MistakePrompt ex={ex} rating={asked.rating} onDone={() => { const r = asked.res; setAsked(null); onRated(r); }}
+        onNever={() => { updateSettings({ mistakePrompt: false }); toast({ icon: '📓', title: 'C’est noté', text: 'Tu peux toujours ajouter une erreur depuis le carnet (Stats → Points faibles).', duration: 4000 }); const r = asked.res; setAsked(null); onRated(r); }} />}
       <div class="player-cols">
       <div class="player-main">
       {ex.statement ? <Crop part={ex.statement} /> : <div class="card muted">Énoncé introuvable : importe la fiche de TD de ce chapitre.</div>}

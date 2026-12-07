@@ -2284,3 +2284,35 @@ a.chip-btn { text-decoration: none; }
 .grade-chs > span:first-child { display: block; margin-bottom: 6px; }
 .rescue-opt { align-items: flex-start; gap: 8px; margin-top: 10px; }
 .rescue-opt input { margin-top: 3px; flex: none; }
+
+/* ---------- carnet d'erreurs */
+.card.click.mk-home, .card.click.mk-link { display: flex; align-items: center; gap: 12px; }
+.mk-types { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+.mk-item { padding: 12px 14px; }
+.mk-item.solved { opacity: .65; }
+.mk-type { font-weight: 800; font-size: calc(13px * var(--ts, 1)); }
+.mk-text { margin: 6px 0 8px; white-space: pre-wrap; }
+.mk-fix { margin: -2px 0 8px; color: var(--mint); font-weight: 700; font-size: calc(14px * var(--ts, 1)); }
+.mk-freq { display: grid; gap: 6px; margin-top: 8px; }
+.mk-bar { display: grid; grid-template-columns: minmax(110px, 40%) 1fr auto; align-items: center; gap: 10px; }
+.mk-track { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.mk-track i { display: block; height: 100%; border-radius: 99px; background: var(--rose); }
+
+/* ---------- simulateur de moyenne */
+.sim-card .field { margin: 0 0 8px; }
+.sim-msg { margin: 8px 0; line-height: 1.5; }
+.sim-need { color: var(--primary); font-size: calc(18px * var(--ts, 1)); }
+.sim-what { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
+.sim-what input[type=range] { width: 100%; accent-color: var(--primary); }
+.sim-what .up { color: var(--mint); } .sim-what .down { color: var(--rose); }
+.grade-target { color: var(--ink-2); font-weight: 700; }
+
+/* ---------- correction de copie par Gemini */
+.cc-box { margin-top: 4px; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); display: grid; gap: 6px; }
+.cc-note { display: inline-flex; align-items: baseline; padding: 6px 12px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); flex: none; }
+.cc-note b { font-size: calc(24px * var(--ts, 1)); font-family: var(--serif); }
+.cc-good { color: var(--mint); }
+.cc-err { padding: 8px 0; border-top: 1px solid var(--line); display: grid; gap: 2px; }
+.cc-err .mk-fix { margin: 0; }
+.cc-tip { padding-top: 8px; border-top: 1px solid var(--line); }
+.cmp-photo img { max-height: 46vh; object-fit: contain; }
