@@ -1,4 +1,4 @@
-// Projet Firebase de Braise : connexion Google + synchronisation (Firestore).
+// Projet Firebase d'Epsilon : connexion Google + synchronisation (Firestore).
 // Cette configuration n'est pas secrète (elle est lisible dans toute appli web) :
 // ce sont les règles Firestore (fichier firestore.rules) qui protègent les données.
 export const firebaseConfig = {

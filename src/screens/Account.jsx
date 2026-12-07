@@ -19,7 +19,7 @@ export function GoogleButton({ big = true }) {
   if (browserInfo().inApp && !isStandalone()) {
     return (
       <div class="card tint small" style={{ textAlign: 'left' }}>
-        Google refuse la connexion dans le navigateur d’une autre appli (Instagram, Snapchat…). Ouvre Braise dans ton vrai navigateur pour te connecter.
+        Google refuse la connexion dans le navigateur d’une autre appli (Instagram, Snapchat…). Ouvre Epsilon dans ton vrai navigateur pour te connecter.
         <div class="row wrap" style={{ gap: 8, marginTop: 8 }}>
           {browserInfo().os === 'android' && <a class="btn outline small" href={chromeIntent()}>Ouvrir dans Chrome</a>}
           <button class="btn outline small" onClick={copyAppLink}><Icon name="link" size={15} /> Copier le lien</button>
@@ -55,7 +55,7 @@ export function Welcome({ route }) {
     <div class="welcome-screen">
       <div class="welcome-inner">
         <img src="./logo-mark.png" alt="" width="84" height="84" />
-        <h1>Bienvenue sur Braise</h1>
+        <h1>Bienvenue sur Epsilon</h1>
         {cls && <div class="chip done" style={{ margin: '0 auto' }}>Invitation : {cls}</div>}
         <ul class="welcome-list">
           <li><span>🔥</span><div><b>Un peu chaque jour</b><br />Exercices de tes fiches de TD et cartes de révision, reproposés au bon moment.</div></li>
@@ -64,8 +64,8 @@ export function Welcome({ route }) {
         </ul>
         <GoogleButton />
         <button class="btn ghost" onClick={skip}>Plus tard (tout reste sur ce téléphone)</button>
-        {isStandalone() && <a class="tiny" href="#/telecharger" onClick={skip} style={{ color: 'inherit', fontWeight: 700 }}>Installer Braise sur tes autres appareils →</a>}
-        <p class="tiny faint">Braise ne garde que ton nom, ton e-mail et ta progression, visibles par toi seul.</p>
+        {isStandalone() && <a class="tiny" href="#/telecharger" onClick={skip} style={{ color: 'inherit', fontWeight: 700 }}>Installer Epsilon sur tes autres appareils →</a>}
+        <p class="tiny faint">Epsilon ne garde que ton nom, ton e-mail et ta progression, visibles par toi seul.</p>
       </div>
     </div>
   );
@@ -111,14 +111,14 @@ export function ClassSetup() {
 export async function shareInvite() {
   const st = getState().kv.settings;
   const url = inviteLink();
-  const text = `Rejoins ${st.className || 'la classe'} sur Braise (fiches de TD, colles, planning) : ${url}`;
+  const text = `Rejoins ${st.className || 'la classe'} sur Epsilon (fiches de TD, colles, planning) : ${url}`;
   try {
-    if (navigator.share) await navigator.share({ title: 'Braise', text, url });
+    if (navigator.share) await navigator.share({ title: 'Epsilon', text, url });
     else { await navigator.clipboard.writeText(url); toast({ icon: '🔗', title: 'Lien copié', text: 'Envoie-le sur le groupe de la classe.' }); }
   } catch { /* partage annulé */ }
 }
 
-/** QR code d'invitation : on le scanne avec l'appareil photo et la classe s'ouvre dans Braise. */
+/** QR code d'invitation : on le scanne avec l'appareil photo et la classe s'ouvre dans Epsilon. */
 export function ClassQr({ onBack }) {
   const st = useStore().kv.settings;
   const url = inviteLink();
@@ -133,7 +133,7 @@ export function ClassQr({ onBack }) {
       <path d={qrPath(m)} fill="#000" />
     </svg>
   );
-  const file = async () => new File([await qrPng(m, { caption: name, sub: `Braise · code ${code}` })], `braise-classe-${st.classCode}.png`, { type: 'image/png' });
+  const file = async () => new File([await qrPng(m, { caption: name, sub: `Epsilon · code ${code}` })], `epsilon-classe-${st.classCode}.png`, { type: 'image/png' });
   const save = async (f) => {
     const u = URL.createObjectURL(f);
     const a = document.createElement('a');
@@ -145,7 +145,7 @@ export function ClassQr({ onBack }) {
   const share = async () => {
     const f = await file();
     if (navigator.canShare?.({ files: [f] })) {
-      try { await navigator.share({ files: [f], title: `Rejoindre ${name}`, text: `Scanne ce QR code (ou ouvre ${url}) pour rejoindre ${name} sur Braise.` }); } catch { /* partage annulé */ }
+      try { await navigator.share({ files: [f], title: `Rejoindre ${name}`, text: `Scanne ce QR code (ou ouvre ${url}) pour rejoindre ${name} sur Epsilon.` }); } catch { /* partage annulé */ }
       return;
     }
     save(f);
@@ -156,7 +156,7 @@ export function ClassQr({ onBack }) {
         {onBack && <button class="btn icon ghost" onClick={onBack} aria-label="Retour"><Icon name="back" size={20} /></button>}
         <h2 style={{ margin: 0 }}>QR code de la classe</h2>
       </div>
-      <p class="small muted" style={{ marginTop: 0 }}>Tes camarades le scannent avec l’appareil photo de leur téléphone : Braise s’ouvre et leur propose de rejoindre <b>{name}</b>.</p>
+      <p class="small muted" style={{ marginTop: 0 }}>Tes camarades le scannent avec l’appareil photo de leur téléphone : Epsilon s’ouvre et leur propose de rejoindre <b>{name}</b>.</p>
       <button class="qr-card" onClick={() => setBig(true)} aria-label="Afficher le QR code en grand">
         {svg('qr-svg')}
         <b class="qr-name">{name}</b>
@@ -396,7 +396,7 @@ function CreateSheet({ onClose }) {
   return (
     <Sheet onClose={onClose}>
       <h2>Créer ta classe</h2>
-      <p class="small muted">Braise crée un code secret. Envoie le lien d’invitation sur le groupe de la classe : ceux qui l’ont voient les fiches partagées, personne d’autre.</p>
+      <p class="small muted">Epsilon crée un code secret. Envoie le lien d’invitation sur le groupe de la classe : ceux qui l’ont voient les fiches partagées, personne d’autre.</p>
       <label class="field"><span>Nom de la classe</span><input value={name} onInput={(e) => setName(e.target.value)} /></label>
       <button class="btn primary big" style={{ width: '100%', marginTop: 14 }} disabled={!name.trim()} onClick={() => { createClass(name); toast({ icon: '🎒', title: 'Classe créée', text: 'Invite tes camarades avec le bouton « Inviter ».' }); onClose(); }}>Créer</button>
     </Sheet>

@@ -2,7 +2,7 @@
 // Trois chemins, au choix de l'élève :
 //  1. ouvrir l'app Gemini (téléphone) en lui partageant l'énoncé en image ;
 //  2. ouvrir gemini.google.com (ordinateur), l'énoncé est copié, on le colle ;
-//  3. afficher la réponse dans Braise, avec SA clé Gemini gratuite (Google AI
+//  3. afficher la réponse dans Epsilon, avec SA clé Gemini gratuite (Google AI
 //     Studio). La clé reste sur l'appareil (jamais synchronisée) ; l'énoncé est
 //     alors envoyé directement à Google, sans passer par un autre serveur.
 import { openPdf, renderSegment } from './pdf.js';
@@ -89,7 +89,7 @@ export async function copyText(t) {
 }
 
 // ------------------------------------------------------------------
-// Réponse dans Braise (API Gemini, clé de l'élève)
+// Réponse dans Epsilon (API Gemini, clé de l'élève)
 
 /** Choisit un modèle « Flash » disponible pour cette clé (la liste change avec le temps). */
 async function pickModel(key) {

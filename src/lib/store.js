@@ -391,7 +391,7 @@ export const parsedEmpty = (parsed) => !(parsed?.items || []).some((it) => ['sta
 
 /**
  * Découpage hybride : Gemini lit le texte du PDF (clé de l'élève) et indique où commence
- * chaque exercice ; Braise calcule ensuite les zones comme d'habitude. Le plan est gardé
+ * chaque exercice ; Epsilon calcule ensuite les zones comme d'habitude. Le plan est gardé
  * avec le document (et synchronisé) : pas besoin de redemander à Gemini.
  */
 export async function aiSplitDoc(docId, { onStep } = {}) {
@@ -523,7 +523,7 @@ export function gradeRescue(g, s = state) {
   const until = addDays(g.date, RESCUE_DAYS);
   if (!g.date || g.date > today || until < today) return null;
   const chapters = (g.chapters || []).filter((k) => s.library.chapterMap.has(k));
-  // matière sans fiches dans Braise (anglais, français…) : rien à faire remonter
+  // matière sans fiches dans Epsilon (anglais, français…) : rien à faire remonter
   if (!chapters.length && !s.library.chapters.some((c) => c.subjectId === g.subject)) return null;
   return { chapters, until, v20, w: v20 < 8 ? 2 : 1, auto };
 }
@@ -1395,7 +1395,7 @@ const SIGNIN_ERR = [
   [/popup-closed-by-user|cancelled-popup-request|user-cancelled/, null],
   [/popup-blocked/, 'Ton navigateur a bloqué la fenêtre de connexion : autorise les fenêtres pop-up pour ce site, puis réessaie.'],
   [/network-request-failed/, 'Pas de connexion internet. Tu peux continuer sans compte et te connecter plus tard (Réglages).'],
-  [/web-storage-unsupported|operation-not-supported|disallowed|unauthorized/, 'Ce navigateur ne permet pas la connexion Google. Ouvre Braise dans Chrome, Safari ou Edge, ou continue sans compte.'],
+  [/web-storage-unsupported|operation-not-supported|disallowed|unauthorized/, 'Ce navigateur ne permet pas la connexion Google. Ouvre Epsilon dans Chrome, Safari ou Edge, ou continue sans compte.'],
   [/too-many-requests/, 'Trop de tentatives : réessaie dans quelques minutes.'],
 ];
 export const signIn = () => sync.signIn().catch((e) => {
@@ -1419,14 +1419,14 @@ export async function exportBackup() {
   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `braise-sauvegarde-${dayKey()}.json`;
+  a.download = `epsilon-sauvegarde-${dayKey()}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 export async function importBackup(file) {
   const data = JSON.parse(await file.text());
-  if (data.app !== 'braise') throw new Error('Ce fichier n’est pas une sauvegarde Braise');
+  if (data.app !== 'braise') throw new Error('Ce fichier n’est pas une sauvegarde Epsilon');
   const known = new Set(state.logs.map((l) => l.id));
   const logs = [...state.logs, ...data.logs.filter((l) => !known.has(l.id)).map((l) => ({ ...l, synced: false }))];
   await db.putMany('logs', logs);

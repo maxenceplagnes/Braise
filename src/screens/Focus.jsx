@@ -32,7 +32,7 @@ export function FocusRunner() {
     return () => clearInterval(id);
   }, []);
   useEffect(() => {
-    const base = 'Braise';
+    const base = 'Epsilon';
     document.title = st.phase === 'idle' ? base : `${st.paused ? '⏸' : st.phase === 'work' ? '🍅' : '☕'} ${mmss(remaining(st))} · ${base}`;
   });
   return null;
@@ -104,7 +104,7 @@ export function Focus() {
             </div>
           </div>
           <Controls st={st} />
-          {st.phase === 'work' && <div class="small muted center" style={{ marginTop: 12 }}>Téléphone retourné, une seule tâche. Tu peux naviguer dans Braise, le minuteur continue.</div>}
+          {st.phase === 'work' && <div class="small muted center" style={{ marginTop: 12 }}>Téléphone retourné, une seule tâche. Tu peux naviguer dans Epsilon, le minuteur continue.</div>}
           {st.phase === 'break' && <div class="small muted center" style={{ marginTop: 12 }}>Lève-toi, étire-toi, bois un verre d’eau. Pas d’écran si tu peux 🙂</div>}
           {st.phase === 'idle' && (
             <div class="stack" style={{ gap: 10, marginTop: 18, alignItems: 'center' }}>
@@ -140,7 +140,7 @@ export function Focus() {
           </div>
           <AmbienceCard st={st} />
           <div class="card set-row" style={{ padding: '12px 16px' }}>
-            <div><b class="small">Son à la fin</b><div class="tiny muted">+ notification si Braise est en arrière-plan</div></div>
+            <div><b class="small">Son à la fin</b><div class="tiny muted">+ notification si Epsilon est en arrière-plan</div></div>
             <button class={`switch ${focusSound() ? 'on' : ''}`} onClick={() => setFocusSound(!focusSound())} aria-label="Son" />
           </div>
           {(st.cycle || 0) > 0 && st.phase === 'idle' && <button class="btn ghost small" onClick={resetCycle}>Remettre le compteur de séances à zéro</button>}

@@ -157,7 +157,7 @@ function Ranking({ query }) {
         </>
       )}
       {s.kv.settings.profile?.hidden && <p class="tiny faint center" style={{ marginTop: 10 }}>🔒 Ton profil est privé : les autres ne te voient pas dans le classement{month ? ' (et tu ne peux pas gagner le podium de la saison)' : ''}.</p>}
-      <p class="tiny faint center" style={{ marginTop: 12 }}>Touche un camarade pour voir son profil. Les chiffres des autres se mettent à jour quand ils ouvrent Braise.</p>
+      <p class="tiny faint center" style={{ marginTop: 12 }}>Touche un camarade pour voir son profil. Les chiffres des autres se mettent à jour quand ils ouvrent Epsilon.</p>
     </div>
   );
 }

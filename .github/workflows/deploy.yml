@@ -1,4 +1,4 @@
-# Publie automatiquement Braise sur GitHub Pages à chaque push sur main,
+# Publie automatiquement Epsilon sur GitHub Pages à chaque push sur main,
 # et chaque matin pour rafraîchir les articles d'actualité (colles d'anglais).
 name: Déployer sur GitHub Pages
 on:

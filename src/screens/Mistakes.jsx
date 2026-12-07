@@ -39,7 +39,7 @@ export function Mistakes({ query }) {
 
   const print = () => printNode(() => (
     <div class="pr-doc">
-      <p class="pr-kicker">Braise · carnet d’erreurs</p>
+      <p class="pr-kicker">Epsilon · carnet d’erreurs</p>
       <h1>{subj ? subjName(subj) : 'Toutes les matières'}</h1>
       <p class="pr-sub">{open.length} erreur{open.length > 1 ? 's' : ''} à ne plus refaire · {new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
       {byChapter(open).map(([k, l]) => (

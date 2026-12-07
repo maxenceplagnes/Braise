@@ -131,7 +131,7 @@ export function ColleHub() {
             </div>
             {headlines.length > 8 && <button class="btn ghost small block" style={{ margin: '4px 0 8px' }} onClick={() => setMoreHl(!moreHl)}>{moreHl ? 'Moins' : `Voir les ${headlines.length} titres`}</button>}
           </div>
-          <p class="tiny faint" style={{ marginTop: 10 }}>Leurs articles sont protégés : Braise affiche le titre et le chapô, tu ouvres l’article sur le site du journal et tu colles son texte ici. Il reste sur ton téléphone.</p>
+          <p class="tiny faint" style={{ marginTop: 10 }}>Leurs articles sont protégés : Epsilon affiche le titre et le chapô, tu ouvres l’article sur le site du journal et tu colles son texte ici. Il reste sur ton téléphone.</p>
         </div>
       )}
       {hl && <HeadlineSheet h={hl} onClose={() => setHl(null)} onPrepare={() => { setPaste({ title: hl.title, source: hl.source, url: hl.url, date: hl.published ? dayKey(new Date(hl.published)) : dayKey() }); setHl(null); }} />}
@@ -173,7 +173,7 @@ function HeadlineSheet({ h, onClose, onPrepare }) {
       </div>
       <ol class="hl-steps tiny muted">
         <li>Ouvre l’article et copie son texte (appui long sur le premier paragraphe, étire la sélection jusqu’au dernier, puis « Copier »).</li>
-        <li>Reviens ici, « Préparer une colle », puis « Coller le texte copié ». Braise garde au plus une page A4.</li>
+        <li>Reviens ici, « Préparer une colle », puis « Coller le texte copié ». Epsilon garde au plus une page A4.</li>
       </ol>
     </Sheet>
   );

@@ -235,7 +235,7 @@ export function Practice({ id }) {
         <div class="celebrate">
           <MascotSpeech kind={result.log.rating >= 2 && result.log.stars >= 4 ? 'ex-hard' : ['ex-fail', 'ex-help', 'ex-good', 'ex-easy'][result.log.rating] || 'ex-good'} size={100} />
           <h1>C’est noté !</h1>
-          <p class="muted">Braise te le reproposera {prettyDay(result.next.due)} ({inDays(result.next.interval)}).</p>
+          <p class="muted">Epsilon te le reproposera {prettyDay(result.next.due)} ({inDays(result.next.interval)}).</p>
           <div class="stack" style={{ maxWidth: 360, margin: '20px auto 0' }}>
             <a class="btn primary big" href={back}>Retour au chapitre</a>
             <button class="btn outline" onClick={() => setResult(null)}>Revoir l’exercice</button>
@@ -269,7 +269,7 @@ export function Drill({ query }) {
         {summary.count > 0 && <Confetti />}
         {summary.count > 0 ? <MascotSpeech kind="series-done" /> : <div class="pop"><Flame streak={game.streak} size={100} /></div>}
         <h1>{summary.count ? 'Point faible attaqué !' : 'Rien à retravailler ici'}</h1>
-        <p class="muted">{summary.count ? `${summary.count} exercice${summary.count > 1 ? 's' : ''} · ${summary.ok} réussi${summary.ok > 1 ? 's' : ''} · +${summary.xp} XP. Braise les reproposera au bon moment.` : 'Ces exercices ne sont plus dans ta bibliothèque.'}</p>
+        <p class="muted">{summary.count ? `${summary.count} exercice${summary.count > 1 ? 's' : ''} · ${summary.ok} réussi${summary.ok > 1 ? 's' : ''} · +${summary.xp} XP. Epsilon les reproposera au bon moment.` : 'Ces exercices ne sont plus dans ta bibliothèque.'}</p>
         <div class="stack" style={{ maxWidth: 360, margin: '20px auto 0' }}>
           <a class="btn primary big" href={back}>Retour aux points faibles</a>
           <a class="btn outline" href="#/">Accueil</a>

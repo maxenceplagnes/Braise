@@ -193,7 +193,7 @@ function MathsSection() {
             <div class="list">{progs.map((p) => <ProgRow p={p} hist={hist} current={cur?.id === p.id} />)}</div>
           </div>
         )}
-        <p class="tiny faint" style={{ margin: '10px 2px' }}>Chaque semaine, importe le PDF du programme de colle : Braise y retrouve les démonstrations à connaître et les relie au chapitre de ta bibliothèque.</p>
+        <p class="tiny faint" style={{ margin: '10px 2px' }}>Chaque semaine, importe le PDF du programme de colle : Epsilon y retrouve les démonstrations à connaître et les relie au chapitre de ta bibliothèque.</p>
         <ImportProgramme subject="maths" />
       </div>
     </div>
@@ -457,7 +457,7 @@ function PhysicsSection() {
       ) : (
         <div class="card welcome">
           <h3>Pas encore de fiches de {subjLabel(subject, s).replace(/^\S+\s/, '').toLowerCase()}</h3>
-          <p class="small muted">Importe les fiches de TD (et le cours) de tes chapitres : Braise y prendra les exercices et les encadrés « à retenir » pour composer tes colles.</p>
+          <p class="small muted">Importe les fiches de TD (et le cours) de tes chapitres : Epsilon y prendra les exercices et les encadrés « à retenir » pour composer tes colles.</p>
           <a class="btn primary" href="#/library?import=1"><Icon name="upload" size={18} /> Importer des fiches</a>
         </div>
       )}

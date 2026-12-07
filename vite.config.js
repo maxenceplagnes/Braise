@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon-64.png', 'braise-apple-touch-icon.png', 'logo-mark.png'],
       manifest: {
-        name: 'Braise — prépa',
-        short_name: 'Braise',
+        name: 'Epsilon — prépa',
+        short_name: 'Epsilon',
         description: 'Tes exercices de prépa, un peu chaque jour, au bon moment.',
         lang: 'fr',
         start_url: './',

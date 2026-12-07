@@ -168,7 +168,7 @@ export function MindMap({ chapterKey }) {
     return (
       <div class="stack">
         <a class="btn ghost small" href={`#/chapter/${encodeURIComponent(chapterKey)}`} style={{ marginLeft: -10, alignSelf: 'flex-start' }}><Icon name="back" size={18} /> {ch.label}</a>
-        <div class="card tint">Pas encore de carte mentale : importe le <b>cours</b> de ce chapitre (Braise y repère les parties et les encadrés : définitions, théorèmes, « À retenir »…).</div>
+        <div class="card tint">Pas encore de carte mentale : importe le <b>cours</b> de ce chapitre (Epsilon y repère les parties et les encadrés : définitions, théorèmes, « À retenir »…).</div>
       </div>
     );
   }

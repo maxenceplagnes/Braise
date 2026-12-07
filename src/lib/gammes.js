@@ -1,5 +1,5 @@
 // Gammes de calcul : des questions générées à l'infini (QCM à 4 choix), vérifiées
-// par Braise, sans IA. Chaque générateur rend { q, a, w: [mauvaises réponses], x? }
+// par Epsilon, sans IA. Chaque générateur rend { q, a, w: [mauvaises réponses], x? }
 // où q, a, w et x (explication) sont du texte avec des formules $…$ (KaTeX).
 
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));

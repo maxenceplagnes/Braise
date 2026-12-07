@@ -65,7 +65,7 @@ const PAGES = [
   ['Simulateur de moyenne (objectif de note)', '#/stats?tab=grades&sim=1', 'chart', 'simulateur moyenne objectif note prochain ds combien faut il calcul'],
   ['Donner mon avis, signaler un bug', '#/avis', 'chat', 'avis bug probleme signaler idee suggestion ameliorer report contact createur retour'],
   ['Visite guidée (tutoriel)', '#/tour', 'sparkle', 'tutoriel aide decouvrir fonctionnalites visite guide'],
-  ['Installer Braise (PC, Mac, iPhone…)', '#/telecharger', 'download', 'telecharger installer application'],
+  ['Installer Epsilon (PC, Mac, iPhone…)', '#/telecharger', 'download', 'telecharger installer application'],
 ];
 
 const TYPE = {

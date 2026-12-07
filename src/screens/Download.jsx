@@ -1,4 +1,4 @@
-// Page « Télécharger Braise » : une seule appli pour Windows, Mac, Android et
+// Page « Télécharger Epsilon » : une seule appli pour Windows, Mac, Android et
 // iPhone (application web installable). On détecte l'appareil, on propose le
 // bouton d'installation direct quand le navigateur le permet, sinon la marche
 // à suivre exacte.
@@ -43,9 +43,9 @@ function Guide({ id }) {
         <div>
           <b>Avec Google Chrome</b>
           <Steps items={[
-            <>Ouvre <b>maxenceplagnes.github.io/Braise</b> dans Chrome.</>,
+            <>Ouvre <b>maxenceplagnes.github.io/Epsilon</b> dans Chrome.</>,
             <>Clique sur l’icône <InstallIco /> <b>Installer</b> à droite de la barre d’adresse (ou menu <b>⋮</b> → <i>Caster, enregistrer et partager</i> → <i>Installer la page en tant qu’appli</i>).</>,
-            <>Confirme : Braise s’ouvre dans sa propre fenêtre et apparaît dans le <b>menu Démarrer</b>. Clic droit sur l’icône de la barre des tâches → <i>Épingler</i>.</>,
+            <>Confirme : Epsilon s’ouvre dans sa propre fenêtre et apparaît dans le <b>menu Démarrer</b>. Clic droit sur l’icône de la barre des tâches → <i>Épingler</i>.</>,
           ]} />
         </div>
         <div>
@@ -65,9 +65,9 @@ function Guide({ id }) {
         <div>
           <b>Avec Safari (macOS Sonoma ou plus récent)</b>
           <Steps items={[
-            <>Ouvre <b>maxenceplagnes.github.io/Braise</b> dans Safari.</>,
+            <>Ouvre <b>maxenceplagnes.github.io/Epsilon</b> dans Safari.</>,
             <>Menu <b>Fichier</b> → <i>Ajouter au Dock…</i> (ou bouton Partager <ShareIco /> → <i>Ajouter au Dock</i>).</>,
-            <>Braise apparaît dans le Dock et le Launchpad, dans sa propre fenêtre.</>,
+            <>Epsilon apparaît dans le Dock et le Launchpad, dans sa propre fenêtre.</>,
           ]} />
         </div>
         <div>
@@ -81,9 +81,9 @@ function Guide({ id }) {
     return (
       <div class="stack" style={{ gap: 12 }}>
         <Steps items={[
-          <>Ouvre <b>maxenceplagnes.github.io/Braise</b> dans ton navigateur : Chrome, Samsung Internet, Firefox, Edge, Opera…</>,
+          <>Ouvre <b>maxenceplagnes.github.io/Epsilon</b> dans ton navigateur : Chrome, Samsung Internet, Firefox, Edge, Opera…</>,
           <>Touche <b>Installer</b> sur la page qui s’affiche, ou menu du navigateur → <i>Installer l’application</i> / <i>Ajouter à l’écran d’accueil</i>.</>,
-          <>L’icône Braise 🔥 arrive avec tes autres applis (et dans le tiroir d’applis).</>,
+          <>L’icône Epsilon arrive avec tes autres applis (et dans le tiroir d’applis).</>,
         ]} />
         <p class="tiny faint">Xiaomi / Redmi / POCO : si l’icône n’apparaît pas, autorise Chrome à créer des raccourcis : Paramètres → Applications → Chrome → Autorisations → <i>Raccourcis sur l’écran d’accueil</i>.</p>
       </div>
@@ -92,11 +92,11 @@ function Guide({ id }) {
   return (
     <div class="stack" style={{ gap: 12 }}>
       <Steps items={[
-        <>Ouvre <b>maxenceplagnes.github.io/Braise</b> dans <b>Safari</b> (ou Chrome, Edge, Firefox depuis iOS 16.4).</>,
+        <>Ouvre <b>maxenceplagnes.github.io/Epsilon</b> dans <b>Safari</b> (ou Chrome, Edge, Firefox depuis iOS 16.4).</>,
         <>Touche le bouton <b>Partager</b> <ShareIco /> (en bas sur iPhone, en haut sur iPad).</>,
         <>Fais défiler et choisis <b>« Sur l’écran d’accueil »</b>, puis <b>Ajouter</b>.</>,
       ]} />
-      <p class="tiny faint">Ouvre ensuite Braise <b>depuis l’icône</b> et connecte-toi avec Google : sur iPhone, Safari et l’appli installée ne partagent pas leurs données.</p>
+      <p class="tiny faint">Ouvre ensuite Epsilon <b>depuis l’icône</b> et connecte-toi avec Google : sur iPhone, Safari et l’appli installée ne partagent pas leurs données.</p>
     </div>
   );
 }
@@ -108,7 +108,7 @@ export function Download() {
   const info = browserInfo();
   const here = os === detected || (detected === 'linux' && os === 'windows');
   const shareLink = async () => {
-    const data = { title: 'Braise', text: 'Braise — l’appli pour réviser la prépa (gratuite, hors-ligne)', url: APP_URL };
+    const data = { title: 'Epsilon', text: 'Epsilon — l’appli pour réviser la prépa (gratuite, hors-ligne)', url: APP_URL };
     try {
       if (navigator.share) { await navigator.share(data); return; }
     } catch (e) { if (e.name === 'AbortError') return; }
@@ -121,7 +121,7 @@ export function Download() {
         <img src="./braise-icon-192.png" alt="" width="84" height="84" />
         <div>
           <div class="eyebrow">Télécharger</div>
-          <h1>Braise sur tous tes appareils</h1>
+          <h1>Epsilon sur tous tes appareils</h1>
           <p class="muted">Gratuit, sans pub, fonctionne hors-ligne. Connecte-toi avec Google et ta progression te suit du téléphone à l’ordinateur.</p>
         </div>
       </header>
@@ -140,19 +140,19 @@ export function Download() {
         <div class="row" style={{ gap: 12, marginBottom: 10 }}>
           <span class="dl-os-ico"><OsIcon os={os} size={28} /></span>
           <div class="grow">
-            <h2 style={{ margin: 0 }}>Braise pour {PLATFORMS.find((p) => p.id === os).name}</h2>
+            <h2 style={{ margin: 0 }}>Epsilon pour {PLATFORMS.find((p) => p.id === os).name}</h2>
             <div class="small muted">{state === 'installed' && here ? 'Déjà installée ici ✅' : 'Installation en 30 secondes, environ 3 Mo.'}</div>
           </div>
         </div>
         {here && state === 'prompt' && !info.inApp && (
-          <button class="btn primary big block" style={{ marginBottom: 14 }} onClick={promptInstall}><Icon name="download" size={19} /> Installer Braise</button>
+          <button class="btn primary big block" style={{ marginBottom: 14 }} onClick={promptInstall}><Icon name="download" size={19} /> Installer Epsilon</button>
         )}
         {here && state === 'installed' ? (
-          <a class="btn primary block" href="#/">Ouvrir Braise</a>
+          <a class="btn primary block" href="#/">Ouvrir Epsilon</a>
         ) : (
           <>
             {here && state === 'prompt' && !info.inApp && <div class="tiny faint" style={{ marginBottom: 6 }}>Ou à la main :</div>}
-            {here ? <><div class="small" style={{ fontWeight: 800, marginBottom: 2 }}>{info.inApp ? 'Ouvre d’abord Braise dans ton navigateur' : `Avec ${BROWSER_NAME[info.browser]} (ton navigateur) :`}</div><HereSteps /></> : <Guide id={os} />}
+            {here ? <><div class="small" style={{ fontWeight: 800, marginBottom: 2 }}>{info.inApp ? 'Ouvre d’abord Epsilon dans ton navigateur' : `Avec ${BROWSER_NAME[info.browser]} (ton navigateur) :`}</div><HereSteps /></> : <Guide id={os} />}
           </>
         )}
         {!here && (
@@ -166,7 +166,7 @@ export function Download() {
       <section class="dl-faq">
         <h2>Questions</h2>
         <details class="help"><summary>Pourquoi pas sur le Play Store ou l’App Store ?</summary>
-          <p class="small muted">Braise est une <b>application web installable</b> (PWA) : la même appli sur Windows, Mac, Android et iPhone, installée directement depuis ton navigateur. Pas de compte développeur à 99 €/an, pas de validation, et les mises à jour arrivent toutes seules à l’ouverture.</p>
+          <p class="small muted">Epsilon est une <b>application web installable</b> (PWA) : la même appli sur Windows, Mac, Android et iPhone, installée directement depuis ton navigateur. Pas de compte développeur à 99 €/an, pas de validation, et les mises à jour arrivent toutes seules à l’ouverture.</p>
         </details>
         <details class="help"><summary>Elle marche sans internet ?</summary>
           <p class="small muted">Oui : tes fiches, cartes et ton planning restent sur l’appareil. Internet ne sert qu’à synchroniser ton compte, à la bibliothèque de classe et à Gemini.</p>
@@ -175,12 +175,12 @@ export function Download() {
           <p class="small muted">Connecte-toi avec le même compte Google sur chaque appareil (Réglages → Compte). Les PDF importés sont aussi récupérés.</p>
         </details>
         <details class="help"><summary>Comment la désinstaller ?</summary>
-          <p class="small muted">Comme une appli normale : appui long sur l’icône → Désinstaller (téléphone), ou dans la fenêtre Braise : menu ⋮ → Désinstaller (ordinateur).</p>
+          <p class="small muted">Comme une appli normale : appui long sur l’icône → Désinstaller (téléphone), ou dans la fenêtre Epsilon : menu ⋮ → Désinstaller (ordinateur).</p>
         </details>
       </section>
 
       <div class="row wrap" style={{ gap: 10, justifyContent: 'center', marginTop: 18 }}>
-        <button class="btn outline" onClick={shareLink}><Icon name="share" size={16} /> Partager Braise à la classe</button>
+        <button class="btn outline" onClick={shareLink}><Icon name="share" size={16} /> Partager Epsilon à la classe</button>
         <a class="btn ghost" href="#/">Continuer dans le navigateur</a>
       </div>
     </div>

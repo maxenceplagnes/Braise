@@ -47,13 +47,13 @@ export function browserInfo(ua = navigator.userAgent) {
 export const BROWSER_NAME = { chrome: 'Chrome', samsung: 'Samsung Internet', miui: 'Mi Browser', edge: 'Edge', opera: 'Opera', firefox: 'Firefox', yandex: 'Yandex', brave: 'Brave', safari: 'Safari', other: 'ton navigateur' };
 
 const appUrl = () => location.origin + location.pathname;
-/** Lien qui ouvre Braise dans Chrome depuis un autre navigateur Android (ou un navigateur intégré). */
+/** Lien qui ouvre Epsilon dans Chrome depuis un autre navigateur Android (ou un navigateur intégré). */
 export const chromeIntent = () =>
   `intent://${location.host}${location.pathname}#Intent;scheme=${location.protocol.replace(':', '')};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(appUrl())};end`;
-/** Lien qui ouvre Braise dans Edge (présent sur tous les PC Windows), depuis Firefox par exemple. */
+/** Lien qui ouvre Epsilon dans Edge (présent sur tous les PC Windows), depuis Firefox par exemple. */
 export const edgeLink = () => `microsoft-edge:${appUrl()}`;
 
-/** Braise est-elle déjà installée sur cet appareil ? (Chrome Android sait le dire, sinon on se souvient de l'installation.) */
+/** Epsilon est-il déjà installé sur cet appareil ? (Chrome Android sait le dire, sinon on se souvient de l'installation.) */
 export async function alreadyInstalled() {
   if (localStorage.getItem('braise-installed')) return true;
   try {

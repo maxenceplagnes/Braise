@@ -73,8 +73,8 @@ export function GeminiButton({ ex, onOpen, class: cls = '', label = 'Résoudre a
       <button class={`btn gemini-btn ${cls}`} onClick={launch} disabled={busy}>
         {busy ? <span class="spinner sm" /> : <Icon name="sparkle" size={17} />} <span class="gem-label">{/Gemini$/.test(label) ? <><span class="gem-pre">{label.replace(/Gemini$/, '')}</span>Gemini</> : label}</span>
       </button>
-      <button class={`btn gemini-more ${cls}`} onClick={() => { onOpen?.(); setSheet('options'); }} title={hasKey ? 'Voir la correction dans Braise' : 'Autres options (réponse dans Braise, site Gemini)'} aria-label="Autres options Gemini">
-        {hasKey ? <><Icon name="read" size={16} /> <span class="gem-more-t">Dans Braise</span></> : <span aria-hidden="true">⋯</span>}
+      <button class={`btn gemini-more ${cls}`} onClick={() => { onOpen?.(); setSheet('options'); }} title={hasKey ? 'Voir la correction dans Epsilon' : 'Autres options (réponse dans Epsilon, site Gemini)'} aria-label="Autres options Gemini">
+        {hasKey ? <><Icon name="read" size={16} /> <span class="gem-more-t">Dans Epsilon</span></> : <span aria-hidden="true">⋯</span>}
       </button>
       {sheet === 'first' && <FirstTimeSheet onClose={() => setSheet(null)} onGo={() => { localStorage.setItem(FIRST_KEY, '1'); setSheet(null); launch(); }} />}
       {sheet === 'retry' && (
@@ -96,7 +96,7 @@ function FirstTimeSheet({ onClose, onGo }) {
         <span class="gem-badge"><Icon name="sparkle" size={18} /></span>
         <h2 style={{ margin: 0 }}>Gemini en un appui</h2>
       </div>
-      <p class="small muted">Braise envoie l’énoncé (en image) et la consigne « corrige l’exercice » à l’app Gemini. Juste la première fois :</p>
+      <p class="small muted">Epsilon envoie l’énoncé (en image) et la consigne « corrige l’exercice » à l’app Gemini. Juste la première fois :</p>
       <ol class="gem-first">
         <li><b>Choisis « Gemini »</b> dans la liste qui s’ouvre. Ensuite, il sera tout en haut de la liste.</li>
         <li>Si ton téléphone demande d’<b>autoriser l’ouverture de Gemini</b> (sur Xiaomi : « démarrage en chaîne » / « autoriser l’activité »), appuie sur <b>Toujours autoriser</b>.</li>
@@ -217,10 +217,10 @@ function GeminiSheet({ ex, onClose, pc = false }) {
           {hasKey ? (
             <button class="btn primary block" disabled={!ready || busy} onClick={ask}><Icon name="sparkle" size={17} /> Voir la correction ici</button>
           ) : !setup ? (
-            <button class="btn outline block" onClick={() => setSetup(true)}><Icon name="sparkle" size={17} /> Afficher la réponse dans Braise…</button>
+            <button class="btn outline block" onClick={() => setSetup(true)}><Icon name="sparkle" size={17} /> Afficher la réponse dans Epsilon…</button>
           ) : (
             <div class="card tint">
-              <b class="small">Réponse dans Braise : clé Gemini gratuite</b>
+              <b class="small">Réponse dans Epsilon : clé Gemini gratuite</b>
               <div style={{ marginTop: 8 }}><GeminiKeyForm onSaved={() => { setSetup(false); force((x) => x + 1); }} /></div>
               <p class="tiny faint" style={{ marginTop: 8 }}>L’énoncé part alors directement de ton appareil vers Google (offre gratuite, limitée par jour).</p>
             </div>

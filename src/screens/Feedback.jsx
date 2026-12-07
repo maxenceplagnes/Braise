@@ -1,4 +1,4 @@
-// « Ton avis sur Braise » : signaler un bug, proposer une idée, donner son avis.
+// « Ton avis sur Epsilon » : signaler un bug, proposer une idée, donner son avis.
 // Les messages arrivent directement chez le créateur de l'appli (collection Firestore « feedback »),
 // qui les lit ici même (section « Avis reçus », visible par lui seul).
 import { useEffect, useState } from 'preact/hooks';
@@ -43,7 +43,7 @@ export function Feedback() {
       <div class="page-head">
         <a class="btn icon ghost" href="#/settings" aria-label="Retour aux réglages"><Icon name="back" size={20} /></a>
         <div class="grow">
-          <h1>Ton avis sur Braise</h1>
+          <h1>Ton avis sur Epsilon</h1>
           <div class="small muted">Un bug, une idée, un avis : ton message arrive directement chez le créateur de l’appli.</div>
         </div>
       </div>
@@ -52,7 +52,7 @@ export function Feedback() {
         <div class="card fb-sent center">
           <div style={{ fontSize: 44 }}>{sent === 'sent' ? '🔥' : '📮'}</div>
           <h2>{sent === 'sent' ? 'Merci, c’est envoyé !' : 'Merci ! Il partira dès que possible'}</h2>
-          <p class="small muted">{sent === 'sent' ? 'Chaque message est lu : c’est comme ça que Braise s’améliore.' : 'Pas de connexion pour l’instant : ton message est gardé sur l’appareil et partira tout seul.'}</p>
+          <p class="small muted">{sent === 'sent' ? 'Chaque message est lu : c’est comme ça qu’Epsilon s’améliore.' : 'Pas de connexion pour l’instant : ton message est gardé sur l’appareil et partira tout seul.'}</p>
           <div class="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
             <button class="btn outline" onClick={() => setSent(null)}>Envoyer autre chose</button>
             <a class="btn ghost" href="#/settings">Retour aux réglages</a>
@@ -89,7 +89,7 @@ export function Feedback() {
               <span class="small">Joindre mon nom ({s.user.name || 'compte Google'}) pour que le créateur sache de qui ça vient</span>
             </label>
           )}
-          <p class="tiny faint" style={{ margin: 0 }}>Avec ton message partent seulement la version de Braise (v{APP_VERSION}) et le type d’appareil{s.user && withName ? ', et ton nom' : ''}. Jamais tes notes, tes fiches ni ta progression.</p>
+          <p class="tiny faint" style={{ margin: 0 }}>Avec ton message partent seulement la version d’Epsilon (v{APP_VERSION}) et le type d’appareil{s.user && withName ? ', et ton nom' : ''}. Jamais tes notes, tes fiches ni ta progression.</p>
           <button class="btn primary big" disabled={!text.trim() || busy} onClick={send}>{busy ? 'Envoi…' : 'Envoyer'}</button>
         </div>
       )}

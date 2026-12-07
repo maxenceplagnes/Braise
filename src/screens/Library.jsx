@@ -64,7 +64,7 @@ function ImportSheet({ subjectId: initialSubject, onClose, initialFiles = null }
           ))}
         </div>
       )}
-      <p class="small muted">Tu peux sélectionner plusieurs PDF à la fois (cours, TD, corrigé, indications) : Braise reconnaît leur type, relie chaque exercice à son indication et à sa correction grâce à son numéro, et transforme les encadrés du cours (définitions, théorèmes, « À retenir »…) en cartes de révision.</p>
+      <p class="small muted">Tu peux sélectionner plusieurs PDF à la fois (cours, TD, corrigé, indications) : Epsilon reconnaît leur type, relie chaque exercice à son indication et à sa correction grâce à son numéro, et transforme les encadrés du cours (définitions, théorèmes, « À retenir »…) en cartes de révision.</p>
       {!reports && queued && !busy && (
         <div class="card tint stack" style={{ gap: 10 }}>
           <b class="small">{queued.length} PDF déposé{queued.length > 1 ? 's' : ''} :</b>

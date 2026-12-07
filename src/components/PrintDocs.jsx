@@ -5,7 +5,7 @@ import { printNode, partImages, PrintImgs } from '../lib/print.jsx';
 import { getState } from '../lib/store.js';
 
 const today = () => new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-const Foot = () => <p class="pr-foot">Imprimé depuis Braise · {today()}</p>;
+const Foot = () => <p class="pr-foot">Imprimé depuis Epsilon · {today()}</p>;
 
 export function printArticle(article, { fiche = null, title } = {}) {
   return printNode(

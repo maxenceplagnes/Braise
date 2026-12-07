@@ -9,7 +9,7 @@
 //
 // À la une : The Guardian et BBC News — seulement le titre, le chapô du flux RSS et
 // le lien (leurs articles sont protégés : l'élève les ouvre sur le site du journal
-// et colle le texte dans Braise, où il reste sur son téléphone).
+// et colle le texte dans Epsilon, où il reste sur son téléphone).
 import fs from 'node:fs';
 import path from 'node:path';
 import { analyse, a4Excerpt, A4_WORDS } from '../src/lib/textkit.js';

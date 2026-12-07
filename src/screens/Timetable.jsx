@@ -238,7 +238,7 @@ function ImportSheet({ onClose, hasSlots }) {
       <h2>Importer mon emploi du temps</h2>
       {!found && (
         <>
-          <p class="small muted">Prends en photo ton emploi du temps (ou choisis la capture d’écran / le PDF). Gemini le lit et Braise crée les cours : tu pourras tout vérifier avant de valider.</p>
+          <p class="small muted">Prends en photo ton emploi du temps (ou choisis la capture d’écran / le PDF). Gemini le lit et Epsilon crée les cours : tu pourras tout vérifier avant de valider.</p>
           {url ? <img class="tt-preview" src={url} alt="Emploi du temps" /> : (
             <button class="tt-drop" disabled={busy} onClick={() => input.current.click()}>
               <Icon name="image" size={28} /><b>{busy ? 'Lecture…' : 'Choisir une photo ou un PDF'}</b><span class="tiny faint">JPG, PNG, capture d’écran ou PDF</span>

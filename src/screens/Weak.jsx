@@ -119,7 +119,7 @@ export function WeakPanel({ subject = null }) {
         {top.length ? top.map((r, i) => <WeakRow r={r} rank={i + 1} subj={s.kv.subjects.find((x) => x.id === r.subjectId)} />) : (
           <div class="card welcome">
             <h3>Aucun point faible repéré 💪</h3>
-            <p class="small muted">Braise repère tout seul ce qui coince : exercices ratés ou difficiles, corrigés consultés, cartes oubliées, démonstrations mal sues en colle. Fais ta séance du jour et quelques colles, la carte se remplira.</p>
+            <p class="small muted">Epsilon repère tout seul ce qui coince : exercices ratés ou difficiles, corrigés consultés, cartes oubliées, démonstrations mal sues en colle. Fais ta séance du jour et quelques colles, la carte se remplira.</p>
           </div>
         )}
       </div>

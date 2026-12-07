@@ -49,7 +49,7 @@ export function DropZone() {
       <div class="dz-box">
         <Icon name="upload" size={44} />
         <b>Dépose tes PDF pour les importer</b>
-        <span class="small">Cours, fiches de TD, corrigés : Braise reconnaît tout seul ce que c’est.</span>
+        <span class="small">Cours, fiches de TD, corrigés : Epsilon reconnaît tout seul ce que c’est.</span>
       </div>
     </div>
   );

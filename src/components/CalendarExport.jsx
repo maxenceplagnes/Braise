@@ -29,7 +29,7 @@ function download(text, filename) {
 async function share(text, filename) {
   const file = icsFile(text, filename);
   if (!navigator.canShare?.({ files: [file] })) return false;
-  try { await navigator.share({ files: [file], title: 'Planning Braise' }); return true; }
+  try { await navigator.share({ files: [file], title: 'Planning Epsilon' }); return true; }
   catch (e) { return e.name === 'AbortError'; }
 }
 
@@ -61,7 +61,7 @@ export function CalendarExportSheet({ onClose }) {
   const events = all.filter((e) => EXPORT_GROUPS.some((g) => groups.includes(g.id) && g.test(e)));
   const count = (g) => all.filter(g.test).length;
   const text = () => toICS(events, { alarm });
-  const filename = `braise-planning-${today}.ics`;
+  const filename = `epsilon-planning-${today}.ics`;
   const done = (title, msg) => toast({ icon: '📅', title, text: msg, duration: 6000 });
 
   const addIOS = async () => { await openOnIOS(text(), filename); done(`${events.length} événements prêts`, 'Touche « Ajouter tout » puis choisis l’agenda.'); };
@@ -148,7 +148,7 @@ export function AddEventToCalendar({ e }) {
   const pf = platform();
   const one = () => {
     const text = toICS([e], { alarm: e.kind === 'course' ? 'none' : '30m' });
-    const name = `braise-${e.date}.ics`;
+    const name = `epsilon-${e.date}.ics`;
     if (pf === 'ios') openOnIOS(text, name);
     else if (pf === 'android') share(text, name).then((ok) => ok || download(text, name));
     else download(text, name);

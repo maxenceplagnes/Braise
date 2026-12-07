@@ -16,7 +16,7 @@ export const STAGES = [
   { min: 22, name: 'Phénix', s: 1, colors: ['#ffd25a', '#e8613c', '#fff7d6'], arms: true, sparks: true, wings: true, embers: 8, desc: 'Le stade ultime : des ailes de feu.' },
 ];
 export const stageFor = (level) => STAGES.reduce((b, st, i) => (level >= st.min ? i : b), 0);
-export const mascotName = (settings = getState().kv.settings) => (settings.mascotName || 'Braisou').slice(0, 20);
+export const mascotName = (settings = getState().kv.settings) => (settings.mascotName && settings.mascotName !== 'Braisou' ? settings.mascotName : 'Epsi').slice(0, 20);
 
 // Silhouette en trois poses de même structure : on passe de l'une à l'autre pour que la flamme ondule.
 const BODY = [
@@ -403,7 +403,7 @@ export function MascotSheet({ onClose }) {
   const owned = s.hx.owned;
   const next = STAGES[si + 1];
   const pct = next ? Math.max(0, Math.min(1, (lv.level - STAGES[si].min) / (next.min - STAGES[si].min))) : 1;
-  const saveName = () => { const n = name.trim().slice(0, 20); updateSettings({ mascotName: n || 'Braisou' }); };
+  const saveName = () => { const n = name.trim().slice(0, 20); updateSettings({ mascotName: n || 'Epsi' }); };
   useEffect(() => { if (!play) return; const t = setTimeout(() => setPlay(null), 2200); return () => clearTimeout(t); }, [play]);
   const row = (cat) => ITEMS.filter((i) => i.cat === cat).map((it) => {
     const has = owned.has(it.id), on = equipped(s.kv.settings, cat).id === it.id;

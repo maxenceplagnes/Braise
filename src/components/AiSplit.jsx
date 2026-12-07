@@ -11,7 +11,7 @@ export const countsLabel = (c) => [c.statement && `${c.statement} énoncés`, c.
 export function AiSplitButton({ docId, label = 'Découper avec Gemini', onDone, onNavigate }) {
   const [step, setStep] = useState(null);
   if (!getGeminiKey()) {
-    return <p class="tiny faint ai-split-nokey">Mise en page inconnue ? Avec ta clé Gemini gratuite (<a class="link" href="#/settings" onClick={onNavigate}>Réglages → Gemini</a>), Braise peut faire découper ce document par Gemini.</p>;
+    return <p class="tiny faint ai-split-nokey">Mise en page inconnue ? Avec ta clé Gemini gratuite (<a class="link" href="#/settings" onClick={onNavigate}>Réglages → Gemini</a>), Epsilon peut faire découper ce document par Gemini.</p>;
   }
   const go = async () => {
     setStep('read');

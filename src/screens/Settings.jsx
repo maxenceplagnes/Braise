@@ -1,3 +1,4 @@
+import { mascotName } from '../components/Mascot.jsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore, updateSettings, TEXT_SIZES, exerciseSubjects, subjectGoal, setSubjectGoal, signOut, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
@@ -96,8 +97,8 @@ export function Settings({ query }) {
 
       <div class="section-title"><h2>Gemini (exercices sans corrigé)</h2></div>
       <div class="card stack" style={{ gap: 10 }}>
-        <div class="small muted">Quand un exercice n’a pas de corrigé, le bouton <b>Corrigé par Gemini</b> ouvre l’app ou le site Gemini avec l’énoncé. Avec une clé gratuite, la correction s’affiche directement dans Braise.</div>
-        <div class="small">{getGeminiKey() ? '✅ Réponse dans Braise activée sur cet appareil.' : 'Réponse dans Braise : pas encore activée.'}</div>
+        <div class="small muted">Quand un exercice n’a pas de corrigé, le bouton <b>Corrigé par Gemini</b> ouvre l’app ou le site Gemini avec l’énoncé. Avec une clé gratuite, la correction s’affiche directement dans Epsilon.</div>
+        <div class="small">{getGeminiKey() ? '✅ Réponse dans Epsilon activée sur cet appareil.' : 'Réponse dans Epsilon : pas encore activée.'}</div>
         <details class="help">
           <summary>{getGeminiKey() ? 'Changer la clé' : 'Activer (2 minutes, gratuit)'}</summary>
           <div style={{ marginTop: 8 }}><GeminiKeyForm onSaved={() => force((x) => x + 1)} /></div>
@@ -112,15 +113,15 @@ export function Settings({ query }) {
         <details class="help">
           <summary>L’icône sur l’écran d’accueil n’a pas changé ?</summary>
           <ol class="small muted">
-            <li>Chrome met l’icône à jour tout seul, au plus une fois par jour : ouvre Braise depuis l’écran d’accueil, avec internet, puis réessaie le lendemain.</li>
-            <li>Pour l’avoir tout de suite : <b>exporte d’abord une sauvegarde</b> (en bas de cette page, par prudence), appuie longuement sur l’icône → <i>Désinstaller</i> ou <i>Retirer</i>, puis ouvre <b>maxenceplagnes.github.io/Braise</b> dans Chrome → menu ⋮ → <i>Installer l’application</i>. Tes données restent dans Chrome.</li>
+            <li>Chrome met l’icône à jour tout seul, au plus une fois par jour : ouvre Epsilon depuis l’écran d’accueil, avec internet, puis réessaie le lendemain.</li>
+            <li>Pour l’avoir tout de suite : <b>exporte d’abord une sauvegarde</b> (en bas de cette page, par prudence), appuie longuement sur l’icône → <i>Désinstaller</i> ou <i>Retirer</i>, puis ouvre <b>maxenceplagnes.github.io/Epsilon</b> dans Chrome → menu ⋮ → <i>Installer l’application</i>. Tes données restent dans Chrome.</li>
             <li>Sur Xiaomi : si l’icône n’apparaît pas, autorise Chrome à créer des raccourcis (Paramètres → Applications → Chrome → Autorisations → <i>Raccourcis sur l’écran d’accueil</i>).</li>
           </ol>
         </details>
       </div>
 
       <button class="card click row tour-invite" style={{ gap: 12, marginTop: 18, width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit' }} onClick={startTour}><span class="ti-ic">🧭</span><div class="grow"><b>Revoir le tutoriel</b><div class="small muted">La visite guidée de toutes les fonctionnalités</div></div><Icon name="play" size={16} fill stroke={0} /></button>
-      <a class="card click row fb-link" style={{ gap: 12, marginTop: 12 }} href="#/avis"><span class="ti-ic">💬</span><div class="grow"><b>Donner mon avis · signaler un bug</b><div class="small muted">Ton message arrive directement chez le créateur de Braise</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
+      <a class="card click row fb-link" style={{ gap: 12, marginTop: 12 }} href="#/avis"><span class="ti-ic">💬</span><div class="grow"><b>Donner mon avis · signaler un bug</b><div class="small muted">Ton message arrive directement chez le créateur d’Epsilon</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
       <a class="card click row" style={{ gap: 12, marginTop: 12 }} href="#/shop"><img src="./hx-coin.png" width="34" height="34" alt="" /><div class="grow"><b>Boutique</b><div class="small muted">Couleurs, flammes, fonds, titres… avec tes HX</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
       </div><div class="set-col">
       <div class="section-title"><h2>Rythme</h2></div>
@@ -205,7 +206,7 @@ export function Settings({ query }) {
       <div class="section-title"><h2>Mascotte</h2></div>
       <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
         <div class="set-row">
-          <div><b>Messages de {st.mascotName || 'Braisou'}</b><div class="small muted">félicitations et remarques à la fin des exercices et des séries</div></div>
+          <div><b>Messages de {mascotName(st)}</b><div class="small muted">félicitations et remarques à la fin des exercices et des séries</div></div>
           <button class={`switch ${st.mascot !== false ? 'on' : ''}`} onClick={() => updateSettings({ mascot: st.mascot === false })} aria-label="Messages de la mascotte" />
         </div>
       </div>
@@ -262,7 +263,7 @@ export function Settings({ query }) {
         </button>
       </div>
       </div></div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v{APP_VERSION} · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Epsilon · v{APP_VERSION} · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }
@@ -275,7 +276,7 @@ function Reminder({ st }) {
     if (!r.on) {
       const p = await askPermission();
       setPerm(p);
-      if (p !== 'granted') { toast({ icon: '🔕', title: 'Notifications refusées', text: 'Autorise les notifications de Braise dans les réglages du téléphone.' }); return; }
+      if (p !== 'granted') { toast({ icon: '🔕', title: 'Notifications refusées', text: 'Autorise les notifications d’Epsilon dans les réglages du téléphone.' }); return; }
     }
     updateSettings({ reminder: { ...r, on: !r.on } });
   };
@@ -304,8 +305,8 @@ function Reminder({ st }) {
         <details class="help">
           <summary>Comment ça marche (et ses limites)</summary>
           <ul class="small muted">
-            <li>Une appli web n’a pas de serveur pour envoyer des notifications à heure fixe. Sur Android, quand Braise est <b>installée</b>, Chrome la réveille de temps en temps en arrière-plan (en général une à deux fois par jour, au moment qu’il choisit) : si tu n’as pas encore travaillé après l’heure choisie, tu reçois le rappel.{sup.periodic ? '' : ' Ce navigateur ne le permet pas : le rappel ne marchera que si l’appli est ouverte.'}</li>
-            <li>Le rappel part aussi à l’heure pile si Braise est ouverte ou en arrière-plan récent.</li>
+            <li>Une appli web n’a pas de serveur pour envoyer des notifications à heure fixe. Sur Android, quand Epsilon est <b>installé</b>, Chrome le réveille de temps en temps en arrière-plan (en général une à deux fois par jour, au moment qu’il choisit) : si tu n’as pas encore travaillé après l’heure choisie, tu reçois le rappel.{sup.periodic ? '' : ' Ce navigateur ne le permet pas : le rappel ne marchera que si l’appli est ouverte.'}</li>
+            <li>Le rappel part aussi à l’heure pile si Epsilon est ouvert ou en arrière-plan récent.</li>
             <li>Sur Xiaomi, pour qu’il ne soit pas bloqué : Paramètres → Applications → Chrome → Économiseur de batterie → <i>Aucune restriction</i>, et autorise les notifications de Chrome.</li>
             <li>Pour un rappel à l’heure exacte à coup sûr, ajoute aussi une alarme dans l’appli Horloge.</li>
           </ul>
@@ -314,7 +315,7 @@ function Reminder({ st }) {
           <summary>Et un widget sur l’écran d’accueil ?</summary>
           <ul class="small muted">
             <li>Les applis web installées ne peuvent pas (encore) créer de widget Android : seules les applis du Play Store le peuvent.</li>
-            <li>À la place : {sup.badge ? 'une pastille sur l’icône indique ce qu’il reste à faire aujourd’hui, et ' : ''}un <b>appui long sur l’icône</b> Braise ouvre des raccourcis : séance du jour, cartes, colle de la semaine, boutique.</li>
+            <li>À la place : {sup.badge ? 'une pastille sur l’icône indique ce qu’il reste à faire aujourd’hui, et ' : ''}un <b>appui long sur l’icône</b> Epsilon ouvre des raccourcis : séance du jour, cartes, colle de la semaine, boutique.</li>
           </ul>
         </details>
       </div>

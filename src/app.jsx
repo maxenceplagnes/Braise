@@ -102,7 +102,7 @@ function NavFoot() {
           {!sober && <span class="nav-lv"><i style={{ width: `${Math.round(lv.progress * 100)}%` }} /></span>}
         </span>
       </a>
-      {!installed && <a class="kbd-hint" href="#/telecharger" title="Installer Braise sur ce PC ou un autre appareil"><Icon name="download" size={16} /> Installer l’appli</a>}
+      {!installed && <a class="kbd-hint" href="#/telecharger" title="Installer Epsilon sur ce PC ou un autre appareil"><Icon name="download" size={16} /> Installer l’appli</a>}
     </div>
   );
 }
@@ -126,7 +126,7 @@ export function App() {
   }, []);
 
   if (!ready) {
-    return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh' }}><img class="splash-logo" src="./logo-mark.png" alt="Braise" width="88" height="88" /></div>;
+    return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh' }}><img class="splash-logo" src="./logo-mark.png" alt="Epsilon" width="88" height="88" /></div>;
   }
 
   let screen, wide = false, narrow = false;
@@ -173,7 +173,7 @@ export function App() {
     <div class="app">
       <div class="titlebar" aria-hidden="true" />
       <nav class="nav">
-        <div class="brand"><img src="./logo-mark.png" alt="" width="30" height="30" /> Braise <Flame streak={Math.max(1, streak)} size={20} animate={false} /></div>
+        <div class="brand"><img src="./logo-mark.png" alt="" width="30" height="30" /> Epsilon <Flame streak={Math.max(1, streak)} size={20} animate={false} /></div>
         <button class="nav-search" onClick={openSearch} title="Rechercher partout (Ctrl+K)">
           <Icon name="search" size={18} /><span class="grow">Rechercher</span><kbd>Ctrl K</kbd>
         </button>

@@ -154,10 +154,10 @@ export function Home() {
           <div class="card welcome rise">
             <Flame streak={1} size={56} />
             <h2>Allume ta première braise</h2>
-            <p class="muted">Ajoute le cours et la fiche de TD d’un chapitre (et son corrigé) : Braise découpe tout seul les exercices, les indications, les corrections, et fait des cartes de révision avec les encadrés du cours.</p>
+            <p class="muted">Ajoute le cours et la fiche de TD d’un chapitre (et son corrigé) : Epsilon découpe tout seul les exercices, les indications, les corrections, et fait des cartes de révision avec les encadrés du cours.</p>
             <div class="steps small">
               <div><b>1</b><span>Importe le PDF du chapitre et celui du corrigé.</span></div>
-              <div><b>2</b><span>Chaque jour, Braise te propose quelques exercices par matière.</span></div>
+              <div><b>2</b><span>Chaque jour, Epsilon te propose quelques exercices par matière.</span></div>
               <div><b>3</b><span>Dis comment ça s’est passé : il te les reproposera au bon moment.</span></div>
             </div>
             <a class="btn primary big" href="#/library?import=1"><Icon name="upload" size={20} /> Importer mes fiches</a>
@@ -490,7 +490,7 @@ function TourInvite() {
     <div class="hb" style={{ order: 1 }}>
       <div class="card tint tour-invite">
         <span class="ti-ic">🧭</span>
-        <div class="grow"><b>Découvre tout Braise en 2 minutes</b><div class="small muted">Visite guidée de toutes les fonctionnalités.</div></div>
+        <div class="grow"><b>Découvre tout Epsilon en 2 minutes</b><div class="small muted">Visite guidée de toutes les fonctionnalités.</div></div>
         <div class="row" style={{ gap: 6 }}>
           <button class="btn ghost small" onClick={later}>Plus tard</button>
           <button class="btn primary small" onClick={() => { later(); startTour(); }}>Lancer</button>

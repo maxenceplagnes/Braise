@@ -204,14 +204,14 @@ const PARIS = ['BEGIN:VTIMEZONE', 'TZID:Europe/Paris',
   'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
   'END:VTIMEZONE'];
 export const eventTitle = (e) => (e.kind === 'colle' && e.who && !e.title.includes(e.who) ? `${e.title} · ${e.who}` : e.title);
-const eventDetails = (e) => [e.note, e.week ? `Semaine de colle n° ${e.week}` : '', 'Ajouté depuis Braise'].filter(Boolean).join('\n');
+const eventDetails = (e) => [e.note, e.week ? `Semaine de colle n° ${e.week}` : '', 'Ajouté depuis Epsilon'].filter(Boolean).join('\n');
 const CAT = { course: 'Cours', colle: 'Colle', ds: 'DS', info: 'Repère', task: 'À faire', event: 'Événement' };
 
 /**
  * Fichier .ics : à l'heure de Paris, identifiants stables (réimporter met à jour au lieu de doubler
  * dans la plupart des agendas), rappel facultatif : 'none' | '30m' | '1d'.
  */
-export function toICS(events, { name = 'Braise · planning', alarm = 'none' } = {}) {
+export function toICS(events, { name = 'Epsilon · planning', alarm = 'none' } = {}) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Braise//Planning//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     `X-WR-CALNAME:${icsEsc(name)}`, 'X-WR-TIMEZONE:Europe/Paris', ...PARIS];

@@ -275,7 +275,7 @@ export function SciColle({ query }) {
       {step === 'eval' && (
         <div class="card eval-card">
           <h2>Auto-évaluation</h2>
-          <p class="small muted">Sois honnête : Braise s’en sert pour reposer en priorité ce qui n’est pas encore acquis.</p>
+          <p class="small muted">Sois honnête : Epsilon s’en sert pour reposer en priorité ce qui n’est pas encore acquis.</p>
           {rec.url && (
             <div class="card tint" style={{ marginTop: 10 }}>
               <b class="small">🎧 Réécoute-toi</b>
