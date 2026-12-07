@@ -246,7 +246,8 @@ export async function init() {
   if (sync.syncAvailable) {
     set({ sync: { ...state.sync, status: 'loading' } });
     sync.watchAuth((user) => {
-      set({ user, sync: { ...state.sync, status: user ? 'idle' : 'signedout' } });
+      authUser = user;
+      set({ user: withProfile(user), sync: { ...state.sync, status: user ? 'idle' : 'signedout' } });
       if (user) syncNow();
     });
     window.addEventListener('focus', () => state.user && syncNow());
@@ -280,9 +281,32 @@ async function saveKv(patch) {
 export function updateSettings(patch) {
   const settings = { ...state.kv.settings, ...patch };
   saveKv({ settings, settingsUpdatedAt: Date.now() });
+  if ('displayName' in patch || 'avatar' in patch) refreshUser();
   if ('theme' in patch || 'cosmetics' in patch || 'sober' in patch) applyTheme(settings.theme);
   if ('reminder' in patch) syncReminder(settings, reminderDone);
   if ('dailyGoal' in patch || 'dailyGoals' in patch || 'activeChapters' in patch || 'newOrder' in patch) ensurePlan(true);
+}
+
+// ------------------------------------------------------------ pseudo et photo de profil
+let authUser = null; // compte Google tel quel
+export const PSEUDO_MAX = 30;
+/**
+ * Le compte, avec le pseudo et la photo choisis dans les réglages (sinon ceux de Google).
+ * settings.avatar : image (data URL), 'none' (pas de photo) ou vide (photo Google).
+ */
+export function withProfile(u, st = state.kv?.settings || {}) {
+  if (!u) return null;
+  const pseudo = String(st.displayName || '').trim().slice(0, PSEUDO_MAX);
+  return {
+    ...u, googleName: u.name, googlePhoto: u.photo,
+    name: pseudo || u.name, photo: st.avatar === 'none' ? null : st.avatar || u.photo,
+  };
+}
+/** Applique le pseudo et la photo au compte (après un changement ici ou sur un autre appareil). */
+function refreshUser() {
+  if (!authUser) return;
+  const u = withProfile(authUser);
+  if (u.name !== state.user?.name || u.photo !== state.user?.photo) set({ user: u });
 }
 
 export function toggleTheme() {
@@ -988,6 +1012,7 @@ export async function syncNow() {
       recompute({ docs });
     }
     applyTheme();
+    refreshUser();
     ensurePlan(res.docs.length > 0);
     set({ sync: { status: 'ok', at: Date.now(), error: null } });
   } catch (e) {

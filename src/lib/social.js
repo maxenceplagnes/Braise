@@ -153,7 +153,7 @@ async function publish(force = false) {
   if (!code || !s.user || !sync.syncAvailable) return;
   const pub = myPublic(s);
   const json = JSON.stringify(pub);
-  const key = `${code}:${s.user.uid}:${json}`;
+  const key = `${code}:${s.user.uid}:${s.user.name}:${s.user.photo}:${json}`;
   if (!force && key === lastSent) return;
   if (!force && Date.now() - lastAt < 60_000) { schedule(60_000 - (Date.now() - lastAt)); return; }
   const r = await enterClassNow();
@@ -187,7 +187,7 @@ export function startSocial() {
       }, 0);
     }
     // on republie quand l'historique, les achats ou le profil changent
-    const sig = s.user && s.kv.settings.classCode ? `${s.user.uid}|${s.kv.settings.classCode}|${s.logs.length}|${s.hx.balance}|${s.badges.length}|${(s.kv.focus || []).length}|${(s.kv.seasons || []).length}|${s.game?.streak}|${JSON.stringify(s.kv.settings.profile || {})}|${JSON.stringify(s.kv.settings.cosmetics || {})}|${s.today}` : null;
+    const sig = s.user && s.kv.settings.classCode ? `${s.user.uid}|${s.user.name}|${s.user.photo}|${s.kv.settings.classCode}|${s.logs.length}|${s.hx.balance}|${s.badges.length}|${(s.kv.focus || []).length}|${(s.kv.seasons || []).length}|${s.game?.streak}|${JSON.stringify(s.kv.settings.profile || {})}|${JSON.stringify(s.kv.settings.cosmetics || {})}|${s.today}` : null;
     if (sig && sig !== prev) { prev = sig; schedule(); }
   });
 }

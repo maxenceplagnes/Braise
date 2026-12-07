@@ -1,8 +1,9 @@
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore, updateSettings, exerciseSubjects, subjectGoal, setSubjectGoal, signOut, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
 import { GoogleButton } from './Account.jsx';
-import { openProfile } from '../components/Profile.jsx';
+import { openProfile, IdentityEditor } from '../components/Profile.jsx';
+import { Sheet } from '../components/Toasts.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { InstallPrompt } from '../components/Install.jsx';
 import { APP_VERSION } from '../lib/version.js';
@@ -11,11 +12,15 @@ import { GeminiKeyForm } from '../components/Gemini.jsx';
 import { getGeminiKey } from '../lib/gemini.js';
 import { reminderSupport, askPermission } from '../lib/reminder.js';
 
-export function Settings() {
+export function Settings({ query }) {
   const s = useStore();
   const st = s.kv.settings;
   const file = useRef(null);
   const [, force] = useState(0);
+  const [idEdit, setIdEdit] = useState(false);
+  const wantId = query?.get('profil') === '1';
+  useEffect(() => { if (wantId && s.user) setIdEdit(true); }, [wantId, !!s.user]);
+  const closeId = () => { document.activeElement?.blur?.(); setIdEdit(false); if (wantId) location.replace('#/settings'); };
   const syncLabel = { idle: 'Prêt', syncing: 'Synchronisation…', ok: 'À jour', error: 'Erreur', loading: 'Chargement…', signedout: 'Non connecté' }[s.sync.status];
 
   return (
@@ -41,14 +46,27 @@ export function Settings() {
         ) : s.user ? (
           <>
             <div class="row">
-              {s.user.photo ? <img class="avatar" src={s.user.photo} alt="" referrerpolicy="no-referrer" /> : <span class="avatar">{(s.user.name || '?')[0]}</span>}
-              <div class="grow">
+              <button class="set-av" onClick={() => setIdEdit(true)} aria-label="Changer ma photo de profil">
+                {s.user.photo ? <img class="avatar" src={s.user.photo} alt="" referrerpolicy="no-referrer" /> : <span class="avatar">{(s.user.name || '?')[0].toUpperCase()}</span>}
+                <span class="id-cam"><Icon name="edit" size={11} /></span>
+              </button>
+              <div class="grow" style={{ minWidth: 0 }}>
                 <b>{s.user.name}</b>
-                <div class="small muted">{s.user.email}</div>
+                <div class="small muted ellipsis">{s.user.email}</div>
               </div>
               <button class="btn small outline" onClick={signOut}>Déconnexion</button>
             </div>
-            <button class="btn outline" style={{ width: '100%', marginTop: 10 }} onClick={() => openProfile(s.user.uid)}>👤 Mon profil (vu par ta classe)</button>
+            <div class="row" style={{ gap: 8, marginTop: 10 }}>
+              <button class="btn outline grow" onClick={() => setIdEdit(true)}><Icon name="edit" size={15} /> Pseudo et photo</button>
+              <button class="btn outline grow" onClick={() => openProfile(s.user.uid)}>👤 Mon profil</button>
+            </div>
+            {idEdit && (
+              <Sheet onClose={closeId}>
+                <h2>Pseudo et photo de profil</h2>
+                <IdentityEditor />
+                <button class="btn primary big" style={{ width: '100%', marginTop: 14 }} onClick={closeId}>Terminé</button>
+              </Sheet>
+            )}
             <div class="set-row" style={{ marginTop: 8 }}>
               <span class="small"><Icon name="cloud" size={16} /> {syncLabel}{s.sync.at ? ` · ${new Date(s.sync.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}{s.sync.error ? ` — ${s.sync.error}` : ''}</span>
               <button class="btn small" onClick={syncNow} disabled={s.sync.status === 'syncing'}><Icon name="refresh" size={16} /> Synchroniser</button>

@@ -1,12 +1,13 @@
 // Compte et classe : écran de bienvenue (connexion Google), invitation dans une
 // classe, et bibliothèque partagée (les fiches importées par les camarades).
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useStore, getState, signIn, createClass, joinClass, leaveClass, inviteLink, prettyCode, normCode, classDocs, addClassDoc, updateSettings, ensureSubject, toast, loadClassroom, makeAdmin, removeAdmin, removeMember, readmitMember, renameClass, transferOwner, unshareClassDoc } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
 import { Icon } from '../components/Icon.jsx';
 import { InstallWelcome, copyAppLink } from '../components/Install.jsx';
 import { isStandalone, browserInfo, chromeIntent } from '../lib/install.js';
 import { Sheet } from '../components/Toasts.jsx';
+import { qrMatrix, qrPath, qrPng } from '../lib/qr.js';
 import { FramedAvatar, Name, openProfile } from '../components/Profile.jsx';
 
 const KIND_LABEL = { td: 'TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
@@ -115,11 +116,74 @@ export async function shareInvite() {
   } catch { /* partage annulé */ }
 }
 
+/** QR code d'invitation : on le scanne avec l'appareil photo et la classe s'ouvre dans Braise. */
+export function ClassQr({ onBack }) {
+  const st = useStore().kv.settings;
+  const url = inviteLink();
+  const m = useMemo(() => qrMatrix(url), [url]);
+  const [big, setBig] = useState(false);
+  const n = m.length + 8;
+  const name = st.className || 'Ma classe';
+  const code = prettyCode(st.classCode);
+  const svg = (cls) => (
+    <svg class={cls} viewBox={`0 0 ${n} ${n}`} shape-rendering="crispEdges" role="img" aria-label={`QR code pour rejoindre ${name}`}>
+      <rect width={n} height={n} fill="#fff" />
+      <path d={qrPath(m)} fill="#000" />
+    </svg>
+  );
+  const file = async () => new File([await qrPng(m, { caption: name, sub: `Braise · code ${code}` })], `braise-classe-${st.classCode}.png`, { type: 'image/png' });
+  const save = async (f) => {
+    const u = URL.createObjectURL(f);
+    const a = document.createElement('a');
+    a.href = u; a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 10000);
+    toast({ icon: '🖼️', title: 'Image du QR code enregistrée', text: 'Envoie-la sur le groupe de la classe ou imprime-la.' });
+  };
+  const share = async () => {
+    const f = await file();
+    if (navigator.canShare?.({ files: [f] })) {
+      try { await navigator.share({ files: [f], title: `Rejoindre ${name}`, text: `Scanne ce QR code (ou ouvre ${url}) pour rejoindre ${name} sur Braise.` }); } catch { /* partage annulé */ }
+      return;
+    }
+    save(f);
+  };
+  return (
+    <>
+      <div class="row" style={{ gap: 8, marginBottom: 6 }}>
+        {onBack && <button class="btn icon ghost" onClick={onBack} aria-label="Retour"><Icon name="back" size={20} /></button>}
+        <h2 style={{ margin: 0 }}>QR code de la classe</h2>
+      </div>
+      <p class="small muted" style={{ marginTop: 0 }}>Tes camarades le scannent avec l’appareil photo de leur téléphone : Braise s’ouvre et leur propose de rejoindre <b>{name}</b>.</p>
+      <button class="qr-card" onClick={() => setBig(true)} aria-label="Afficher le QR code en grand">
+        {svg('qr-svg')}
+        <b class="qr-name">{name}</b>
+        <span class="tiny qr-code">Code {code}</span>
+      </button>
+      <div class="row" style={{ gap: 8, marginTop: 12 }}>
+        <button class="btn primary grow" onClick={share}><Icon name="share" size={16} /> Partager l’image</button>
+        <button class="btn outline grow" onClick={async () => save(await file())}><Icon name="download" size={16} /> Enregistrer</button>
+      </div>
+      <button class="btn ghost block" style={{ marginTop: 6 }} onClick={() => setBig(true)}><Icon name="zoom" size={16} /> Afficher en grand</button>
+      <p class="tiny faint" style={{ marginBottom: 0 }}>Astuce : projette-le en début de cours ou affiche-le en grand pour ton voisin. Le QR code ne donne accès qu’à l’invitation : tu peux retirer quelqu’un à tout moment dans Membres.</p>
+      {big && (
+        <div class="qr-full" role="dialog" aria-label="QR code en grand" onClick={() => setBig(false)}>
+          {svg('qr-svg')}
+          <b>{name}</b>
+          <span>Scanne avec l’appareil photo · code {code}</span>
+          <span class="tiny">Touche pour fermer</span>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Fiche de la classe : s'ouvre en touchant son nom en haut de l'onglet Classe. */
 export function ClassInfoSheet({ onClose }) {
   const s = useStore();
   const st = s.kv.settings;
   const c = s.classroom || {};
+  const [qr, setQr] = useState(() => /[?&]qr=1/.test(location.hash));
   const [renaming, setRenaming] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (st.classCode && s.user) loadClassroom(); }, []);
@@ -131,6 +195,7 @@ export function ClassInfoSheet({ onClose }) {
     if (!confirm(c.me?.owner ? 'Quitter la classe ? Tu en restes le créateur : tu pourras revenir avec le code. Tes fiches restent dans ta bibliothèque.' : 'Quitter la classe ? Tes fiches restent dans ta bibliothèque.')) return;
     leaveClass(); onClose();
   };
+  if (qr && st.classCode) return <Sheet onClose={onClose}><ClassQr onBack={() => setQr(false)} /></Sheet>;
   return (
     <Sheet onClose={onClose}>
       <div class="cinfo-head">
@@ -153,7 +218,10 @@ export function ClassInfoSheet({ onClose }) {
         <div class="grow"><div class="tiny faint">Code de la classe</div><b class="mono">{prettyCode(st.classCode)}</b></div>
         <button class="btn small outline" onClick={copyCode}><Icon name="copy" size={15} /> Copier</button>
       </div>
-      <button class="btn primary block" onClick={shareInvite}><Icon name="link" size={17} /> Inviter mes camarades</button>
+      <div class="row" style={{ gap: 8 }}>
+        <button class="btn primary grow" onClick={shareInvite}><Icon name="link" size={17} /> Inviter mes camarades</button>
+        <button class="btn outline" onClick={() => setQr(true)} aria-label="QR code de la classe"><Icon name="qr" size={18} /> QR code</button>
+      </div>
 
       <div class="cinfo-list">
         {s.user && <MembersPreview onOpen={() => { onClose(); location.hash = '#/classe?tab=members'; }} />}

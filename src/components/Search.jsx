@@ -55,6 +55,8 @@ const PAGES = [
   ['Compte Google', '#/settings', 'gear', 'connexion synchro compte'],
   ['Infos de la classe (code, invitation)', '#/classe?info=1', 'link', 'classe invitation code inviter quitter partager fiches renommer'],
   ['Clé Gemini', '#/settings', 'sparkle', 'gemini ia corrige'],
+  ['QR code pour inviter dans ma classe', '#/classe?info=1&qr=1', 'qr', 'qr code qrcode inviter invitation classe partager scanner rejoindre camarades'],
+  ['Changer mon pseudo et ma photo de profil', '#/settings?profil=1', 'edit', 'pseudo nom photo profil avatar image changer modifier surnom identite'],
   ['Donner mon avis, signaler un bug', '#/avis', 'chat', 'avis bug probleme signaler idee suggestion ameliorer report contact createur retour'],
   ['Visite guidée (tutoriel)', '#/tour', 'sparkle', 'tutoriel aide decouvrir fonctionnalites visite guide'],
   ['Installer Braise (PC, Mac, iPhone…)', '#/telecharger', 'download', 'telecharger installer application'],

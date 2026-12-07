@@ -111,7 +111,7 @@ export async function sendMessage({ text, replyTo, doc, poll }) {
   const members = s.classroom?.members || [];
   const mentions = [...new Set(members.filter((m) => m.uid !== s.user.uid && m.name && t.toLowerCase().includes(`@${firstName(m.name).toLowerCase()}`)).map((m) => m.uid))];
   const msg = {
-    by: s.user.uid, name: (s.user.name || 'Élève').slice(0, 80), photo: s.user.photo || null, text: t,
+    by: s.user.uid, name: (s.user.name || 'Élève').slice(0, 80), photo: /^https?:/.test(s.user.photo || '') ? s.user.photo : null, text: t, // une photo importée n'est pas recopiée dans chaque message
     replyTo: replyTo ? { id: replyTo.id, name: replyTo.name, text: (replyTo.text || (replyTo.doc ? `📎 ${replyTo.doc.name}` : '')).slice(0, 140) } : null,
     doc: doc ? { id: doc.id, name: doc.name, kind: doc.kind || null, subjectId: doc.subjectId || null, chapter: doc.parsed?.chapter || doc.chapter || null } : null,
     mentions: mentions.length ? mentions : null,

@@ -1,13 +1,14 @@
 // Profils : avatar avec cadre, pseudo en couleur, et fiche de profil (à la Steam)
 // qu'on ouvre en touchant la photo ou le nom de quelqu'un.
-import { useEffect, useState } from 'preact/hooks';
-import { useStore, getState, updateSettings, equipItem, loadClassroom } from '../lib/store.js';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { useStore, getState, updateSettings, equipItem, loadClassroom, toast, PSEUDO_MAX } from '../lib/store.js';
 import { ITEM_BY_ID, ITEMS, CATEGORIES, DEFAULT_EQUIP } from '../lib/shop.js';
 import { BADGES, levelFor } from '../lib/game.js';
 import { myPublic, weekOf, weekKey, publishNow, periodOf, monthKey, seasonName, monthName, seasonEmoji } from '../lib/social.js';
 import { Mascot } from './Mascot.jsx';
 import { Flame } from './Flame.jsx';
 import { Sheet } from './Toasts.jsx';
+import { Icon } from './Icon.jsx';
 
 const hue = (t) => [...String(t || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 const item = (cat, id) => ITEM_BY_ID[id] || ITEM_BY_ID[DEFAULT_EQUIP[cat]];
@@ -65,7 +66,8 @@ export function memberData(uid, s = getState()) {
   if (uid === s.user?.uid || uid === 'me') {
     const pub = myPublic(s);
     const fromClass = s.classroom?.members?.find((m) => m.uid === s.user?.uid);
-    return { uid: s.user?.uid || 'me', name: s.user?.name || 'Moi', photo: s.user?.photo || null, joinedAt: fromClass?.joinedAt, ...pub, stats: pub.stats || myPublic({ ...s, kv: { ...s.kv, settings: { ...s.kv.settings, profile: { ...(s.kv.settings.profile || {}), hidden: false } } } }).stats, me: true };
+    const st = s.kv.settings;
+    return { uid: s.user?.uid || 'me', name: s.user?.name || st.displayName?.trim() || 'Moi', photo: s.user ? s.user.photo || null : (st.avatar !== 'none' && st.avatar) || null, joinedAt: fromClass?.joinedAt, ...pub, stats: pub.stats || myPublic({ ...s, kv: { ...s.kv, settings: { ...s.kv.settings, profile: { ...(s.kv.settings.profile || {}), hidden: false } } } }).stats, me: true };
   }
   return s.classroom?.members?.find((m) => m.uid === uid) || null;
 }
@@ -159,6 +161,89 @@ export function ProfileSheet({ uid, onClose }) {
   );
 }
 
+// ------------------------------------------------------------ pseudo et photo
+/** Recadre une image au centre en carré et la réduit (JPEG léger, quelques Ko). */
+async function squareJpeg(file, size = 160) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Image illisible')); i.src = url; });
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    if (!side) throw new Error('Image illisible');
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, size, size);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+    let q = 0.85;
+    let out = c.toDataURL('image/jpeg', q);
+    while (out.length > 40_000 && q > 0.4) { q -= 0.15; out = c.toDataURL('image/jpeg', q); }
+    return out;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/** Choisir son pseudo et sa photo de profil (visibles par la classe). */
+export function IdentityEditor() {
+  const s = useStore();
+  const st = s.kv.settings;
+  const u = s.user;
+  const [pseudo, setPseudo] = useState(st.displayName || u?.name || '');
+  const [busy, setBusy] = useState(false);
+  const file = useRef(null);
+  useEffect(() => { setPseudo(st.displayName || u?.name || ''); }, [st.displayName, u?.googleName]);
+  const republish = () => setTimeout(publishNow, 50);
+  const clean = (t) => t.replace(/\s+/g, ' ').trim().slice(0, PSEUDO_MAX);
+  const savePseudo = () => {
+    const v = clean(pseudo);
+    const next = v && v !== u?.googleName ? v : '';
+    if (!v) setPseudo(u?.googleName || '');
+    if (next === (st.displayName || '')) return;
+    updateSettings({ displayName: next });
+    republish();
+    toast({ icon: '✏️', title: next ? `Tu t’appelles maintenant « ${next} »` : 'Nom Google rétabli' });
+  };
+  const pickPhoto = async (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setBusy(true);
+    try {
+      updateSettings({ avatar: await squareJpeg(f) });
+      republish();
+      toast({ icon: '📸', title: 'Photo de profil changée' });
+    } catch (err) { toast({ icon: '⚠️', title: 'Photo impossible', text: err.message }); }
+    setBusy(false);
+  };
+  const setAvatar = (v) => { updateSettings({ avatar: v }); republish(); };
+  const me = memberData('me', s);
+  const custom = st.avatar && st.avatar !== 'none';
+  return (
+    <div class="id-edit">
+      <button class="id-photo" onClick={() => file.current?.click()} disabled={busy} aria-label="Changer ma photo de profil">
+        <FramedAvatar m={me} size={76} />
+        <span class="id-cam"><Icon name="camera" size={15} /></span>
+      </button>
+      <input ref={file} type="file" accept="image/*" hidden onChange={pickPhoto} />
+      <div class="grow" style={{ minWidth: 0 }}>
+        <label class="field" style={{ margin: 0 }}>
+          <span>Pseudo <span class="tiny faint">({clean(pseudo).length}/{PSEUDO_MAX})</span></span>
+          <input value={pseudo} maxLength={PSEUDO_MAX + 10} placeholder={u?.googleName || 'Ton pseudo'} aria-label="Pseudo"
+            onInput={(e) => setPseudo(e.target.value)} onBlur={savePseudo} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+        </label>
+        <div class="row wrap id-actions">
+          <button class="btn outline small" onClick={() => file.current?.click()} disabled={busy}><Icon name="image" size={14} /> {busy ? 'Photo…' : 'Changer la photo'}</button>
+          {custom && u?.googlePhoto && <button class="btn ghost small" onClick={() => setAvatar('')}>Photo Google</button>}
+          {me.photo && <button class="btn ghost small" onClick={() => setAvatar('none')}>Retirer la photo</button>}
+          {st.avatar === 'none' && u?.googlePhoto && <button class="btn ghost small" onClick={() => setAvatar('')}>Remettre ma photo Google</button>}
+          {st.displayName && u?.googleName && <button class="btn ghost small" onClick={() => { updateSettings({ displayName: '' }); republish(); }}>Reprendre « {u.googleName} »</button>}
+        </div>
+      </div>
+      <p class="tiny faint id-note">Visibles par ta classe : discussion, classement, jeux. Ton compte Google ne change pas.</p>
+    </div>
+  );
+}
+
 export function ProfileEditor({ onClose }) {
   const s = useStore();
   const prof = s.kv.settings.profile || {};
@@ -174,6 +259,7 @@ export function ProfileEditor({ onClose }) {
   return (
     <Sheet onClose={onClose}>
       <h2>Personnaliser mon profil</h2>
+      <IdentityEditor />
       <label class="field"><span>Bio <span class="tiny faint">({bio.length}/160)</span></span>
         <textarea rows={2} maxLength={160} value={bio} placeholder="Ex. : MPSI 2 · vise Centrale · fan d’optique" onInput={(e) => setBio(e.target.value)} onBlur={() => save({ bio: bio.trim() })} />
       </label>

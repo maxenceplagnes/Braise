@@ -137,7 +137,7 @@ export function App() {
     case 'cards': screen = <Cards />; break;
     case 'deck': screen = arg === 'anglais' ? <EnglishDeck query={query} /> : <Deck subjectId={arg} />; narrow = true; break;
     case 'review': screen = <Review subjectId={arg} query={query} key={location.hash} />; narrow = true; break;
-    case 'settings': screen = <Settings />; break;
+    case 'settings': screen = <Settings query={query} />; break;
     case 'avis': screen = <Feedback />; narrow = true; break;
     case 'shop': screen = <Shop />; break;
     case 'english': screen = <English query={query} />; narrow = true; break;
