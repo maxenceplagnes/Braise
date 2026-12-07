@@ -1,7 +1,7 @@
 // Notes de DS (et DM, interros, concours blancs) : saisie, moyennes par matière,
 // courbe sur 20, à côté des notes de colles.
 import { useState } from 'preact/hooks';
-import { useStore, saveGrade, deleteGrade, toast, updateSettings } from '../lib/store.js';
+import { useStore, getState, saveGrade, deleteGrade, toast, updateSettings, gradeRescue, setGradeRescue, ensurePlan, RESCUE_DAYS } from '../lib/store.js';
 import { planningEvents, SUBJECT_INFO } from '../lib/planning.js';
 import { addDays, dayKey, parseDay } from '../lib/dates.js';
 import { Sheet } from '../components/Toasts.jsx';
@@ -36,6 +36,9 @@ export function Grades({ query }) {
   const s = useStore();
   const [withColles, setWithColles] = useState(true);
   const [edit, setEdit] = useState(() => {
+    const id = query?.get('edit');
+    const old = id && (getState().kv.grades || []).find((g) => g.id === id && !g.deleted);
+    if (old) return old;
     const add = query?.get('add');
     if (!add) return null;
     const [subject, date, title] = add.split('|');
@@ -105,6 +108,7 @@ export function Grades({ query }) {
                 <div class="grow" style={{ minWidth: 0 }}>
                   <div class="small art-title">{g.title || `${kindLabel(g.kind)} de ${sj.name.toLowerCase()}`}</div>
                   <div class="tiny faint">{g.kind === 'colle' ? 'Colle' : kindLabel(g.kind)} · {shortDate(g.date)}{g.coef && g.coef !== 1 ? ` · coef ${fmt(g.coef)}` : ''}{g.rank ? ` · ${g.rank}${g.rank === 1 ? 'ᵉʳ' : 'ᵉ'}${g.of ? ` / ${g.of}` : ''}` : ''}{g.classAvg != null ? ` · classe ${fmt(g.classAvg)}` : ''}</div>
+                  {g.src === 'grade' && (() => { const r = gradeRescue(g, s); return r && <div class="tiny rescue-tag">🔁 {r.chapters.length ? `Rattrapage jusqu’au ${shortDate(r.until)}` : 'Rattrapage : choisis les chapitres'}</div>; })()}
                 </div>
                 <span class={`chip ${g.v20 >= 14 ? 'mastered' : g.v20 >= 10 ? 'learning' : 'due'}`}>{g.outOf && g.outOf !== 20 ? `${fmt(g.value)}/${fmt(g.outOf)}` : `${fmt(g.v20)}/20`}</span>
               </button>
@@ -147,22 +151,57 @@ function GradeChart({ grades, subjOf, height = 170 }) {
   );
 }
 
+/** Chapitres de la bibliothèque travaillés dans les 5 semaines avant le DS (suggestion). */
+function workedBefore(s, subject, date) {
+  const from = addDays(date, -35);
+  const keys = new Set();
+  for (const l of s.logs) {
+    const d = dayKey(l.ts);
+    if (d < from || d > date) continue;
+    const it = l.cardId ? s.cards.get(l.cardId) : s.library.exercises.get(l.exId);
+    if (it?.subjectId === subject && it.chapterKey) keys.add(it.chapterKey);
+  }
+  return [...keys];
+}
+
 function GradeSheet({ g, subs, onClose }) {
   const s = useStore();
+  const chaptersOf = (subject) => s.library.chapters.filter((c) => c.subjectId === subject).sort((a, b) => String(a.num).localeCompare(String(b.num), 'fr', { numeric: true }));
+  const [chs, setChs] = useState(() => g.chapters || (g.id ? [] : workedBefore(s, g.subject || 'maths', g.date || dayKey())));
+  const [rescueSel, setRescueSel] = useState(null); // null : automatique
   const [f, setF] = useState(() => {
     const init = { kind: 'ds', subject: 'maths', date: dayKey(), title: '', value: '', outOf: 20, coef: 1, rank: '', of: '', classAvg: '', comment: '' };
     for (const k of Object.keys(init)) if (g[k] != null) init[k] = typeof g[k] === 'number' ? String(g[k]).replace('.', ',') : g[k];
     return init;
   });
-  const up = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const up = (k) => (e) => {
+    setF({ ...f, [k]: e.target.value });
+    if (!g.id && (k === 'subject' || k === 'date')) setChs(workedBefore(s, k === 'subject' ? e.target.value : f.subject, k === 'date' ? e.target.value : f.date));
+  };
   const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
   const val = num(f.value), out = num(f.outOf) || 20;
   const ok = val != null && val >= 0 && val <= out;
+  // rattrapage : automatique sous 10/20 (ou nettement sous la moyenne de la classe)
+  const v20now = ok ? (val / out) * 20 : null;
+  const cAvg = num(f.classAvg);
+  const autoWeak = v20now != null && (v20now < 10 || (cAvg != null && v20now < cAvg - 1.5));
+  const prevMode = g.rescue || '';
+  const rescueOn = rescueSel ?? (prevMode === 'on' ? true : prevMode === 'off' ? false : autoWeak);
+  const subjChapters = chaptersOf(f.subject);
+  const validChs = chs.filter((k) => subjChapters.some((c) => c.key === k));
+  const toggleCh = (k) => setChs(validChs.includes(k) ? validChs.filter((x) => x !== k) : [...validChs, k]);
   const save = () => {
-    const item = saveGrade({ id: g.id, kind: f.kind, subject: f.subject, date: f.date, title: f.title.trim(), value: val, outOf: out, coef: num(f.coef) || 1, rank: num(f.rank), of: num(f.of), classAvg: num(f.classAvg), comment: f.comment.trim() });
+    const rescue = rescueOn === autoWeak ? (rescueSel == null ? (prevMode || undefined) : undefined) : rescueOn ? 'on' : 'off';
+    const item = saveGrade({ id: g.id, kind: f.kind, subject: f.subject, date: f.date, title: f.title.trim(), value: val, outOf: out, coef: num(f.coef) || 1, rank: num(f.rank), of: num(f.of), classAvg: num(f.classAvg), comment: f.comment.trim(), chapters: validChs, ...(rescue ? { rescue } : {}) });
     const v20 = n20(item);
-    toast({ icon: '📝', title: `Note enregistrée : ${fmt(v20)}/20`, duration: 2400 });
-    if (!g.id) mascotSay(null, v20 >= 14 ? { mood: 'proud', text: `${fmt(v20)}/20 ! Le travail paie, bravo.` } : v20 >= 10 ? { mood: 'happy', text: 'Une note de plus au compteur. On vise plus haut au prochain DS ?' } : { mood: 'think', text: 'Pas facile ce DS. Relis le corrigé et note tes erreurs : la prochaine sera meilleure.' });
+    const r = gradeRescue(item, getState());
+    const was = g.id && gradeRescue(g, getState());
+    if (r || was || (g.chapters || []).length) ensurePlan(true);
+    if (r && r.chapters.length) {
+      const names = r.chapters.map((k) => getState().library.chapterMap.get(k)?.label || k).join(', ');
+      toast({ icon: '🔁', title: `Rattrapage activé : ${fmt(v20)}/20`, text: `${names} remonte${r.chapters.length > 1 ? 'nt' : ''} dans ta séance du jour et tes cartes pendant ${RESCUE_DAYS / 7} semaines.`, duration: 6000 });
+    } else toast({ icon: '📝', title: `Note enregistrée : ${fmt(v20)}/20`, duration: 2400 });
+    if (!g.id) mascotSay(null, v20 >= 14 ? { mood: 'proud', text: `${fmt(v20)}/20 ! Le travail paie, bravo.` } : v20 >= 10 ? { mood: 'happy', text: 'Une note de plus au compteur. On vise plus haut au prochain DS ?' } : { mood: 'think', text: r && r.chapters.length ? 'Pas facile ce DS. Ses chapitres reviennent dans tes séances : on va combler les trous ensemble.' : 'Pas facile ce DS. Relis le corrigé et note tes erreurs : la prochaine sera meilleure.' });
     onClose();
   };
   const skip = () => { updateSettings({ gradeSkip: [...(s.kv.settings.gradeSkip || []), `${f.subject}|${f.date}`].slice(-40) }); onClose(); };
@@ -187,6 +226,26 @@ function GradeSheet({ g, subs, onClose }) {
         <label class="field grow"><span>sur</span><input inputMode="numeric" value={f.of} onInput={up('of')} placeholder="45" /></label>
         <label class="field grow"><span>Moy. classe</span><input inputMode="decimal" value={f.classAvg} onInput={up('classAvg')} placeholder="9,8" /></label>
       </div>
+      {subjChapters.length > 0 && (
+        <div class="field grade-chs">
+          <span>Chapitres du DS {!g.id && validChs.length > 0 && <span class="tiny faint">(ceux travaillés avant le DS, à corriger si besoin)</span>}</span>
+          <div class="row wrap" style={{ gap: 6 }}>
+            {subjChapters.map((c) => (
+              <button type="button" class={`chip-btn ${validChs.includes(c.key) ? 'on' : ''}`} aria-pressed={validChs.includes(c.key)} onClick={() => toggleCh(c.key)} title={c.title || ''}>
+                {validChs.includes(c.key) ? '✓ ' : ''}{c.label}{c.title ? ` · ${c.title.length > 22 ? `${c.title.slice(0, 21)}…` : c.title}` : ''}
+              </button>
+            ))}
+          </div>
+          <label class="row rescue-opt">
+            <input type="checkbox" checked={rescueOn} onChange={(e) => setRescueSel(e.target.checked)} />
+            <span class="small">
+              <b>Rattrapage</b> : ces chapitres remontent dans ma séance du jour et mes cartes pendant {RESCUE_DAYS / 7} semaines
+              <span class="tiny faint"> {autoWeak ? '(proposé car la note est sous 10 ou sous la moyenne de la classe)' : '(activé d’office sous 10/20)'}</span>
+            </span>
+          </label>
+          {rescueOn && !validChs.length && <span class="tiny" style={{ color: 'var(--rose)' }}>Choisis au moins un chapitre pour le rattrapage.</span>}
+        </div>
+      )}
       <label class="field"><span>Ce que je retiens (facultatif)</span><textarea rows="2" value={f.comment} onInput={up('comment')} placeholder="ex. perdu des points sur les justifications de convergence" /></label>
       <p class="tiny faint" style={{ margin: '0 0 10px' }}>🔒 Tes notes ne sont visibles que par toi (elles ne sont jamais publiées dans la classe).</p>
       <div class="stack" style={{ gap: 8 }}>

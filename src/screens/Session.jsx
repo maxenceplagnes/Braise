@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { useStore, getState, planStatus, planBySubject, logReview, previewIntervals, toast, addExtraToPlan } from '../lib/store.js';
+import { useStore, getState, planStatus, planBySubject, logReview, previewIntervals, toast, addExtraToPlan, rescueChapters } from '../lib/store.js';
 import { RATINGS } from '../lib/srs.js';
 import { GeminiButton } from '../components/Gemini.jsx';
 import { Crop } from '../components/Crop.jsx';
@@ -68,6 +68,7 @@ function ExercisePlayer({ ex, onRated, position }) {
         </div>
         <div class="row wrap small muted" style={{ marginTop: 6 }}>
           {srsState ? <span class="chip due">Révision · déjà fait {srsState.count}×</span> : <span class="chip new">Nouveau</span>}
+          {rescueChapters().has(ex.chapterKey) && <span class="chip rescue" title="Ce chapitre était dans un DS raté : il revient en priorité">🔁 Rattrapage DS</span>}
           {(ex.title || ex.section) && <span>{ex.title || ex.section}</span>}
           {position && <span class="faint">· {position}</span>}
         </div>

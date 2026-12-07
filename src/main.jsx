@@ -12,6 +12,8 @@ import { App } from './app.jsx';
 import { init } from './lib/store.js';
 import { askPersistentStorage } from './lib/install.js';
 
+// taille du texte appliquée avant le premier affichage (pas de saut à l'ouverture)
+try { const ts = Number(localStorage.getItem('braise-ts')); if (ts > 0.5 && ts < 2) document.documentElement.style.setProperty('--ts', String(ts)); } catch { /* rien */ }
 init();
 askPersistentStorage();
 render(<App />, document.getElementById('root'));

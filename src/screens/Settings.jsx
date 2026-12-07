@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useStore, updateSettings, exerciseSubjects, subjectGoal, setSubjectGoal, signOut, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject } from '../lib/store.js';
+import { useStore, updateSettings, TEXT_SIZES, exerciseSubjects, subjectGoal, setSubjectGoal, signOut, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
 import { GoogleButton } from './Account.jsx';
 import { openProfile, IdentityEditor } from '../components/Profile.jsx';
@@ -162,6 +162,19 @@ export function Settings({ query }) {
           <div class="seg">
             {[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, l]) => (
               <button class={st.theme === k ? 'on' : ''} onClick={() => updateSettings({ theme: k })}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div class="set-row set-ts">
+          <div>
+            <b>Taille du texte</b>
+            <div class="small muted">Pour lire les fiches et les énoncés plus confortablement</div>
+          </div>
+          <div class="seg ts-seg" role="radiogroup" aria-label="Taille du texte">
+            {TEXT_SIZES.map(([k, l, z]) => (
+              <button role="radio" aria-checked={(st.textSize || 'm') === k} class={(st.textSize || 'm') === k ? 'on' : ''} onClick={() => updateSettings({ textSize: k })} title={l} aria-label={l}>
+                <span style={{ fontSize: `${Math.round(15 * z)}px`, fontWeight: 800 }}>A</span><span class="ts-l">{l}</span>
+              </button>
             ))}
           </div>
         </div>

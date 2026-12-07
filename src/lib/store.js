@@ -6,7 +6,7 @@ import { parsePdf, PARSER_VERSION } from './parser.js';
 import { buildLibrary, DEFAULT_SUBJECTS, SUBJECT_PRESETS, exerciseId, diff5, chapterKey } from './library.js';
 import { replay, nextInterval, statusOf, CARD_PARAMS } from './srs.js';
 import { computeGame, freezesToApply, badgeStats, unlockedBadges, xpFor, BADGES, isCard, MAX_FREEZES } from './game.js';
-import { dayKey } from './dates.js';
+import { dayKey, addDays } from './dates.js';
 import * as sync from './sync.js';
 import { THEMES } from '../data/vocab.js';
 import { GRAMMAR } from '../data/grammar.js';
@@ -282,7 +282,7 @@ export function updateSettings(patch) {
   const settings = { ...state.kv.settings, ...patch };
   saveKv({ settings, settingsUpdatedAt: Date.now() });
   if ('displayName' in patch || 'avatar' in patch) refreshUser();
-  if ('theme' in patch || 'cosmetics' in patch || 'sober' in patch) applyTheme(settings.theme);
+  if ('theme' in patch || 'cosmetics' in patch || 'sober' in patch || 'textSize' in patch) applyTheme(settings.theme);
   if ('reminder' in patch) syncReminder(settings, reminderDone);
   if ('dailyGoal' in patch || 'dailyGoals' in patch || 'activeChapters' in patch || 'newOrder' in patch) ensurePlan(true);
 }
@@ -318,6 +318,10 @@ window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',
   if (state.kv.settings.theme === 'auto') applyTheme();
 });
 
+/** Taille du texte (Réglages → Apparence) : multiplie toutes les tailles de police. */
+export const TEXT_SIZES = [['s', 'Petite', 0.9], ['m', 'Normale', 1], ['l', 'Grande', 1.12], ['xl', 'Très grande', 1.25]];
+export const textScale = (id) => (TEXT_SIZES.find((t) => t[0] === id) || TEXT_SIZES[1])[2];
+
 /** Mode sobre : noir et blanc, sans animations ni flammes, mascotte ou récompenses. */
 export const isSober = () => !!state.kv?.settings?.sober;
 
@@ -329,6 +333,9 @@ export function applyTheme(theme = state.kv.settings.theme) {
   const sober = !!st.sober;
   root.dataset.sober = sober ? '1' : '';
   try { localStorage.setItem('braise-sober', sober ? 'true' : 'false'); } catch { /* rien */ }
+  const ts = textScale(st.textSize);
+  root.style.setProperty('--ts', String(ts));
+  try { localStorage.setItem('braise-ts', String(ts)); } catch { /* rien */ }
   // cosmétiques de la boutique (ignorés en mode sobre)
   const acc = equipped(st, 'accent');
   const vars = ['--primary', '--primary-2', '--primary-soft'];
@@ -445,24 +452,74 @@ export async function deleteDoc(docId) {
 
 // ---------------- Planning du jour ----------------
 /** Les `count` prochains exercices conseillés : d'abord les révisions dues, puis des nouveaux. */
+// ------------------------------------------------------------ rattrapage après un DS
+/** Pendant combien de jours les chapitres d'un DS raté remontent dans les révisions. */
+export const RESCUE_DAYS = 21;
+const gradeOn20 = (g) => (g.outOf ? (g.value / g.outOf) * 20 : g.value);
+/**
+ * Rattrapage d'une note : un DS sous 10/20 (ou nettement sous la moyenne de la classe) fait
+ * remonter ses chapitres dans la séance du jour et les cartes pendant 3 semaines.
+ * g.rescue : 'on' (forcé), 'off' (arrêté) ou rien (automatique).
+ * @returns {{ chapters, until, v20, w, auto }} ou null
+ */
+export function gradeRescue(g, s = state) {
+  if (!g || g.deleted || g.value == null || g.rescue === 'off') return null;
+  const v20 = gradeOn20(g);
+  const auto = v20 < 10 || (g.classAvg != null && v20 < g.classAvg - 1.5);
+  if (!auto && g.rescue !== 'on') return null;
+  const today = s.today || dayKey();
+  const until = addDays(g.date, RESCUE_DAYS);
+  if (!g.date || g.date > today || until < today) return null;
+  const chapters = (g.chapters || []).filter((k) => s.library.chapterMap.has(k));
+  // matière sans fiches dans Braise (anglais, français…) : rien à faire remonter
+  if (!chapters.length && !s.library.chapters.some((c) => c.subjectId === g.subject)) return null;
+  return { chapters, until, v20, w: v20 < 8 ? 2 : 1, auto };
+}
+/** Chapitres en rattrapage : chapterKey → { w, grade, until }. */
+export function rescueChapters(s = state) {
+  const map = new Map();
+  for (const g of s.kv.grades || []) {
+    const r = gradeRescue(g, s);
+    if (!r) continue;
+    for (const k of r.chapters) if (!map.has(k) || map.get(k).w < r.w) map.set(k, { w: r.w, grade: g, until: r.until });
+  }
+  return map;
+}
+/** Arrête (ou relance) le rattrapage d'une note. */
+export function setGradeRescue(id, mode) {
+  const g = (state.kv.grades || []).find((x) => x.id === id);
+  if (!g) return;
+  saveGrade({ ...g, rescue: mode });
+  ensurePlan(true);
+}
+
 function nextExercises(count, exclude = new Set(), subjectId = null) {
   const today = dayKey();
   const all = [...state.library.exercises.values()].filter((e) => e.statement && !exclude.has(e.id) && (!subjectId || e.subjectId === subjectId));
-  const due = all
+  const rescue = rescueChapters();
+  const boosted = (e) => rescue.has(e.chapterKey);
+  const dueAll = all
     .filter((e) => { const s = state.srs.get(e.id); return s && s.due <= today; })
     .sort((a, b) => state.srs.get(a.id).due.localeCompare(state.srs.get(b.id).due) || (diff5(a) || 3) - (diff5(b) || 3));
-  // nouveaux exercices : chapitres actifs, difficulté croissante, chapitres alternés
+  // rattrapage DS : les exercices déjà faits mais mal réussis de ces chapitres reviennent en avance
+  const rescueEx = rescue.size ? all
+    .filter((e) => { const s = state.srs.get(e.id); return boosted(e) && s && s.due > today && s.last !== today && (s.lastRating == null || s.lastRating < 3 || s.lapses); })
+    .sort((a, b) => (rescue.get(b.chapterKey).w - rescue.get(a.chapterKey).w) || (state.srs.get(a.id).lastRating ?? 0) - (state.srs.get(b.id).lastRating ?? 0) || (state.srs.get(b.id).lapses || 0) - (state.srs.get(a.id).lapses || 0))
+    : [];
+  const due = [...dueAll.filter(boosted), ...rescueEx.slice(0, Math.max(1, Math.floor(count / 2))), ...dueAll.filter((e) => !boosted(e))];
+  // nouveaux exercices : chapitres actifs (et chapitres en rattrapage d'abord), difficulté croissante, chapitres alternés
   const byChapter = new Map();
   for (const e of all) {
-    if (state.srs.has(e.id) || !isChapterActive(e.chapterKey)) continue;
+    if (state.srs.has(e.id) || !(isChapterActive(e.chapterKey) || boosted(e))) continue;
     if (!byChapter.has(e.chapterKey)) byChapter.set(e.chapterKey, []);
     byChapter.get(e.chapterKey).push(e);
   }
   const bySheet = state.kv.settings.newOrder === 'sheet';
   for (const list of byChapter.values()) list.sort((a, b) => (bySheet ? 0 : (diff5(a) || 3) - (diff5(b) || 3)) || a.order - b.order);
   const fresh = [];
-  const queues = [...byChapter.values()];
-  while (queues.some((q) => q.length)) for (const q of queues) if (q.length) fresh.push(q.shift());
+  for (const queues of [[...byChapter.values()].filter((q) => boosted(q[0])), [...byChapter.values()].filter((q) => !boosted(q[0]))]) {
+    while (queues.some((q) => q.length)) for (const q of queues) if (q.length) fresh.push(q.shift());
+  }
   return [...due, ...fresh].slice(0, count).map((e) => e.id);
 }
 
@@ -653,15 +710,29 @@ export function deckStats(subjectId, chKey = null, opts = {}) {
   const today = dayKey();
   const list = deckCards(subjectId, chKey, opts);
   const c = { total: list.length, due: 0, new: 0, learning: 0, mastered: 0, newAvail: 0 };
+  // les cartes avancées par le rattrapage DS comptent comme « à revoir »
+  const early = new Set(rescueCards(list, today).map((x) => x.id));
+  c.rescue = early.size;
   for (const card of list) {
-    const st = statusOf(state.cardSrs.get(card.id), today);
+    const st = early.has(card.id) ? 'due' : statusOf(state.cardSrs.get(card.id), today);
     c[st]++;
   }
-  const newOk = list.filter((x) => !state.cardSrs.has(x.id) && cardChapterActive(x) && siblingReady(x)).length;
+  const rescueSet = rescueChapters();
+  const newOk = list.filter((x) => !state.cardSrs.has(x.id) && (cardChapterActive(x) || rescueSet.has(x.chapterKey)) && siblingReady(x)).length;
   const budget = chKey || opts.list ? Infinity : Math.max(0, (state.kv.settings.newCardsPerDay ?? 10) - newCardsSeenToday(subjectId, opts.sub));
   c.newAvail = Math.min(newOk, budget);
   c.todo = c.due + c.newAvail;
   return c;
+}
+
+/** Rattrapage DS : cartes (déjà vues) des chapitres du DS dont la révision tombe dans les 7 jours. */
+function rescueCards(list, today = dayKey()) {
+  const rescue = rescueChapters();
+  if (!rescue.size) return [];
+  const limit = addDays(today, 7);
+  return list.filter((c) => { const s = state.cardSrs.get(c.id); return rescue.has(c.chapterKey) && s && s.due > today && s.due <= limit && s.last !== today; })
+    .sort((a, b) => state.cardSrs.get(a.id).due.localeCompare(state.cardSrs.get(b.id).due))
+    .slice(0, 20);
 }
 
 /** File de révision : cartes dues (les plus en retard d'abord), puis nouvelles cartes du jour. */
@@ -670,12 +741,16 @@ export function cardQueue(subjectId, { chKey = null, all = false, sub = null, li
   if (subjectId === 'anglais' && !sub) sub = 'vocab';
   const opts = { sub, list: listId };
   const list = deckCards(subjectId, chKey, opts);
+  const rescue = rescueChapters();
+  const boosted = (c) => rescue.has(c.chapterKey);
   const due = list.filter((c) => { const s = state.cardSrs.get(c.id); return s && s.due <= today; })
-    .sort((a, b) => state.cardSrs.get(a.id).due.localeCompare(state.cardSrs.get(b.id).due));
-  const fresh = list.filter((c) => !state.cardSrs.has(c.id) && (chKey || cardChapterActive(c)) && siblingReady(c))
-    .sort((a, b) => (a.chapterKey || '').localeCompare(b.chapterKey || '', 'fr', { numeric: true }) || (b.dir === 'fe') - (a.dir === 'fe') || a.order - b.order);
+    .sort((a, b) => boosted(b) - boosted(a) || state.cardSrs.get(a.id).due.localeCompare(state.cardSrs.get(b.id).due));
+  // rattrapage DS : cartes des chapitres du DS qui seraient revenues dans la semaine
+  const early = rescueCards(list, today);
+  const fresh = list.filter((c) => !state.cardSrs.has(c.id) && (chKey || cardChapterActive(c) || boosted(c)) && siblingReady(c))
+    .sort((a, b) => boosted(b) - boosted(a) || (a.chapterKey || '').localeCompare(b.chapterKey || '', 'fr', { numeric: true }) || (b.dir === 'fe') - (a.dir === 'fe') || a.order - b.order);
   const { newAvail } = deckStats(subjectId, chKey, opts);
-  let ids = [...due, ...fresh.slice(0, all ? fresh.length : newAvail)].map((c) => c.id);
+  let ids = [...due, ...early, ...fresh.slice(0, all ? fresh.length : newAvail)].map((c) => c.id);
   if (all && !ids.length) ids = list.map((c) => c.id); // révision libre
   return ids;
 }

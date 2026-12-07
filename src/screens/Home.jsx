@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { useStore, planStatus, planBySubject, addExtraToPlan, deckStats, programmes, toast } from '../lib/store.js';
+import { useStore, planStatus, planBySubject, addExtraToPlan, deckStats, programmes, toast, gradeRescue, setGradeRescue } from '../lib/store.js';
 import { statusOf } from '../lib/srs.js';
 import { UpcomingCard } from './Planning.jsx';
 import { planningEvents } from '../lib/planning.js';
@@ -29,6 +29,40 @@ function greeting() {
   if (h < 12) return 'Bonjour';
   if (h < 18) return 'Bon après-midi';
   return 'Bonsoir';
+}
+
+/** Rattrapage après un DS raté : rappel des chapitres qui remontent dans les révisions. */
+function RescueCard() {
+  const s = useStore();
+  const list = (s.kv.grades || []).map((g) => ({ g, r: gradeRescue(g, s) })).filter((x) => x.r)
+    .sort((a, b) => (a.g.date < b.g.date ? 1 : -1)).slice(0, 2);
+  if (!list.length) return null;
+  const subjName = (id) => s.kv.subjects.find((x) => x.id === id)?.name || id;
+  const fmt = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+  return list.map(({ g, r }) => {
+    const title = g.title || `DS de ${subjName(g.subject).toLowerCase()}`;
+    const names = r.chapters.map((k) => s.library.chapterMap.get(k)).filter(Boolean).map((c) => `${c.label}${c.title ? ` (${c.title})` : ''}`);
+    const end = parseDay(r.until).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+    return (
+      <div class="card rescue-card">
+        <div class="row" style={{ alignItems: 'flex-start', gap: 12 }}>
+          <span class="tile-ic">🔁</span>
+          <div class="grow" style={{ minWidth: 0 }}>
+            <b>Rattrapage · {title} ({fmt(r.v20)}/20)</b>
+            <div class="small muted">{names.length
+              ? <>{names.join(', ')} {names.length > 1 ? 'remontent' : 'remonte'} en priorité dans ta séance du jour et tes cartes, jusqu’au {end}.</>
+              : <>Indique les chapitres du DS : ils remonteront en priorité dans ta séance du jour et tes cartes.</>}</div>
+          </div>
+        </div>
+        <div class="row wrap" style={{ gap: 6, marginTop: 10 }}>
+          {names.length
+            ? <><a class="btn primary small" href="#/session">Séance du jour</a><a class="btn outline small" href={`#/review/${encodeURIComponent(g.subject)}`}>Cartes</a></>
+            : <a class="btn primary small" href={`#/stats?tab=grades&edit=${encodeURIComponent(g.id)}`}>Choisir les chapitres</a>}
+          <button class="btn ghost small" onClick={() => { setGradeRescue(g.id, 'off'); toast({ icon: '🔁', title: 'Rattrapage arrêté', text: 'Tu peux le relancer depuis la note (Stats → Notes).' }); }}>Arrêter</button>
+        </div>
+      </div>
+    );
+  });
 }
 
 export function Home() {
@@ -80,6 +114,7 @@ export function Home() {
       )}
 
       <ClassDocsCard />
+      <RescueCard />
 
       {empty ? (
         <>
