@@ -15,6 +15,28 @@ service cloud.firestore {
         allow create: if request.auth != null;
       }
     }
+    // Avis et signalements (Réglages → Donner mon avis) : tout le monde peut en envoyer, même sans
+    // compte, mais personne ne peut les relire, sauf le créateur de l'appli : son identifiant (UID)
+    // est le nom d'un document de la collection « admins », créé à la main dans la console Firebase.
+    function isAppAdmin() {
+      return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+    match /feedback/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['type', 'text', 'rating', 'version', 'device', 'uid', 'name', 'status', 'createdAt'])
+        && request.resource.data.type in ['bug', 'idee', 'avis']
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 3000
+        && (request.resource.data.rating == null || (request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5))
+        && request.resource.data.version is string && request.resource.data.version.size() <= 20
+        && request.resource.data.device is string && request.resource.data.device.size() <= 120
+        && (request.resource.data.uid == null || (request.auth != null && request.resource.data.uid == request.auth.uid))
+        && (request.resource.data.name == null || (request.resource.data.name is string && request.resource.data.name.size() <= 80))
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if isAppAdmin();
+    }
     // Classe : on lit sa fiche si on connaît le code. Le créateur (owner) est admin ;
     // les admins nomment d'autres admins et retirent des élèves. Seul le créateur
     // peut retirer le titre d'admin ou transmettre son rôle (à un admin). Le créateur reste toujours admin.

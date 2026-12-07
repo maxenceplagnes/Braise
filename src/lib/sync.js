@@ -366,13 +366,45 @@ export async function syncNow(uid, local) {
   return { logs: remoteLogs, kv, docs: downloaded, deleted: [...deleted], lastPull, pushedLogIds: toPush.map((l) => l.id) };
 }
 
+// ------------------------------------------------------------ avis et signalements
+// Collection « feedback » : tout le monde peut écrire (même sans compte), seul le créateur de
+// l'appli peut lire (son identifiant est dans « admins », rempli à la main dans la console Firebase).
+export async function sendFeedback(fb) {
+  const { db, fs } = await load();
+  await fs.addDoc(fs.collection(db, 'feedback'), { ...fb, status: 'new', createdAt: fs.serverTimestamp() });
+}
+export async function isAppAdmin(uid) {
+  const { db, fs } = await load();
+  try { return (await fs.getDoc(fs.doc(db, 'admins', uid))).exists(); } catch { return false; }
+}
+export async function listFeedback(n = 300) {
+  const { db, fs } = await load();
+  const snap = await fs.getDocs(fs.query(fs.collection(db, 'feedback'), fs.orderBy('createdAt', 'desc'), fs.limit(n)));
+  return snap.docs.map((d) => { const x = d.data(); return { ...x, id: d.id, createdAt: x.createdAt?.toMillis?.() || null }; });
+}
+export async function setFeedbackStatus(id, status) {
+  const { db, fs } = await load();
+  await fs.updateDoc(fs.doc(db, 'feedback', id), { status });
+}
+export async function deleteFeedback(id) {
+  const { db, fs } = await load();
+  await fs.deleteDoc(fs.doc(db, 'feedback', id));
+}
+
 export function mergeKv(a = {}, b = {}) {
   const union = (x = [], y = []) => [...new Set([...x, ...y])];
   const subjects = [...(a.subjects || [])];
   for (const s of b.subjects || []) if (!subjects.some((x) => x.id === s.id)) subjects.push(s);
   const newer = (a.settingsUpdatedAt || 0) >= (b.settingsUpdatedAt || 0) ? a : b;
+  const settings = { ...(newer.settings || a.settings || b.settings || {}) };
+  // la classe a sa propre date : changer un réglage sur un autre appareil ne doit pas faire quitter la classe
+  const ca = a.settings?.classAt || 0, cb = b.settings?.classAt || 0;
+  if (ca || cb) {
+    const src = ca >= cb ? a.settings : b.settings;
+    Object.assign(settings, { classCode: src.classCode ?? null, className: src.className ?? null, classAt: Math.max(ca, cb) });
+  }
   return {
-    settings: newer.settings || a.settings || b.settings || {},
+    settings,
     settingsUpdatedAt: Math.max(a.settingsUpdatedAt || 0, b.settingsUpdatedAt || 0),
     subjects,
     frozenDays: union(a.frozenDays, b.frozenDays).sort(),

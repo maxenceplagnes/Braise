@@ -5,6 +5,7 @@ import { GoogleButton } from './Account.jsx';
 import { openProfile } from '../components/Profile.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { InstallPrompt } from '../components/Install.jsx';
+import { APP_VERSION } from '../lib/version.js';
 import { startTour } from '../components/Tour.jsx';
 import { GeminiKeyForm } from '../components/Gemini.jsx';
 import { getGeminiKey } from '../lib/gemini.js';
@@ -95,6 +96,7 @@ export function Settings() {
       </div>
 
       <button class="card click row tour-invite" style={{ gap: 12, marginTop: 18, width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit' }} onClick={startTour}><span class="ti-ic">🧭</span><div class="grow"><b>Revoir le tutoriel</b><div class="small muted">La visite guidée de toutes les fonctionnalités</div></div><Icon name="play" size={16} fill stroke={0} /></button>
+      <a class="card click row fb-link" style={{ gap: 12, marginTop: 12 }} href="#/avis"><span class="ti-ic">💬</span><div class="grow"><b>Donner mon avis · signaler un bug</b><div class="small muted">Ton message arrive directement chez le créateur de Braise</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
       <a class="card click row" style={{ gap: 12, marginTop: 12 }} href="#/shop"><img src="./hx-coin.png" width="34" height="34" alt="" /><div class="grow"><b>Boutique</b><div class="small muted">Couleurs, flammes, fonds, titres… avec tes HX</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
       </div><div class="set-col">
       <div class="section-title"><h2>Rythme</h2></div>
@@ -209,7 +211,7 @@ export function Settings() {
         </button>
       </div>
       </div></div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v1.9 · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      <p class="tiny faint center" style={{ marginTop: 26 }}>Braise · v{APP_VERSION} · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
     </div>
   );
 }

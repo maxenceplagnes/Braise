@@ -82,7 +82,7 @@ export function Join({ query }) {
       {code.length < 8 ? <div class="card tint">Ce lien d’invitation est incomplet.</div> : already ? (
         <a class="btn primary big" href="#/library">Voir les fiches de la classe</a>
       ) : (
-        <button class="btn primary big" onClick={() => { joinClass(code, name); toast({ icon: '🎒', title: `Bienvenue dans ${name || 'la classe'} !` }); location.hash = '#/library'; }}>Rejoindre</button>
+        <button class="btn primary big" onClick={() => { joinClass(code, name); toast({ icon: '🎒', title: `Bienvenue dans ${name || 'la classe'} !`, text: 'Ses fiches partagées t’attendent sur l’accueil.', duration: 4500 }); location.hash = '#/'; }}>Rejoindre</button>
       )}
       {!s.user && syncAvailable && <><p class="small muted" style={{ marginTop: 6 }}>Pour accéder aux fiches de la classe, connecte-toi :</p><GoogleButton /></>}
     </div>
@@ -300,7 +300,7 @@ function JoinSheet({ onClose }) {
       <h2>Rejoindre une classe</h2>
       <p class="small muted">Demande le lien d’invitation ou le code à un camarade (onglet Classe → nom de la classe).</p>
       <label class="field"><span>Code de la classe</span><input value={code} onInput={(e) => setCode(e.target.value)} placeholder="ABCD-EFGH-JK" autocapitalize="characters" /></label>
-      <button class="btn primary big" style={{ width: '100%', marginTop: 14 }} disabled={normCode(code).length < 8} onClick={() => { joinClass(code); toast({ icon: '🎒', title: 'Classe rejointe' }); onClose(); }}>Rejoindre</button>
+      <button class="btn primary big" style={{ width: '100%', marginTop: 14 }} disabled={normCode(code).length < 8} onClick={() => { if (joinClass(code)) { toast({ icon: '🎒', title: 'Classe rejointe', text: 'Ses fiches partagées t’attendent sur l’accueil.', duration: 4500 }); location.hash = '#/'; } onClose(); }}>Rejoindre</button>
     </Sheet>
   );
 }
@@ -314,6 +314,100 @@ function CreateSheet({ onClose }) {
       <label class="field"><span>Nom de la classe</span><input value={name} onInput={(e) => setName(e.target.value)} /></label>
       <button class="btn primary big" style={{ width: '100%', marginTop: 14 }} disabled={!name.trim()} onClick={() => { createClass(name); toast({ icon: '🎒', title: 'Classe créée', text: 'Invite tes camarades avec le bouton « Inviter ».' }); onClose(); }}>Créer</button>
     </Sheet>
+  );
+}
+
+const seenKey = (code) => `braise-class-docs-seen:${code}`;
+const readSeen = (code) => new Set(JSON.parse(localStorage.getItem(seenKey(code)) || '[]'));
+
+/**
+ * Accueil : en arrivant dans une classe (puis à chaque nouvelle fiche partagée), proposer
+ * d'ajouter d'un coup les fiches de la classe à sa bibliothèque.
+ */
+export function ClassDocsCard() {
+  const s = useStore();
+  const code = s.kv.settings.classCode;
+  const cls = s.kv.settings.className || 'ta classe';
+  const [list, setList] = useState(null);
+  const [seen, setSeen] = useState(() => (code ? readSeen(code) : new Set()));
+  const [prog, setProg] = useState(null);
+  const [loginLater, setLoginLater] = useState(() => !!localStorage.getItem(`braise-class-login-later:${code}`));
+  useEffect(() => {
+    setList(null);
+    if (!code) return;
+    setSeen(readSeen(code));
+    setLoginLater(!!localStorage.getItem(`braise-class-login-later:${code}`));
+    if (s.user) classDocs().then(setList).catch((e) => { console.warn('fiches de la classe', e); setList([]); });
+  }, [code, s.user]);
+  if (!syncAvailable || !code) return null;
+  if (!s.user) {
+    if (loginLater) return null;
+    return (
+      <div class="card class-docs-card rise">
+        <div class="class-docs-ico">🎒</div>
+        <div class="grow">
+          <b>Récupère les fiches de {cls}</b>
+          <div class="small muted">Connecte-toi pour voir les cours, TD et corrigés partagés par ta classe et les ajouter en un geste.</div>
+          <div class="row wrap install-btns">
+            <GoogleButton big={false} />
+            <button class="btn ghost small" onClick={() => { localStorage.setItem(`braise-class-login-later:${code}`, '1'); setLoginLater(true); }}>Plus tard</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  if (!list) return null;
+  const mine = new Set(s.docs.map((d) => d.id));
+  const deleted = new Set(s.kv.deletedDocs || []);
+  const todo = list.filter((d) => !mine.has(d.id) && !deleted.has(d.id) && !seen.has(d.id));
+  if (!todo.length && !prog) return null;
+  const markSeen = (ids) => {
+    const all = new Set([...readSeen(code), ...ids]);
+    localStorage.setItem(seenKey(code), JSON.stringify([...all]));
+    setSeen(all);
+  };
+  const addAll = async () => {
+    const items = [...todo];
+    let fail = 0;
+    setProg({ done: 0, total: items.length });
+    for (let i = 0; i < items.length; i++) {
+      try {
+        const r = await addClassDoc(items[i]);
+        if (r?.status === 'error') throw new Error(r.error);
+      } catch (e) { console.warn('ajout', items[i].name, e); fail++; }
+      setProg({ done: i + 1, total: items.length });
+    }
+    markSeen(items.map((d) => d.id));
+    setProg(null);
+    const ok = items.length - fail;
+    toast(fail
+      ? { icon: '⚠️', title: `${ok} fiche${ok > 1 ? 's' : ''} ajoutée${ok > 1 ? 's' : ''}, ${fail} indisponible${fail > 1 ? 's' : ''}`, text: 'Réessaie plus tard depuis Fiches.', duration: 5000 }
+      : { icon: '📚', title: `${ok} fiche${ok > 1 ? 's' : ''} ajoutée${ok > 1 ? 's' : ''}`, text: 'Exercices et cartes sont prêts dans Fiches.' });
+  };
+  const bySubject = new Map();
+  for (const d of todo) bySubject.set(d.subjectId, (bySubject.get(d.subjectId) || 0) + 1);
+  const subjName = (id) => s.kv.subjects.find((x) => x.id === id)?.name || (id ? id[0].toUpperCase() + id.slice(1) : 'Autres');
+  const fresh = seen.size > 0; // déjà vu des fiches de cette classe : ce sont des nouveautés
+  return (
+    <div class="card class-docs-card rise">
+      <div class="class-docs-ico">📚</div>
+      <div class="grow">
+        <b>{fresh ? `${todo.length} nouvelle${todo.length > 1 ? 's' : ''} fiche${todo.length > 1 ? 's' : ''} dans ${cls}` : `${cls} partage ${todo.length} fiche${todo.length > 1 ? 's' : ''}`}</b>
+        <div class="small muted">{[...bySubject].map(([id, n]) => `${subjName(id)} · ${n}`).join('   ')}</div>
+        {prog ? (
+          <div class="class-docs-prog">
+            <div class="bar"><i style={{ width: `${Math.round((prog.done / prog.total) * 100)}%` }} /></div>
+            <span class="tiny muted">Téléchargement {prog.done}/{prog.total}… tu peux continuer à utiliser l’appli.</span>
+          </div>
+        ) : (
+          <div class="row wrap install-btns">
+            <button class="btn primary small" onClick={addAll}><Icon name="download" size={16} /> Tout ajouter</button>
+            <a class="btn ghost small" href="#/library" onClick={() => markSeen(todo.map((d) => d.id))}>Choisir</a>
+            <button class="btn ghost small" onClick={() => markSeen(todo.map((d) => d.id))}>Plus tard</button>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

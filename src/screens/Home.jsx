@@ -4,6 +4,7 @@ import { statusOf } from '../lib/srs.js';
 import { UpcomingCard } from './Planning.jsx';
 import { planningEvents } from '../lib/planning.js';
 import { InstallPrompt } from '../components/Install.jsx';
+import { ClassDocsCard } from './Account.jsx';
 import { useInstall } from '../lib/install.js';
 import { Flame } from '../components/Flame.jsx';
 import { Ring } from '../components/Ring.jsx';
@@ -77,6 +78,8 @@ export function Home() {
       {install !== 'installed' && !installHidden && (
         <InstallPrompt variant="card" onDismiss={() => { localStorage.setItem('braise-install-later', new Date().toDateString()); setInstallHidden(true); }} />
       )}
+
+      <ClassDocsCard />
 
       {empty ? (
         <>

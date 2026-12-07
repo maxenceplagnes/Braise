@@ -54,6 +54,7 @@ const PAGES = [
   ['Compte Google', '#/settings', 'gear', 'connexion synchro compte'],
   ['Infos de la classe (code, invitation)', '#/classe?info=1', 'link', 'classe invitation code inviter quitter partager fiches renommer'],
   ['Clé Gemini', '#/settings', 'sparkle', 'gemini ia corrige'],
+  ['Donner mon avis, signaler un bug', '#/avis', 'chat', 'avis bug probleme signaler idee suggestion ameliorer report contact createur retour'],
   ['Visite guidée (tutoriel)', '#/tour', 'sparkle', 'tutoriel aide decouvrir fonctionnalites visite guide'],
   ['Installer Braise (PC, Mac, iPhone…)', '#/telecharger', 'download', 'telecharger installer application'],
 ];

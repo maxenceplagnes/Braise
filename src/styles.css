@@ -2161,3 +2161,27 @@ a.chip-btn { text-decoration: none; }
 .here-steps .tiny { margin: 0; }
 .install-alt { gap: 8px; }
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+/* ---------- Fiches de la classe (accueil) ---------- */
+.class-docs-card { display: flex; gap: 14px; align-items: flex-start; }
+.class-docs-card .grow { min-width: 0; }
+.class-docs-ico { font-size: 30px; line-height: 1; width: 52px; height: 52px; border-radius: 14px; background: var(--primary-soft); display: grid; place-items: center; flex-shrink: 0; }
+.class-docs-card .google-btn { padding: 8px 14px; font-size: 14px; }
+.class-docs-prog { margin-top: 10px; display: grid; gap: 6px; }
+.class-docs-prog .bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.class-docs-prog .bar i { display: block; height: 100%; background: var(--primary); border-radius: inherit; transition: width .3s; }
+
+/* ---------- Avis et signalements ---------- */
+.fb-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fb-type { border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 16px; padding: 12px 6px; font: inherit; font-weight: 800; font-size: 13.5px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
+.fb-type span { font-size: 24px; }
+.fb-type.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.fb-stars { display: flex; align-items: center; gap: 4px; }
+.fb-stars button { border: 0; background: none; font-size: 30px; line-height: 1; color: var(--line); cursor: pointer; padding: 0 2px; }
+.fb-stars button.on { color: #f5b301; }
+.fb-check { gap: 10px; align-items: flex-start; cursor: pointer; }
+.fb-check input { margin-top: 3px; width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--primary); }
+.fb-sent h2 { margin: 6px 0; }
+.fb-item.done { opacity: .6; }
+.fb-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; font-size: 14.5px; line-height: 1.45; }
+.fb-rate { color: #f5b301; letter-spacing: 1px; }

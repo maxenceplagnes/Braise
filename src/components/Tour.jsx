@@ -61,7 +61,7 @@ const STEPS = [
   { route: '#/shop', sel: ['.nav a[href="#/shop"]', '.main .page-head'], icon: '🛍️', title: 'La boutique',
     text: 'Dépense tes HX en couleurs, flammes, titres, tenues pour Braisou et gels de série ; chaque mois, des objets de saison n’apparaissent que quelques semaines. Les HX se gagnent uniquement en travaillant.' },
   { route: '#/settings', sel: ['.nav a[href="#/settings"]', '.main .page-head'], icon: '⚙️', title: 'Réglages',
-    text: 'Connecte ton compte Google pour retrouver ta progression sur tous tes appareils, règle tes objectifs par matière, ajoute ta clé Gemini et choisis le thème clair ou sombre. C’est aussi ici que tu peux revoir ce tutoriel.' },
+    text: 'Connecte ton compte Google pour retrouver ta progression sur tous tes appareils, règle tes objectifs par matière, ajoute ta clé Gemini et choisis le thème clair ou sombre. C’est aussi ici que tu peux revoir ce tutoriel, et donner ton avis ou signaler un bug.' },
   { route: '#/', icon: '📲', title: 'Installe Braise', skipIf: () => isStandalone(),
     text: 'Installe l’appli sur ton téléphone et ton ordinateur : elle marche hors connexion, avec son icône et en plein écran. Le lien « Installer l’appli » est en bas de la barre latérale, ou dans le menu du navigateur.' },
   { route: '#/', icon: '🚀', title: 'À toi de jouer !',

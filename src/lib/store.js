@@ -17,6 +17,8 @@ import { guessChapters } from './sciColle.js';
 import { parseProgramme } from './programme.js';
 import { syncReminder, setBadge } from './reminder.js';
 import { parseColloscope } from './colloscope.js';
+import { browserInfo, isStandalone } from './install.js';
+import { APP_VERSION } from './version.js';
 
 export const DEFAULT_SETTINGS = { dailyGoal: 3, newCardsPerDay: 10, vocabLists: {}, vocabDir: 'both', grammarOff: {}, theme: 'auto', newOrder: 'easy', activeChapters: {}, overrides: {} };
 
@@ -230,6 +232,8 @@ export async function init() {
   kv.subjects = kv.subjects.map((x) => (x.id === 'physique' && x.name === 'Physique' ? { ...x, name: 'Physique-chimie' } : x));
   recompute({ docs, logs, kv, plan: plan || null, ready: true, news: newsCache || null });
   loadNews();
+  flushFeedback();
+  window.addEventListener('online', flushFeedback);
   upgradeDocs();
   applyFreezes();
   applyTheme();
@@ -262,8 +266,10 @@ function applyFreezes() {
   }
 }
 
+let kvVersion = 0; // change à chaque modification locale (pour savoir si une synchro en cours est périmée)
 async function saveKv(patch) {
   // l'état est mis à jour tout de suite (deux enregistrements rapprochés ne s'écrasent pas), puis écrit
+  kvVersion++;
   const kv = { ...state.kv, ...patch };
   recompute({ kv });
   await Promise.all(Object.entries(patch).map(([k, v]) => db.put('kv', v, k)));
@@ -922,16 +928,21 @@ export function toast(t) {
 // ---------------- Synchronisation ----------------
 let syncTimer = null;
 export const scheduleSyncSoon = () => scheduleSync();
+let syncAgain = false;
 function scheduleSync() {
   if (!state.user) return;
+  if (syncing) { syncAgain = true; return; } // relancée à la fin de la synchro en cours
   clearTimeout(syncTimer);
   syncTimer = setTimeout(syncNow, 2500);
 }
 
 let syncing = false;
 export async function syncNow() {
-  if (!state.user || syncing) return;
+  if (!state.user) return;
+  if (syncing) { syncAgain = true; return; }
   syncing = true;
+  syncAgain = false;
+  const version = kvVersion;
   set({ sync: { ...state.sync, status: 'syncing', error: null } });
   try {
     const lastPull = (await db.get('kv', 'lastPull')) || 0;
@@ -947,7 +958,9 @@ export async function syncNow() {
     for (const l of res.logs) if (!known.has(l.id)) logs.push(l);
     await db.putMany('logs', logs.filter((l) => pushed.has(l.id) || !known.has(l.id)));
     await db.put('kv', res.lastPull, 'lastPull');
-    // kv
+    // kv : si on a modifié quelque chose pendant la synchro (rejoindre une classe, un achat…),
+    // on refusionne avec l'état actuel au lieu de l'écraser par l'état du début de la synchro
+    if (kvVersion !== version) { res.kv = sync.mergeKv(state.kv, res.kv); syncAgain = true; }
     for (const [k, v] of Object.entries(res.kv)) await db.put('kv', v, k);
     res.kv = { ...state.kv, ...res.kv }; // les clés non synchronisées (articles collés) restent
     // documents supprimés ailleurs
@@ -972,6 +985,7 @@ export async function syncNow() {
     set({ sync: { status: 'error', at: state.sync.at, error: e.message } });
   } finally {
     syncing = false;
+    if (syncAgain) { syncAgain = false; scheduleSync(); }
   }
 }
 
@@ -990,7 +1004,7 @@ export const prettyCode = (c) => normCode(c).replace(/(.{4})(?=.)/g, '$1-');
 export function createClass(name = 'Ma classe') {
   const rnd = crypto.getRandomValues(new Uint8Array(10));
   const code = [...rnd].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
-  updateSettings({ classCode: code, className: name.trim() || 'Ma classe' });
+  updateSettings({ classCode: code, className: name.trim() || 'Ma classe', classAt: Date.now() });
   resetClass();
   enterClassNow(); // la fiche de la classe est créée tout de suite : on en est le créateur
   scheduleSync();
@@ -999,7 +1013,9 @@ export function createClass(name = 'Ma classe') {
 export function joinClass(code, name) {
   const c = normCode(code);
   if (c.length < 8) return false;
-  updateSettings({ classCode: c, className: (name || '').trim() || state.kv.settings.className || 'Ma classe' });
+  const already = state.kv.settings.classCode === c;
+  updateSettings({ classCode: c, className: (name || '').trim() || state.kv.settings.className || 'Ma classe', classAt: Date.now() });
+  if (!already) localStorage.removeItem(`braise-class-docs-seen:${c}`); // proposer ses fiches sur l'accueil
   resetClass();
   enterClassNow();
   scheduleSync();
@@ -1008,7 +1024,7 @@ export function joinClass(code, name) {
 export function leaveClass() {
   const code = state.kv.settings.classCode;
   if (code && state.user) sync.exitClass(code, state.user.uid).catch((e) => console.warn('quitter la classe', e));
-  updateSettings({ classCode: null, className: null });
+  updateSettings({ classCode: null, className: null, classAt: Date.now() });
   resetClass();
 }
 function resetClass() { classCache = null; entered = null; set({ classroom: null }); }
@@ -1025,7 +1041,7 @@ export function enterClassNow(force = false) {
     if (state.kv.settings.classCode !== code) return r;
     if (r.status === 'banned') {
       const name = r.cls.name || state.kv.settings.className || 'la classe';
-      updateSettings({ classCode: null, className: null });
+      updateSettings({ classCode: null, className: null, classAt: Date.now() });
       resetClass();
       toast({ icon: '🚪', title: `Tu as été retiré de ${name}`, text: 'Tes fiches restent dans ta bibliothèque.', duration: 6000 });
       return r;
@@ -1143,6 +1159,46 @@ export async function addClassDoc(meta) {
   }
   const [r] = await importFiles([new File([buffer], meta.name, { type: 'application/pdf' })], { subjectId: meta.subjectId, kindHint: meta.kind });
   return r;
+}
+
+// ---------------- Avis et signalements (envoyés au créateur de l'appli) ----------------
+const FB_QUEUE = 'braise-feedback-queue';
+const readQueue = () => { try { return JSON.parse(localStorage.getItem(FB_QUEUE) || '[]'); } catch { return []; } };
+function deviceLabel() {
+  const b = browserInfo();
+  return `${b.os} · ${b.browser}${b.inApp ? ' (intégré)' : ''} · ${isStandalone() ? 'appli' : 'site'} · ${innerWidth}×${innerHeight}`.slice(0, 120);
+}
+/** Envoie un avis. 'sent', ou 'queued' (pas de connexion : il partira tout seul plus tard). */
+export async function sendFeedback({ type, text, rating = null, withName = false }) {
+  const u = state.user;
+  const fb = {
+    type, text: String(text).trim().slice(0, 3000), rating: type === 'avis' && rating ? rating : null,
+    version: APP_VERSION, device: deviceLabel(),
+    uid: withName && u ? u.uid : null, name: withName && u ? (u.name || '').slice(0, 80) || null : null,
+  };
+  try {
+    if (!sync.syncAvailable) throw new Error('hors ligne');
+    await sync.sendFeedback(fb);
+    return 'sent';
+  } catch (e) {
+    console.warn('avis', e);
+    localStorage.setItem(FB_QUEUE, JSON.stringify([...readQueue(), fb].slice(-20)));
+    return 'queued';
+  }
+}
+let flushing = false;
+export async function flushFeedback() {
+  const q = readQueue();
+  if (!q.length || flushing || !sync.syncAvailable || !navigator.onLine) return;
+  flushing = true;
+  const rest = [];
+  for (const fb of q) {
+    // l'identité n'est jointe que si c'est bien le compte connecté (règles Firestore)
+    const item = fb.uid && fb.uid !== state.user?.uid ? { ...fb, uid: null } : fb;
+    try { await sync.sendFeedback(item); } catch { rest.push(fb); }
+  }
+  localStorage.setItem(FB_QUEUE, JSON.stringify(rest));
+  flushing = false;
 }
 
 const SIGNIN_ERR = [
