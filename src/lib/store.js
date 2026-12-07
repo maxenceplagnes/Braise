@@ -254,6 +254,7 @@ export async function init() {
 }
 
 function applyFreezes() {
+  if (state.kv.settings.sober) return; // mode sobre : pas de séries, donc pas de gels utilisés
   const toFreeze = freezesToApply(state.logs, new Set(state.kv.frozenDays), dayKey(), boughtFreezeDays(state.kv.purchases));
   if (toFreeze.length) {
     const frozenDays = [...new Set([...state.kv.frozenDays, ...toFreeze])].sort();
@@ -303,6 +304,7 @@ export function applyTheme(theme = state.kv.settings.theme) {
   const st = state.kv.settings;
   const sober = !!st.sober;
   root.dataset.sober = sober ? '1' : '';
+  try { localStorage.setItem('braise-sober', sober ? 'true' : 'false'); } catch { /* rien */ }
   // cosmétiques de la boutique (ignorés en mode sobre)
   const acc = equipped(st, 'accent');
   const vars = ['--primary', '--primary-2', '--primary-soft'];
@@ -925,7 +927,7 @@ export function equipItem(itemId) {
 
 // ---------------- Notifications in-app ----------------
 // en mode sobre, pas de notifications « récompense » (HX, niveaux, défis, badges, records)
-const FUN_TOAST = /\bHX\b|niveau|défi réussi|badge|trophée|record|palier|série de/i;
+const FUN_TOAST = /\bHX\b|niveau|défi réussi|badge|trophée|record|palier|série|affilée|flamme/i;
 export function toast(t) {
   if (isSober() && (t.fun || FUN_TOAST.test(`${t.title || ''}`))) return;
   const item = { id: uid(), ...t };

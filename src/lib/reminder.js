@@ -29,7 +29,10 @@ async function registration() {
   return navigator.serviceWorker.getRegistration();
 }
 
-export async function showReminder({ title = 'Ta flamme t’attend 🔥', body = 'Un exercice ou cinq cartes suffisent pour la garder allumée.' } = {}) {
+export async function showReminder({ title, body } = {}) {
+  const sober = (() => { try { return !!JSON.parse(localStorage.getItem('braise-sober') || 'false'); } catch { return false; } })();
+  title ||= sober ? 'Ta séance du jour' : 'Ta flamme t’attend 🔥';
+  body ||= sober ? 'Un exercice ou cinq cartes, quand tu as un moment.' : 'Un exercice ou cinq cartes suffisent pour la garder allumée.';
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
   const reg = await registration();
   const opts = { body, icon: './braise-icon-192.png', badge: './favicon-64.png', tag: 'braise-reminder', data: { url: './#/' } };

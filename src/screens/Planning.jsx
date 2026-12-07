@@ -2,13 +2,14 @@
 // DS, vacances, et tes propres événements (colles de français, DM…).
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, updateSettings, saveEvent, deleteEvent, editPlanningEvent, importColloscopePdf, deleteColloscope, programmes, toast } from '../lib/store.js';
-import { planningEvents, weekInfo, mondayOf, groupsOf, colleEvents, colloscopes, builtinColloscope, toICS, upcoming, SUBJECT_INFO, QUICK_TYPES, addMinutes, durationMin, vacationOn } from '../lib/planning.js';
+import { planningEvents, weekInfo, mondayOf, groupsOf, colleEvents, colloscopes, builtinColloscope, upcoming, SUBJECT_INFO, QUICK_TYPES, addMinutes, durationMin, vacationOn } from '../lib/planning.js';
 import { SCHOOL_YEAR } from '../data/planning.js';
 import { activeSlots, hasAB, weekLetter } from '../lib/timetable.js';
 import { addDays, dayKey, diffDays, parseDay, inDays } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { progName } from './Colles.jsx';
+import { CalendarExportSheet, AddEventToCalendar } from '../components/CalendarExport.jsx';
 
 const DAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -60,6 +61,7 @@ export function Planning({ query }) {
   const [open, setOpen] = useState(null); // événement affiché
   const [editing, setEditing] = useState(() => (query.get('add') ? { new: true, date: today } : null));
   const [groupSheet, setGroupSheet] = useState(false);
+  const [calSheet, setCalSheet] = useState(() => query.get('agenda') === '1');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
   const touch = useRef(null);
@@ -100,17 +102,6 @@ export function Planning({ query }) {
     }
   };
 
-  const exportIcs = () => {
-    const from = addDays(today, -7);
-    const evs = planningEvents(kv, from, SCHOOL_YEAR.to).filter((e) => e.kind !== 'holiday');
-    const blob = new Blob([toICS(evs)], { type: 'text/calendar' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'braise-planning.ics';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast({ icon: '📲', title: `${evs.length} événements exportés`, text: 'Ouvre le fichier avec ton agenda (Google Agenda…) pour les ajouter.' });
-  };
 
   return (
     <div class="stack planning planning-wide">
@@ -142,6 +133,7 @@ export function Planning({ query }) {
         <button class="chip-btn" onClick={() => setGroupSheet(true)}>
           <Icon name="mic" size={14} /> {group ? `Groupe ${group}` : 'Mon groupe de colle'}
         </button>
+        <button class="chip-btn" onClick={() => setCalSheet(true)}><Icon name="calendar" size={14} /> Ajouter à mon agenda</button>
         <span class="grow" />
         {monday !== mondayOf(today) && <button class="chip-btn" onClick={() => setMonday(mondayOf(today))}>Aujourd’hui</button>}
         <a class="chip-btn" href="#/edt"><Icon name="calendar" size={14} /> {activeSlots(kv).length ? `Emploi du temps${hasAB(kv) ? ` · sem. ${weekLetter(kv, monday)}` : ''}` : 'Emploi du temps'}</a>
@@ -200,13 +192,14 @@ export function Planning({ query }) {
         })}
       </div>
 
-      <PlanningSettings onGroup={() => setGroupSheet(true)} onImport={() => fileRef.current?.click()} onExport={exportIcs} busy={busy} />
+      <PlanningSettings onGroup={() => setGroupSheet(true)} onImport={() => fileRef.current?.click()} onExport={() => setCalSheet(true)} busy={busy} />
       <input ref={fileRef} type="file" accept="application/pdf" hidden onChange={(e) => importColl(e.target.files[0])} />
 
       <button class="fab" onClick={() => setEditing({ new: true, date: days.includes(today) ? today : monday })} aria-label="Ajouter un événement"><Icon name="plus" size={26} stroke={2.6} /></button>
 
       {open && <EventSheet e={open} onClose={() => setOpen(null)} onEdit={() => { setEditing({ e: open }); setOpen(null); }} />}
       {editing && <EventEditor init={editing} onClose={() => setEditing(null)} />}
+      {calSheet && <CalendarExportSheet onClose={() => setCalSheet(false)} />}
       {groupSheet && <GroupSheet onClose={() => setGroupSheet(false)} monday={monday} />}
     </div>
   );
@@ -250,8 +243,8 @@ function PlanningSettings({ onGroup, onImport, onExport, busy }) {
           <button class={`switch ${st.planningDs !== false ? 'on' : ''}`} onClick={() => updateSettings({ planningDs: st.planningDs === false })} aria-label="Planning des DS" />
         </div>
         <div class="list-item">
-          <span class="grow small"><b>Ajouter à l’agenda du téléphone</b><br /><span class="tiny faint">Fichier .ics jusqu’à la fin de l’année, à ouvrir avec Google Agenda</span></span>
-          <button class="btn outline small" onClick={onExport}><Icon name="download" size={15} /> .ics</button>
+          <span class="grow small"><b>Ajouter à mon agenda</b><br /><span class="tiny faint">Google Agenda, Calendrier de l’iPhone, Outlook, Samsung…</span></span>
+          <button class="btn outline small" onClick={onExport}><Icon name="calendar" size={15} /> Ajouter</button>
         </div>
         {hidden.length > 0 && (
           <div class="list-item">
@@ -344,6 +337,7 @@ function EventSheet({ e, onClose, onEdit }) {
           {links.map((l) => <a class={`btn ${l.primary ? 'primary' : 'outline'}`} href={l.href}><Icon name={l.icon} size={17} /> {l.label}</a>)}
         </div>
       )}
+      {e.kind !== 'holiday' && <AddEventToCalendar e={e} />}
       <div class="row" style={{ marginTop: 16, gap: 8, flexWrap: 'wrap' }}>
         {user ? (
           <button class="btn outline danger" onClick={() => {

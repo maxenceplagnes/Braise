@@ -174,7 +174,7 @@ export function Session({ query }) {
         {summary.count > 0 && <Confetti />}
         {summary.count > 0 ? <MascotSpeech kind={summary.count >= 6 ? 'series-big' : 'series-done'} /> : <div class="pop"><Flame streak={game.streak} size={110} /></div>}
         <h1>{summary.count ? 'Séance terminée !' : 'Rien à faire pour l’instant'}</h1>
-        <p class="muted">{summary.count ? `${summary.count} exercice${summary.count > 1 ? 's' : ''} · +${summary.xp} XP · ${game.streak} jour${game.streak > 1 ? 's' : ''} d’affilée` : 'Ta séance du jour est déjà faite. Tu peux en faire autant que tu veux en plus : l’objectif n’est pas une limite.'}</p>
+        <p class="muted">{summary.count ? `${summary.count} exercice${summary.count > 1 ? 's' : ''} ${getState().kv.settings.sober ? '' : ` · +${summary.xp} XP · ${game.streak} jour${game.streak > 1 ? 's' : ''} d’affilée`}` : 'Ta séance du jour est déjà faite. Tu peux en faire autant que tu veux en plus : l’objectif n’est pas une limite.'}</p>
         <div class="reward-list">
           {summary.rewards.map((r, i) => (
             <div class="reward rise" style={{ animationDelay: `${i * 0.12}s` }}><span class="ic">{r.ic}</span><b>{r.t}</b></div>

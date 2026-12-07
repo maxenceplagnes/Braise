@@ -38,8 +38,9 @@ async function maybeRemind() {
   const logs = await todayLogs(db);
   const cards = logs.filter((l) => l.cardId).length;
   if (logs.length - cards >= 1 || cards >= 5) return; // la journée compte déjà
-  await self.registration.showNotification('Ta flamme t’attend 🔥', {
-    body: 'Un exercice ou cinq cartes suffisent pour la garder allumée.',
+  const sober = !!settings.sober;
+  await self.registration.showNotification(sober ? 'Ta séance du jour' : 'Ta flamme t’attend 🔥', {
+    body: sober ? 'Un exercice ou cinq cartes, quand tu as un moment.' : 'Un exercice ou cinq cartes suffisent pour la garder allumée.',
     icon: './braise-icon-192.png',
     badge: './favicon-64.png',
     tag: 'braise-reminder',

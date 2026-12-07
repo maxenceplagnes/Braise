@@ -109,7 +109,9 @@ function Overview({ s, subject, period }) {
   return (
     <div>
       <div class="stats">
-        <div class="stat"><span>Série actuelle</span><b>{s.kv.settings.sober ? '' : '🔥 '}{game.streak}</b><em>record {game.best} j</em></div>
+        {s.kv.settings.sober
+          ? <div class="stat"><span>Jours de travail</span><b>{game.active.size}</b><em>depuis le début</em></div>
+          : <div class="stat"><span>Série actuelle</span><b>🔥 {game.streak}</b><em>record {game.best} j</em></div>}
         <div class="stat"><span>Exercices</span><b>{ex.length}</b><em>{solo} sans aide</em></div>
         <div class="stat"><span>Réussite</span><b>{rate == null ? '—' : `${rate} %`}</b><em>des exercices</em></div>
         <div class="stat"><span>Cartes</span><b>{cards.length}</b><em>{cards.length ? `${Math.round((cards.filter(isSuccess).length / cards.length) * 100)} % sues` : 'révisées'}</em></div>
@@ -298,6 +300,7 @@ function Trophies({ s }) {
   const { game } = s;
   return (
     <div>
+      <div class="sober-hide">
       <div class="section-title" style={{ marginTop: 4 }}><h2>Flammes</h2><span class="small faint">la couleur change avec la série</span></div>
       <div class="tiers">
         {FLAME_TIERS.slice(1).map((t) => {
@@ -313,6 +316,7 @@ function Trophies({ s }) {
       </div>
       <div class="card tint" style={{ marginTop: 14 }}>
         <div class="row"><span style={{ fontSize: 26 }}>❄️</span><div class="small"><b>{game.freezes} gel{game.freezes > 1 ? 's' : ''} de série en réserve</b><div class="muted">Réussir un exercice de difficulté maximale (★★★★★ ou ●●●) en rapporte un, chaque semaine complète aussi (5 max). Ils protègent ta flamme les jours sans travail.</div></div></div>
+      </div>
       </div>
       <div class="section-title"><h2>Badges</h2><span class="small faint">{s.badges.length}/{BADGES.length}</span></div>
       <div class="badges">

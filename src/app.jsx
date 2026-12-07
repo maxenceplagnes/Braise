@@ -94,7 +94,7 @@ function NavFoot() {
         {user?.photo ? <img src={user.photo} alt="" width="38" height="38" referrerpolicy="no-referrer" /> : <span class="nav-av">{sober ? (user?.name || 'T')[0].toUpperCase() : <Flame streak={Math.max(1, game?.streak || 0)} size={24} animate={false} />}</span>}
         <span class="grow" style={{ minWidth: 0 }}>
           <b>{user?.name?.split(' ')[0] || 'Toi'}</b>
-          <small>{sober ? `${game?.streak || 0} j d’affilée` : <>Niveau {lv.level} · {game?.streak || 0} j 🔥 · {hx} HX</>}</small>
+          <small>{sober ? 'Ma progression' : <>Niveau {lv.level} · {game?.streak || 0} j 🔥 · {hx} HX</>}</small>
           {!sober && <span class="nav-lv"><i style={{ width: `${Math.round(lv.progress * 100)}%` }} /></span>}
         </span>
       </a>

@@ -277,7 +277,7 @@ export function Cards() {
           </div>
         ))}
       </div>
-      <p class="tiny faint center" style={{ marginTop: 18 }}>🔥 Réviser {CARDS_FOR_DAY} cartes suffit aussi à garder ta flamme allumée.</p>
+      <p class="tiny faint center sober-hide" style={{ marginTop: 18 }}>🔥 Réviser {CARDS_FOR_DAY} cartes suffit aussi à garder ta flamme allumée.</p>
       {editor === 'anglais' ? <WordEditor onClose={() => setEditor(null)} /> : editor && <CardEditor subjectId={editor} onClose={() => setEditor(null)} />}
     </div>
   );
@@ -458,7 +458,7 @@ export function Review({ subjectId, query }) {
             : `Toutes les cartes de ${subj.name.toLowerCase()} sont à jour. Elles reviendront au bon moment.`}
         </p>
         {s.game.todayEx === 0 && s.game.todayCards > 0 && s.game.todayCards < CARDS_FOR_DAY && (
-          <p class="small" style={{ color: 'var(--primary)', fontWeight: 700 }}>Encore {CARDS_FOR_DAY - s.game.todayCards} carte{CARDS_FOR_DAY - s.game.todayCards > 1 ? 's' : ''} (ou un exercice) pour allumer ta flamme du jour.</p>
+          <p class="small sober-hide" style={{ color: 'var(--primary)', fontWeight: 700 }}>Encore {CARDS_FOR_DAY - s.game.todayCards} carte{CARDS_FOR_DAY - s.game.todayCards > 1 ? 's' : ''} (ou un exercice) pour allumer ta flamme du jour.</p>
         )}
         <div class="stack" style={{ maxWidth: 360, margin: '18px auto 0' }}>
           <a class="btn primary big" href={back}>Terminer</a>

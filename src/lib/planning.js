@@ -181,23 +181,75 @@ export function groupsOf(kv) {
   return Array.from({ length: max }, (_, i) => i + 1).filter((g) => !ghost.has(g));
 }
 
-// ---------------- Export vers l'agenda du téléphone (.ics) ----------------
-const icsEsc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+// ---------------- Export vers l'agenda (Google Agenda, iPhone, Outlook…) ----------------
+const icsEsc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
 const icsDate = (d) => d.replace(/-/g, '');
 const icsDT = (d, t) => `${icsDate(d)}T${t.replace(':', '')}00`;
+const enc = new TextEncoder();
+/** Coupe les lignes à 75 octets (norme iCalendar), sans couper un caractère. */
+function fold(line) {
+  if (enc.encode(line).length <= 75) return line;
+  const out = [];
+  let cur = '', n = 0;
+  for (const ch of line) {
+    const b = enc.encode(ch).length;
+    if (n + b > (out.length ? 74 : 75)) { out.push(cur); cur = ''; n = 0; }
+    cur += ch; n += b;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
+}
+const PARIS = ['BEGIN:VTIMEZONE', 'TZID:Europe/Paris',
+  'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+  'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
+  'END:VTIMEZONE'];
+export const eventTitle = (e) => (e.kind === 'colle' && e.who && !e.title.includes(e.who) ? `${e.title} · ${e.who}` : e.title);
+const eventDetails = (e) => [e.note, e.week ? `Semaine de colle n° ${e.week}` : '', 'Ajouté depuis Braise'].filter(Boolean).join('\n');
+const CAT = { course: 'Cours', colle: 'Colle', ds: 'DS', info: 'Repère', task: 'À faire', event: 'Événement' };
 
-export function toICS(events, { name = 'Braise · planning' } = {}) {
+/**
+ * Fichier .ics : à l'heure de Paris, identifiants stables (réimporter met à jour au lieu de doubler
+ * dans la plupart des agendas), rappel facultatif : 'none' | '30m' | '1d'.
+ */
+export function toICS(events, { name = 'Braise · planning', alarm = 'none' } = {}) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Braise//Planning//FR', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${icsEsc(name)}`, 'X-WR-TIMEZONE:Europe/Paris'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Braise//Planning//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    `X-WR-CALNAME:${icsEsc(name)}`, 'X-WR-TIMEZONE:Europe/Paris', ...PARIS];
   for (const e of events) {
-    lines.push('BEGIN:VEVENT', `UID:${icsEsc(e.id)}@braise`, `DTSTAMP:${stamp}`);
-    if (e.allDay || !e.start) lines.push(`DTSTART;VALUE=DATE:${icsDate(e.date)}`, `DTEND;VALUE=DATE:${icsDate(addDays(e.date, 1))}`);
-    else lines.push(`DTSTART:${icsDT(e.date, e.start)}`, `DTEND:${icsDT(e.date, e.end || addMinutes(e.start, 60))}`);
-    lines.push(`SUMMARY:${icsEsc(e.title + (e.who ? ` · ${e.who}` : ''))}`);
-    if (e.room) lines.push(`LOCATION:${icsEsc(e.room)}`);
-    if (e.note) lines.push(`DESCRIPTION:${icsEsc(e.note)}`);
+    lines.push('BEGIN:VEVENT', `UID:${icsEsc(String(e.id).replace(/[^\w@.:-]/g, '-'))}@braise`, `DTSTAMP:${stamp}`);
+    const timed = !(e.allDay || !e.start);
+    if (!timed) lines.push(`DTSTART;VALUE=DATE:${icsDate(e.date)}`, `DTEND;VALUE=DATE:${icsDate(addDays(e.date, 1))}`);
+    else lines.push(`DTSTART;TZID=Europe/Paris:${icsDT(e.date, e.start)}`, `DTEND;TZID=Europe/Paris:${icsDT(e.date, e.end || addMinutes(e.start, 60))}`);
+    lines.push(`SUMMARY:${icsEsc(eventTitle(e))}`);
+    if (e.room) lines.push(`LOCATION:${icsEsc(`Salle ${e.room}`)}`);
+    lines.push(`DESCRIPTION:${icsEsc(eventDetails(e))}`);
+    if (CAT[e.kind]) lines.push(`CATEGORIES:${CAT[e.kind]}`);
+    if (alarm !== 'none' && timed && e.kind !== 'course') {
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(eventTitle(e))}`, `TRIGGER:${alarm === '1d' ? '-P1D' : '-PT30M'}`, 'END:VALARM');
+    }
     lines.push('END:VEVENT');
   }
   lines.push('END:VCALENDAR');
-  return lines.join('\r\n');
+  return lines.map(fold).join('\r\n') + '\r\n';
+}
+
+/** Lien « ajouter à Google Agenda » pour un événement (marche sur ordinateur et téléphone). */
+export function googleCalendarUrl(e) {
+  const timed = !(e.allDay || !e.start);
+  const dates = timed ? `${icsDT(e.date, e.start)}/${icsDT(e.date, e.end || addMinutes(e.start, 60))}` : `${icsDate(e.date)}/${icsDate(addDays(e.date, 1))}`;
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: eventTitle(e), dates, details: eventDetails(e) });
+  if (timed) q.set('ctz', 'Europe/Paris');
+  if (e.room) q.set('location', `Salle ${e.room}`);
+  return `https://calendar.google.com/calendar/render?${q}`;
+}
+
+/** Ce qu'on peut exporter, rangé par catégorie. */
+export const EXPORT_GROUPS = [
+  { id: 'colle', label: 'Colles', icon: '🎤', test: (e) => e.kind === 'colle' },
+  { id: 'ds', label: 'DS et repères', icon: '📝', test: (e) => e.kind === 'ds' || e.kind === 'info' },
+  { id: 'user', label: 'Mes événements', icon: '📌', test: (e) => e.source === 'user' },
+  { id: 'course', label: 'Cours', icon: '📚', test: (e) => e.kind === 'course' && e.source !== 'user' },
+];
+export function exportableEvents(kv, from, to, groups) {
+  return planningEvents(kv, from, to).filter((e) => e.kind !== 'holiday' && EXPORT_GROUPS.some((g) => groups.includes(g.id) && g.test(e)));
 }

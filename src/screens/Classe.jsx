@@ -113,7 +113,7 @@ function Ranking({ query }) {
           <span class="tiny">+{SEASON_PARTICIPATION_HX} HX pour tous dès {SEASON_MIN_POINTS} pts</span>
         </div>
       )}
-      <div class="seg rank-cats">{CATS.map((x) => <button class={cat === x.id ? 'on' : ''} onClick={() => setCat(x.id)}>{x.icon} {x.label}</button>)}</div>
+      <div class="seg rank-cats">{CATS.filter((x) => !(s.kv.settings.sober && x.id === 'flame')).map((x) => <button class={cat === x.id ? 'on' : ''} onClick={() => setCat(x.id)}>{x.icon} {x.label}</button>)}</div>
       {cat === 'points' && <p class="tiny faint rank-note">1 point par point d’XP (exercices et cartes) et par minute de concentration.{month ? ' Les récompenses de la saison se jouent sur les points.' : ''}</p>}
       {cat === 'flame' && <p class="tiny faint rank-note">Série de jours de travail en cours.</p>}
       {last && cat === 'points' && (

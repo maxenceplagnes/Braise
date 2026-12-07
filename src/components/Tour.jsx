@@ -20,7 +20,7 @@ export const tourDone = () => !!localStorage.getItem(KEY);
 const STEPS = [
   { route: '#/', icon: '🔥', title: 'Bienvenue sur Braise !',
     text: 'Petit tour de l’appli en 3 minutes pour découvrir tout ce qu’elle sait faire. Tu peux passer à tout moment, et revoir ce tutoriel dans les Réglages.' },
-  { route: '#/', sel: ['.hero'], icon: '🔥', title: 'Ta flamme',
+  { route: '#/', sel: ['.hero'], icon: '🔥', title: 'Ta flamme', skipIf: () => document.documentElement.dataset.sober === '1',
     text: 'Fais au moins un exercice ou 5 cartes chaque jour pour entretenir ta série : la flamme change de couleur avec le temps. Les gels ❄️ la protègent si tu rates un jour ; les HX 🪙 se gagnent en travaillant.' },
   { route: '#/', sel: ['.mascot-card'], icon: '✨', title: 'Braisou, ta mascotte', skipIf: () => document.documentElement.dataset.sober === '1',
     text: 'Il t’encourage, réagit à ton travail et grandit avec ton niveau : Étincelle, Flammèche, Flamme… jusqu’au Phénix. Touche-le pour le voir de près et changer son nom ; habille-le dans la boutique.' },
@@ -39,7 +39,7 @@ const STEPS = [
   { route: '#/colles', sel: ['.main a[href^="#/gammes"]'], icon: '⚡', title: 'Gammes de calcul',
     text: 'Des séries chronométrées de calculs générés à l’infini (dérivées, primitives, limites, DL, complexes…) et, côté physique, unités, ordres de grandeur et constantes. Idéal pour 5 minutes entre deux cours.' },
   { route: '#/planning', sel: ['.nav a[href="#/planning"]', '.main .page-head'], icon: '📅', title: 'Planning',
-    text: 'Ton colloscope, les DS et tes propres tâches, semaine par semaine. Sur l’accueil, le bouton calendrier montre ce qui t’attend aujourd’hui.' },
+    text: 'Ton colloscope, les DS et tes propres tâches, semaine par semaine. « Ajouter à mon agenda » les envoie dans Google Agenda ou le Calendrier de ton téléphone. Sur l’accueil, le bouton calendrier montre ce qui t’attend aujourd’hui.' },
   { route: '#/planning', sel: ['.plan-chips a[href="#/edt"]'], icon: '🗓️', title: 'Ton emploi du temps',
     text: 'Ajoute tes cours une fois pour toutes, à la main ou d’une simple photo (lue par Gemini), avec les semaines A et B. Ils s’affichent ensuite chaque semaine dans le planning, sauf pendant les vacances et les jours fériés.' },
   { route: '#/classe', sel: ['.nav a[href="#/classe"]', '.chat-head'], icon: '🎒', title: 'Ta classe', skipIf: () => !document.querySelector('.nav a[href="#/classe"]'),

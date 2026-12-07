@@ -44,6 +44,7 @@ const PAGES = [
   ['Mascotte', '#/shop?cat=mascot', 'sparkle', 'braisou mascotte chapeau accessoire tenue'],
   ['Cosmétiques de saison', '#/shop?cat=season', 'trophy', 'saison mois cadre titre podium'],
   ['Planning', '#/planning', 'calendar', 'agenda colloscope ds semaine'],
+  ['Ajouter le planning à mon agenda', '#/planning?agenda=1', 'calendar', 'agenda google calendrier iphone outlook ics exporter synchroniser colles ds rappel'],
   ['Emploi du temps', '#/edt', 'calendar', 'emploi du temps edt cours horaires semaine a b salle prof importer'],
   ['Statistiques', '#/stats', 'chart', 'progression activite'],
   ['Points faibles', '#/stats?tab=weak', 'bulb', 'lacunes revoir retravailler faiblesses difficultes carte des chapitres'],
