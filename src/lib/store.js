@@ -377,13 +377,61 @@ export function setStarsOverride(exId, stars) {
 }
 
 // ---------------- Import de PDF ----------------
-async function parseBuffer(buffer, { name, kindHint, onProgress }) {
+async function parseBuffer(buffer, { name, kindHint, onProgress, aiPlan = null }) {
   const pdf = await loadPdfFromBuffer(buffer);
   try {
-    return await parsePdf(pdf, { fileName: name, kindHint, trimSegment: makeTrimmer(pdf), onProgress, OPS });
+    return await parsePdf(pdf, { fileName: name, kindHint, trimSegment: makeTrimmer(pdf), onProgress, OPS, aiPlan });
   } finally {
     pdf.close();
   }
+}
+
+/** Le découpage automatique n'a rien trouvé d'exploitable dans ce document. */
+export const parsedEmpty = (parsed) => !(parsed?.items || []).some((it) => ['statement', 'hint', 'correction', 'card'].includes(it.role));
+
+/**
+ * Découpage hybride : Gemini lit le texte du PDF (clé de l'élève) et indique où commence
+ * chaque exercice ; Braise calcule ensuite les zones comme d'habitude. Le plan est gardé
+ * avec le document (et synchronisé) : pas besoin de redemander à Gemini.
+ */
+export async function aiSplitDoc(docId, { onStep } = {}) {
+  const doc = state.docs.find((d) => d.id === docId);
+  const buffer = doc && await db.get('blobs', docId);
+  if (!buffer) throw new Error('Document introuvable sur cet appareil.');
+  const { planDocument } = await import('./gemini.js');
+  onStep?.('read');
+  const pdf = await loadPdfFromBuffer(buffer.slice(0));
+  let lines;
+  try { ({ lines } = await parsePdf(pdf, { fileName: doc.name, linesOnly: true })); } finally { pdf.close(); }
+  if (lines.length < 4) throw new Error('Ce PDF ne contient pas de texte lisible (document scanné ?) : il ne peut pas encore être découpé.');
+  onStep?.('ai');
+  const subjectName = state.kv.subjects.find((x) => x.id === doc.subjectId)?.name;
+  const plan = await planDocument({ lines, fileName: doc.name, subjectName });
+  if (!plan.items.length && plan.kind !== 'cours') throw new Error('Gemini n’a trouvé aucun exercice dans ce document.');
+  onStep?.('cut');
+  const parsed = await parseBuffer(buffer, { name: doc.name, kindHint: null, aiPlan: plan });
+  const updated = { ...doc, kind: parsed.kind, parsed, aiPlan: plan, aiAt: Date.now() };
+  await db.put('docs', updated);
+  recompute({ docs: state.docs.map((d) => (d.id === docId ? updated : d)) });
+  ensurePlan(true);
+  scheduleSync();
+  const counts = { statement: 0, hint: 0, correction: 0, card: 0 };
+  for (const it of parsed.items) counts[it.role]++;
+  return { counts, kind: parsed.kind, chapter: parsed.chapter, chapterTitle: parsed.chapterTitle };
+}
+
+/** Revenir au découpage automatique (sans Gemini). */
+export async function dropAiSplit(docId) {
+  const doc = state.docs.find((d) => d.id === docId);
+  if (!doc) return;
+  const buffer = await db.get('blobs', docId);
+  const parsed = await parseBuffer(buffer, { name: doc.name, kindHint: null });
+  const { aiPlan, ...rest } = doc;
+  const updated = { ...rest, kind: parsed.kind, parsed, aiAt: Date.now() };
+  await db.put('docs', updated);
+  recompute({ docs: state.docs.map((d) => (d.id === docId ? updated : d)) });
+  ensurePlan(true);
+  scheduleSync();
 }
 
 /** Importe une liste de fichiers. Retourne un rapport par fichier. */
@@ -413,7 +461,7 @@ export async function importFiles(files, { subjectId = 'maths', kindHint = null,
       recompute({ docs: [...state.docs, doc] });
       const counts = { statement: 0, hint: 0, correction: 0, card: 0 };
       for (const it of parsed.items) counts[it.role]++;
-      reports.push({ ...report, status: 'ok', kind: parsed.kind, chapter: parsed.chapter, chapterTitle: parsed.chapterTitle, counts, pages: parsed.pages });
+      reports.push({ ...report, id, status: 'ok', kind: parsed.kind, chapter: parsed.chapter, chapterTitle: parsed.chapterTitle, counts, pages: parsed.pages });
     } catch (e) {
       console.error(e);
       reports.push({ ...report, status: 'error', error: e.message });
@@ -436,8 +484,10 @@ export async function reparseDoc(docId, kindHint) {
   const doc = state.docs.find((d) => d.id === docId);
   const buffer = await db.get('blobs', docId);
   if (!buffer) return;
-  const parsed = await parseBuffer(buffer, { name: doc.name, kindHint });
-  const updated = { ...doc, kind: parsed.kind, parsed };
+  // un document découpé par Gemini garde son plan, sauf si on change son type à la main
+  const keepAi = doc.aiPlan && (!kindHint || kindHint === doc.kind);
+  const parsed = await parseBuffer(buffer, { name: doc.name, kindHint: keepAi ? null : kindHint, aiPlan: keepAi ? doc.aiPlan : null });
+  const updated = keepAi ? { ...doc, kind: parsed.kind, parsed } : (({ aiPlan, ...d }) => ({ ...d, kind: parsed.kind, parsed }))(doc);
   await db.put('docs', updated);
   recompute({ docs: state.docs.map((d) => (d.id === docId ? updated : d)) });
   ensurePlan(true);
@@ -1092,11 +1142,24 @@ export async function syncNow() {
     // nouveaux documents : on les découpe localement
     for (const { meta, buffer } of res.docs) {
       ensureSubject(meta.subjectId);
-      const parsed = await parseBuffer(buffer, { name: meta.name, kindHint: meta.kind });
-      const doc = { id: meta.id, name: meta.name, subjectId: meta.subjectId, kind: parsed.kind, size: buffer.byteLength, addedAt: meta.addedAt || Date.now(), parsed };
+      const parsed = await parseBuffer(buffer, { name: meta.name, kindHint: meta.kind, aiPlan: meta.aiPlan || null });
+      const doc = { id: meta.id, name: meta.name, subjectId: meta.subjectId, kind: parsed.kind, size: buffer.byteLength, addedAt: meta.addedAt || Date.now(), parsed, ...(meta.aiPlan ? { aiPlan: meta.aiPlan, aiAt: meta.aiAt } : {}) };
       await db.put('blobs', buffer, doc.id);
       await db.put('docs', doc);
       docs = [...docs, doc];
+      recompute({ docs });
+    }
+    // découpage refait par Gemini (ou annulé) sur un autre appareil
+    for (const meta of res.kv.docsMeta || []) {
+      const d = docs.find((x) => x.id === meta.id);
+      if (!d || (meta.aiAt || 0) <= (d.aiAt || 0)) continue;
+      const buffer = await db.get('blobs', d.id);
+      if (!buffer) continue;
+      const parsed = await parseBuffer(buffer, { name: d.name, kindHint: meta.aiPlan ? null : meta.kind, aiPlan: meta.aiPlan || null });
+      const { aiPlan, ...rest } = d;
+      const updated = { ...rest, kind: parsed.kind, parsed, aiAt: meta.aiAt, ...(meta.aiPlan ? { aiPlan: meta.aiPlan } : {}) };
+      await db.put('docs', updated);
+      docs = docs.map((x) => (x.id === d.id ? updated : x));
       recompute({ docs });
     }
     applyTheme();
@@ -1346,7 +1409,7 @@ export async function exportBackup() {
     let bin = '';
     const bytes = new Uint8Array(buf);
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    docs.push({ meta: { id: d.id, name: d.name, subjectId: d.subjectId, kind: d.kind, addedAt: d.addedAt }, data: btoa(bin) });
+    docs.push({ meta: { id: d.id, name: d.name, subjectId: d.subjectId, kind: d.kind, addedAt: d.addedAt, ...(d.aiPlan ? { aiPlan: d.aiPlan, aiAt: d.aiAt } : {}) }, data: btoa(bin) });
   }
   const payload = { app: 'braise', version: 1, exportedAt: new Date().toISOString(), logs: state.logs, kv: state.kv, docs };
   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
@@ -1371,7 +1434,7 @@ export async function importBackup(file) {
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const parsed = await parseBuffer(bytes.buffer, { name: meta.name, kindHint: meta.kind });
+    const parsed = await parseBuffer(bytes.buffer, { name: meta.name, kindHint: meta.kind, aiPlan: meta.aiPlan || null });
     const doc = { ...meta, kind: parsed.kind, size: bytes.length, parsed };
     await db.put('blobs', bytes.buffer, meta.id);
     await db.put('docs', doc);

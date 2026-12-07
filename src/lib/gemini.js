@@ -252,6 +252,95 @@ export function parseCopyCheck(text) {
   };
 }
 
+// ------------------------------------------------------------------
+// Découpage hybride : quand l'algorithme ne reconnaît pas la mise en page d'un PDF,
+// Gemini lit le texte (lignes numérotées) et dit où commence chaque exercice.
+
+const PLAN_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    kind: { type: 'STRING', enum: ['td', 'correction', 'hints', 'cours', 'autre'] },
+    chapter: { type: 'INTEGER', nullable: true },
+    chapterTitle: { type: 'STRING' },
+    items: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          start: { type: 'STRING', description: 'identifiant de la ligne où commence l’élément' },
+          role: { type: 'STRING', enum: ['statement', 'hint', 'correction'] },
+          num: { type: 'STRING' },
+          title: { type: 'STRING' },
+          section: { type: 'STRING' },
+          stars: { type: 'INTEGER', nullable: true },
+          chapter: { type: 'INTEGER', nullable: true },
+        },
+        required: ['start', 'role', 'num'],
+      },
+    },
+    stops: { type: 'ARRAY', items: { type: 'STRING' } },
+  },
+  required: ['kind', 'items'],
+};
+
+export function planPrompt(fileName, subjectName, lines) {
+  const body = [];
+  let size = 0;
+  for (const l of lines) {
+    const row = `${l.id}| ${l.big ? '§ ' : ''}${l.text}`;
+    size += row.length + 1;
+    if (size > 180_000) { body.push('… (suite tronquée)'); break; }
+    body.push(row);
+  }
+  return [
+    `Voici le texte d'un document de prépa MPSI (${subjectName || 'sciences'}), fichier « ${fileName} », ligne par ligne.`,
+    'Chaque ligne commence par son identifiant (page.indice) puis « | ». « § » marque une ligne en gros caractères (titre).',
+    'Découpe-le pour une appli de révision :',
+    '- kind : « td » (énoncés d’exercices), « correction » (corrigés), « hints » (indications), « cours », sinon « autre » ;',
+    '- chapter : le numéro du chapitre s’il apparaît (titre, numérotation 3.2…), sinon null ; chapterTitle : le titre du chapitre ;',
+    '- items : chaque exercice, dans l’ordre, avec start = identifiant EXACT de la ligne où il commence (sa ligne de titre « Exercice 4 », « Ex. 2 », « 1) »…),',
+    '  role = statement (énoncé), hint (indication) ou correction (corrigé) selon la partie du document,',
+    '  num = son numéro tel qu’écrit (« 3.12 », « 4 »…), title s’il a un titre, section = titre de la partie, stars = difficulté sur 5 si indiquée ;',
+    '- un même document peut contenir énoncés puis indications puis corrigés : change de role quand la partie change ;',
+    '- stops : identifiants des lignes qui terminent un exercice sans en commencer un autre (titre de partie, « Indications », « Corrigés », fin des exercices, cours…).',
+    'N’invente aucun identifiant. Un cours sans exercice : items vide. Réponds en JSON selon le schéma.',
+    '',
+    ...body,
+  ].join('\n');
+}
+
+/** Plan du document par Gemini, vérifié (identifiants existants, dans l'ordre). */
+export async function planDocument({ lines, fileName, subjectName, signal }) {
+  const key = getGeminiKey();
+  if (!key) throw new Error('Pas de clé Gemini.');
+  const model = await pickModel(key);
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: planPrompt(fileName, subjectName, lines) }] }],
+    generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: PLAN_SCHEMA },
+  };
+  const r = await fetch(`${API}/${model}:generateContent`, {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw await apiError(r);
+  const j = await r.json();
+  const text = (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+  let o;
+  try { o = JSON.parse(text); } catch { const m = text.match(/\{[\s\S]*\}/); if (!m) throw new Error('Réponse de Gemini illisible, réessaie.'); o = JSON.parse(m[0]); }
+  return cleanPlan(o, lines);
+}
+
+/** Garde seulement les identifiants de lignes existants, sans doublon. */
+export function cleanPlan(o, lines) {
+  const ids = new Set(lines.map((l) => l.id));
+  const seen = new Set();
+  const items = (Array.isArray(o?.items) ? o.items : []).filter((it) => it && ids.has(String(it.start)) && !seen.has(String(it.start)) && seen.add(String(it.start)))
+    .map((it) => ({ start: String(it.start), role: ['statement', 'hint', 'correction'].includes(it.role) ? it.role : 'statement', num: String(it.num || '').slice(0, 20), title: it.title || null, section: it.section || null, stars: Number.isInteger(it.stars) ? it.stars : null, chapter: Number.isInteger(it.chapter) ? it.chapter : null }));
+  const stops = (Array.isArray(o?.stops) ? o.stops : []).map(String).filter((id) => ids.has(id) && !seen.has(id));
+  return { kind: o?.kind || 'td', chapter: Number.isInteger(o?.chapter) ? o.chapter : null, chapterTitle: typeof o?.chapterTitle === 'string' ? o.chapterTitle : null, items, stops };
+}
+
 // Réponses gardées sur l'appareil (pas besoin de redemander)
 export const savedAnswer = (exId) => db.get('kv', `gemini:${exId}`);
 export const saveAnswer = (exId, a) => db.put('kv', { ...a, ts: Date.now() }, `gemini:${exId}`);

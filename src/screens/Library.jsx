@@ -8,6 +8,7 @@ import { dayKey } from '../lib/dates.js';
 import { ClassShelf } from './Account.jsx';
 import { hasMindMap } from './MindMap.jsx';
 import { takeDropped } from '../components/DropZone.jsx';
+import { AiSplitButton, countsLabel } from '../components/AiSplit.jsx';
 
 const KIND_LABEL = { td: 'Fiche de TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
 const STATUS_COLORS = { mastered: 'var(--st-mastered)', learning: 'var(--st-learning)', due: 'var(--st-due)', new: 'var(--surface-2)' };
@@ -113,7 +114,12 @@ function ImportSheet({ subjectId: initialSubject, onClose, initialFiles = null }
                   {r.status === 'ok' && (
                     <div class="small muted">
                       {KIND_LABEL[r.kind]} · {chapterLabel(r.chapter)}{r.chapterTitle ? ` (${r.chapterTitle})` : ''}<br />
-                      {[r.counts.statement && `${r.counts.statement} énoncés`, r.counts.hint && `${r.counts.hint} indications`, r.counts.correction && `${r.counts.correction} corrections`, r.counts.card && `${r.counts.card} cartes de révision`].filter(Boolean).join(' · ') || 'Aucun exercice détecté'}
+                      {countsLabel(r.counts) || 'Aucun exercice détecté'}{r.ai ? ' · ✨ découpé par Gemini' : ''}
+                    </div>
+                  )}
+                  {r.status === 'ok' && !countsLabel(r.counts) && (
+                    <div style={{ marginTop: 6 }}>
+                      <AiSplitButton docId={r.id} onNavigate={onClose} onDone={(x) => setReports((rs) => rs.map((y) => (y === r ? { ...y, ...x, ai: true } : y)))} />
                     </div>
                   )}
                   {r.status === 'duplicate' && <div class="small muted">Déjà importé.</div>}

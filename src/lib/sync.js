@@ -325,7 +325,7 @@ export async function syncNow(uid, local) {
   const metaRef = fs.doc(base, 'meta', 'state');
   const metaSnap = await fs.getDoc(metaRef);
   const remote = metaSnap.exists() ? metaSnap.data() : {};
-  const docsMeta = local.docs.map((d) => ({ id: d.id, name: d.name, kind: d.kind, subjectId: d.subjectId, size: d.size, addedAt: d.addedAt, updatedAt: d.addedAt || 0 }));
+  const docsMeta = local.docs.map((d) => ({ id: d.id, name: d.name, kind: d.kind, subjectId: d.subjectId, size: d.size, addedAt: d.addedAt, updatedAt: Math.max(d.addedAt || 0, d.aiAt || 0), ...(d.aiAt ? { aiAt: d.aiAt, aiPlan: d.aiPlan || null } : {}) }));
   const kv = mergeKv({ ...local.kv, docsMeta }, remote);
   await fs.setDoc(metaRef, { ...kv, updatedAt: fs.serverTimestamp() });
 

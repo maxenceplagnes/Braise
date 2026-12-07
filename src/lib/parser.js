@@ -214,7 +214,13 @@ export async function pageBoxes(page, OPS, H) {
  *             section, title, order, segments: [{page,x0,y0,x1,y1}] }
  *   (coordonnées en points PDF, origine en haut à gauche)
  */
-export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegment = null, onProgress = null, OPS = null } = {}) {
+/**
+ * Découpe un PDF. Deux options pour le découpage hybride (algorithme, puis Gemini) :
+ *  - linesOnly : renvoie seulement les lignes de texte numérotées « page.indice » (pour Gemini) ;
+ *  - aiPlan : plan renvoyé par Gemini ({ kind, chapter, chapterTitle, items: [{ role, num, start }], stops })
+ *    utilisé à la place des repères « Exercice n » ; les zones sont calculées comme d'habitude.
+ */
+export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegment = null, onProgress = null, OPS = null, linesOnly = false, aiPlan = null } = {}) {
   const pages = [];
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
@@ -316,6 +322,16 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
     }
   }
 
+  // ---- Lignes numérotées pour Gemini (ordre de lecture : pleine largeur, colonne, haut → bas) ----
+  if (linesOnly) {
+    const lines = [];
+    for (const pg of pages) {
+      const order = pg.content.map((l, i) => ({ l, i })).sort((p, q) => (p.l.fullWidth ? -1 : p.l.col) - (q.l.fullWidth ? -1 : q.l.col) || q.l.y - p.l.y);
+      for (const { l, i } of order) if (l.text.trim()) lines.push({ id: `${pg.num}.${i}`, text: l.text.trim().slice(0, 300), big: l.size > docBody * 1.15 });
+    }
+    return { lines, pages: pages.length, kind, chapter, chapterTitle };
+  }
+
   // ---- Repères : ancres « Exercice », titres de section, encadrés de cours ----
   const marks = [];
   for (const pg of pages) {
@@ -408,12 +424,46 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
 
   // ---- Découpage en exercices ----
   const items = [];
+  if (aiPlan) {
+    // plan de Gemini : chaque élément commence à une ligne repérée par son identifiant
+    const lineMark = (id) => {
+      const [p, i] = String(id || '').split('.').map(Number);
+      const pg = pages[p - 1], l = pg?.content[i];
+      if (!l) return null;
+      return { page: pg.num, col: l.col, x: l.x, y: Math.max(pg.top, pg.H - (l.y + l.size * 1.05) - 2), lineY: l.y, fullWidth: !!l.fullWidth };
+    };
+    const am = [];
+    for (const it of aiPlan.items || []) { const m = lineMark(it.start); if (m) am.push({ ...m, type: 'anchor', it }); }
+    for (const id of aiPlan.stops || []) { const m = lineMark(id); if (m) am.push({ ...m, type: 'stop' }); }
+    am.sort((p, q) => p.page - q.page || (p.fullWidth ? -1 : p.col) - (q.fullWidth ? -1 : q.col) || p.y - q.y);
+    const ROLES = { statement: 'statement', hint: 'hint', correction: 'correction' };
+    let n = 0;
+    am.forEach((m, i) => {
+      if (m.type !== 'anchor') return;
+      const it = m.it;
+      const stars = Number.isInteger(it.stars) && it.stars > 0 && it.stars <= 5 ? it.stars : null;
+      const ch = Number.isFinite(Number(it.chapter)) && it.chapter != null ? Number(it.chapter) : null;
+      items.push({
+        role: ROLES[it.role] || 'statement',
+        chapter: ch ?? (aiPlan.chapter != null ? Number(aiPlan.chapter) : chapter),
+        num: String(it.num || ++n).replace(/^(exercice|ex\.?)\s*/i, '').trim().slice(0, 12) || String(++n),
+        stars, scale: stars ? 5 : null,
+        section: it.section ? String(it.section).slice(0, 90) : null,
+        title: it.title ? String(it.title).slice(0, 90) : null,
+        order: items.length,
+        segments: walk(m, am[i + 1] || null),
+      });
+    });
+    if (['td', 'cours', 'correction', 'hints'].includes(aiPlan.kind)) kind = aiPlan.kind;
+    if (aiPlan.chapter != null && Number.isFinite(Number(aiPlan.chapter))) chapter = Number(aiPlan.chapter);
+    if (aiPlan.chapterTitle) chapterTitle = String(aiPlan.chapterTitle).slice(0, 140);
+  }
   let section = null;
   let zone = kind === 'correction' ? 'correction' : kind === 'hints' ? 'hint' : 'statement';
   let order = 0;
   const exMarks = marks.filter((m) => m.type === 'anchor' || m.type === 'heading');
   let seenAnchor = false;
-  for (let i = 0; i < exMarks.length; i++) {
+  for (let i = 0; i < (aiPlan ? 0 : exMarks.length); i++) {
     const m = exMarks[i];
     if (m.type === 'heading') {
       if (/^indications?\b/i.test(m.text)) { zone = 'hint'; continue; }
@@ -457,7 +507,7 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
     t = t.replace(/^[\s()–—:.\-]+/, '').trim();
     return t.length > 160 ? t.slice(0, 160).replace(/\s+\S*$/, '') + '…' : t || null;
   };
-  if (kind === 'td' || kind === 'cours') {
+  if ((kind === 'td' || kind === 'cours') && !aiPlan) {
     const boxCache = new Map();
     const boxesOf = async (pg) => {
       if (!OPS) return [];
@@ -560,7 +610,7 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
     }
   }
 
-  return { version: PARSER_VERSION, kind, chapter, chapterTitle, pages: pages.length, items, outline };
+  return { version: PARSER_VERSION, kind, chapter, chapterTitle, pages: pages.length, items, outline, ...(aiPlan ? { ai: true } : {}) };
 }
 
 /** Plan du cours (titres de parties et sous-parties) pour les cartes mentales. */

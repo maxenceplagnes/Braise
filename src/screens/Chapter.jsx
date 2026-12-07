@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
-import { useStore, isChapterActive, setChapterActive, deleteDoc, reparseDoc, setStarsOverride } from '../lib/store.js';
+import { useStore, isChapterActive, setChapterActive, deleteDoc, reparseDoc, setStarsOverride, dropAiSplit } from '../lib/store.js';
+import { AiSplitButton } from '../components/AiSplit.jsx';
 import { statusOf } from '../lib/srs.js';
 import { prettyDay } from '../lib/dates.js';
 import { Stars } from '../components/Stars.jsx';
@@ -31,6 +32,19 @@ function DocSheet({ doc, onClose }) {
             <button class={doc.kind === k ? 'on' : ''} disabled={busy} onClick={async () => { setBusy(true); await reparseDoc(doc.id, k); setBusy(false); }}>{l.replace('Fiche de ', '')}</button>
           ))}
         </div>
+      </div>
+      <div class="set-row">
+        {doc.aiPlan ? (
+          <>
+            <span class="small"><b>✨ Découpé par Gemini</b><br /><span class="tiny faint">La mise en page n’était pas reconnue par l’algorithme</span></span>
+            <button class="btn ghost small" disabled={busy} onClick={async () => { setBusy(true); await dropAiSplit(doc.id); setBusy(false); }}>Découpage automatique</button>
+          </>
+        ) : (
+          <>
+            <span class="small"><b>Exercices mal découpés ?</b><br /><span class="tiny faint">Gemini lit le document et repère chaque exercice</span></span>
+            <AiSplitButton docId={doc.id} label="Découper avec Gemini" onNavigate={onClose} />
+          </>
+        )}
       </div>
       <div class="stack" style={{ marginTop: 16 }}>
         <a class="btn outline" href={`#/read/${doc.id}`}><Icon name="read" size={18} /> Ouvrir le PDF</a>

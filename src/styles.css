@@ -2316,3 +2316,6 @@ a.chip-btn { text-decoration: none; }
 .cc-err .mk-fix { margin: 0; }
 .cc-tip { padding-top: 8px; border-top: 1px solid var(--line); }
 .cmp-photo img { max-height: 46vh; object-fit: contain; }
+
+/* ---------- découpage hybride */
+.ai-split-nokey { margin: 4px 0 0; }
