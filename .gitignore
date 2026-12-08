@@ -6,3 +6,4 @@ dev-dist
 *.zip
 apercu
 public/news.json
+vite.out
