@@ -2402,6 +2402,9 @@ a.res-doc:hover { background: var(--surface-2); }
 .prep-todo { margin-top: 10px; border-top: 1px solid var(--line); }
 .prep-row { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; font-size: calc(14px * var(--ts, 1)); font-weight: 600; }
 .prep-row > svg { color: var(--muted); }
+button.prep-row { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; font-family: inherit; cursor: pointer; }
+.setup-card { border: 1.5px solid color-mix(in srgb, var(--primary) 35%, transparent); }
+.setup-card .prep-row:last-child { border-bottom: 0; }
 .prep-ck { width: 20px; height: 20px; flex: none; border-radius: 6px; border: 1.5px solid var(--line); display: grid; place-items: center; font-size: calc(12px * var(--ts, 1)); font-weight: 900; color: #fff; }
 .prep-row.ok .prep-ck { background: var(--mint); border-color: var(--mint); }
 .prep-row.ok .grow { opacity: .7; }
@@ -2419,3 +2422,19 @@ a.res-doc:hover { background: var(--surface-2); }
 .audio-chk { display: inline-flex; align-items: center; gap: 6px; font-size: calc(13px * var(--ts, 1)); font-weight: 600; }
 .audio-bar.phase-wait { background: color-mix(in srgb, var(--mint) 12%, var(--surface)); border-color: color-mix(in srgb, var(--mint) 35%, transparent); }
 .audio-bar.phase-wait .audio-label { color: var(--mint); }
+
+/* Chat : actions plus visibles (⋯ au survol, appui long), mentions modifié / supprimé */
+.msg-line { position: relative; display: flex; max-width: 100%; min-width: 0; }
+.msg-line > .msg-bubble { min-width: 64px; }
+.msg-bubble { -webkit-touch-callout: none; }
+.msg-more { position: absolute; top: 50%; transform: translateY(-50%); right: -32px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 16px; line-height: 1; cursor: pointer; display: none; align-items: center; justify-content: center; box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.08)); }
+.msg.mine .msg-more { right: auto; left: -32px; }
+@media (hover: hover) {
+  .msg:hover .msg-more, .msg-more:focus-visible { display: flex; }
+}
+.msg-edited { font-style: italic; font-weight: 600; }
+.msg-del { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.msg-meta.inline { display: inline; margin: 0; }
+.msg-quote.gone span { font-style: italic; opacity: .6; }
+.chat-tip { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; padding: 8px 10px; border-radius: 14px; background: var(--surface-2); font-size: calc(13px * var(--ts, 1)); color: var(--ink-2); }
+.chat-tip span { flex: 1; min-width: 0; }

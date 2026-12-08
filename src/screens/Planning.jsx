@@ -463,3 +463,44 @@ export function UpcomingCard() {
     </a>
   );
 }
+
+/**
+ * Accueil, pour les nouveaux : « Complète ton planning ». Groupe de colle (obligatoire, la carte
+ * disparaît une fois choisi) et emploi du temps (facultatif).
+ */
+export function PlanningSetupCard() {
+  const s = useStore();
+  const { kv, today } = s;
+  const [sheet, setSheet] = useState(false);
+  if (kv.settings.colleGroup || !groupsOf(kv).length) return null;
+  const tt = activeSlots(kv).length > 0;
+  return (
+    <div class="card setup-card">
+      <div class="row" style={{ alignItems: 'flex-start', gap: 12 }}>
+        <span class="tile-ic">📅</span>
+        <div class="grow" style={{ minWidth: 0 }}>
+          <b>Complète ton planning</b>
+          <div class="small muted">Tes colles s’ajoutent toutes seules (colleur, heure, salle) dès que tu as choisi ton groupe.</div>
+        </div>
+      </div>
+      <div class="prep-todo">
+        <button class="prep-row" onClick={() => setSheet(true)}>
+          <span class="prep-ck" />
+          <span class="grow">Choisir mon groupe de colle</span>
+          <Icon name="chevron" size={16} />
+        </button>
+        <a class={`prep-row ${tt ? 'ok' : ''}`} href="#/edt">
+          <span class="prep-ck">{tt ? '✓' : ''}</span>
+          <span class="grow">Ajouter mon emploi du temps <span class="faint">· {tt ? 'fait' : 'une photo suffit'}</span></span>
+          <Icon name="chevron" size={16} />
+        </a>
+        <a class="prep-row ok" href="#/planning">
+          <span class="prep-ck">✓</span>
+          <span class="grow">DS et vacances <span class="faint">· déjà dans le planning</span></span>
+          <Icon name="chevron" size={16} />
+        </a>
+      </div>
+      {sheet && <GroupSheet monday={mondayOf(today)} onClose={() => setSheet(false)} />}
+    </div>
+  );
+}

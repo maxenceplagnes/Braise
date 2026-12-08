@@ -10,7 +10,7 @@ import { inDays, prettyDay } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { MathText } from '../components/MathText.jsx';
-import { courseQuestion, cleanHeading } from '../lib/courseQuestion.js';
+import { courseQuestion, courseEyebrow } from '../lib/courseQuestion.js';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { MascotSpeech } from '../components/Mascot.jsx';
 import { Flame } from '../components/Flame.jsx';
@@ -52,7 +52,7 @@ export function cardTitle(card) {
   if (card.vocab) return card.dir === 'ef' ? `${card.en} → ${card.fr}` : `${card.fr} → ${card.en}`;
   if (!card.auto) return (card.front || '').replace(/\$+/g, '').split('\n')[0].slice(0, 90) || 'Carte';
   if (card.front) return card.front.replace(/\$+/g, '').slice(0, 90);
-  return [card.label, card.title].filter(Boolean).join(' · ');
+  return courseQuestion(card).q.slice(0, 120) || [card.label, card.title].filter(Boolean).join(' · ');
 }
 
 
@@ -115,7 +115,7 @@ function CardFront({ card }) {
   const cq = courseQuestion(card);
   return (
     <div class="flash-front">
-      <div class="eyebrow">{/retiendra|retenir/i.test(card.label || '') && card.context ? cleanHeading(card.context.split(' › ').pop()) : card.label}</div>
+      <div class="eyebrow">{courseEyebrow(card)}</div>
       <div class="flash-q course-q"><MathText text={cq.q} /></div>
       {cq.hint && <div class="small muted" style={{ marginTop: 6 }}>{cq.hint}</div>}
       <div class="flash-prompt">Réponds, puis retourne la carte</div>
@@ -169,7 +169,7 @@ export function CardEditor({ subjectId, card = null, chapterKey = null, onClose 
       )}
       <label class="field">
         <span>{auto ? 'Question (laisse vide pour la question automatique)' : 'Recto — la question'}</span>
-        <textarea rows={3} value={front} onInput={(e) => setFront(e.target.value)} placeholder={auto ? promptFor(card) : 'Ex. : Formule de Taylor-Young à l’ordre $n$ ?'} />
+        <textarea rows={3} value={front} onInput={(e) => setFront(e.target.value)} placeholder={auto ? courseQuestion({ ...card, front: null }).q : 'Ex. : Formule de Taylor-Young à l’ordre $n$ ?'} />
       </label>
       {front.includes('$') && <div class="preview"><MathText text={front} /></div>}
       {!auto && (

@@ -65,6 +65,8 @@ export function ChatRoom({ c }) {
   const cls = s.classroom || {};
   const isAdmin = !!cls.me?.admin;
   const msgs = useMemo(() => allMessages(c), [c.live, c.older]);
+  const byId = useMemo(() => new Map(msgs.map((m) => [m.id, m])), [msgs]);
+  const [tipSeen, setTipSeen] = useState(() => !!localStorage.getItem('braise-chat-tip'));
   const members = cls.members?.filter((m) => !(cls.banned || []).includes(m.uid)) || [];
   const names = useMemo(() => [...new Set(members.map((m) => firstName(m.name)).filter(Boolean))], [cls.members]);
   const [sel, setSel] = useState(null);
@@ -148,6 +150,12 @@ export function ChatRoom({ c }) {
             <p class="small muted">Pose une question sur un exercice, partage une fiche avec le trombone, écris une formule entre $ (ex. $\int_0^1 x\,dx$) ou mentionne quelqu’un avec @.</p>
           </div>
         )}
+        {c.ready && !c.error && msgs.length > 0 && !tipSeen && (
+          <div class="chat-tip">
+            <span>💡 Touche un message (ou garde le doigt dessus) pour répondre, réagir, le <b>modifier</b> ou le <b>supprimer</b>.</span>
+            <button class="btn ghost small icon" aria-label="J’ai compris" onClick={() => { localStorage.setItem('braise-chat-tip', '1'); setTipSeen(true); }}><Icon name="close" size={15} /></button>
+          </div>
+        )}
         {msgs.map((m, i) => {
           const prev = msgs[i - 1];
           const newDay = !prev || new Date(prev.at).toDateString() !== new Date(m.at).toDateString();
@@ -157,6 +165,7 @@ export function ChatRoom({ c }) {
               {newDay && <div class="chat-day"><span>{dayLabel(m.at)}</span></div>}
               {firstUnread.current === m.id && <div class="chat-new"><span>Nouveaux messages</span></div>}
               <Message m={m} mine={m.by === me} grouped={grouped} names={names} isAdmin={isAdmin} selected={sel === m.id} flash={flash === m.id}
+                quoted={m.replyTo ? byId.get(m.replyTo.id) : null}
                 onSelect={() => setSel(sel === m.id ? null : m.id)}
                 onReply={() => { setReply(m); setEditing(null); setSel(null); }}
                 onEdit={() => { setEditing(m); setReply(null); setSel(null); }}
@@ -186,7 +195,20 @@ export function NotifyToggle() {
   return <button class="btn ghost small chat-bell" onClick={toggle} title={on ? 'Couper les notifications' : 'Activer les notifications'} aria-pressed={on}>{on ? '🔔' : '🔕'}</button>;
 }
 
-function Message({ m, mine, grouped, names, isAdmin, selected, flash, onSelect, onReply, onEdit, onJump, pinnedId }) {
+/** Appui long (téléphone) : ouvre les actions du message, sans attendre le relâchement. */
+function useLongPress(fn, ms = 450) {
+  const t = useRef(null);
+  const fired = useRef(false);
+  const clear = () => { clearTimeout(t.current); t.current = null; };
+  return {
+    onTouchStart: () => { fired.current = false; clear(); t.current = setTimeout(() => { fired.current = true; navigator.vibrate?.(15); fn(); }, ms); },
+    onTouchMove: clear, onTouchEnd: clear, onTouchCancel: clear,
+    onContextMenu: (e) => { e.preventDefault(); if (!fired.current) fn(); fired.current = false; },
+    wasLong: () => { const f = fired.current; fired.current = false; return f; },
+  };
+}
+
+function Message({ m, mine, grouped, names, isAdmin, selected, flash, quoted, onSelect, onReply, onEdit, onJump, pinnedId }) {
   const s = useStore();
   const me = s.user.uid;
   const html = useMemo(() => (m.deleted ? '' : chatHtml(m.text, names)), [m.text, m.deleted, names.join('|')]);
@@ -194,21 +216,31 @@ function Message({ m, mine, grouped, names, isAdmin, selected, flash, onSelect, 
   const ment = !mine && mentionsMe(m);
   const member = s.classroom?.members?.find((x) => x.uid === m.by);
   const who = { uid: m.by, name: member?.name || m.name, photo: member?.photo ?? m.photo, profile: member?.profile };
+  const lp = useLongPress(() => { if (!selected) onSelect(); });
+  const { wasLong, ...lpHandlers } = lp;
+  // citation à jour : si le message cité a été modifié ou supprimé depuis
+  const quoteText = m.replyTo ? (quoted?.deleted ? null : quoted ? (quoted.text || (quoted.doc ? `📎 ${quoted.doc.name}` : '')) : m.replyTo.text) : '';
   const copy = async () => { try { await navigator.clipboard.writeText(m.text || ''); toast({ icon: '📋', title: 'Copié' }); } catch { /* refusé */ } onSelect(); };
   return (
     <div class={`msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''} ${ment ? 'ment' : ''} ${flash ? 'flash' : ''} ${m.pending ? 'pending' : ''}`} data-id={m.id}>
       {!mine && <div class="msg-av">{!grouped && <FramedAvatar m={who} size={32} onClick={() => openProfile(m.by)} />}</div>}
       <div class="msg-col">
         {!mine && !grouped && <button class="msg-name" style={nameStyleFor(who) || { color: `hsl(${hue(m.by)} 50% 42%)` }} onClick={() => openProfile(m.by)}><Name m={who} /></button>}
-        <div class={`msg-bubble ${m.deleted ? 'deleted' : ''}`} onClick={m.deleted ? undefined : onSelect} role={m.deleted ? undefined : 'button'} tabIndex={m.deleted ? undefined : 0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onSelect()}>
-          {m.deleted ? <i>{m.deletedBy && m.deletedBy !== m.by ? 'Message supprimé par un admin' : 'Message supprimé'}</i> : (
+        <div class="msg-line">
+        <div class={`msg-bubble ${m.deleted ? 'deleted' : ''}`} onClick={m.deleted ? undefined : () => { if (!wasLong()) onSelect(); }} {...(m.deleted ? {} : lpHandlers)}
+          role={m.deleted ? undefined : 'button'} tabIndex={m.deleted ? undefined : 0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onSelect()}>
+          {m.deleted ? (
+            <span class="msg-del">🗑️ <i>{m.deletedBy && m.deletedBy !== m.by ? 'Message supprimé par un admin' : mine ? 'Tu as supprimé ce message' : 'Message supprimé'}</i><span class="msg-meta inline">{hhmm(m.at)}</span></span>
+          ) : (
             <>
-              {m.replyTo && <span class="msg-quote" onClick={(e) => { e.stopPropagation(); onJump(m.replyTo.id); }}><b>{m.replyTo.name}</b><span>{m.replyTo.text}</span></span>}
+              {m.replyTo && <span class={`msg-quote ${quoted?.deleted ? 'gone' : ''}`} onClick={(e) => { e.stopPropagation(); onJump(m.replyTo.id); }}><b>{m.replyTo.name}</b><span>{quoteText == null ? 'Message supprimé' : quoteText}</span></span>}
               {m.doc && <DocCard d={m.doc} />}
               {m.poll ? <PollCard m={m} isAdmin={isAdmin} html={html} /> : m.text && <div class="msg-text math-text" dangerouslySetInnerHTML={{ __html: html }} />}
-              <span class="msg-meta">{pinnedId === m.id && '📌 '}{m.editedAt ? 'modifié · ' : ''}{m.pending ? 'envoi…' : hhmm(m.at)}</span>
+              <span class="msg-meta">{pinnedId === m.id && '📌 '}{m.editedAt ? <span class="msg-edited" title={`Modifié à ${hhmm(m.editedAt)}`}>(modifié) · </span> : ''}{m.pending ? 'envoi…' : hhmm(m.at)}</span>
             </>
           )}
+        </div>
+        {!m.deleted && <button class="msg-more" onClick={onSelect} aria-label="Actions du message" title="Répondre, réagir, modifier, supprimer…">⋯</button>}
         </div>
         {reacts.length > 0 && (
           <div class="msg-reacts">
@@ -392,7 +424,8 @@ function Composer({ reply, editing, members, onCancel, onAttach, onPoll, onSent 
         <textarea ref={ta} rows={1} maxLength={2000} value={text} placeholder="Écrire un message…"
           onInput={(e) => { setText(e.target.value); detect(e.target.value, e.target.selectionStart); }}
           onKeyDown={onKey} onFocus={() => focus(true)} onBlur={() => { focus(false); setTimeout(() => setMention(null), 150); }} aria-label="Message" />
-        <button class="btn primary compose-send" onClick={submit} disabled={!text.trim()} aria-label="Envoyer"><Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} /></button>
+        {/* mousedown sans perte du focus : sinon le clavier se ferme, la page bouge et le toucher peut rater le bouton */}
+        <button class="btn primary compose-send" onMouseDown={(e) => e.preventDefault()} onClick={submit} disabled={!text.trim()} aria-label="Envoyer"><Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} /></button>
       </div>
       {text.length > 1800 && <div class="tiny faint" style={{ textAlign: 'right' }}>{text.length} / 2000</div>}
     </div>

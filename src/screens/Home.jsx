@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useStore, planStatus, planBySubject, addExtraToPlan, deckStats, programmes, toast, gradeRescue, setGradeRescue } from '../lib/store.js';
 import { statusOf } from '../lib/srs.js';
-import { UpcomingCard } from './Planning.jsx';
+import { UpcomingCard, PlanningSetupCard } from './Planning.jsx';
 import { planningEvents } from '../lib/planning.js';
 import { InstallPrompt } from '../components/Install.jsx';
 import { ClassDocsCard } from './Account.jsx';
@@ -115,6 +115,7 @@ export function Home() {
         <InstallPrompt variant="card" onDismiss={() => { localStorage.setItem('braise-install-later', new Date().toDateString()); setInstallHidden(true); }} />
       )}
 
+      <PlanningSetupCard />
       <ClassDocsCard />
       <DsPrepCard />
       <RescueCard />

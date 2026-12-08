@@ -16,7 +16,7 @@ import { DemoStatement, progName } from './Colles.jsx';
 import { useNow, useWakeLock, useHideTimer, TimeLabel, buzz, useRecorder } from './Colle.jsx';
 import { fmt, subjLabel } from './English.jsx';
 import { cardTitle } from './Cards.jsx';
-import { courseQuestion, matchTopics, bankProgramme } from '../lib/courseQuestion.js';
+import { courseQuestion, courseEyebrow, matchTopics, bankProgramme } from '../lib/courseQuestion.js';
 
 /** Début d'un énoncé (≤ 110 caractères) sans couper une formule $…$. */
 function shortMath(t) {
@@ -137,7 +137,7 @@ function QuestionBlock({ c, proof, setProof, onReroll, locked }) {
     const card = c.card;
     return (
       <section class="card sci-block q-block">
-        <div class="row between"><div class="eyebrow">Question de cours · {card.label || 'encadré du cours'}</div>{!locked && <button class="btn ghost small" onClick={onReroll} title="Une autre question"><Icon name="shuffle" size={15} /></button>}</div>
+        <div class="row between"><div class="eyebrow">Question de cours · {courseEyebrow(card) || 'encadré du cours'}</div>{!locked && <button class="btn ghost small" onClick={onReroll} title="Une autre question"><Icon name="shuffle" size={15} /></button>}</div>
         <div class="flash-q" style={{ fontSize: 19, margin: '8px 0 2px', lineHeight: 1.4 }}><MathText text={courseQuestion(card).q} /></div>
         {courseQuestion(card).hint && <div class="small muted">{courseQuestion(card).hint}</div>}
         <div class="tiny faint" style={{ marginTop: 4 }}>Réponds à voix haute, comme au tableau.</div>
