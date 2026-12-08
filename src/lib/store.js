@@ -5,12 +5,13 @@ import { loadPdfFromBuffer, makeTrimmer, forgetPdf, OPS } from './pdf.js';
 import { parsePdf, PARSER_VERSION } from './parser.js';
 import { buildLibrary, DEFAULT_SUBJECTS, SUBJECT_PRESETS, exerciseId, diff5, chapterKey } from './library.js';
 import { replay, nextInterval, statusOf, CARD_PARAMS } from './srs.js';
+import { fairPlay } from './fair.js';
 import { computeGame, freezesToApply, badgeStats, unlockedBadges, xpFor, BADGES, isCard, MAX_FREEZES } from './game.js';
 import { dayKey, addDays } from './dates.js';
 import * as sync from './sync.js';
 import { THEMES } from '../data/vocab.js';
 import { GRAMMAR } from '../data/grammar.js';
-import { hxState, ITEM_BY_ID, equipped, boughtFreezeDays, focusHx } from './shop.js';
+import { hxState, ITEM_BY_ID, equipped, boughtFreezeDays } from './shop.js';
 import { challengeState } from './challenges.js';
 import { MATHS_PROGRAMMES } from '../data/colles-maths.js';
 import { guessChapters } from './sciColle.js';
@@ -145,15 +146,33 @@ function derive(partial = {}) {
   for (const [id, ls] of byCard) cardSrs.set(id, replay(ls, 3, id, CARD_PARAMS));
   const frozen = new Set(s.kv.frozenDays);
   const game = computeGame(logs, frozen, today, boughtFreezeDays(s.kv.purchases));
+  // fair-play : XP des actions trop rapides ou en double non comptée, pénalités
+  const fair = fairPlay(logs, s.kv);
+  game.xp = fair.xp;
   const badges = unlockedBadges(badgeStats(logs, game, library));
-  const challenges = challengeState(logs, s.kv.colles, today);
-  const hx = hxState({ logs, game, badges, kv: s.kv, challenges });
-  return { ...partial, logs, library, cards, srs, cardSrs, game, badges, today, hx, challenges };
+  const challenges = challengeState(fair.blocked.size ? logs.filter((l) => fair.blocked.get(l.id) !== 'fast') : logs, s.kv.colles, today);
+  const hx = hxState({ logs, game, badges, kv: s.kv, challenges, fair });
+  return { ...partial, logs, library, cards, srs, cardSrs, game, badges, today, hx, challenges, fair };
+}
+
+let fastToastAt = 0;
+/** Action qui ne rapporte rien car trop rapide : on le dit (au plus une fois par minute). */
+function fairNotice(log) {
+  if (state.fair?.blocked.get(log.id) !== 'fast' || Date.now() - fastToastAt < 60_000) return;
+  fastToastAt = Date.now();
+  toast({ icon: '🐢', title: 'Trop rapide : pas d’XP', text: log.cardId ? 'Prends au moins 2 secondes pour lire la carte avant de la noter.' : 'Exercice validé en quelques secondes : il ne rapporte rien. Fais-le vraiment, l’XP suivra !', duration: 4200 });
 }
 
 function recompute(partial) {
   const before = state.ready ? state.challenges : null;
+  const penaltiesBefore = state.ready ? state.fair?.penalties.length || 0 : null;
   set(derive(partial));
+  // pénalité fair-play qui vient de tomber
+  const pen = state.fair?.penalties || [];
+  if (penaltiesBefore != null && pen.length > penaltiesBefore) {
+    const p = pen[pen.length - 1];
+    toast({ icon: '🟨', title: `Carton jaune : −${p.xp} XP, −${p.hx} HX`, text: `Trop d’actions express aujourd’hui (${p.reasons.join(', ')}). Aucune exclusion : continue à travailler normalement, chaque vraie révision rapporte à nouveau.`, duration: 8000 });
+  }
   // défi de la semaine réussi à l'instant
   const now = state.challenges;
   if (before && now && before.week === now.week) {
@@ -819,9 +838,9 @@ export function planBySubject() {
 /** Enregistre une séance de concentration (minutes travaillées). */
 export function logFocus({ min, full }) {
   const item = { id: uid(), ts: Date.now(), day: dayKey(), min, full: !!full, updatedAt: Date.now() };
-  const before = focusHx(state.kv.focus);
+  const before = state.hx.earned;
   saveKv({ focus: [...(state.kv.focus || []), item] });
-  const gain = focusHx(state.kv.focus) - before;
+  const gain = state.hx.earned - before;
   const hx = gain > 0 ? `+${gain} HX` : '';
   if (full) toast({ icon: '🍅', title: `${min} min de concentration`, text: `${hx ? `${hx} · ` : ''}Fais une vraie pause !` });
   else if (gain > 0) toast({ icon: '🪙', title: `${min} min de concentration`, text: hx });
@@ -889,10 +908,11 @@ export async function logReview({ exId, rating, usedHint, usedCorrection, durati
   await db.put('logs', log);
   recompute({ logs: [...state.logs, log] });
   scheduleSync();
+  fairNotice(log);
   const g = state.game;
   return {
     log,
-    xp: xpFor(log),
+    xp: state.fair.xpOf.get(log.id) ?? xpFor(log),
     streakUp: g.streak > before.game.streak,
     streak: g.streak,
     freezeEarned: g.freezes > before.game.freezes,
@@ -1004,9 +1024,10 @@ export async function logCard({ cardId, rating, durationSec }) {
   await db.put('logs', log);
   recompute({ logs: [...state.logs, log] });
   scheduleSync();
+  fairNotice(log);
   const g = state.game;
   return {
-    log, xp: xpFor(log), streakUp: g.streak > before.game.streak, streak: g.streak,
+    log, xp: state.fair.xpOf.get(log.id) ?? xpFor(log), streakUp: g.streak > before.game.streak, streak: g.streak,
     newBadges: state.badges.filter((b) => !before.badges.includes(b)).map((id) => BADGES.find((x) => x.id === id)),
     next: state.cardSrs.get(cardId),
   };

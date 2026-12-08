@@ -175,7 +175,7 @@ export function Shop() {
           <h2>Gagner des HX</h2>
           <p class="small muted">Les HX se gagnent automatiquement en travaillant. Ils sont recalculés à partir de ton historique, donc identiques sur tous tes appareils.</p>
           <div class="list">
-            {s.hx.rows.map((r) => <div class="list-item"><span class="grow small">{r.label}</span><b class="small"><Coin size={14} /> {r.hx}</b></div>)}
+            {s.hx.rows.map((r) => <div class={`list-item ${r.penalty ? 'fair-row' : ''}`}><span class="grow small">{r.label}</span><b class="small"><Coin size={14} /> {r.hx}</b></div>)}
             <div class="list-item"><b class="grow">Total gagné</b><b><Coin size={16} /> {s.hx.earned}</b></div>
           </div>
           <button class="btn primary big" style={{ marginTop: 14 }} onClick={() => setHow(false)}>Compris</button>

@@ -5,6 +5,7 @@ import { getState, onStore, enterClassNow, addSeasonResult, toast } from './stor
 import * as sync from './sync.js';
 import { dayKey, addDays, parseDay } from './dates.js';
 import { xpFor, isCard, isSuccess, levelFor } from './game.js';
+import { FOCUS_MAX_DAY } from './fair.js';
 import { equipped, PROFILE_CATS, focusMinutes } from './shop.js';
 
 /** Lundi de la semaine (clé AAAA-MM-JJ). */
@@ -41,12 +42,16 @@ function rangeStats(s, wk, end) {
   for (const l of s.logs) {
     const d = dayKey(l.ts);
     if (d < wk || d >= end) continue;
-    xp += xpFor(l);
+    xp += s.fair?.xpOf.get(l.id) ?? xpFor(l);
     days.add(d);
     if (isCard(l)) cards++; else { ex++; if (isSuccess(l)) ok++; }
   }
-  const focus = (s.kv.focus || []).filter((f) => !f.deleted && f.day >= wk && f.day < end).reduce((a, f) => a + (f.min || 0), 0);
-  return { xp, ex, cards, ok, focus, days: days.size, points: xp + focus };
+  const perDay = new Map();
+  for (const f of s.kv.focus || []) if (!f.deleted && f.day >= wk && f.day < end) perDay.set(f.day, (perDay.get(f.day) || 0) + (f.min || 0));
+  const focus = [...perDay.values()].reduce((a, m) => a + Math.min(FOCUS_MAX_DAY, m), 0);
+  // pénalités fair-play de la période
+  const pen = (s.fair?.penalties || []).filter((p) => p.day >= wk && p.day < end).reduce((a, p) => a + p.xp, 0);
+  return { xp: Math.max(0, xp - pen), ex, cards, ok, focus, days: days.size, points: Math.max(0, xp - pen) + focus };
 }
 const weekStats = (s, wk) => rangeStats(s, wk, addDays(wk, 7));
 const monthStats = (s, mk) => rangeStats(s, monthStart(mk), monthStart(shiftMonth(mk, 1)));

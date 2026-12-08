@@ -9,6 +9,7 @@ import { WeakPanel } from './Weak.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { ColumnChart, LineChart, SegBar, Legend, DataTable } from '../components/Charts.jsx';
 import { Grades } from './Grades.jsx';
+import { CARD_MIN_SEC, EX_MIN_SEC, FAST_EX_PER_DAY, COLLES_PER_DAY, FOCUS_MAX_DAY, SUSPECT_DAY, PENALTIES } from '../lib/fair.js';
 
 const PERIODS = [[7, '7 j'], [30, '30 j'], [90, '90 j'], [0, 'Tout']];
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -44,7 +45,7 @@ function Filters({ subject, setSubject, period, setPeriod, subjects, showPeriod 
 
 // ---------------- Vue d'ensemble ----------------
 function Overview({ s, subject, period }) {
-  const { game } = s;
+  const { game, fair } = s;
   const all = s.logs.filter((l) => subject === null || subjectOf(l, s) === subject);
   const firstDay = s.logs.length ? s.logs[0].ts : Date.now();
   const days = period || Math.max(14, Math.min(365, Math.ceil((Date.now() - firstDay) / 86400000) + 1));
@@ -197,6 +198,7 @@ function Overview({ s, subject, period }) {
         </div>
         <div class="level-bar" style={{ marginTop: 10 }}><div style={{ width: `${lv.progress * 100}%` }} /></div>
         <div class="tiny faint" style={{ marginTop: 6 }}>Encore {lv.toNext} XP pour le niveau {lv.level + 1}. Plus l’exercice est difficile, plus il rapporte ; une carte rapporte 2 XP.</div>
+        <FairPlay fair={fair} />
       </div>
     </div>
   );
@@ -364,5 +366,25 @@ export function Stats({ query }) {
       {tab === 'trophies' && <Trophies s={s} />}
       {tab === 'grades' && <Grades query={query} />}
     </div>
+  );
+}
+
+/** Fair-play : ce qui ne compte pas, et les pénalités éventuelles (jamais d'exclusion). */
+function FairPlay({ fair }) {
+  if (!fair) return null;
+  const pen = fair.penalties;
+  const fast = [...fair.blocked.values()].filter((r) => r === 'fast').length;
+  return (
+    <details class={`fair ${pen.length ? 'warn' : ''}`}>
+      <summary class="tiny">{pen.length ? `🟨 ${pen.length} pénalité${pen.length > 1 ? 's' : ''} fair-play : −${fair.xpPenalty} XP, −${fair.hxPenalty} HX` : `🤝 Fair-play${fast ? ` · ${fast} action${fast > 1 ? 's' : ''} trop rapide${fast > 1 ? 's' : ''} sans XP` : ' : rien à signaler'}`}</summary>
+      <div class="tiny muted stack" style={{ gap: 6, marginTop: 6 }}>
+        <span>Pour que le classement reste juste, l’XP et les HX ne se « farment » pas :</span>
+        <span>• une carte notée en moins de {CARD_MIN_SEC} s, ou revue une 2e fois dans la journée, ne rapporte rien ;</span>
+        <span>• un exercice validé en moins de {EX_MIN_SEC} s rapporte, mais {FAST_EX_PER_DAY} par jour au plus (le reste, tu l’as sûrement fait sur papier : fais-le dans l’appli pour le chrono) ; refaire le même exercice dans la journée ne compte que s’il est mieux réussi ;</span>
+        <span>• les colles comptent jusqu’à {COLLES_PER_DAY.practice} simulations, {COLLES_PER_DAY.real} colles notées et {COLLES_PER_DAY.exam} épreuves par jour, la concentration jusqu’à {FOCUS_MAX_DAY / 60} h par jour.</span>
+        <span>À partir de {SUSPECT_DAY} actions trop rapides dans une journée, carton jaune : −{PENALTIES[0].xp} XP et −{PENALTIES[0].hx} HX ({PENALTIES[1].xp}/{PENALTIES[1].hx} puis {PENALTIES[2].xp}/{PENALTIES[2].hx} si ça recommence dans le mois). Personne n’est exclu : il suffit de travailler normalement.</span>
+        {pen.map((p) => <span class="fair-pen">🟨 {longDay(p.day)} : −{p.xp} XP, −{p.hx} HX · {p.n} actions express ({p.reasons.join(', ')})</span>)}
+      </div>
+    </details>
   );
 }

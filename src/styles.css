@@ -1765,7 +1765,7 @@ body.live-mode .mascot-pop, body.printing .mascot-pop { display: none; }
 /* ambiances sonores */
 .amb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin-top: 10px; }
 .amb-chip { display: flex; align-items: center; gap: 6px; padding: 9px 10px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: calc(13px * var(--ts, 1)); font-weight: 700; cursor: pointer; min-width: 0; }
-.amb-chip span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amb-chip > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .amb-chip.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 .amb-vol { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: calc(13px * var(--ts, 1)); font-weight: 700; color: var(--ink-2); }
 .amb-vol input { flex: 1; accent-color: var(--primary); }
@@ -2449,3 +2449,15 @@ button.prep-row { width: 100%; background: none; border: 0; border-bottom: 1px s
 .qcm-ai-row .btn { width: auto; flex: none; padding: 6px 12px; min-height: 0; font-size: calc(13px * var(--ts, 1)); background: var(--primary-soft); color: var(--primary); border: 0; border-radius: 999px; }
 .qcm-ai-row .btn + .btn { background: transparent; color: var(--muted); }
 .qcm-auto-note { margin: -4px 2px 8px; }
+.fair { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.fair summary { cursor: pointer; color: var(--muted); }
+.fair.warn summary { color: #b7791f; font-weight: 600; }
+.fair-pen { color: #b7791f; }
+.list-item.fair-row b, .list-item.fair-row span { color: #c05621; }
+.amb-grid.music { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.amb-chip.amb-music { align-items: flex-start; padding: 10px; }
+.amb-chip.amb-music > span:first-child { font-size: 20px; line-height: 1; }
+.amb-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.amb-txt > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.amb-txt em { font-style: normal; font-weight: 500; font-size: calc(11px * var(--ts, 1)); color: var(--muted); line-height: 1.25; white-space: normal; }
+.amb-chip.on .amb-txt em { color: inherit; opacity: .8; }

@@ -6,7 +6,7 @@ import {
   useFocus, remaining, mmss, startWork, pause, resume, stop, tick, resetCycle,
   PRESETS, focusPrefs, setFocusPreset, focusSound, setFocusSound, LONG_EVERY, notify, chime, ambiencePrefs, setAmbience,
 } from '../lib/focus.js';
-import { SOUNDS, previewSound, stopSound, nowPlaying } from '../lib/ambience.js';
+import { SOUNDS, MUSICS, previewSound, stopSound, nowPlaying } from '../lib/ambience.js';
 import { addDays } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
 
@@ -162,7 +162,15 @@ function AmbienceCard({ st }) {
   };
   return (
     <div class="card amb-card">
-      <div class="row between"><b class="small">Ambiance sonore</b>{a.ambience !== 'none' && <span class="tiny faint">{running ? '♪ en cours' : 'pendant les séances'}</span>}</div>
+      <div class="row between"><b class="small">Musique chill</b>{a.ambience !== 'none' && <span class="tiny faint">{running ? '♪ en cours' : 'pendant les séances'}</span>}</div>
+      <div class="amb-grid music">
+        {MUSICS.map((x) => (
+          <button class={`amb-chip amb-music ${a.ambience === x.id ? 'on' : ''}`} onClick={() => choose(x.id)} aria-pressed={a.ambience === x.id} title={x.desc}>
+            <span>{x.icon}</span><span class="amb-txt"><span>{x.name}</span><em>{x.desc}</em></span>
+          </button>
+        ))}
+      </div>
+      <b class="small" style={{ display: 'block', marginTop: 12 }}>Ambiance sonore</b>
       <div class="amb-grid">
         {SOUNDS.map((x) => (
           <button class={`amb-chip ${a.ambience === x.id ? 'on' : ''}`} onClick={() => choose(x.id)} aria-pressed={a.ambience === x.id}>
@@ -177,7 +185,7 @@ function AmbienceCard({ st }) {
           <span aria-hidden="true">🔊</span>
         </label>
       )}
-      <div class="tiny faint" style={{ marginTop: 6 }}>{a.ambience === 'none' ? 'Choisis un fond sonore si ça t’aide à te concentrer : il se lance avec le minuteur et se coupe pendant les pauses.' : `Se lance avec le minuteur et se coupe pendant les pauses.${!running && nowPlaying() ? ' (aperçu de 5 secondes)' : ''}`}</div>
+      <div class="tiny faint" style={{ marginTop: 6 }}>{a.ambience === 'none' ? 'Choisis une musique ou un fond sonore si ça t’aide à te concentrer : il se lance avec le minuteur et se coupe pendant les pauses.' : `${a.ambience.startsWith('m:') ? 'Composée en direct, elle ne se répète jamais. ' : ''}Se lance avec le minuteur et se coupe pendant les pauses.${!running && nowPlaying() ? ` (aperçu de ${a.ambience.startsWith('m:') ? 15 : 5} secondes)` : ''}`}</div>
     </div>
   );
 }

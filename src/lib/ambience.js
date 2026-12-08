@@ -1,7 +1,17 @@
-// Ambiances sonores du mode concentration, fabriquées en direct (Web Audio) :
-// rien à télécharger, ça marche hors ligne. Jouées pendant les séances de travail.
+// Ambiances sonores et musiques chill du mode concentration, fabriquées en direct
+// (Web Audio) : rien à télécharger, ça marche hors ligne. Jouées pendant les séances de travail.
 import { useEffect } from 'preact/hooks';
 import { useFocus, ambiencePrefs } from './focus.js';
+import { createMusic } from './music.js';
+
+export const MUSICS = [
+  { id: 'm:lofi', name: 'Lo-fi chill', icon: '🎧', desc: 'piano électrique, basse ronde, batterie feutrée' },
+  { id: 'm:lofirain', name: 'Lo-fi sous la pluie', icon: '🌧️', desc: 'le même, avec la pluie à la fenêtre' },
+  { id: 'm:night', name: 'Lo-fi de nuit', icon: '🌙', desc: 'plus lent, plus feutré' },
+  { id: 'm:piano', name: 'Piano calme', icon: '🎹', desc: 'arpèges et petite mélodie, sans batterie' },
+  { id: 'm:jazz', name: 'Jazz café', icon: '☕', desc: 'basse marchante, balais, accords de jazz' },
+  { id: 'm:ambient', name: 'Nappes ambient', icon: '🌌', desc: 'très doux, pour les longues séances' },
+];
 
 export const SOUNDS = [
   { id: 'none', name: 'Silence', icon: '🔇' },
@@ -149,6 +159,20 @@ const BUILD = {
   },
 };
 
+function music(style, withRain = false) {
+  const m = createMusic(ctx, bus, style, sources);
+  m.schedule(ctx.currentTime + 0.4);
+  const id = setInterval(() => m.schedule(ctx.currentTime + 0.4), 90);
+  timers.push(id);
+  if (withRain) {
+    const main = bus, sub = ctx.createGain();
+    sub.gain.value = 0.45; sub.connect(main);
+    bus = sub; BUILD.rain(); bus = main;
+  }
+  return m;
+}
+for (const [id, style, rain] of [['m:lofi', 'lofi'], ['m:lofirain', 'lofi', true], ['m:night', 'night'], ['m:piano', 'piano'], ['m:jazz', 'jazz'], ['m:ambient', 'ambient']]) BUILD[id] = () => music(style, rain);
+
 const LEVEL = 0.35;
 export function playSound(id, volume = 0.5) {
   if (!id || id === 'none') { stopSound(); return; }
@@ -183,7 +207,7 @@ let previewTimer = null;
 export function previewSound(id, volume) {
   clearTimeout(previewTimer);
   playSound(id, volume);
-  previewTimer = setTimeout(() => { previewTimer = null; if (!shouldPlay()) stopSound(); }, 5000);
+  previewTimer = setTimeout(() => { previewTimer = null; if (!shouldPlay()) stopSound(); }, id.startsWith('m:') ? 15000 : 5000);
 }
 let shouldPlay = () => false;
 

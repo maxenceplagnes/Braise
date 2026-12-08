@@ -186,12 +186,14 @@ export function gammesHx(gammes) {
   return hx;
 }
 
-export function hxEarnings({ logs, game, badges, colles, challenges, focus, seasons, gammes, games }) {
+export function hxEarnings({ logs, game, badges, colles, challenges, focus, seasons, gammes, games, fair }) {
   let ex = 0, cards = 0;
-  for (const l of logs) {
+  if (fair) ({ exHx: ex, cardsOk: cards } = fair);
+  else for (const l of logs) {
     if (isCard(l)) cards++;
     else ex += isSuccess(l) ? ((l.stars || 0) >= 4 ? 3 : 2) : 1;
   }
+  const live = (colles || []).filter((c) => !c.deleted);
   const rows = [
     { label: 'Cadeau de bienvenue', hx: WELCOME_HX },
     { label: 'Exercices (2 par réussite, 3 si ★★★★, 1 sinon)', hx: ex },
@@ -199,19 +201,20 @@ export function hxEarnings({ logs, game, badges, colles, challenges, focus, seas
     { label: 'Jours de flamme (2 par jour)', hx: (game?.active?.size || 0) * 2 },
     { label: 'Semaines complètes (10 chacune)', hx: (game?.milestones || 0) * 10 },
     { label: 'Badges (15 chacun)', hx: (badges?.length || 0) * 15 },
-    { label: 'Colles (10 par simulation, 5 par colle notée)', hx: (colles || []).filter((c) => !c.deleted && c.kind !== 'exam' && c.kind !== 'demo').reduce((a, c) => a + (c.kind === 'real' ? 5 : 10), 0) },
-    { label: 'Épreuves chronométrées (10 chacune)', hx: (colles || []).filter((c) => !c.deleted && c.kind === 'exam').length * 10 },
-    { label: 'Mode concentration (1 toutes les 5 minutes)', hx: focusHx(focus) },
+    { label: 'Colles (10 par simulation, 5 par colle notée)', hx: fair ? fair.colleHx : live.filter((c) => c.kind !== 'exam' && c.kind !== 'demo').reduce((a, c) => a + (c.kind === 'real' ? 5 : 10), 0) },
+    { label: 'Épreuves chronométrées (10 chacune)', hx: fair ? fair.examHx : live.filter((c) => c.kind === 'exam').length * 10 },
+    { label: 'Mode concentration (1 toutes les 5 minutes)', hx: fair ? Math.floor(fair.focusMin / FOCUS_MIN_PER_HX) : focusHx(focus) },
     { label: `Défis de la semaine (${challenges?.completed || 0} réussis)`, hx: challenges?.earned || 0 },
     { label: `Gammes et quiz express (1 pour 5 bonnes réponses, ${GAMME_HX_DAY} max par jour)`, hx: gammesHx(gammes) },
     { label: `Jeux (défi du jour, jeux solo : ${GAMES_HX_DAY} max par jour)`, hx: gamesHx(games) },
     { label: 'Saisons de la classe (podium et participation)', hx: (seasons || []).filter((x) => !x.deleted).reduce((a, x) => a + (x.hx || 0), 0) },
   ];
+  if (fair?.hxPenalty) rows.push({ label: `Pénalités fair-play (${fair.penalties.length} journée${fair.penalties.length > 1 ? 's' : ''} suspecte${fair.penalties.length > 1 ? 's' : ''})`, hx: -fair.hxPenalty, penalty: true });
   return { rows, total: rows.reduce((a, r) => a + r.hx, 0) };
 }
 
-export function hxState({ logs, game, badges, kv, challenges }) {
-  const earned = hxEarnings({ logs, game, badges, colles: kv.colles, challenges, focus: kv.focus, seasons: kv.seasons, gammes: kv.gammes, games: kv.games });
+export function hxState({ logs, game, badges, kv, challenges, fair = null }) {
+  const earned = hxEarnings({ logs, game, badges, colles: kv.colles, challenges, focus: kv.focus, seasons: kv.seasons, gammes: kv.gammes, games: kv.games, fair });
   const purchases = (kv.purchases || []).filter((p) => !p.deleted);
   const spent = purchases.reduce((a, p) => a + (p.price || 0), 0);
   const owned = new Set([...ITEMS.filter((i) => i.price === 0).map((i) => i.id), ...purchases.filter((p) => p.item !== 'freeze').map((p) => p.item)]);
