@@ -116,7 +116,7 @@ function CardFront({ card }) {
   return (
     <div class="flash-front">
       <div class="eyebrow">{courseEyebrow(card)}</div>
-      <div class="flash-q course-q"><MathText text={cq.q} /></div>
+      <div class={`flash-q course-q ${cq.q.includes('\n') ? 'list' : ''}`}><MathText text={cq.q} /></div>
       {cq.hint && <div class="small muted" style={{ marginTop: 6 }}>{cq.hint}</div>}
       <div class="flash-prompt">Réponds, puis retourne la carte</div>
     </div>

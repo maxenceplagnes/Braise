@@ -5,6 +5,8 @@ import { SCI_TOPICS } from '../data/questions-sci.js';
 
 export const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, ' ');
 const lowerFirst = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
+/** « Racines et factorisation » → « les racines et la factorisation »… à défaut, « la partie « … » ». */
+const lowerTopic = (t) => (/^(l[ea]s?|l['’]|un|une|des|du)\b/i.test(t) ? lowerFirst(t) : `la partie « ${t} »`);
 
 /** Intertitre lisible : sans numérotation (« b. », « II. », « 2) »), sans majuscules criardes. */
 export function cleanHeading(t) {
@@ -26,6 +28,8 @@ function startOf(snippet) {
 }
 
 const GENERIC = /^(on retiendra|a retenir|retenir|remarque|rq|methode|exemple)/;
+// titres d'encadré qui ne nomment pas le résultat
+const NOT_A_NAME = /^(admis|a savoir|important|hors programme|exemple|remarque|rappel|cas particulier|provisoirement)/;
 
 // ------------------------------------------- question tirée du contenu de l'encadré
 // Les élèves ne connaissent pas les numéros (« Définition 3.12 ») : on lit l'encadré
@@ -94,24 +98,62 @@ export function definitionFromText(snippet) {
   return null;
 }
 
-const RELS = [' ⇔ ', ' ⇒ ', ' si et seulement si ', ' = ', ' ⩽ ', ' ⩾ ', ' < ', ' > ', ' ≠ ', ' est ', ' sont ', ' tel que ', ' telle que ', ' tels que ', ' admet ', ' vérifie ', ' existe '];
-/** « A = B » → « A = … » : coupe à la première relation qui laisse un début lisible. */
-function cloze(sentence) {
-  const x = sentence.replace(/^(?:[▶•▷◮-]\s*)+/, '').replace(/^(?:on a|on a :|:)\s*/i, '').trim();
+// relations, de la plus « forte » à la plus faible : on coupe à la relation principale de la phrase
+const RELS = [
+  [' ⇔ ', 3], [' si et seulement si ', 3], [' si et seulement s’il ', 3], [" si et seulement s'il ", 3], [' si et seulement s’ils ', 3], [' ⇒ ', 2],
+  [' est ', 1], [' sont ', 1], [' admet ', 1], [' admettent ', 1], [' vérifie ', 1], [' existe ', 1], [' tel que ', 1], [' telle que ', 1], [' tels que ', 1], [' est égal à ', 1],
+  [' = ', 0], [' ⩽ ', 0], [' ⩾ ', 0], [' < ', 0], [' > ', 0], [' ≠ ', 0],
+];
+const mathy = (x) => x.trim().length >= 2 && !/\s/.test(x.trim()) && /[A-Za-zθλ]/.test(x) && balanced(x);
+// « e = e », « z = z » : exposants ou barres perdus à l'extraction, la formule ne veut plus rien dire
+const LOST = /(?:^|[\s,(])(\S{1,4}) = \1(?=[\s,).]|$)/;
+/**
+ * « A = B » → « A = … » : coupe à la relation principale (on ne coupe pas à un « = » si la suite
+ * contient un « si et seulement si » ou un « est » : la réponse serait une phrase entière).
+ */
+export function cloze(sentence) {
+  const x = sentence.replace(/^(?:[▶•▷◮-]\s*)+/, '').replace(/^(?:on a|on a :|:)\s*/i, '').replace(/^qu(?:e\s+|['’]\s*)/i, '').trim();
+  // « Si ∆ ≠ 0, … » : la condition est la question
+  const si = x.match(/^(Si|Lorsque|Quand) ([^,]{2,80}),\s*(.{3,})$/);
+  if (si && okText(si[2])) return `${si[1]} ${si[2]}, …`;
   let best = null;
-  for (const r of RELS) {
+  for (const [r, rank] of RELS) {
     const i = x.indexOf(r);
     if (i < 0) continue;
-    const left = x.slice(0, i).trim();
-    if (left.length >= 3 && okText(left) && (best == null || i < best.i)) best = { i, out: `${left}${r.trimEnd()} …` };
+    const left = x.slice(0, i).trim(), right = x.slice(i + r.length);
+    if (RELS.some(([r2, k2]) => k2 > rank && right.includes(r2))) continue;
+    // « il existe … tel que » : on garde l'objet qui existe, on coupe au « tel que »
+    if (r === ' existe ' && /\stel(?:le)?s? que\s/.test(right)) continue;
+    if (/^(?:est|sont) $/.test(r.trimStart()) && /^tel(?:le)?s? que\b/.test(right)) continue;
+    if (LOST.test(left) || (rank === 0 && right.split(/[;,.]|\s(?:et|si)\s/)[0].trim() === left.split(/[\s,]/).pop())) continue;
+    if (!(left.length >= 3 && okText(left)) && !mathy(left)) continue;
+    if (best == null || i < best.i) best = { i, out: `${left}${r.trimEnd()} …` };
   }
   return best?.out || null;
 }
 
-/** Proposition, théorème : ce qu'elle nomme (« les lois de Morgan »), ou son début à compléter. */
-export function statementFromText(snippet) {
+/** Les points d'un encadré (▶, •, « 1. ») */
+const points = (t) => t.split(/\s*(?:[▶•]|(?<=[;.:]\s)\d\.\s)\s*/).map((x) => x.replace(/\s*[;.]\s*$/, '').trim()).filter((x) => x.replace(/[:\s]/g, '').length > 2);
+/** Liste de points à compléter, un par ligne (« Re(z + w) = … »). */
+function clozeList(rest, max = 5) {
+  const pts = points(rest);
+  if (pts.length < 2) return null;
+  const cs = pts.slice(0, max).map((p) => cloze(p.split(/(?<!\b(?:resp|i\.e|cf|ex|etc))\.\s/)[0]));
+  const good = cs.filter(Boolean);
+  if (good.length < Math.min(2, pts.length) || good.length < cs.length / 2) return null;
+  return `${good.map((c) => `• ${c}`).join('\n')}${pts.length > max || good.length < pts.length ? '\n• (et les autres points de l’encadré)' : ''}`;
+}
+const lowerStart = (c) => c.replace(/^([A-ZÀ-Ý])(?=[a-zà-ÿ]{2,}[\s,]|['’]|[a-z]?\s)/, (x) => x.toLowerCase());
+
+/**
+ * Proposition, théorème : ce qu'elle nomme (« les lois de Morgan »), ou ses formules à compléter,
+ * toujours avec ses hypothèses (pour pouvoir répondre sans le cours sous les yeux).
+ * `name` : le titre de l'encadré (« Distributivité »), s'il y en a un.
+ */
+export function statementFromText(snippet, name = '') {
   const t = tidy(snippet);
   const bullets = (t.match(/[▶•]/g) || []).length;
+  const Name = name ? name[0].toUpperCase() + name.slice(1) : '';
   // points nommés : « • les lois de Morgan : … », « ▶ Formules d’Euler : … »
   const named = [...t.matchAll(/[▶•]\s*((?:(?:le|la|les|l['’])\s?)?[A-Za-zÀ-ÿ’'][A-Za-zÀ-ÿ’' -]{3,48}?)\s*:/g)].map((m) => m[1].trim()).filter((n) => okText(n) && !/^(on a|alors)$/i.test(n));
   if (named.length) {
@@ -119,18 +161,57 @@ export function statementFromText(snippet) {
     const more = bullets > named.length ? ' (et les autres points de l’encadré)' : '';
     return `Énonce ${names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names[0]}${more}.`;
   }
-  const more = bullets >= 2 ? ` (${bullets} points)` : '';
   const hm = t.match(HYP);
-  if (hm && okText(hm[1])) {
-    const rest = t.slice(hm[0].length).replace(/^Alors\s*[,:]?\s*/i, '');
-    const first = rest.split(/\s*(?:;|(?<!\b(?:resp|i\.e|cf|ex|etc))\.\s|[▶•])\s*/).filter((x) => x.replace(/[▶•:\s]/g, '').length > 2)[0] || '';
-    let c = cloze(first);
-    if (c) c = c.replace(/^([A-ZÀ-Ý])(?=[a-zà-ÿ]{2,}[\s,]|['’])/, (x) => x.toLowerCase());
-    return `Complète : « ${hm[1]} Alors${c ? `, ${c}` : ' …'} »${more}`;
+  const hyp = hm && okText(hm[1]) ? hm[1] : '';
+  const rest0 = (hyp ? t.slice(hm[0].length) : t).replace(/^Alors\s*[,:]?\s*(?:on a\s*:?\s*)?/i, '');
+  const rest = rest0.replace(/^[▶•]\s*/, '');
+  const head = `${Name ? `${Name}. ` : ''}${hyp ? `${hyp} ` : ''}`;
+  // plusieurs points : une ligne à compléter par point (l'introduction « … tel que : » sert d'énoncé)
+  if (bullets >= 2) {
+    const k = rest0.search(/[▶•]/);
+    const intro = k > 0 && /:\s*$/.test(rest0.slice(0, k)) ? rest0.slice(0, k).trim() : '';
+    const list = clozeList(intro ? rest0.slice(k) : rest0);
+    if (list && (!intro || (okText(intro) && intro.length <= 170))) return `${head}${intro ? `${intro}\n` : ''}Complète :\n${list}`;
   }
-  const first = t.replace(/^[▶•]\s*/, '').split(/(?<!\b(?:resp|i\.e|cf|ex|etc))\.\s|;\s|\s[▶•]\s/)[0];
-  const c = cloze(first);
-  if (c) return `Complète : « ${c} »${more}`;
+  const first = rest.split(/\s*(?:;|(?<!\b(?:resp|i\.e|cf|ex|etc))\.\s|[▶•])\s*/).filter((x) => x.replace(/[▶•:\s]/g, '').length > 2)[0] || '';
+  let c = cloze(first);
+  if (c) {
+    if (hyp) c = lowerStart(c);
+    const more = bullets >= 2 ? ` (${bullets} points)` : '';
+    return `${head}Complète : « ${hyp && !/^(Si|Lorsque|Quand|Pour tout)\b/.test(c) ? 'Alors, ' : ''}${c} »${more}`;
+  }
+  return null;
+}
+
+/**
+ * Encadré « À retenir » d'un cours de physique : une vraie question tirée de la phrase
+ * (« Plus D est grand, plus l'exposition est grande » → « Comment varie l'exposition quand D augmente ? »).
+ */
+export function retainFromText(snippet) {
+  const t = tidy(snippet).replace(/^qu(?:e\s+|['’]\s*)/i, '').replace(/\s*[.…]\s*$/, '');
+  if (/…|\.{3,}/.test(t) || t.length < 20) return null; // poly à trous : la réponse n'est pas dans le texte
+  const sent = t.split(/(?<!\b(?:resp|i\.e|cf|ex|etc))\.\s/)[0];
+  let ctx = '';
+  let x = sent.replace(/^((?:Les autres paramètres étant fixés|À [^,]{3,40} constante?s?|Pour [^,]{3,50}),)\s*/i, (_, c) => { ctx = c.replace(/,$/, ''); return ''; });
+  const cap = (q) => (ctx ? `${ctx}, ${q[0].toLowerCase()}${q.slice(1)}` : q);
+  // « Plus X est grand, (…) plus Y est grand(e) »
+  let m = x.match(/^Plus (.{2,60}?) est (grand|petit|élevé|faible|important)e?s?,\s*(?:(.{3,60}?),\s*)?plus (.{2,60}?) (?:est|sont) /i);
+  if (m && okText(m[1]) && okText(m[4])) {
+    const extra = m[3] ? ` (${m[3]})` : '';
+    return cap(`Comment varie ${m[4]} quand ${m[1]} ${/petit|faible/.test(m[2]) ? 'diminue' : 'augmente'}${extra} ?`);
+  }
+  // « X augmente / diminue lorsque Y augmente », « X augmente avec Y »
+  m = x.match(/^((?:[Ll][ae]s?|[Ll]['’]|[Uu]ne?)\s?.{2,60}?) (?:augmente|diminue|croît|décroît|est proportionnel(?:le)? à|varie)\s+(lorsque|quand|si|avec)\s+(.{2,70}?)(?:,|$)/);
+  if (m && okText(m[1]) && okText(m[3])) {
+    const sub = lowerFirst(m[1]);
+    return cap(m[2] === 'avec' ? `Comment varie ${sub} avec ${m[3]} ?` : `Comment varie ${sub} ${m[2]} ${m[3]} ?`);
+  }
+  // « X est déterminé(e) par Y »
+  m = x.match(/^((?:L[ae]s?|L['’])\s?.{2,60}?) (?:est|sont) déterminée?s? par /);
+  if (m && okText(m[1])) return cap(`Par quoi ${/^les/i.test(m[1]) ? 'sont déterminées' : 'est déterminée'} ${lowerFirst(m[1])}${/à [^,]{3,30} constante?$/.test(x) ? ` (${x.match(/à [^,]{3,30} constante?$/)[0]})` : ''} ?`);
+  // sinon : la phrase à compléter
+  const c = cloze(x);
+  if (c && c.length >= 14) return `Complète : « ${c} »`;
   return null;
 }
 
@@ -166,11 +247,20 @@ export function courseQuestion(card) {
   const kind = l.match(/^(theoreme|proposition|propriete|corollaire|lemme)/);
   if (kind) {
     const art = { theoreme: 'le théorème', proposition: 'la proposition', propriete: 'la propriété', corollaire: 'le corollaire', lemme: 'le lemme' }[kind[1]];
-    if (title && !/^admis/i.test(title)) return { q: `Énonce ${art} : ${lowerFirst(title)}.`, hint: topic ? `Partie « ${topic} »` : hint, generic: false };
+    const name = title && !NOT_A_NAME.test(norm(title)) ? title : '';
     if (/^\S+\s+(de|du|des|d['’])\s/i.test(label)) return { q: `Énonce ${art.split(' ')[0]} ${lowerFirst(label)}.`, hint: topic ? `Partie « ${topic} »` : hint, generic: false };
-    const fromText = statementFromText(card.snippet);
+    const fromText = statementFromText(card.snippet, name);
     if (fromText) return { q: fromText, hint: null, generic: false, math: true };
-    return { q: topic ? `Énonce ${art} de la partie « ${topic} »${hint ? ` qui commence par « ${hint} »` : ''}.` : `Énonce ${art} ${label.replace(/^\S+\s*/, '')} du cours.`, hint: null, generic: !hint };
+    if (name) {
+      const w = norm(name.split(' ')[0]);
+      const det = /^(formules|lois|relations|inegalites|identites|regles|proprietes)$/.test(w) ? 'les ' : /^(formule|loi|relation|inegalite|identite|regle|propriete|caracterisation|methode|definition)$/.test(w) ? 'la ' : /^(theoreme|principe|lemme|critere|corollaire)$/.test(w) ? 'le ' : null;
+      const what = det ? `${det}${lowerFirst(name)}` : `le résultat « ${name} »`;
+      return { q: `Énonce ${what}${topic ? ` (${lowerFirst(topic)})` : ''}.`, hint: null, generic: false };
+    }
+    const hm = tidy(card.snippet).match(HYP);
+    const hyp = hm && okText(hm[1]) ? `${hm[1]} ` : '';
+    if (hyp && topic) return { q: `${hyp}Que dit ${art} du cours sur ${lowerTopic(topic)} ? Énonce la conclusion.`, hint: null, generic: false, math: true };
+    return { q: topic ? `Énonce ${art} du cours sur ${lowerTopic(topic)}${hint ? `, qui commence par « ${hint} »` : ''}.` : `Énonce ${art} ${label.replace(/^\S+\s*/, '')} du cours.`, hint: null, generic: !hint };
   }
   // loi, relation, formule nommée : « Relation de conjugaison de Descartes »
   const named = l.match(/^(lois?|relations?|formules?|principe|theoreme de|modele)\b/);
@@ -180,7 +270,10 @@ export function courseQuestion(card) {
     if (title) q += ` et ${/^(relations|lois|formules)/.test(norm(title)) ? 'les' : 'la'} ${lowerFirst(title)}`;
     return { q: `${q}, en précisant les notations et les conventions (schéma si besoin).`, hint: null, generic: false };
   }
-  // encadré générique (« On retiendra », « À retenir »…) : question de la banque la plus proche
+  // encadré générique (« On retiendra », « À retenir »…) : question tirée de la phrase, sinon la
+  // question de la banque la plus proche
+  const own = retainFromText(card.snippet);
+  if (own) return { q: own, hint: null, generic: false, math: true };
   const fromBank = card.subjectId !== 'maths' ? closestBankQuestion(topic, card.snippet) : null;
   if (fromBank) return { q: fromBank.q, hint: null, generic: false, answer: fromBank.a, math: true };
   if (topic) {

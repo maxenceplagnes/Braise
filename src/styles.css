@@ -2461,3 +2461,4 @@ button.prep-row { width: 100%; background: none; border: 0; border-bottom: 1px s
 .amb-txt > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .amb-txt em { font-style: normal; font-weight: 500; font-size: calc(11px * var(--ts, 1)); color: var(--muted); line-height: 1.25; white-space: normal; }
 .amb-chip.on .amb-txt em { color: inherit; opacity: .8; }
+.flash-q.course-q.list { text-align: left; }
