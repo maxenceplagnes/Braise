@@ -197,10 +197,10 @@ export function SciColle({ query }) {
       const it = items[i], r = rates[i];
       if (it.ex) {
         exList.push({ id: it.ex.id, label: `Exercice ${it.ex.num}${it.ex.title ? ` · ${it.ex.title}` : ''}`, rating: r ?? null });
-        if (r != null) await logReview({ exId: it.ex.id, rating: r, usedHint: !!used[i]?.hint, usedCorrection: !!used[i]?.corr, durationSec: total / Math.max(1, items.length) });
+        if (r != null) await logReview({ exId: it.ex.id, rating: r, usedHint: !!used[i]?.hint, usedCorrection: !!used[i]?.corr, durationSec: total / Math.max(1, items.length), via: 'colle' });
       } else exList.push({ id: it.b.id, bank: true, label: shortMath(it.b.statement), rating: r ?? null });
     }
-    if (c.card && demoRes != null) await logCard({ cardId: c.card.id, rating: demoRes === 2 ? 2 : demoRes, durationSec: 60 });
+    if (c.card && demoRes != null) await logCard({ cardId: c.card.id, rating: demoRes === 2 ? 2 : demoRes, durationSec: 60, via: 'colle' });
     const n = parseFloat(String(note).replace(',', '.'));
     const value = saveColle({
       kind: 'practice', subject, date: dayKey(), title, progId: c.prog?.id || null, chapters: c.chKeys,

@@ -71,7 +71,7 @@ export function Exam({ query }) {
   const save = async () => {
     setBusy(true);
     for (let i = 0; i < exs.length; i++) {
-      if (rates[i] != null) await logReview({ exId: exs[i].id, rating: rates[i], usedHint: false, usedCorrection: false, durationSec: spent / exs.length });
+      if (rates[i] != null) await logReview({ exId: exs[i].id, rating: rates[i], usedHint: false, usedCorrection: false, durationSec: spent / exs.length, via: 'exam' });
     }
     saveColle({
       kind: 'exam', subject, date: dayKey(), title: `Épreuve de ${dur} min · ${exs.length} exercice${exs.length > 1 ? 's' : ''}`,

@@ -9,7 +9,7 @@ import { WeakPanel } from './Weak.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { ColumnChart, LineChart, SegBar, Legend, DataTable } from '../components/Charts.jsx';
 import { Grades } from './Grades.jsx';
-import { CARD_MIN_SEC, EX_MIN_SEC, FAST_EX_PER_DAY, COLLES_PER_DAY, FOCUS_MAX_DAY, SUSPECT_DAY, PENALTIES } from '../lib/fair.js';
+import { CARD_MIN_SEC, EX_SEC_PER_STAR, FAST_EX_PER_DAY, CARDS_DAY, EX_DAY, FOCUS_DAY, COLLES_PER_DAY, SUSPECT_DAY, SUSPECT_SHARE, PENALTIES } from '../lib/fair.js';
 
 const PERIODS = [[7, '7 j'], [30, '30 j'], [90, '90 j'], [0, 'Tout']];
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -379,11 +379,14 @@ function FairPlay({ fair }) {
       <summary class="tiny">{pen.length ? `🟨 ${pen.length} pénalité${pen.length > 1 ? 's' : ''} fair-play : −${fair.xpPenalty} XP, −${fair.hxPenalty} HX` : `🤝 Fair-play${fast ? ` · ${fast} action${fast > 1 ? 's' : ''} trop rapide${fast > 1 ? 's' : ''} sans XP` : ' : rien à signaler'}`}</summary>
       <div class="tiny muted stack" style={{ gap: 6, marginTop: 6 }}>
         <span>Pour que le classement reste juste, l’XP et les HX ne se « farment » pas :</span>
-        <span>• une carte notée en moins de {CARD_MIN_SEC} s, ou revue une 2e fois dans la journée, ne rapporte rien ;</span>
-        <span>• un exercice validé en moins de {EX_MIN_SEC} s rapporte, mais {FAST_EX_PER_DAY} par jour au plus (le reste, tu l’as sûrement fait sur papier : fais-le dans l’appli pour le chrono) ; refaire le même exercice dans la journée ne compte que s’il est mieux réussi ;</span>
-        <span>• les colles comptent jusqu’à {COLLES_PER_DAY.practice} simulations, {COLLES_PER_DAY.real} colles notées et {COLLES_PER_DAY.exam} épreuves par jour, la concentration jusqu’à {FOCUS_MAX_DAY / 60} h par jour.</span>
-        <span>À partir de {SUSPECT_DAY} actions trop rapides dans une journée, carton jaune : −{PENALTIES[0].xp} XP et −{PENALTIES[0].hx} HX ({PENALTIES[1].xp}/{PENALTIES[1].hx} puis {PENALTIES[2].xp}/{PENALTIES[2].hx} si ça recommence dans le mois). Personne n’est exclu : il suffit de travailler normalement.</span>
-        {pen.map((p) => <span class="fair-pen">🟨 {longDay(p.day)} : −{p.xp} XP, −{p.hx} HX · {p.n} actions express ({p.reasons.join(', ')})</span>)}
+        <span><b>Ce qui rapporte moins</b> (jamais une punition, rien ne t’est retiré) :</span>
+        <span>• une carte notée en moins de {String(CARD_MIN_SEC).replace('.', ',')} s, ou revue une 2e fois dans la journée, ne rapporte rien ;</span>
+        <span>• un exercice compte {EX_SEC_PER_STAR} s par étoile : plus vite, il rapporte tout {FAST_EX_PER_DAY} fois par jour (tu l’as fait sur papier), puis au prorata du temps ; refait dans la journée, seule la meilleure tentative compte ;</span>
+        <span>• plusieurs onglets ou appareils en même temps : le temps n’est compté qu’une fois (séances de concentration superposées aussi) ;</span>
+        <span>• au-delà de {CARDS_DAY[0]} cartes, {EX_DAY[0]} exercices ou {FOCUS_DAY[0] / 60} h de concentration par jour, c’est moitié prix, et plus rien après {CARDS_DAY[1]} cartes, {EX_DAY[1]} exercices ou {FOCUS_DAY[1] / 60} h ;</span>
+        <span>• colles : {COLLES_PER_DAY.practice} simulations et {COLLES_PER_DAY.exam} épreuves par jour (une simulation bâclée en quelques secondes ne compte pas), {COLLES_PER_DAY.real} vraies colles par date.</span>
+        <span><b>Carton jaune</b> : seulement pour des actions que l’appli rend impossibles (exercice validé avant la fin des 5 s, carte notée avant même d’avoir vu la réponse), au moins {SUSPECT_DAY} dans la journée et {Math.round(SUSPECT_SHARE * 100)} % de tes actions : −{PENALTIES[0].xp} XP et −{PENALTIES[0].hx} HX ({PENALTIES[1].xp}/{PENALTIES[1].hx} puis {PENALTIES[2].xp}/{PENALTIES[2].hx} si ça recommence dans le mois). Travailler vite, beaucoup ou sur deux appareils ne peut pas en donner. Personne n’est exclu.</span>
+        {pen.map((p) => <span class="fair-pen">🟨 {longDay(p.day)} : −{p.xp} XP, −{p.hx} HX · {p.n} actions impossibles ({p.reasons.join(', ')})</span>)}
       </div>
     </details>
   );

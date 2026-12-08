@@ -1,5 +1,5 @@
 import { AudioBar } from '../components/AudioCards.jsx';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   useStore, deckStats, deckCards, cardQueue, logCard, previewCardIntervals,
   saveUserCard, deleteUserCard, editAutoCard, toast, getState,
@@ -36,6 +36,7 @@ export function checkAnswer(given, solution) {
   return best <= Math.max(1, Math.floor(g.length / 8)) ? 'close' : 'ko';
 }
 
+const REVEAL_MIN_MS = 350;
 const STATUS = { new: ['new', 'Nouvelle'], due: ['due', 'À revoir'], learning: ['learning', 'En cours'], mastered: ['mastered', 'Sue'] };
 
 /** Consigne affichée au recto d'une carte tirée d'un encadré du cours. */
@@ -413,11 +414,13 @@ export function Review({ subjectId, query }) {
   }, []);
   useEffect(() => { setShown(false); setTyped(''); window.scrollTo({ top: 0 }); }, [queue[0], queue.length]);
 
-  const reveal = () => { setShown(true); if (card?.vocab && card.dir === 'fe') speak(card.en); };
+  // anti double-clic : on ne note pas une carte dans la fraction de seconde qui suit « Afficher la réponse »
+  const revealAt = useRef(0);
+  const reveal = () => { revealAt.current = Date.now(); setShown(true); if (card?.vocab && card.dir === 'fe') speak(card.en); };
   const typeable = card && (card.gram || (card.vocab && card.dir === 'fe'));
   const verdict = shown && typed.trim() && card ? checkAnswer(typed, card.gram ? card.back : card.en) : null;
   const rate = async (rating) => {
-    if (busy || !card) return;
+    if (busy || !card || Date.now() - revealAt.current < REVEAL_MIN_MS) return;
     setBusy(true);
     const wasNew = !getState().cardSrs.has(card.id);
     const res = await logCard({ cardId: card.id, rating, durationSec: elapsed() });

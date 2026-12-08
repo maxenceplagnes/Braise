@@ -898,12 +898,13 @@ export const deleteGrade = (id) => saveKv({ grades: (state.kv.grades || []).map(
 export const focusOfDay = (day = dayKey()) => (state.kv.focus || []).filter((f) => !f.deleted && f.day === day);
 
 // ---------------- Enregistrer une tentative ----------------
-export async function logReview({ exId, rating, usedHint, usedCorrection, durationSec }) {
+export async function logReview({ exId, rating, usedHint, usedCorrection, durationSec, via }) {
   const ex = state.library.exercises.get(exId);
   const before = { game: state.game, badges: state.badges };
   const log = {
     id: uid(), exId, ts: Date.now(), rating, stars: diff5(ex),
     usedHint: !!usedHint, usedCorrection: !!usedCorrection, durationSec: Math.round(durationSec || 0),
+    fp: 1, ...(via ? { via } : {}), // fp : enregistré par une appli qui applique les délais du fair-play
   };
   await db.put('logs', log);
   recompute({ logs: [...state.logs, log] });
@@ -1018,9 +1019,9 @@ export function cardQueue(subjectId, { chKey = null, all = false, sub = null, li
   return ids;
 }
 
-export async function logCard({ cardId, rating, durationSec }) {
+export async function logCard({ cardId, rating, durationSec, via }) {
   const before = { game: state.game, badges: state.badges };
-  const log = { id: uid(), kind: 'card', cardId, ts: Date.now(), rating, durationSec: Math.round(durationSec || 0) };
+  const log = { id: uid(), kind: 'card', cardId, ts: Date.now(), rating, durationSec: Math.round((durationSec || 0) * 10) / 10, fp: 1, ...(via ? { via } : {}) };
   await db.put('logs', log);
   recompute({ logs: [...state.logs, log] });
   scheduleSync();
