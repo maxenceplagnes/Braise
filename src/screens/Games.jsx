@@ -1,9 +1,9 @@
 // Jeux : défi du jour (mêmes questions pour toute la classe, classement du jour) et
-// jeux solo (Vrai ou faux, Memory, Pluie de calculs), avec records personnels et de la classe.
+// jeux solo (Vrai ou faux, Memory, Pluie de calculs, Plus grand ?, L’intrus, Lettres en vrac), avec records personnels et de la classe.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, getState, addGame } from '../lib/store.js';
 import { publishNow } from '../lib/social.js';
-import { dailyQuestions, dailyPoints, dailyOf, DAILY_N, DAILY_SEC, vfStream, memoryDeck, memoryScore, MEMORY_THEMES, rainCalc, SOLO_GAMES, bestOf } from '../lib/games.js';
+import { dailyQuestions, dailyPoints, dailyOf, DAILY_N, DAILY_SEC, vfStream, memoryDeck, memoryScore, MEMORY_THEMES, rainCalc, SOLO_GAMES, bestOf, duelStream, DUEL_SEC, approx, intrusRound, INTRUS_N, INTRUS_SEC, intrusPoints, anagramStream, ANAGRAM_SEC, anagramPoints } from '../lib/games.js';
 import { mathToHtml } from '../components/MathText.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
@@ -109,6 +109,9 @@ export function Games({ query }) {
   if (game === 'vf') return <VraiFaux key={query.get('r') || 'v'} />;
   if (game === 'memory') return <Memory key={query.get('r') || 'm'} />;
   if (game === 'rain') return <Rain key={query.get('r') || 'p'} />;
+  if (game === 'duel') return <Duel key={query.get('r') || 'du'} />;
+  if (game === 'intrus') return <Intrus key={query.get('r') || 'in'} />;
+  if (game === 'anagram') return <Anagram key={query.get('r') || 'an'} />;
   return (
     <div class="stack">
       <div class="page-head"><div><div class="eyebrow">Entraînement ludique</div><h1>Jeux</h1></div></div>
@@ -591,6 +594,325 @@ function Rain() {
       <div class={`rain-input ${shake && Date.now() - shake < 350 ? 'shake' : ''}`}>{input || <span class="faint">?</span>}</div>
       <div class="rain-pad">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'ok'].map((k) => <button class={`rp ${k === 'ok' ? 'ok' : ''}`} onPointerDown={(e) => { e.preventDefault(); type(k); }}>{k === 'ok' ? '✓' : k}</button>)}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Plus grand ?
+function Duel() {
+  useSessionMode();
+  const next = useMemo(() => duelStream(), []);
+  const [phase, setPhase] = useState('intro');
+  const [item, setItem] = useState(null);
+  const [st, setSt] = useState({ score: 0, ok: 0, total: 0, streak: 0, bestStreak: 0, mistakes: [] });
+  const [flash, setFlash] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  const t0 = useRef(0);
+  const [result, setResult] = useState(null);
+  const prevBest = useMemo(() => bestOf(getState().kv.games, 'duel'), []);
+  const left = phase === 'play' ? Math.max(0, DUEL_SEC - (now - t0.current) / 1000) : DUEL_SEC;
+  const mult = Math.min(5, 1 + Math.floor(st.streak / 3));
+  useEffect(() => { if (phase !== 'play') return; const id = setInterval(() => setNow(Date.now()), 100); return () => clearInterval(id); }, [phase]);
+  useEffect(() => { if (phase === 'play' && left <= 0) end(); }, [left]);
+  const start = () => { setItem(next()); setSt({ score: 0, ok: 0, total: 0, streak: 0, bestStreak: 0, mistakes: [] }); t0.current = Date.now(); setNow(Date.now()); setPhase('play'); };
+  const answer = (leftSide) => {
+    if (phase !== 'play' || !item) return;
+    const good = leftSide === item.left;
+    setSt((x) => {
+      const streak = good ? x.streak + 1 : 0;
+      const m = Math.min(5, 1 + Math.floor(x.streak / 3));
+      return { score: x.score + (good ? 10 * m : 0), ok: x.ok + (good ? 1 : 0), total: x.total + 1, streak, bestStreak: Math.max(x.bestStreak, streak), mistakes: good ? x.mistakes : [...x.mistakes, item].slice(-12) };
+    });
+    if (!good) t0.current -= 3000;
+    setFlash({ good, k: Date.now(), side: leftSide ? 'l' : 'r' });
+    setItem(next());
+  };
+  const end = () => {
+    setPhase('end');
+    const record = st.score > prevBest && st.score > 0;
+    setResult({ ...st, record });
+    if (st.total > 0) {
+      addGame({ game: 'duel', score: st.score, ok: st.ok, total: st.total, streak: st.bestStreak });
+      publishNow().catch(() => {});
+      mascotSay(null, record ? { mood: 'wow', text: `Record : ${fmt(st.score)} points ! Ton sens des ordres de grandeur est redoutable.` } : { mood: st.ok / st.total >= 0.8 ? 'proud' : 'think', text: st.ok / st.total >= 0.8 ? 'Bien vu ! Les estimations rapides, ça sert en physique.' : 'Retiens quelques valeurs : ln 2 ≈ 0,693, √3 ≈ 1,732, π² ≈ 9,87…' });
+    }
+  };
+  useEffect(() => {
+    const on = (e) => { if (e.key === 'ArrowLeft') answer(true); if (e.key === 'ArrowRight') answer(false); };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  });
+  if (phase === 'intro') {
+    return (
+      <div class="g-wrap">
+        <GameTop title="Plus grand ?" />
+        <div class="g-intro">
+          <MascotSpeech mood="cheer" text="Deux nombres s’affichent : touche le plus grand ! 60 secondes, combo jusqu’à ×5, et une erreur coûte 3 secondes. Attention aux pièges : π² ou 10 ? ln 2 ou 0,7 ?" />
+          <div class="g-rules"><span>👈 gauche</span><span>droite 👉</span><span>⌨️ ← →</span></div>
+          {prevBest > 0 && <p class="small faint center">Ton record : {fmt(prevBest)}</p>}
+          <button class="btn primary big" onClick={start}>C’est parti !</button>
+        </div>
+      </div>
+    );
+  }
+  if (phase === 'end') {
+    return (
+      <div class="g-wrap">
+        <GameTop title="Plus grand ?" />
+        <EndCard game="duel" icon={result.record ? '🏆' : '⚔️'} title={result.record ? 'Nouveau record !' : `${fmt(result.score)} points`} sub={`${result.ok}/${result.total} justes · meilleure série : ${result.bestStreak}`} record={result.record}>
+          {prevBest > 0 && !result.record && <p class="small faint">Ton record : {fmt(prevBest)}</p>}
+          {result.mistakes.length > 0 && (
+            <div class="gm-mistakes">
+              <div class="section-title"><h2>Les pièges</h2><span class="small faint">{result.mistakes.length}</span></div>
+              {result.mistakes.map((m) => (
+                <div class="card gm-mis duel-mis">
+                  <span class={m.left ? 'ok' : ''}><M t={m.l} d /> <span class="tiny faint">≈ {approx(m.lv)}</span></span>
+                  <b>{m.left ? '>' : '<'}</b>
+                  <span class={m.left ? '' : 'ok'}><M t={m.r} d /> <span class="tiny faint">≈ {approx(m.rv)}</span></span>
+                </div>
+              ))}
+            </div>
+          )}
+        </EndCard>
+      </div>
+    );
+  }
+  return (
+    <div class="g-wrap">
+      <GameTop title="Plus grand ?"><span class={`quiz-meta ${left <= 10 ? 'g-hurry' : ''}`}>{Math.ceil(left)} s</span></GameTop>
+      <div class="vf">
+        <div class="row between"><span class="quiz-score">{fmt(st.score)} pts</span><span class={`vf-combo m${mult}`} key={mult}>{mult > 1 ? `Combo ×${mult}` : `Série : ${st.streak}`}</span></div>
+        <div class="progress"><div style={{ width: `${(left / DUEL_SEC) * 100}%`, transition: 'width .1s linear' }} /></div>
+        <p class="small muted center" style={{ margin: '6px 0 0' }}>Lequel est le plus grand ?</p>
+        <div class="duel" key={item.l + item.r}>
+          {flash && <div class={`vf-flash ${flash.good ? 'ok' : 'ko'}`} key={flash.k}>{flash.good ? `+${10 * Math.min(5, 1 + Math.floor((st.streak - 1) / 3))}` : '−3 s'}</div>}
+          <button class="card duel-side l" onClick={() => answer(true)}><M t={item.l} d /></button>
+          <span class="duel-vs">ou</span>
+          <button class="card duel-side r" onClick={() => answer(false)}><M t={item.r} d /></button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ L'intrus
+function Intrus() {
+  useSessionMode();
+  const [phase, setPhase] = useState('intro');
+  const [rounds, setRounds] = useState([]);
+  const [i, setI] = useState(0);
+  const [pick, setPick] = useState(null);
+  const [st, setSt] = useState({ score: 0, ok: 0, log: [] });
+  const [now, setNow] = useState(Date.now());
+  const t0 = useRef(0);
+  const [result, setResult] = useState(null);
+  const prevBest = useMemo(() => bestOf(getState().kv.games, 'intrus'), []);
+  const r = rounds[i];
+  const ms = now - t0.current;
+  const left = Math.max(0, INTRUS_SEC - ms / 1000);
+  useEffect(() => { if (phase !== 'play' || pick != null) return; const id = setInterval(() => setNow(Date.now()), 100); return () => clearInterval(id); }, [phase, i, pick]);
+  useEffect(() => { if (phase === 'play' && pick == null && left <= 0) choose(-1); }, [left]);
+  const start = () => { setRounds(Array.from({ length: INTRUS_N }, () => intrusRound())); setI(0); setPick(null); setSt({ score: 0, ok: 0, log: [] }); t0.current = Date.now(); setNow(Date.now()); setPhase('play'); };
+  const choose = (k) => {
+    if (pick != null || !r) return;
+    const good = k === r.odd;
+    const pts = intrusPoints(good, Date.now() - t0.current);
+    setPick(k);
+    const nst = { score: st.score + pts, ok: st.ok + (good ? 1 : 0), log: [...st.log, { ...r, k, good }] };
+    setSt(nst);
+    setTimeout(() => {
+      if (i + 1 >= rounds.length) return finish(nst);
+      setI(i + 1); setPick(null); t0.current = Date.now(); setNow(Date.now());
+    }, good ? 1100 : 2600);
+  };
+  const finish = (x) => {
+    const record = x.score > prevBest && x.score > 0;
+    setResult({ ...x, record });
+    setPhase('end');
+    addGame({ game: 'intrus', score: x.score, ok: x.ok, total: INTRUS_N });
+    publishNow().catch(() => {});
+    mascotSay(null, record ? { mood: 'wow', text: `Record : ${fmt(x.score)} points ! Aucun intrus ne t’échappe.` } : { mood: x.ok >= 9 ? 'proud' : 'think', text: x.ok >= 9 ? 'Œil de lynx ! Tu as débusqué presque tous les intrus.' : 'Relis les explications : elles résument des propriétés à connaître.' });
+  };
+  useEffect(() => {
+    const on = (e) => { if (phase === 'play' && /^[1-4]$/.test(e.key)) choose(Number(e.key) - 1); };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  });
+  if (phase === 'intro') {
+    return (
+      <div class="g-wrap">
+        <GameTop title="L’intrus" />
+        <div class="g-intro">
+          <MascotSpeech mood="think" text={`${INTRUS_N} manches : quatre propositions, trois partagent une propriété, la quatrième est l’intrus. Trouve-la en moins de ${INTRUS_SEC} secondes, plus tu es rapide, plus tu marques.`} />
+          <div class="g-rules"><span>🕵️ 4 choix</span><span>⏱ {INTRUS_SEC} s</span><span>⌨️ 1-4</span></div>
+          {prevBest > 0 && <p class="small faint center">Ton record : {fmt(prevBest)}</p>}
+          <button class="btn primary big" onClick={start}>C’est parti !</button>
+        </div>
+      </div>
+    );
+  }
+  if (phase === 'end') {
+    const miss = result.log.filter((x) => !x.good);
+    return (
+      <div class="g-wrap">
+        <GameTop title="L’intrus" />
+        <EndCard game="intrus" icon={result.record ? '🏆' : '🕵️'} title={result.record ? 'Nouveau record !' : `${fmt(result.score)} points`} sub={`${result.ok}/${INTRUS_N} intrus démasqués`} record={result.record}>
+          {prevBest > 0 && !result.record && <p class="small faint">Ton record : {fmt(prevBest)}</p>}
+          {miss.length > 0 && (
+            <div class="gm-mistakes">
+              <div class="section-title"><h2>À retenir</h2><span class="small faint">{miss.length}</span></div>
+              {miss.map((m) => (
+                <div class="card gm-mis">
+                  <div class="small"><b>{m.name}</b> · intrus : <M t={m.items[m.odd]} d /></div>
+                  <div class="tiny muted">{m.why}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </EndCard>
+      </div>
+    );
+  }
+  return (
+    <div class="g-wrap">
+      <GameTop title="L’intrus"><span class="quiz-meta">{i + 1}/{INTRUS_N}</span></GameTop>
+      <div class="row between"><span class="quiz-score">{fmt(st.score)} pts</span><span class={`tiny ${left <= 4 && pick == null ? 'g-hurry' : 'faint'}`}>{pick == null ? `${Math.ceil(left)} s` : ''}</span></div>
+      <div class="progress"><div style={{ width: `${(pick == null ? left / INTRUS_SEC : 0) * 100}%`, transition: 'width .1s linear' }} /></div>
+      <p class="small muted center" style={{ margin: '10px 0 2px' }}>Critère : <b>{r.name}</b></p>
+      <div class="intrus-grid" key={i}>
+        {r.items.map((it, k) => (
+          <button class={`card intrus-it ${pick != null ? (k === r.odd ? 'good' : k === pick ? 'bad' : 'dim') : ''}`} onClick={() => choose(k)}>
+            <span class="intrus-n">{k + 1}</span><M t={it} d />
+          </button>
+        ))}
+      </div>
+      {pick != null && <div class={`card small center intrus-why ${pick === r.odd ? 'ok' : 'ko'}`}>{pick === r.odd ? '✓ Bien vu ! ' : pick < 0 ? '⏱ Temps écoulé. ' : '✗ Raté. '}{r.why}</div>}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Lettres en vrac
+function Anagram() {
+  useSessionMode();
+  const next = useMemo(() => anagramStream(), []);
+  const [phase, setPhase] = useState('intro');
+  const [item, setItem] = useState(null);
+  const [used, setUsed] = useState([]); // indices des lettres posées, dans l'ordre
+  const [hints, setHints] = useState(0);
+  const [st, setSt] = useState({ score: 0, words: 0, skipped: [], found: [] });
+  const [shake, setShake] = useState(0);
+  const [win, setWin] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  const t0 = useRef(0);
+  const [result, setResult] = useState(null);
+  const prevBest = useMemo(() => bestOf(getState().kv.games, 'anagram'), []);
+  const left = phase === 'play' ? Math.max(0, ANAGRAM_SEC - (now - t0.current) / 1000) : ANAGRAM_SEC;
+  useEffect(() => { if (phase !== 'play') return; const id = setInterval(() => setNow(Date.now()), 200); return () => clearInterval(id); }, [phase]);
+  useEffect(() => { if (phase === 'play' && left <= 0) end(); }, [left]);
+  const newWord = () => { setItem(next()); setUsed([]); setHints(0); };
+  const start = () => { newWord(); setSt({ score: 0, words: 0, skipped: [], found: [] }); t0.current = Date.now(); setNow(Date.now()); setPhase('play'); };
+  const typed = item ? used.map((k) => item.letters[k]).join('') : '';
+  const place = (k) => {
+    if (phase !== 'play' || win || used.includes(k)) return;
+    const u = [...used, k];
+    setUsed(u);
+    if (u.length < item.word.length) return;
+    const w = u.map((j) => item.letters[j]).join('');
+    if (w === item.word) {
+      const pts = anagramPoints(item.word.length, hints);
+      setSt((x) => ({ ...x, score: x.score + pts, words: x.words + 1, found: [...x.found, item] }));
+      setWin({ pts, k: Date.now() });
+      setTimeout(() => { setWin(null); newWord(); }, 700);
+    } else { setShake(Date.now()); setTimeout(() => setUsed([]), 350); }
+  };
+  const unplace = (pos) => { if (!win) setUsed(used.slice(0, pos)); };
+  const hint = () => {
+    if (!item || win) return;
+    // garde le début juste, puis pose la lettre suivante
+    let ok = 0;
+    while (ok < used.length && item.letters[used[ok]] === item.word[ok]) ok++;
+    const keep = used.slice(0, ok);
+    const need = item.word[ok];
+    const k = item.letters.findIndex((c, j) => c === need && !keep.includes(j));
+    setHints((h) => h + 1);
+    setUsed(keep);
+    if (k >= 0) setTimeout(() => placeRef.current(k), 0);
+  };
+  const skip = () => { if (win) return; setSt((x) => ({ ...x, skipped: [...x.skipped, item].slice(-10) })); t0.current -= 5000; newWord(); };
+  // place() lit `used` : après un indice, on pose la lettre une fois l'état à jour
+  const placeRef = useRef(place); placeRef.current = place;
+  const end = () => {
+    setPhase('end');
+    const record = st.score > prevBest && st.score > 0;
+    setResult({ ...st, record, missed: item && !win ? [...st.skipped, item] : st.skipped });
+    if (st.words > 0 || st.skipped.length) {
+      addGame({ game: 'anagram', score: st.score, words: st.words });
+      publishNow().catch(() => {});
+      mascotSay(null, record ? { mood: 'wow', text: `Record : ${st.words} mots retrouvés ! Your vocabulary is impressive.` } : { mood: st.words >= 6 ? 'proud' : 'happy', text: st.words >= 6 ? 'Well done! Ces mots-là, tu les replaceras en colle.' : 'Chaque mot retrouvé est un mot qui reste. Retente !' });
+    }
+  };
+  useEffect(() => {
+    const on = (e) => {
+      if (phase !== 'play' || !item) return;
+      if (e.key === 'Backspace') { unplace(Math.max(0, used.length - 1)); return; }
+      const c = e.key.toLowerCase();
+      if (!/^[a-z]$/.test(c)) return;
+      const k = item.letters.findIndex((x, j) => x === c && !used.includes(j));
+      if (k >= 0) placeRef.current(k);
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  });
+  if (phase === 'intro') {
+    return (
+      <div class="g-wrap">
+        <GameTop title="Lettres en vrac" />
+        <div class="g-intro">
+          <MascotSpeech mood="cheer" text="Un mot anglais a perdu l’ordre de ses lettres ! Tu as sa traduction : remets les lettres dans l’ordre. 90 secondes, plus le mot est long, plus il rapporte. Un indice coûte quelques points, passer coûte 5 secondes." />
+          <div class="g-rules"><span>🔤 lettres</span><span>💡 indice</span><span>⌨️ clavier</span></div>
+          {prevBest > 0 && <p class="small faint center">Ton record : {fmt(prevBest)}</p>}
+          <button class="btn primary big" onClick={start}>C’est parti !</button>
+        </div>
+      </div>
+    );
+  }
+  if (phase === 'end') {
+    return (
+      <div class="g-wrap">
+        <GameTop title="Lettres en vrac" />
+        <EndCard game="anagram" icon={result.record ? '🏆' : '🔤'} title={result.record ? 'Nouveau record !' : `${fmt(result.score)} points`} sub={`${result.words} mot${result.words > 1 ? 's' : ''} retrouvé${result.words > 1 ? 's' : ''}`} record={result.record}>
+          {prevBest > 0 && !result.record && <p class="small faint">Ton record : {fmt(prevBest)}</p>}
+          {result.missed.length > 0 && (
+            <div class="gm-mistakes">
+              <div class="section-title"><h2>Les mots à revoir</h2><span class="small faint">{result.missed.length}</span></div>
+              {result.missed.map((m) => <div class="card gm-mis small"><b>{m.word}</b> · {m.fr}</div>)}
+            </div>
+          )}
+        </EndCard>
+      </div>
+    );
+  }
+  return (
+    <div class="g-wrap">
+      <GameTop title="Lettres en vrac"><span class={`quiz-meta ${left <= 10 ? 'g-hurry' : ''}`}>{Math.ceil(left)} s</span></GameTop>
+      <div class="row between"><span class="quiz-score">{fmt(st.score)} pts</span><span class="tiny faint">{st.words} mot{st.words > 1 ? 's' : ''}</span></div>
+      <div class="progress"><div style={{ width: `${(left / ANAGRAM_SEC) * 100}%`, transition: 'width .2s linear' }} /></div>
+      <div class="card ana-clue">
+        <span class="tiny faint">{item.theme}</span>
+        <b>« {item.fr} »</b>
+      </div>
+      <div class={`ana-slots ${shake && Date.now() - shake < 350 ? 'shake' : ''} ${win ? 'win' : ''}`}>
+        {item.word.split('').map((_, k) => <button class={`ana-slot ${typed[k] ? 'on' : ''}`} onClick={() => unplace(k)}>{typed[k] || ''}</button>)}
+        {win && <span class="ana-pts" key={win.k}>+{win.pts}</span>}
+      </div>
+      <div class="ana-tiles">
+        {item.letters.map((c, k) => <button class={`ana-tile ${used.includes(k) ? 'used' : ''}`} disabled={used.includes(k)} onClick={() => place(k)}>{c}</button>)}
+      </div>
+      <div class="row center" style={{ gap: 8, marginTop: 6 }}>
+        <button class="btn small outline" onClick={hint}>💡 Indice</button>
+        <button class="btn small ghost" onClick={() => setUsed([])}>Effacer</button>
+        <button class="btn small ghost" onClick={skip}>Passer (−5 s)</button>
       </div>
     </div>
   );

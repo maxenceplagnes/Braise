@@ -93,16 +93,18 @@ function SetupSheet({ onClose }) {
   const [n, setN] = useState(10);
   const [dur, setDur] = useState(20);
   const [mode, setMode] = useState(() => localStorage.getItem('braise-live-mode') || 'classic');
+  const [plays, setPlays] = useState(() => localStorage.getItem('braise-live-plays') !== '0');
   const [busy, setBusy] = useState(false);
   const create = async () => {
     setBusy(true);
     localStorage.setItem('braise-live-src', src);
     localStorage.setItem('braise-live-mode', mode);
+    localStorage.setItem('braise-live-plays', plays ? '1' : '0');
     try {
       const { questions, key } = buildLive(src, n, getState());
       if (questions.length < 3) { toast({ icon: '📭', title: 'Pas assez de questions dans cette source' }); setBusy(false); return; }
       const title = sourceLabel(src, s);
-      const id = await sync.createQuiz(s.kv.settings.classCode, { host: s.user.uid, hostName: (s.user.name || 'Élève').split(' ')[0], title, src, questions, n: questions.length, dur, mode, state: 'lobby', idx: -1, key: [] });
+      const id = await sync.createQuiz(s.kv.settings.classCode, { host: s.user.uid, hostName: (s.user.name || 'Élève').split(' ')[0], title, src, questions, n: questions.length, dur, mode, hostPlays: plays, state: 'lobby', idx: -1, key: [] });
       localStorage.setItem(KEY(id), JSON.stringify(key));
       sendMessage({ text: `${mode === 'survie' ? '💀 Quiz survie' : '🎮 Je lance un quiz en direct'} : « ${title} » (${questions.length} questions). ${mode === 'survie' ? 'Une erreur et tu es éliminé·e. ' : ''}Rejoins-moi dans Classe → Jeux !` });
       onClose();
@@ -113,6 +115,10 @@ function SetupSheet({ onClose }) {
     <Sheet onClose={onClose}>
       <h2>Nouveau quiz</h2>
       <p class="small muted" style={{ marginTop: 2 }}>Tu animes : les questions s’affichent chez toi (projette ton écran ou lis-les à voix haute), la classe répond sur les téléphones.</p>
+      <label class="row live-plays" style={{ gap: 10, marginTop: 8 }}>
+        <input type="checkbox" checked={plays} onChange={(e) => setPlays(e.currentTarget.checked)} />
+        <span class="small"><b>Je joue aussi</b><span class="tiny muted"> : tu réponds depuis ton écran et tu es au classement</span></span>
+      </label>
       <div class="seg wide-seg" style={{ marginTop: 10 }}>
         <button class={mode === 'classic' ? 'on' : ''} onClick={() => setMode('classic')}>🎮 Classique</button>
         <button class={mode === 'survie' ? 'on' : ''} onClick={() => setMode('survie')}>💀 Survie</button>
@@ -169,7 +175,7 @@ function QuizView({ id }) {
   const clock = useQuestionClock(quiz);
   const joining = useRef(false);
   useEffect(() => {
-    if (!quiz || host || meP || joining.current || quiz.state === 'done') return;
+    if (!quiz || (host && quiz.hostPlays === false) || meP || joining.current || quiz.state === 'done') return;
     joining.current = true;
     const mine = s.classroom?.members?.find((m) => m.uid === me);
     sync.joinQuiz(code, id, me, { name: (s.user.name || 'Élève').slice(0, 40), photo: s.user.photo || null, joinedAt: Date.now(), frame: s.kv.settings.cosmetics?.frame || mine?.profile?.cosmetics?.frame || null, answers: {} }).catch(fail);
@@ -188,7 +194,7 @@ function QuizView({ id }) {
         {back}
         <span class="tiny faint">{quiz.title} · {quiz.state === 'lobby' ? 'salle d’attente' : quiz.state === 'done' ? 'terminé' : `${quiz.idx + 1} / ${quiz.n}`}</span>
       </div>
-      {host ? <HostView quiz={quiz} players={players} clock={clock} code={code} /> : <PlayerView quiz={quiz} players={players} me={meP} clock={clock} code={code} />}
+      {host ? <HostView quiz={quiz} players={players} me={meP} clock={clock} code={code} /> : <PlayerView quiz={quiz} players={players} me={meP} clock={clock} code={code} />}
     </div>
   );
 }
@@ -243,7 +249,23 @@ function Question({ quiz, clock }) {
   );
 }
 
-function HostView({ quiz, players, clock, code }) {
+/** Réponse du joueur à la question en cours (animateur compris). */
+function useAnswer(quiz, me, clock, code) {
+  const s = useStore();
+  const [sent, setSent] = useState({});
+  const mine = me?.answers?.[quiz.idx] ?? sent[quiz.idx];
+  const answer = (c) => {
+    if (!me || mine != null || quiz.state !== 'question' || clock.elapsed > quiz.dur * 1000) return;
+    const ans = { c, t: Math.max(0, Math.round(clock.elapsed)) };
+    setSent((x) => ({ ...x, [quiz.idx]: ans }));
+    if (navigator.vibrate) navigator.vibrate(30);
+    sync.answerQuiz(code, quiz.id, s.user.uid, quiz.idx, ans).catch(fail);
+  };
+  return { mine, answer };
+}
+
+function HostView({ quiz, players, me, clock, code }) {
+  const { mine, answer } = useAnswer(quiz, me, clock, code);
   const key = useMemo(() => { try { return JSON.parse(localStorage.getItem(KEY(quiz.id)) || 'null'); } catch { return null; } }, [quiz.id]);
   const busy = useRef(false);
   const up = async (patch) => { if (busy.current) return; busy.current = true; try { await sync.updateQuiz(code, quiz.id, patch); } catch (e) { fail(e); } finally { busy.current = false; } };
@@ -254,6 +276,8 @@ function HostView({ quiz, players, clock, code }) {
     if (clock.elapsed >= quiz.dur * 1000 + 600 || (players.length > 0 && answered >= players.length)) up({ state: 'reveal', key: key.slice(0, quiz.idx + 1) });
   }, [quiz.state, quiz.idx, Math.floor(clock.elapsed / 500), answered, players.length]);
   const scores = liveScores(quiz, players);
+  const myScore = me && scores.find((p) => p.uid === me.uid);
+  const others = players.filter((p) => p.uid !== quiz.host).length;
   if (!key) return <div class="card">Ce quiz a été créé sur un autre appareil : il ne peut être animé que depuis celui-ci. <button class="btn small ghost" onClick={() => up({ state: 'done' })}>Le terminer</button></div>;
   const survie = quiz.mode === 'survie';
   const alive = scores.filter((p) => p.out == null).length;
@@ -265,7 +289,7 @@ function HostView({ quiz, players, clock, code }) {
       <div class="stack center">
         <h1 class="live-title">{quiz.title}</h1>
         <p class="muted small">{quiz.mode === 'survie' ? '💀 Mode survie · ' : ''}{quiz.n} questions · {quiz.dur} s par question</p>
-        <div class="card"><b>{players.length} joueur{players.length > 1 ? 's' : ''} dans la salle</b>{players.length ? <Avatars players={players} /> : <p class="small muted">En attente… Tes camarades ont reçu le message dans le chat.</p>}</div>
+        <div class="card"><b>{players.length} joueur{players.length > 1 ? 's' : ''} dans la salle{me ? ' (toi compris)' : ''}</b>{players.length ? <Avatars players={players} /> : null}{!others && <p class="small muted">En attente… Tes camarades ont reçu le message dans le chat.</p>}</div>
         <button class="btn primary big" disabled={!players.length} onClick={() => up({ state: 'question', idx: 0, qStart: 'now' })}>Lancer le quiz</button>
         <button class="btn ghost small" onClick={() => up({ state: 'done' })}>Annuler</button>
       </div>
@@ -273,10 +297,14 @@ function HostView({ quiz, players, clock, code }) {
   }
   if (quiz.state === 'question') {
     const q = quiz.questions[quiz.idx];
+    const canPlay = me && mine == null && clock.elapsed <= quiz.dur * 1000 && !(survie && myScore?.out != null);
     return (
       <div class="stack">
         <Question quiz={quiz} clock={clock} />
-        <div class="live-choices host">{q.choices.map((c, i) => <div class={`lc lc-${i}`}><span class="lc-s">{SHAPES[i]}</span><M t={c} d /></div>)}</div>
+        <div class={`live-choices host ${me ? 'plays' : ''}`}>{q.choices.map((c, i) => (
+          <button class={`lc lc-${i} ${mine?.c === i ? 'picked' : ''} ${mine != null && mine.c !== i ? 'dim' : ''}`} disabled={!canPlay} onClick={() => answer(i)}><span class="lc-s">{SHAPES[i]}</span><M t={c} d /></button>
+        ))}</div>
+        {me && <p class="tiny muted center" style={{ margin: 0 }}>{survie && myScore?.out != null ? '💀 Tu es éliminé·e, tu continues d’animer.' : mine != null ? '✓ Ta réponse est envoyée.' : 'Tu joues aussi : touche ta réponse.'}</p>}
         <div class="row between"><span class="small muted">{answered} / {players.length} réponse{answered > 1 ? 's' : ''}{survie ? ` · ${alive} en vie` : ''}</span><button class="btn small outline" onClick={() => up({ state: 'reveal', key: key.slice(0, quiz.idx + 1) })}>Arrêter le temps</button></div>
       </div>
     );
@@ -297,28 +325,21 @@ function HostView({ quiz, players, clock, code }) {
           ))}
         </div>
         <div class="card small"><b>Réponse : </b><M t={q.choices[good]} d /></div>
+        {me && <div class={`card small center live-mine ${answerPoints(mine, good, quiz.dur) ? 'ok' : 'ko'}`}>{answerPoints(mine, good, quiz.dur) ? `🎉 Bonne réponse ! +${answerPoints(mine, good, quiz.dur)}` : mine ? '😬 Raté pour toi' : '⏱ Tu n’as pas répondu'} · {myScore?.score ?? 0} pts</div>}
         {survie && <div class="card small center live-alive"><b>{alive}</b> survivant{alive > 1 ? 's' : ''} sur {players.length}{over && (alive ? ' : on a un gagnant !' : ' : tout le monde est tombé !')}</div>}
-        <Board scores={scores} />
+        <Board scores={scores} me={me?.uid} />
         <button class="btn primary big" onClick={nextQ}>{quiz.idx + 1 >= quiz.n || over ? 'Voir le podium 🏆' : 'Question suivante'}</button>
       </div>
     );
   }
-  return <Results quiz={quiz} scores={scores} host />;
+  return <Results quiz={quiz} scores={scores} host={!me} />;
 }
 
 function PlayerView({ quiz, players, me, clock, code }) {
   const s = useStore();
-  const [sent, setSent] = useState({});
-  const mine = me?.answers?.[quiz.idx] ?? sent[quiz.idx];
+  const { mine, answer } = useAnswer(quiz, me, clock, code);
   const scores = liveScores(quiz, players);
   const rank = scores.findIndex((p) => p.uid === s.user.uid);
-  const answer = (c) => {
-    if (mine != null || quiz.state !== 'question' || clock.elapsed > quiz.dur * 1000) return;
-    const ans = { c, t: Math.max(0, Math.round(clock.elapsed)) };
-    setSent((x) => ({ ...x, [quiz.idx]: ans }));
-    if (navigator.vibrate) navigator.vibrate(30);
-    sync.answerQuiz(code, quiz.id, s.user.uid, quiz.idx, ans).catch(fail);
-  };
   if (!me) return <div class="card center" style={{ marginTop: 16 }}>{quiz.state === 'done' ? <Results quiz={quiz} scores={scores} /> : <><span class="spinner sm" /> On t’ajoute à la salle…</>}</div>;
   if (quiz.state === 'lobby') {
     return (

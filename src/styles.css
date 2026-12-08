@@ -1811,6 +1811,13 @@ body.live-mode .mascot-pop, body.printing .mascot-pop { display: none; }
 .lc { display: flex; align-items: center; gap: 10px; min-height: 84px; padding: 12px 14px; border-radius: 16px; border: 0; color: #fff; font: inherit; font-size: calc(15px * var(--ts, 1)); font-weight: 800; text-align: left; box-shadow: 0 4px 0 rgba(0,0,0,.18); cursor: pointer; overflow-x: auto; transition: transform .1s; min-width: 0; }
 button.lc:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.18); }
 .live-choices.host .lc { cursor: default; min-height: 70px; }
+.live-choices.host.plays .lc:not(:disabled) { cursor: pointer; }
+.live-choices .lc:disabled { opacity: 1; }
+.live-choices .lc.dim { opacity: .35; }
+.live-choices .lc.picked { outline: 4px solid var(--ink, #1b2540); outline-offset: 2px; }
+.live-plays input { width: 20px; height: 20px; accent-color: var(--accent, #2b6fd6); flex: none; }
+.live-mine.ok { background: color-mix(in srgb, #2f9e6a 14%, var(--card, #fff)); }
+.live-mine.ko { background: color-mix(in srgb, #d6455a 10%, var(--card, #fff)); }
 .lc .katex { color: #fff; }
 .lc-0 { background: #d6455a; }
 .lc-1 { background: #2b6fd6; }
@@ -2462,3 +2469,37 @@ button.prep-row { width: 100%; background: none; border: 0; border-bottom: 1px s
 .amb-txt em { font-style: normal; font-weight: 500; font-size: calc(11px * var(--ts, 1)); color: var(--muted); line-height: 1.25; white-space: normal; }
 .amb-chip.on .amb-txt em { color: inherit; opacity: .8; }
 .flash-q.course-q.list { text-align: left; }
+
+/* Plus grand ? */
+.duel { position: relative; display: grid; gap: 10px; margin-top: 8px; animation: vf-in .22s ease-out; }
+.duel-side { min-height: 130px; display: grid; place-items: center; font: inherit; font-size: calc(26px * var(--ts, 1)); font-weight: 700; color: inherit; cursor: pointer; border: 2px solid var(--line); overflow-x: auto; transition: transform .1s, border-color .15s; }
+.duel-side:hover { border-color: var(--sky); }
+.duel-side:active { transform: scale(.97); }
+.duel-vs { text-align: center; font-weight: 900; color: var(--ink-3); text-transform: uppercase; font-size: calc(12px * var(--ts, 1)); letter-spacing: .1em; }
+@media (min-width: 760px) { .duel { grid-template-columns: 1fr auto 1fr; align-items: center; } .duel-side { min-height: 200px; } }
+.duel-mis { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; }
+.duel-mis .ok { color: var(--mint); font-weight: 700; }
+
+/* L'intrus */
+.intrus-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; animation: vf-in .22s ease-out; }
+.intrus-it { position: relative; min-height: 104px; display: grid; place-items: center; text-align: center; font: inherit; font-size: calc(18px * var(--ts, 1)); font-weight: 700; color: inherit; cursor: pointer; border: 2px solid var(--line); overflow-x: auto; transition: transform .1s, opacity .2s; }
+.intrus-it:active { transform: scale(.97); }
+.intrus-it.good { border-color: var(--mint); background: color-mix(in srgb, var(--mint) 14%, var(--surface, #fff)); }
+.intrus-it.bad { border-color: #d64545; background: color-mix(in srgb, #d64545 12%, var(--surface, #fff)); animation: shake .3s; }
+.intrus-it.dim { opacity: .45; }
+.intrus-n { position: absolute; top: 6px; left: 9px; font-size: calc(11px * var(--ts, 1)); color: var(--ink-3); font-weight: 800; }
+.intrus-why { margin-top: 10px; animation: vf-in .2s ease-out; }
+.intrus-why.ok { color: var(--mint); } .intrus-why.ko { color: #c03b3b; }
+
+/* Lettres en vrac */
+.ana-clue { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; margin-top: 10px; font-size: calc(18px * var(--ts, 1)); }
+.ana-slots { position: relative; display: flex; justify-content: center; gap: 5px; margin: 16px 0 8px; }
+.ana-slots.shake { animation: shake .3s; }
+.ana-slot { flex: 0 1 38px; min-width: 0; padding: 0; height: 46px; border-radius: 10px; border: 2px dashed var(--line); background: transparent; font: inherit; font-size: calc(22px * var(--ts, 1)); font-weight: 900; text-transform: uppercase; color: inherit; cursor: pointer; }
+.ana-slot.on { border-style: solid; border-color: var(--sky); background: var(--sky-soft); }
+.ana-slots.win .ana-slot.on { border-color: var(--mint); background: color-mix(in srgb, var(--mint) 18%, transparent); }
+.ana-pts { position: absolute; top: -18px; right: 8px; color: var(--mint); font-weight: 900; animation: vf-flash .7s ease-out both; }
+.ana-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0; }
+.ana-tile { width: 46px; height: 52px; border-radius: 12px; border: none; background: linear-gradient(180deg, var(--flame), var(--flame-2)); color: #fff; font: inherit; font-size: calc(24px * var(--ts, 1)); font-weight: 900; text-transform: uppercase; box-shadow: 0 4px 0 rgba(0,0,0,.18); cursor: pointer; transition: transform .1s, opacity .15s; }
+.ana-tile:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.18); }
+.ana-tile.used { opacity: .18; box-shadow: none; }
