@@ -1,0 +1,18 @@
+Voix intégrée d'Epsilon — fichiers et licences
+
+fr-siwis-low.onnx.gzip, fr-siwis-low.onnx.json
+  Voix « siwis » (low) de Piper, https://github.com/rhasspy/piper (licence MIT).
+  Entraînée sur le corpus SIWIS, https://datashare.is.ed.ac.uk/handle/10283/2353 (licence CC BY 4.0).
+  Fichier .onnx compressé en gzip, sans autre modification.
+
+piper_phonemize.wasm.gzip, piper_phonemize.data.gzip
+  piper-phonemize compilé en WebAssembly, @diffusionstudio/piper-wasm 1.0.0
+  (https://github.com/diffusion-studio/piper-wasm, licence MIT), avec espeak-ng et ses données
+  (https://github.com/rhasspy/espeak-ng, licence GPL-3.0 ; sources disponibles à cette adresse).
+  Programme distinct, appelé en ligne de commande (callMain). Compressés en gzip.
+
+ort-1.22.0.wasm.gzip, ort-1.22.0.mjs
+  ONNX Runtime Web 1.22.0, https://github.com/microsoft/onnxruntime (licence MIT).
+
+Voix anglaise (téléchargée à la demande depuis Hugging Face) :
+  en_GB-alba-medium, https://huggingface.co/rhasspy/piper-voices (voir la fiche du modèle).

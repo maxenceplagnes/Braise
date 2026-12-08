@@ -14,7 +14,8 @@ import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { MascotSpeech } from '../components/Mascot.jsx';
 import { Flame } from '../components/Flame.jsx';
 import { WordEditor } from './English.jsx';
-import { speak, speakParts, stopParts, canSpeak, speakingKey, onSpeaking, onSpeechTrouble, primeSpeech, usingGemini, prefetchParts } from '../lib/speech.js';
+import { speak, speakParts, stopParts, canSpeak, speakingKey, onSpeaking, onSpeechTrouble, primeSpeech, prefetchParts } from '../lib/speech.js';
+import { onVoiceProgress } from '../lib/builtinVoice.js';
 import { cardSpeech } from '../lib/cardSpeech.js';
 import { THEME_BY_ID } from '../data/vocab.js';
 import { GRAMMAR_BY_ID } from '../data/grammar.js';
@@ -65,8 +66,14 @@ function readSide(card, side) {
   const parts = card ? partsOf(card, side) : [];
   if (!parts.some((p) => p.text?.trim())) return;
   speakParts(parts, { key: readKey(card, side) });
-  // voix Gemini : la réponse est préparée pendant qu'on réfléchit
+  // voix intégrée ou Gemini : la réponse est préparée pendant qu'on réfléchit
   if (side === 'q') prefetchParts(partsOf(card, 'a'));
+}
+/** Téléchargement de la voix intégrée en cours : pourcentage, sinon null. */
+function useVoiceDownload() {
+  const [pct, setPct] = useState(null);
+  useEffect(() => onVoiceProgress((m) => setPct(m.done ? null : Math.min(99, Math.round((100 * m.loaded) / Math.max(m.total, 31e6))))), []);
+  return pct;
 }
 function useSpeakingKey() {
   const [k, setK] = useState(speakingKey());
@@ -83,7 +90,8 @@ function ReadBtn({ card, side, auto, onAuto }) {
   const on = k === readKey(card, side);
   const ok = useMemo(() => partsOf(card, side).some((p) => p.text?.trim()), [card.id, side]);
   const press = useRef({ t: null, long: false });
-  if ((!canSpeak() && !usingGemini()) || !ok) return null;
+  const dl = useVoiceDownload();
+  if (!canSpeak() || !ok) return null;
   const toggle = (e) => {
     e?.stopPropagation?.();
     if (press.current.long) { press.current.long = false; return; }
@@ -95,7 +103,7 @@ function ReadBtn({ card, side, auto, onAuto }) {
     <div class="read-group" onClick={(e) => e.stopPropagation()}>
       <button class={`read-btn ${on ? 'on' : ''}`} type="button" data-side={side} onClick={toggle} onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}
         aria-label={on ? 'Arrêter la lecture' : side === 'q' ? 'Lire la question' : 'Lire la réponse'} title={`${on ? 'Arrêter' : 'Lire à voix haute'} (touche L ; appui long : lecture automatique)`}>
-        <Icon name={on ? 'stop' : 'speaker'} size={16} /> {on ? 'Stop' : 'Lire'}
+        <Icon name={on ? 'stop' : 'speaker'} size={16} /> {on ? (dl != null ? `Voix ${dl} %` : 'Stop') : 'Lire'}
       </button>
       {onAuto && (
         <button class={`read-auto ${auto ? 'on' : ''}`} type="button" aria-pressed={auto} onClick={onAuto} title="Lecture automatique : chaque carte est lue toute seule (touche A)">
@@ -464,8 +472,13 @@ export function Review({ subjectId, query }) {
   useEffect(() => { if (auto) primeSpeech(); }, [auto]);
   useEffect(() => {
     let last = 0;
-    onSpeechTrouble((text) => { if (Date.now() - last > 60000) { last = Date.now(); toast({ icon: '🔇', title: 'Le téléphone n’a pas pu lire', text, duration: 7000 }); } });
-    return () => { onSpeechTrouble(null); stopParts(); };
+    onSpeechTrouble((text) => { if (Date.now() - last > 60000) { last = Date.now(); toast({ icon: '🔇', title: 'Lecture impossible', text, duration: 7000 }); } });
+    // premier usage de la voix intégrée : elle se télécharge une fois pour toutes
+    let told = false;
+    const offDl = onVoiceProgress((m) => {
+      if (!told && !m.done) { told = true; toast({ icon: '⬇️', title: 'Téléchargement de la voix', text: 'Une seule fois (≈30 Mo) : ensuite elle marche même hors connexion.', duration: 6000 }); }
+    });
+    return () => { onSpeechTrouble(null); offDl(); stopParts(); };
   }, []);
   // nouvelle carte : on coupe la lecture en cours ; en mode Auto, on lit la question
   useEffect(() => {

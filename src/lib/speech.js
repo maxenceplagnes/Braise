@@ -1,4 +1,5 @@
-// Prononciation avec la synthèse vocale du téléphone (aucun service en ligne).
+// Lecture à voix haute : synthèse du téléphone, voix intégrée d'Epsilon ou voix Gemini.
+import { builtinSupported, builtinAudio, playFloat } from './builtinVoice.js';
 let voice = null;
 function pickVoice() {
   const vs = window.speechSynthesis?.getVoices?.() || [];
@@ -8,7 +9,7 @@ if (typeof window !== 'undefined' && window.speechSynthesis) {
   pickVoice();
   window.speechSynthesis.addEventListener?.('voiceschanged', pickVoice);
 }
-export const canSpeak = () => typeof window !== 'undefined' && !!window.speechSynthesis;
+export const canSpeak = () => typeof window !== 'undefined' && (!!window.speechSynthesis || builtinSupported() || hasKey());
 
 // Pièges des téléphones :
 //  - Chrome Android (et parfois l'iPhone) ignore un speak() lancé juste après cancel() :
@@ -60,7 +61,7 @@ const voiceFor = (lang) => {
  */
 export function sayAsync(text, { lang = 'fr-FR', rate = 1, useVoice = true } = {}) {
   return new Promise((resolve) => {
-    if (!canSpeak() || !String(text || '').trim()) return resolve({ ok: true });
+    if (!hasSynth() || !String(text || '').trim()) return resolve({ ok: true });
     const synth = window.speechSynthesis;
     const u = new SpeechSynthesisUtterance(String(text));
     u.lang = lang;
@@ -101,18 +102,42 @@ let troubleCb = null;
 /** Appelé quand le téléphone n'arrive pas à parler (message à afficher). */
 export function onSpeechTrouble(fn) { troubleCb = fn; }
 
-// ---- choix de la voix : téléphone, ou Gemini (secours quand le téléphone reste muet)
-const ENGINE_KEY = 'braise-voice-engine'; // auto | device | gemini
+// ---- choix de la voix
+//  - device  : synthèse du téléphone (speechSynthesis) ;
+//  - builtin : voix intégrée d'Epsilon (Piper, calculée sur l'appareil, jouée en Web Audio
+//              comme les musiques) : marche même quand le moteur du téléphone reste muet ;
+//  - gemini  : voix Gemini, pour qui a mis sa clé.
+// « Automatique » : voix intégrée sur Android (les moteurs des fabricants peuvent se taire
+// sans aucune erreur), voix du téléphone ailleurs avec passage à la voix intégrée si rien ne sort.
+const ENGINE_KEY = 'braise-voice-engine'; // auto | device | builtin | gemini
 const DEVICE_BAD = 'braise-voice-device-bad';
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* rien */ } };
 export const voiceEngine = () => lsGet(ENGINE_KEY) || 'auto';
 export function setVoiceEngine(e) { lsSet(ENGINE_KEY, e === 'auto' ? null : e); }
-/** Le son du téléphone ne sort pas (constaté, ou dit par l'élève dans le test). */
+/** Le son du téléphone ne sort pas (constaté). */
 export const deviceVoiceBad = () => lsGet(DEVICE_BAD) === '1';
 export function setDeviceVoiceBad(bad) { lsSet(DEVICE_BAD, bad ? '1' : null); }
 const hasKey = () => !!lsGet('braise-gemini-key');
-export const usingGemini = () => hasKey() && (voiceEngine() === 'gemini' || (voiceEngine() === 'auto' && deviceVoiceBad()));
+const hasSynth = () => typeof window !== 'undefined' && !!window.speechSynthesis;
+
+/** Voix qui lira la prochaine phrase. */
+export function activeEngine() {
+  const e = voiceEngine();
+  if (e === 'gemini' && hasKey()) return 'gemini';
+  if (e === 'device' && hasSynth()) return 'device';
+  if (e === 'builtin' && builtinSupported()) return 'builtin';
+  if (hasSynth() && !isAndroid() && !deviceVoiceBad()) return 'device';
+  if (builtinSupported()) return 'builtin';
+  return hasKey() ? 'gemini' : 'device';
+}
+export const usingGemini = () => activeEngine() === 'gemini';
+/** Voix de secours, dans l'ordre, quand la voix choisie n'a rien dit (mode automatique). */
+function fallbacks(tried) {
+  if (voiceEngine() !== 'auto') return [];
+  return ['builtin', 'gemini', 'device'].filter((e) => !tried.includes(e)
+    && (e === 'builtin' ? builtinSupported() : e === 'gemini' ? hasKey() : hasSynth()));
+}
 
 let audioCtx = null;
 function ttsCtx() {
@@ -138,36 +163,64 @@ async function sayGemini(text, lang) {
     return { ok: false, error: 'gemini', message: e?.message || String(e) };
   } finally { playback = null; abort = null; }
 }
-function stopGemini() { try { abort?.abort(); } catch { /* rien */ } playback?.stop(); playback = null; }
-/** Prépare le son Gemini à l'avance (réponse de la carte), sans le jouer. */
-export function prefetchParts(parts) {
-  if (!usingGemini()) return;
-  import('./geminiTts.js').then((m) => { for (const p of parts) if (p.text?.trim()) m.geminiAudio(p.text, p.lang).catch(() => {}); });
+async function sayBuiltin(text, lang, rate, id) {
+  const ctx = ttsCtx();
+  if (!ctx) return { ok: false, error: 'builtin', message: 'Ce navigateur ne peut pas jouer de son.' };
+  try {
+    const audio = await builtinAudio(text, lang, rate);
+    if (id !== current) return { ok: true, stopped: true };
+    if (!audio.pcm.length) return { ok: true };
+    if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+    playback = playFloat(ctx, audio);
+    await playback.done;
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: 'builtin', message: `Voix intégrée : ${e?.message || e}` };
+  } finally { playback = null; }
+}
+function stopAudio() { try { abort?.abort(); } catch { /* rien */ } playback?.stop(); playback = null; }
+const sayWith = (engine, p, rate, id) => (engine === 'gemini' ? sayGemini(p.text, p.lang)
+  : engine === 'builtin' ? sayBuiltin(p.text, p.lang, rate, id) : sayAsync(p.text, { lang: p.lang, rate }));
+
+/** Prépare le son à l'avance (réponse de la carte), sans le jouer. */
+export function prefetchParts(parts, rate = 1) {
+  const e = activeEngine();
+  if (e === 'gemini') import('./geminiTts.js').then((m) => { for (const p of parts) if (p.text?.trim()) m.geminiAudio(p.text, p.lang).catch(() => {}); });
+  else if (e === 'builtin') for (const p of parts) if (p.text?.trim()) builtinAudio(p.text, p.lang, rate).catch(() => {});
 }
 
 /** Lit des morceaux [{ text, lang }] à la suite ; un nouvel appel (ou stopParts) interrompt. */
-export function speakParts(parts, { rate = 1, onEnd, onPart, key = null } = {}) {
+export function speakParts(parts, { rate = 1, onEnd, onPart, onError, key = null } = {}) {
   const id = ++current;
-  const gem = usingGemini();
-  if (!canSpeak() && !gem) return id;
-  if (gem) ttsCtx(); // dans le geste : le navigateur autorise le son
-  const busy = canSpeak() && synthBusy();
+  const engine0 = activeEngine();
+  if (!canSpeak()) return id;
+  if (engine0 !== 'device') ttsCtx(); // dans le geste : le navigateur autorise le son
+  const busy = hasSynth() && synthBusy();
   if (busy) hardStop();
-  stopGemini();
+  stopAudio();
   setPlaying(key);
   const run = async () => {
-    for (const p of parts) {
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
       if (id !== current) return;
       onPart?.(p);
-      let r = usingGemini() ? await sayGemini(p.text, p.lang) : await sayAsync(p.text, { lang: p.lang, rate });
+      const engine = activeEngine();
+      // la phrase suivante se prépare pendant que celle-ci est dite
+      if (engine === 'builtin' && parts[i + 1]?.text?.trim()) builtinAudio(parts[i + 1].text, parts[i + 1].lang, rate).catch(() => {});
+      const tried = [engine];
+      let r = await sayWith(engine, p, rate, id);
       if (id !== current || r.stopped) return;
-      // le téléphone n'a rien dit : on passe à la voix Gemini si elle est disponible
-      if (!r.ok && r.error !== 'gemini' && voiceEngine() === 'auto' && hasKey()) {
-        setDeviceVoiceBad(true);
-        r = await sayGemini(p.text, p.lang);
+      // rien n'est sorti : voix de secours (et on retient que le téléphone ne parle pas)
+      while (!r.ok) {
+        const next = fallbacks(tried)[0];
+        if (!next) break;
+        if (engine === 'device' && tried.length === 1) setDeviceVoiceBad(true);
+        if (next !== 'device') ttsCtx();
+        tried.push(next);
+        r = await sayWith(next, p, rate, id);
         if (id !== current || r.stopped) return;
       }
-      if (!r.ok) { troubleCb?.(r.message || troubleMessage(r.error)); break; }
+      if (!r.ok) { (onError || troubleCb)?.(r.message || troubleMessage(r.error)); break; }
     }
     if (id === current) { setPlaying(null); onEnd?.(); }
   };
@@ -175,8 +228,18 @@ export function speakParts(parts, { rate = 1, onEnd, onPart, key = null } = {}) 
   if (busy) setTimeout(run, 150); else run();
   return id;
 }
-export const stopParts = () => { current++; setPlaying(null); stopGemini(); if (canSpeak()) hardStop(); };
+export const stopParts = () => { current++; setPlaying(null); stopAudio(); if (hasSynth()) hardStop(); };
 
+/** Essai de la voix choisie (Réglages) : { ok, message }. */
+export function testVoice() {
+  return new Promise((resolve) => {
+    let err = null;
+    speakParts([{ text: 'Bonjour ! C’est cette voix qui lira tes cartes.', lang: 'fr-FR' }], {
+      onError: (m) => { err = m; },
+      onEnd: () => resolve(err ? { ok: false, message: err } : { ok: true }),
+    });
+  });
+}
 /** Test de la voix Gemini. */
 export const testGeminiVoice = () => { ttsCtx(); return sayGemini('Bonjour ! Voici la voix Gemini.', 'fr-FR'); };
 
@@ -193,11 +256,12 @@ export function troubleMessage(err) {
  */
 let primed = false;
 export function primeSpeech() {
-  if (primed || !canSpeak() || typeof window === 'undefined') return;
+  if (primed || typeof window === 'undefined') return;
   primed = true;
   const wake = () => {
     window.removeEventListener('pointerdown', wake, true); window.removeEventListener('keydown', wake, true);
-    if (synthBusy()) return;
+    if (activeEngine() !== 'device') { ttsCtx(); return; } // son joué en Web Audio : on l'autorise
+    if (!hasSynth() || synthBusy()) return;
     try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; keep = u; window.speechSynthesis.speak(u); } catch { /* rien */ }
   };
   window.addEventListener('pointerdown', wake, true); window.addEventListener('keydown', wake, true);

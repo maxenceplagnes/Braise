@@ -98,7 +98,7 @@ export function Settings({ query }) {
         </a>
       )}
 
-      {getGeminiKey() && <div class="section-title" id="voix"><h2>Lecture à voix haute</h2></div>}
+      <div class="section-title" id="voix"><h2>Lecture à voix haute</h2></div>
       <VoiceSettings />
 
       <div class="section-title"><h2>Gemini (exercices sans corrigé)</h2></div>
