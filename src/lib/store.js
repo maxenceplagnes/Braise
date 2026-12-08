@@ -27,7 +27,7 @@ let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [], mistakes: [] },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, settingsStamps: {}, docsMeta: [], userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [], mistakes: [], qcmAi: [] },
   challenges: null,
   hx: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
@@ -179,7 +179,7 @@ const reminderDone = () => (state.game?.doneToday || 0) > 0;
 
 // ---------------- Initialisation ----------------
 export async function init() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv, settingsStamps, docsMetaKv, qcmAiKv] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -205,6 +205,9 @@ export async function init() {
     db.get('kv', 'timetable'),
     db.get('kv', 'games'),
     db.get('kv', 'mistakes'),
+    db.get('kv', 'settingsStamps'),
+    db.get('kv', 'docsMeta'),
+    db.get('kv', 'qcmAi'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -212,6 +215,10 @@ export async function init() {
     frozenDays: frozenDays || [],
     deletedDocs: deletedDocs || [],
     settingsUpdatedAt: settingsUpdatedAt || 0,
+    // date de chaque réglage (fusion clé par clé entre appareils) ; un appareil d'avant cette
+    // version date tous ses réglages de leur dernière modification, un appareil neuf de 0
+    settingsStamps: settingsStamps || (settingsUpdatedAt ? Object.fromEntries(Object.keys(settings || {}).map((k) => [k, settingsUpdatedAt])) : {}),
+    docsMeta: docsMetaKv || [],
     userCards: userCards || [],
     cardEdits: cardEdits || {},
     colles: colles || [],
@@ -228,6 +235,7 @@ export async function init() {
     timetable: timetableKv || [],
     games: gamesKv || [],
     mistakes: mistakesKv || [],
+    qcmAi: qcmAiKv || [],
   };
   // le paquet d'anglais (vocabulaire + grammaire) est toujours là
   if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
@@ -283,7 +291,10 @@ async function saveKv(patch) {
 
 export function updateSettings(patch) {
   const settings = { ...state.kv.settings, ...patch };
-  saveKv({ settings, settingsUpdatedAt: Date.now() });
+  const now = Date.now();
+  const settingsStamps = { ...(state.kv.settingsStamps || {}) };
+  for (const k of Object.keys(patch)) settingsStamps[k] = now;
+  saveKv({ settings, settingsUpdatedAt: now, settingsStamps });
   if ('displayName' in patch || 'avatar' in patch) refreshUser();
   if ('theme' in patch || 'cosmetics' in patch || 'sober' in patch || 'textSize' in patch) applyTheme(settings.theme);
   if ('reminder' in patch) syncReminder(settings, reminderDone);
@@ -436,6 +447,41 @@ export async function aiSplitDoc(docId, { onStep } = {}) {
   const counts = { statement: 0, hint: 0, correction: 0, card: 0 };
   for (const it of parsed.items) counts[it.role]++;
   return { counts, kind: parsed.kind, chapter: parsed.chapter, chapterTitle: parsed.chapterTitle };
+}
+
+/**
+ * QCM d'un chapitre importé écrit par Gemini (clé de l'élève, à sa demande) : le texte du cours
+ * (sinon des TD) part chez Google ; le sujet est gardé dans le compte et synchronisé.
+ */
+export async function aiQcmChapter(chKey) {
+  const ch = state.library.chapterMap.get(chKey);
+  if (!ch) throw new Error('Chapitre introuvable.');
+  const { generateQcm } = await import('./gemini.js');
+  const cours = ch.docs.filter((d) => d.kind === 'cours');
+  let text = '';
+  for (const doc of cours.length ? cours : ch.docs) {
+    const buffer = await db.get('blobs', doc.id);
+    if (!buffer) continue;
+    const pdf = await loadPdfFromBuffer(buffer.slice(0));
+    try {
+      const { lines } = await parsePdf(pdf, { fileName: doc.name, linesOnly: true });
+      text += `${lines.map((l) => l.text).join('\n')}\n`;
+    } finally { pdf.close(); }
+    if (text.length > 120_000) break;
+  }
+  // PDF absent ou scanné : les encadrés du cours déjà repérés
+  if (text.length < 300) text += ch.cards.filter((c) => c.snippet).map((c) => `${c.label}${c.title ? ` (${c.title})` : ''} : ${c.snippet}`).join('\n');
+  if (text.trim().length < 200) throw new Error('Pas assez de texte de cours sur cet appareil pour ce chapitre.');
+  const subjectName = state.kv.subjects.find((x) => x.id === ch.subjectId)?.name;
+  const qs = await generateQcm({ title: ch.title || ch.label, subjectName, text: text.slice(0, 120_000) });
+  const item = { id: chKey, qs, updatedAt: Date.now() };
+  await saveKv({ qcmAi: [...(state.kv.qcmAi || []).filter((x) => x.id !== chKey), item] });
+  return qs.length;
+}
+
+/** Oublier le sujet Gemini d'un chapitre (retour aux questions tirées du cours). */
+export function dropAiQcm(chKey) {
+  return saveKv({ qcmAi: (state.kv.qcmAi || []).map((x) => (x.id === chKey ? { id: x.id, qs: [], deleted: true, updatedAt: Date.now() } : x)) });
 }
 
 /** Revenir au découpage automatique (sans Gemini). */
@@ -1243,46 +1289,54 @@ function scheduleSync() {
 }
 
 let syncing = false;
+const lastPullKey = (uid) => `lastPull:${uid}`;
 export async function syncNow() {
   if (!state.user) return;
   if (syncing) { syncAgain = true; return; }
   syncing = true;
   syncAgain = false;
   const version = kvVersion;
+  const uid = state.user.uid;
   set({ sync: { ...state.sync, status: 'syncing', error: null } });
   try {
-    const lastPull = (await db.get('kv', 'lastPull')) || 0;
+    // dernier relevé de l'historique, par compte (changer de compte sur un appareil = tout relire) ;
+    // l'ancien relevé commun vaut pour le compte qui l'a fait
+    let lastPull = await db.get('kv', lastPullKey(uid));
+    if (lastPull == null) {
+      const lastUid = await db.get('kv', 'lastUid');
+      lastPull = !lastUid || lastUid === uid ? (await db.get('kv', 'lastPull')) || 0 : 0;
+    }
+    const fresh = !lastPull && !(await db.get('kv', `synced:${uid}`)); // premier échange de cet appareil avec ce compte
     await enterClassNow(); // il faut être membre pour partager ses fiches avec la classe
-    const res = await sync.syncNow(state.user.uid, {
-      logs: state.logs, docs: state.docs, kv: state.kv, lastPull,
+    const res = await sync.syncNow(uid, {
+      logs: state.logs, docs: state.docs, kv: state.kv, lastPull, fresh,
       getBlob: (id) => db.get('blobs', id),
     });
+    if (state.user?.uid !== uid) return; // déconnecté entre-temps
     // logs
     const known = new Set(state.logs.map((l) => l.id));
     const pushed = new Set(res.pushedLogIds);
     const logs = state.logs.map((l) => (pushed.has(l.id) ? { ...l, synced: true } : l));
-    for (const l of res.logs) if (!known.has(l.id)) logs.push(l);
+    const fresher = [];
+    for (const l of res.logs) if (!known.has(l.id)) { logs.push(l); fresher.push(l); }
     await db.putMany('logs', logs.filter((l) => pushed.has(l.id) || !known.has(l.id)));
-    await db.put('kv', res.lastPull, 'lastPull');
+    await db.put('kv', res.lastPull, lastPullKey(uid));
+    await db.put('kv', uid, 'lastUid');
+    await db.put('kv', Date.now(), `synced:${uid}`);
     // kv : si on a modifié quelque chose pendant la synchro (rejoindre une classe, un achat…),
     // on refusionne avec l'état actuel au lieu de l'écraser par l'état du début de la synchro
     if (kvVersion !== version) { res.kv = sync.mergeKv(state.kv, res.kv); syncAgain = true; }
     for (const [k, v] of Object.entries(res.kv)) await db.put('kv', v, k);
+    const classBefore = state.kv.settings.classCode;
     res.kv = { ...state.kv, ...res.kv }; // les clés non synchronisées (articles collés) restent
     // documents supprimés ailleurs
     let docs = state.docs.filter((d) => !res.deleted.includes(d.id));
     for (const d of state.docs) if (res.deleted.includes(d.id)) { await db.del('docs', d.id); await db.del('blobs', d.id); }
     recompute({ logs, kv: res.kv, docs });
-    // nouveaux documents : on les découpe localement
-    for (const { meta, buffer } of res.docs) {
-      ensureSubject(meta.subjectId);
-      const parsed = await parseBuffer(buffer, { name: meta.name, kindHint: meta.kind, aiPlan: meta.aiPlan || null });
-      const doc = { id: meta.id, name: meta.name, subjectId: meta.subjectId, kind: parsed.kind, size: buffer.byteLength, addedAt: meta.addedAt || Date.now(), parsed, ...(meta.aiPlan ? { aiPlan: meta.aiPlan, aiAt: meta.aiAt } : {}) };
-      await db.put('blobs', buffer, doc.id);
-      await db.put('docs', doc);
-      docs = [...docs, doc];
-      recompute({ docs });
+    if (fresh && fresher.length) {
+      toast({ icon: '☁️', title: 'Progression récupérée', text: `${fresher.length} révision${fresher.length > 1 ? 's' : ''} et ton niveau${res.toFetch.length ? ` ; tes ${res.toFetch.length} fiche${res.toFetch.length > 1 ? 's' : ''} arrivent` : ''}.`, duration: 5000 });
     }
+    if (res.kv.settings.classCode && res.kv.settings.classCode !== classBefore) enterClassNow(true);
     // découpage refait par Gemini (ou annulé) sur un autre appareil
     for (const meta of res.kv.docsMeta || []) {
       const d = docs.find((x) => x.id === meta.id);
@@ -1298,15 +1352,49 @@ export async function syncNow() {
     }
     applyTheme();
     refreshUser();
-    ensurePlan(res.docs.length > 0);
-    set({ sync: { status: 'ok', at: Date.now(), error: null } });
+    ensurePlan(false);
+    set({ sync: { status: 'ok', at: Date.now(), error: null, problems: res.problems || [] } });
+    // les fiches du compte (importées sur un autre appareil) : une par une, chacune utilisable dès
+    // qu'elle arrive, sans bloquer le reste de l'appli
+    await fetchAccountDocs(res.toFetch);
   } catch (e) {
     console.error(e);
-    set({ sync: { status: 'error', at: state.sync.at, error: e.message } });
+    set({ sync: { ...state.sync, status: 'error', error: e.message } });
   } finally {
     syncing = false;
     if (syncAgain) { syncAgain = false; scheduleSync(); }
   }
+}
+
+const missingKey = (uid) => `braise-missing:${uid}`;
+/** Télécharge et découpe les PDF du compte qui ne sont pas encore sur cet appareil. */
+async function fetchAccountDocs(metas) {
+  const uid = state.user?.uid;
+  const list = (metas || []).filter((m) => !state.docs.some((d) => d.id === m.id));
+  if (!uid || !list.length) { set({ sync: { ...state.sync, files: null } }); return; }
+  const missing = [];
+  let done = 0;
+  for (const meta of list) {
+    set({ sync: { ...state.sync, files: { done, total: list.length, name: meta.name } } });
+    try {
+      const buffer = await sync.downloadFile(meta.id);
+      if (state.user?.uid !== uid) return;
+      if (state.docs.some((d) => d.id === meta.id)) { done++; continue; }
+      ensureSubject(meta.subjectId);
+      const parsed = await parseBuffer(buffer, { name: meta.name, kindHint: meta.kind, aiPlan: meta.aiPlan || null });
+      const doc = { id: meta.id, name: meta.name, subjectId: meta.subjectId, kind: parsed.kind, size: buffer.byteLength, addedAt: meta.addedAt || Date.now(), parsed, ...(meta.aiPlan ? { aiPlan: meta.aiPlan, aiAt: meta.aiAt } : {}) };
+      await db.put('blobs', buffer, doc.id);
+      await db.put('docs', doc);
+      recompute({ docs: [...state.docs, doc] });
+    } catch (e) {
+      console.warn('PDF indisponible', meta.name, e);
+      missing.push(meta.name);
+    }
+    done++;
+  }
+  localStorage.setItem(missingKey(uid), JSON.stringify(missing));
+  set({ sync: { ...state.sync, files: null, missing } });
+  if (done > missing.length) ensurePlan(true);
 }
 
 // ---------------- Classe (bibliothèque partagée) ----------------

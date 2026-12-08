@@ -2438,3 +2438,14 @@ button.prep-row { width: 100%; background: none; border: 0; border-bottom: 1px s
 .msg-quote.gone span { font-style: italic; opacity: .6; }
 .chat-tip { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; padding: 8px 10px; border-radius: 14px; background: var(--surface-2); font-size: calc(13px * var(--ts, 1)); color: var(--ink-2); }
 .chat-tip span { flex: 1; min-width: 0; }
+
+/* Synchro : fiches du compte en cours de récupération */
+.sync-files { margin-top: 10px; }
+.sync-bar { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-top: 8px; }
+.sync-bar i { display: block; height: 100%; background: var(--primary); border-radius: inherit; transition: width .3s; }
+.qcm-ch.auto.off { cursor: default; opacity: .85; }
+.qcm-ch.auto.off .qcm-ch-ic { filter: grayscale(.6); }
+.qcm-ai-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.qcm-ai-row .btn { width: auto; flex: none; padding: 6px 12px; min-height: 0; font-size: calc(13px * var(--ts, 1)); background: var(--primary-soft); color: var(--primary); border: 0; border-radius: 999px; }
+.qcm-ai-row .btn + .btn { background: transparent; color: var(--muted); }
+.qcm-auto-note { margin: -4px 2px 8px; }

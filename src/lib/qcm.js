@@ -329,11 +329,11 @@ const GENS = {
 };
 
 /** Une question de cours (raw) d'un chapitre. */
-function courseRaw(ch) {
+export function courseRaw(ch) {
   const [q, a, w, x] = pick(QCM_COURSE[ch]);
   return { q, a, w, x, kind: 'cours' };
 }
-function calcRaw(ch) {
+export function calcRaw(ch) {
   const gens = GENS[ch];
   for (let i = 0; i < 20; i++) {
     const r = pick(gens)();

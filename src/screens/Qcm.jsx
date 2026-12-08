@@ -1,13 +1,17 @@
-// QCM de maths « façon DS » : sujet de 10 questions présenté comme une copie (cases à
-// cocher, consignes, barème +2 / −2/3 / 0), chrono facultatif, puis corrigé commenté.
+// QCM « façon DS » : sujet de 10 questions présenté comme une copie (cases à cocher,
+// consignes, barème +2 / −2/3 / 0), chrono facultatif, puis corrigé commenté.
+// Maths 1 à 7 : QCM intégré ; tout autre chapitre importé (maths, physique…) : sujet tiré
+// de son cours, ou écrit par Gemini avec la clé de l'élève.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { useStore, getState, addGammeResult } from '../lib/store.js';
+import { useStore, getState, addGammeResult, aiQcmChapter, dropAiQcm, toast } from '../lib/store.js';
 import { buildQcm, qcmNote, qcmChapter, QCM_CHAPTERS, QCM_BILAN } from '../lib/qcm.js';
 import { mathToHtml } from '../components/MathText.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { mascotSay } from '../components/Mascot.jsx';
 import { printNode } from '../lib/print.jsx';
+import { autoQcmChapters, autoQcmChapter, buildAutoQcm, MIN_AUTO } from '../lib/qcmAuto.js';
+import { getGeminiKey } from '../lib/gemini.js';
 
 const disp = (t) => (t.includes('$$') ? t : t.replace(/\$([^$]+)\$/g, (_, x) => `$\\displaystyle ${x}$`));
 // Espace insécable avant ? ! : ; (typographie française) : jamais de « ? » seul en début de ligne.
@@ -24,9 +28,14 @@ function qcmHistory(s) {
   return (s.kv.gammes || []).filter((g) => !g.deleted && g.mode === 'qcm' && g.src?.startsWith('q:')).sort((a, b) => b.ts - a.ts);
 }
 
+/** Chapitre intégré (« 3 », « bilan ») ou importé (« a:maths:8 »). */
+const chapterOf = (id, s) => qcmChapter(id) || autoQcmChapter(id, s);
+
 export function Qcm({ query }) {
+  const s = useStore();
   const ch = query.get('ch');
-  if (ch && qcmChapter(ch)) return <Sheet ch={ch} key={query.get('r') || ch} token={query.get('r') || ''} />;
+  if (ch && chapterOf(ch, s)) return <Sheet ch={ch} key={query.get('r') || ch} token={query.get('r') || ''} />;
+  if (ch?.startsWith('a:') && !s.ready) return null;
   return <Hub />;
 }
 
@@ -40,9 +49,23 @@ function Hub() {
   const stat = (id) => { const l = hist.filter((g) => g.src === `q:${id}`); return l.length ? { best: Math.max(...l.map((g) => g.note || 0)), last: l[0].note, count: l.length } : null; };
   const go = (id) => { sessionStorage.removeItem(SAVE); location.hash = `#/qcm?ch=${id}&r=${Date.now()}`; };
   const pending = (() => { try { return JSON.parse(sessionStorage.getItem(SAVE) || 'null'); } catch { return null; } })();
+  const pendingCh = pending && !pending.done && chapterOf(pending.ch, s);
+  const autos = useMemo(() => autoQcmChapters(s), [s.library, s.kv.qcmAi]);
+  const hasKey = !!getGeminiKey();
+  const [busy, setBusy] = useState(null);
+  const writeAi = async (c) => {
+    if (busy) return;
+    setBusy(c.key);
+    try {
+      const n = await aiQcmChapter(c.key);
+      toast({ icon: '✨', title: 'Sujet écrit par Gemini', text: `${n} questions sur « ${c.name} », gardées dans ton compte.` });
+    } catch (e) {
+      toast({ icon: '⚠️', title: 'Gemini', text: e.message || String(e) });
+    } finally { setBusy(null); }
+  };
   return (
     <div class="stack">
-      <div class="page-head"><div><div class="eyebrow">Maths · façon DS</div><h1>QCM de cours</h1></div></div>
+      <div class="page-head"><div><div class="eyebrow">Façon DS</div><h1>QCM de cours</h1></div></div>
       <div class="card tint row qcm-intro" style={{ gap: 12 }}>
         <span class="qcm-intro-ic">☑️</span>
         <div class="grow small">
@@ -50,10 +73,10 @@ function Hub() {
           <div class="tiny muted">10 questions, une seule bonne réponse sur quatre. Barème : juste +2, faux −2/3, blanc 0. Note sur 20 et corrigé commenté.</div>
         </div>
       </div>
-      {pending && !pending.done && qcmChapter(pending.ch) && (
+      {pendingCh && (
         <a class="card click row" href={`#/qcm?ch=${pending.ch}`} style={{ gap: 12 }}>
           <span class="tile-ic">✏️</span>
-          <div class="grow"><b>Reprendre ton QCM en cours</b><div class="tiny muted">{qcmChapter(pending.ch).name} · {Object.keys(pending.answers || {}).length}/{pending.questions.length} cochées</div></div>
+          <div class="grow"><b>Reprendre ton QCM en cours</b><div class="tiny muted">{pendingCh.name} · {Object.keys(pending.answers || {}).length}/{pending.questions.length} cochées</div></div>
           <Icon name="chevron" size={18} />
         </a>
       )}
@@ -78,13 +101,54 @@ function Hub() {
           );
         })}
       </div>
+      {autos.length > 0 && (
+        <>
+          <div class="section-title"><h2>Tes autres chapitres</h2></div>
+          <p class="tiny muted qcm-auto-note">Pas besoin d’attendre le QCM du prof : les questions sont tirées de tes cours importés{hasKey ? ', et Gemini peut écrire un sujet plus varié (✨).' : '. Avec ta clé Gemini (Réglages), il peut aussi en écrire un plus varié.'}</p>
+          <div class="qcm-chapters">
+            {autos.map((c) => {
+              const st = stat(c.id);
+              const ready = c.count >= MIN_AUTO;
+              return (
+                <div class={`card qcm-ch auto ${ready ? 'click' : 'off'}`} role={ready ? 'button' : undefined} tabIndex={ready ? 0 : undefined}
+                  onClick={() => ready && go(c.id)} onKeyDown={(e) => ready && e.key === 'Enter' && go(c.id)}>
+                  <span class="qcm-ch-ic">{c.icon}</span>
+                  <span class="grow" style={{ minWidth: 0, textAlign: 'left' }}>
+                    <span class="tiny faint">{c.subject} · {c.label}</span>
+                    <b class="qcm-ch-name">{c.name}</b>
+                    <span class="tiny muted">
+                      {!ready ? (hasKey ? 'Pas assez de questions tirées du cours : fais écrire le sujet par Gemini' : 'Pas assez de questions tirées du cours pour l’instant')
+                        : `${c.count} questions${c.ai ? ' · ✨ Gemini' : ''} · ${st ? `meilleure note ${fmtNote(st.best)}/20` : 'pas encore fait'}`}
+                    </span>
+                    {hasKey && (
+                      <span class="qcm-ai-row">
+                        <button class={`btn small ${ready ? 'ghost' : 'outline'} qcm-ai`} disabled={!!busy}
+                          title={c.ai ? 'Gemini réécrit le sujet de ce chapitre (le texte du cours est envoyé à Google)' : 'Gemini écrit un sujet à partir de ton cours (le texte du cours est envoyé à Google)'}
+                          onClick={(e) => { e.stopPropagation(); writeAi(c); }}>
+                          {busy === c.key ? '✨ Gemini écrit le sujet…' : c.ai ? '✨ Nouveau sujet Gemini' : '✨ Sujet écrit par Gemini'}
+                        </button>
+                        {c.ai > 0 && !busy && (
+                          <button class="btn small ghost" title="Oublier le sujet Gemini" aria-label="Oublier le sujet Gemini" onClick={(e) => { e.stopPropagation(); if (confirm('Oublier le sujet écrit par Gemini pour ce chapitre ?')) dropAiQcm(c.key); }}>
+                            Oublier
+                          </button>
+                        )}
+                      </span>
+                    )}
+                  </span>
+                  {st && <span class={`qcm-pill ${st.best >= 14 ? 'good' : st.best >= 10 ? 'mid' : 'low'}`}>{fmtNote(st.best)}</span>}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
       {hist.length > 0 && (
         <>
           <div class="section-title"><h2>Tes derniers QCM</h2></div>
           <div class="card">
             {hist.slice(0, 6).map((g) => (
               <div class="row between qcm-hrow">
-                <span class="small">{qcmChapter(g.src.slice(2))?.short || 'QCM'} <span class="tiny faint">· {new Date(g.ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} · {g.ok}/{g.total}</span></span>
+                <span class="small">{chapterOf(g.src.slice(2), s)?.short || 'QCM'} <span class="tiny faint">· {new Date(g.ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} · {g.ok}/{g.total}</span></span>
                 <b class="small">{fmtNote(g.note)}/20</b>
               </div>
             ))}
@@ -96,7 +160,7 @@ function Hub() {
 }
 
 function Sheet({ ch, token }) {
-  const c = qcmChapter(ch);
+  const c = useMemo(() => chapterOf(ch, getState()), [ch]);
   const opts = useMemo(() => ({ n: Number(localStorage.getItem('braise-qcm-n')) || 10, rappels: localStorage.getItem('braise-qcm-rappels') !== '0', chrono: localStorage.getItem('braise-qcm-chrono') === '1' }), []);
   // Le sujet en cours survit à un rechargement ou à un détour par une autre page.
   const [st, setSt] = useState(() => {
@@ -105,7 +169,7 @@ function Sheet({ ch, token }) {
       // Un nouveau jeton r = nouveau sujet ; le même jeton (rechargement) = la même copie.
       if (saved?.ch === ch && saved.questions?.length && (!token || saved.token === token)) return saved;
     } catch { /* */ }
-    return { ch, token, questions: buildQcm(ch, opts), answers: {}, start: Date.now(), limit: opts.chrono ? (opts.n === 10 ? 15 : 30) * 60 : 0, done: false, num: Math.floor(Math.random() * 90) + 10 };
+    return { ch, token, questions: c.auto ? buildAutoQcm(c.key, getState(), opts) : buildQcm(ch, opts), answers: {}, start: Date.now(), limit: opts.chrono ? (opts.n === 10 ? 15 : 30) * 60 : 0, done: false, num: Math.floor(Math.random() * 90) + 10 };
   });
   useEffect(() => { sessionStorage.setItem(SAVE, JSON.stringify(st)); }, [st]);
   useEffect(() => {
@@ -136,7 +200,8 @@ function Sheet({ ch, token }) {
     mascotSay(null, r.note >= 16 ? { mood: 'cheer', text: `${fmtNote(r.note)}/20 ! Le prof n’a qu’à bien se tenir.` } : r.note >= 12 ? { mood: 'proud', text: `${fmtNote(r.note)}/20, c’est solide. Lis le corrigé des questions ratées.` } : r.ko > r.ok ? { mood: 'think', text: 'Attention au barème : une réponse fausse coûte des points. Dans le doute, laisse blanc !' } : { mood: 'happy', text: `${fmtNote(r.note)}/20. Revois les explications, puis retente un nouveau sujet.` });
   };
   const again = () => { sessionStorage.removeItem(SAVE); location.hash = `#/qcm?ch=${ch}&r=${Date.now()}`; };
-  const title = `QCM ${st.num} — ${c.n ? `Chapitre ${c.n} — ` : ''}${c.name}`;
+  const full = c.auto ? `${c.label}${c.title ? ` — ${c.title}` : ''}` : c.n ? `Chapitre ${c.n} — ${c.name}` : c.name;
+  const title = `QCM ${st.num} — ${full}`;
   const r = st.result;
   return (
     <div class="qcm-wrap" ref={top}>
@@ -163,7 +228,7 @@ function Sheet({ ch, token }) {
         <div class="qcm-head">
           {st.done && <div class="qcm-stamp">CORRECTION</div>}
           <h2>{`QCM ${st.num} — ${c.n ? 'Questions de cours' : 'Bilan'}`}</h2>
-          <div class="small">{c.n ? `Chapitre ${c.n} — ${c.name}` : c.name}{opts.rappels && c.n > 1 ? ' · avec rappels des chapitres précédents' : ''}</div>
+          <div class="small">{c.auto ? `${c.subject} · ` : ''}{full}{opts.rappels && qs.some((q) => q.ch !== ch) && ch !== 'bilan' ? ' · avec rappels des chapitres précédents' : ''}</div>
         </div>
         <p class="qcm-rules"><b>Consignes.</b> Pour chaque question, une seule des quatre propositions est correcte. Coche la case choisie ; touche-la à nouveau pour la décocher.<br /><b>Barème :</b> réponse juste : +2 ; fausse : −2/3 ; blanche : 0.</p>
         {qs.map((q, i) => {

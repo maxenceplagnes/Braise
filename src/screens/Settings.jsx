@@ -1,4 +1,5 @@
 import { mascotName } from '../components/Mascot.jsx';
+import { SyncFiles } from '../components/SyncFiles.jsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore, updateSettings, TEXT_SIZES, exerciseSubjects, subjectGoal, setSubjectGoal, signOut, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
@@ -78,6 +79,7 @@ export function Settings({ query }) {
               <span class="small"><Icon name="cloud" size={16} /> {syncLabel}{s.sync.at ? ` · ${new Date(s.sync.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}{s.sync.error ? ` — ${s.sync.error}` : ''}</span>
               <button class="btn small" onClick={syncNow} disabled={s.sync.status === 'syncing'}><Icon name="refresh" size={16} /> Synchroniser</button>
             </div>
+            <SyncFiles />
           </>
         ) : (
           <div class="stack">

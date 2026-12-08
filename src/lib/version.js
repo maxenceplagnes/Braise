@@ -1,2 +1,2 @@
 // Version affichée dans les Réglages et jointe aux avis envoyés.
-export const APP_VERSION = '1.17';
+export const APP_VERSION = '1.18';

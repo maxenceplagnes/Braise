@@ -304,16 +304,43 @@ function toChunks(buffer) {
   return out;
 }
 
+// ------------------------------------------------------------ synchro du compte
+// meta/state ne garde que le petit état (réglages, matières, jours gelés, fiches supprimées) ;
+// chaque liste (cartes perso, colles, notes, carnet d'erreurs, emploi du temps…) a son propre
+// document users/{uid}/kv/{clé}, découpé si besoin : un document Firestore ne dépasse pas 1 Mio,
+// et un gros carnet d'erreurs ne doit pas bloquer toute la synchro. Les données sont rangées en
+// texte JSON (Firestore refuse les tableaux imbriqués et les valeurs « undefined »).
+// meta/state.kvHash donne l'empreinte de chaque liste : on ne relit que ce qui a changé.
+export const LIST_KEYS = ['userCards', 'cardEdits', 'colles', 'purchases', 'programmes', 'events', 'planningEdits', 'colloscopes', 'focus', 'seasons', 'gammes', 'grades', 'mistakes', 'timetable', 'games', 'docsMeta', 'qcmAi'];
+const SMALL_KEYS = ['settings', 'settingsStamps', 'settingsUpdatedAt', 'subjects', 'frozenDays', 'deletedDocs'];
+const PART = 700_000; // caractères JSON par document
+
+/** Empreinte courte d'un texte (FNV-1a). */
+export function hashStr(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return `${(h >>> 0).toString(36)}.${str.length.toString(36)}`;
+}
+const byId = (a, b) => (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
+/** Forme canonique (même contenu → même texte, quel que soit l'ordre de fusion). */
+export function canonJson(key, v) {
+  if (Array.isArray(v)) return JSON.stringify(key === 'games' ? v : [...v].sort(byId));
+  if (v && typeof v === 'object') return JSON.stringify(Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])));
+  return JSON.stringify(v ?? null);
+}
+const kvHashKey = (uid) => `braise-kvhash:${uid}`;
+
 /**
- * Échange complet avec le cloud.
- * @param uid
- * @param local { logs, docs, kv, getBlob(id), lastPull }
- * @returns { logs: nouveaux logs distants, kv: état fusionné, docs: [{meta, buffer}], deleted: [ids], lastPull, pushedLogIds }
+ * Échange avec le cloud : historique (logs), état du compte, envoi des PDF.
+ * Les PDF à récupérer ne sont pas téléchargés ici (fetchDoc, un par un, avec progression).
+ * @param local { logs, docs, kv, getBlob(id), lastPull, fresh }  fresh : premier échange de cet appareil avec ce compte
+ * @returns { logs, kv, toFetch: [meta], deleted: [ids], lastPull, pushedLogIds, problems: [] }
  */
 export async function syncNow(uid, local) {
   const { db, fs } = await load();
   const base = fs.doc(db, 'users', uid);
   const logsCol = fs.collection(base, 'logs');
+  const problems = [];
 
   // 1. Envoyer les logs pas encore synchronisés
   const toPush = local.logs.filter((l) => !l.synced);
@@ -321,7 +348,8 @@ export async function syncNow(uid, local) {
     const batch = fs.writeBatch(db);
     for (const l of toPush.slice(i, i + 400)) {
       const { synced, ...data } = l;
-      batch.set(fs.doc(logsCol, l.id), { ...data, syncedAt: fs.serverTimestamp() });
+      // aller-retour JSON : Firestore refuse les valeurs « undefined »
+      batch.set(fs.doc(logsCol, l.id), { ...JSON.parse(JSON.stringify(data)), syncedAt: fs.serverTimestamp() });
     }
     await batch.commit();
   }
@@ -337,33 +365,66 @@ export async function syncNow(uid, local) {
     remoteLogs.push({ ...data, synced: true });
   });
 
-  // 3. État (réglages, matières, jours gelés) : fusion
+  // 3. État du compte : petit état + une liste par document
   const metaRef = fs.doc(base, 'meta', 'state');
   const metaSnap = await fs.getDoc(metaRef);
-  const remote = metaSnap.exists() ? metaSnap.data() : {};
+  const raw = metaSnap.exists() ? metaSnap.data() : {};
+  const remote = raw.json ? JSON.parse(raw.json) : Object.fromEntries(Object.entries(raw).filter(([k]) => k !== 'updatedAt'));
+  const remoteHash = raw.kvHash || null;
+  const seenHash = local.fresh ? {} : JSON.parse(localStorage.getItem(kvHashKey(uid)) || '{}');
+  const kvCol = fs.collection(base, 'kv');
+  for (const key of LIST_KEYS) {
+    // relire la liste si elle a changé ailleurs (ou si l'état a été réécrit par une ancienne version)
+    if (remoteHash && remoteHash[key] === seenHash[key]) continue;
+    if (remoteHash && !remoteHash[key]) continue;
+    try {
+      const head = await fs.getDoc(fs.doc(kvCol, key));
+      if (!head.exists()) continue;
+      const h = head.data();
+      let json = h.json || '';
+      for (let i = 1; i < (h.parts || 1); i++) json += (await fs.getDoc(fs.doc(kvCol, `${key}~${i}`))).data()?.json || '';
+      const list = JSON.parse(json);
+      remote[key] = key === 'cardEdits' ? mergeMap(remote[key], list) : mergeById(remote[key], list);
+    } catch (e) { console.warn('synchro', key, e); problems.push(`lecture ${key}`); }
+  }
   const docsMeta = local.docs.map((d) => ({ id: d.id, name: d.name, kind: d.kind, subjectId: d.subjectId, size: d.size, addedAt: d.addedAt, updatedAt: Math.max(d.addedAt || 0, d.aiAt || 0), ...(d.aiAt ? { aiAt: d.aiAt, aiPlan: d.aiPlan || null } : {}) }));
-  const kv = mergeKv({ ...local.kv, docsMeta }, remote);
-  await fs.setDoc(metaRef, { ...kv, updatedAt: fs.serverTimestamp() });
+  const kv = mergeKv({ ...local.kv, docsMeta }, remote, { preferB: local.fresh });
 
-  // 4. Documents PDF : la liste voyage dans meta/state (docsMeta), le contenu est
-  //    rangé une seule fois par fichier dans files/{empreinte}, partagé entre comptes.
+  // 4. Écrire ce qui a changé : d'abord les listes, puis l'état (qui porte leurs empreintes)
+  const kvHash = {};
+  for (const key of LIST_KEYS) {
+    const json = canonJson(key, kv[key] ?? (key === 'cardEdits' ? {} : []));
+    kvHash[key] = hashStr(json);
+    if (remoteHash && remoteHash[key] === kvHash[key]) continue;
+    try {
+      const parts = Math.max(1, Math.ceil(json.length / PART));
+      for (let i = parts - 1; i >= 0; i--) {
+        const chunk = json.slice(i * PART, (i + 1) * PART);
+        await fs.setDoc(fs.doc(kvCol, i ? `${key}~${i}` : key), i ? { json: chunk } : { json: chunk, parts, hash: kvHash[key], at: fs.serverTimestamp() });
+      }
+    } catch (e) { console.warn('synchro', key, e); problems.push(`envoi ${key}`); delete kvHash[key]; }
+  }
+  const small = Object.fromEntries(SMALL_KEYS.map((k) => [k, kv[k] ?? null]));
+  await fs.setDoc(metaRef, { v: 2, json: JSON.stringify(small), kvHash, updatedAt: fs.serverTimestamp() });
+  localStorage.setItem(kvHashKey(uid), JSON.stringify(kvHash));
+
+  // 5. Documents PDF : la liste voyage dans docsMeta, le contenu est rangé une seule fois
+  //    par fichier dans files/{empreinte}, partagé entre comptes. Une erreur sur un fichier
+  //    n'arrête pas le reste : on réessaiera à la prochaine synchro.
   const deleted = new Set(kv.deletedDocs || []);
   const localIds = new Set(local.docs.map((d) => d.id));
-  const downloaded = [];
-  for (const meta of kv.docsMeta || []) {
-    if (deleted.has(meta.id) || localIds.has(meta.id)) continue;
-    const buffer = await downloadFile(meta.id).catch((e) => { console.warn('PDF indisponible', meta.name, e); return null; });
-    if (buffer) downloaded.push({ meta, buffer });
-  }
+  const toFetch = (kv.docsMeta || []).filter((m) => !deleted.has(m.id) && !localIds.has(m.id));
   const upKey = `braise-uploaded:${uid}`;
   const uploaded = new Set(JSON.parse(localStorage.getItem(upKey) || '[]'));
   for (const doc of local.docs) {
     if (uploaded.has(doc.id) || deleted.has(doc.id)) continue;
-    const buffer = await local.getBlob(doc.id);
-    if (!buffer) continue;
-    await uploadFile(doc.id, buffer, uid);
-    uploaded.add(doc.id);
-    localStorage.setItem(upKey, JSON.stringify([...uploaded]));
+    try {
+      const buffer = await local.getBlob(doc.id);
+      if (!buffer) continue;
+      await uploadFile(doc.id, buffer, uid);
+      uploaded.add(doc.id);
+      localStorage.setItem(upKey, JSON.stringify([...uploaded]));
+    } catch (e) { console.warn('envoi du PDF', doc.name, e); problems.push(`envoi de « ${doc.name} »`); }
   }
   // bibliothèque de la classe : on y publie ses fiches (une seule fois chacune)
   const code = kv.settings?.classCode;
@@ -379,7 +440,7 @@ export async function syncNow(uid, local) {
     }
   }
 
-  return { logs: remoteLogs, kv, docs: downloaded, deleted: [...deleted], lastPull, pushedLogIds: toPush.map((l) => l.id) };
+  return { logs: remoteLogs, kv, toFetch, deleted: [...deleted], lastPull, pushedLogIds: toPush.map((l) => l.id), problems };
 }
 
 // ------------------------------------------------------------ avis et signalements
@@ -407,12 +468,25 @@ export async function deleteFeedback(id) {
   await fs.deleteDoc(fs.doc(db, 'feedback', id));
 }
 
-export function mergeKv(a = {}, b = {}) {
+/**
+ * Fusion de deux états. Réglages : clé par clé, le plus récent gagne (settingsStamps) ; un état
+ * sans dates par clé (ancienne version) compte pour sa date globale. preferB : premier échange
+ * de cet appareil avec ce compte, le compte gagne à égalité (les réglages par défaut d'un appareil
+ * neuf n'écrasent pas ceux du compte).
+ */
+export function mergeKv(a = {}, b = {}, { preferB = false } = {}) {
   const union = (x = [], y = []) => [...new Set([...x, ...y])];
   const subjects = [...(a.subjects || [])];
   for (const s of b.subjects || []) if (!subjects.some((x) => x.id === s.id)) subjects.push(s);
-  const newer = (a.settingsUpdatedAt || 0) >= (b.settingsUpdatedAt || 0) ? a : b;
-  const settings = { ...(newer.settings || a.settings || b.settings || {}) };
+  const stampOf = (side, k) => (side.settingsStamps ? side.settingsStamps[k] || 0 : side.settingsUpdatedAt || 0);
+  const settings = {}, settingsStamps = {};
+  const sa = a.settings || {}, sb = b.settings || {};
+  for (const k of new Set([...Object.keys(sa), ...Object.keys(sb)])) {
+    const ta = k in sa ? stampOf(a, k) : -1, tb = k in sb ? stampOf(b, k) : -1;
+    const useB = tb > ta || (tb === ta && (preferB || !(k in sa)));
+    settings[k] = useB ? sb[k] : sa[k];
+    settingsStamps[k] = Math.max(ta, tb, 0);
+  }
   // la classe a sa propre date : changer un réglage sur un autre appareil ne doit pas faire quitter la classe
   const ca = a.settings?.classAt || 0, cb = b.settings?.classAt || 0;
   if (ca || cb) {
@@ -421,6 +495,7 @@ export function mergeKv(a = {}, b = {}) {
   }
   return {
     settings,
+    settingsStamps,
     settingsUpdatedAt: Math.max(a.settingsUpdatedAt || 0, b.settingsUpdatedAt || 0),
     subjects,
     frozenDays: union(a.frozenDays, b.frozenDays).sort(),
@@ -438,6 +513,7 @@ export function mergeKv(a = {}, b = {}) {
     gammes: mergeById(a.gammes, b.gammes),
     grades: mergeById(a.grades, b.grades),
     mistakes: mergeById(a.mistakes, b.mistakes),
+    qcmAi: mergeById(a.qcmAi, b.qcmAi),
     timetable: mergeById(a.timetable, b.timetable),
     games: mergeById(a.games, b.games).sort((p, q) => (p.ts || 0) - (q.ts || 0)).slice(-300),
     docsMeta: mergeById(a.docsMeta, b.docsMeta),

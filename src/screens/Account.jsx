@@ -443,7 +443,8 @@ export function ClassDocsCard() {
     );
   }
   if (!list) return null;
-  const mine = new Set(s.docs.map((d) => d.id));
+  // les fiches du compte arrivent toutes seules (synchro) : on ne les propose pas en double
+  const mine = new Set([...s.docs.map((d) => d.id), ...(s.kv.docsMeta || []).map((d) => d.id)]);
   const deleted = new Set(s.kv.deletedDocs || []);
   const todo = list.filter((d) => !mine.has(d.id) && !deleted.has(d.id) && !seen.has(d.id));
   if (!todo.length && !prog) return null;

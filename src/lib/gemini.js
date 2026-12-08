@@ -422,3 +422,82 @@ export function cleanScanPlan(o, numPages) {
 export const savedAnswer = (exId) => db.get('kv', `gemini:${exId}`);
 export const saveAnswer = (exId, a) => db.put('kv', { ...a, ts: Date.now() }, `gemini:${exId}`);
 export const deleteAnswer = (exId) => db.del('kv', `gemini:${exId}`);
+
+// ---------------- QCM d'un chapitre importé ----------------
+const QCM_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    questions: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          q: { type: 'STRING' },
+          a: { type: 'STRING' },
+          wrong: { type: 'ARRAY', items: { type: 'STRING' } },
+          x: { type: 'STRING' },
+        },
+        required: ['q', 'a', 'wrong', 'x'],
+      },
+    },
+  },
+  required: ['questions'],
+};
+
+export function qcmPrompt(title, subjectName, text, n = 20) {
+  return [
+    `Voici le cours d'un chapitre de prépa MPSI (${subjectName || 'sciences'}) : « ${title} ».`,
+    `Écris ${n} questions de QCM de cours, comme les QCM de colle ou de début de DS :`,
+    '- une seule bonne réponse (a) et exactement trois mauvaises réponses (wrong) plausibles, de même forme et de même longueur que la bonne ;',
+    '- des questions explicites qu’on comprend sans le poly : jamais « la proposition 3 » ou « le théorème 2.1 », on nomme le résultat ou on l’énonce ;',
+    '- définitions, énoncés de théorèmes (hypothèses comprises), formules, unités, ordres de grandeur, conséquences directes, petits calculs immédiats ;',
+    '- uniquement ce qui est dans ce cours ; pas de « toutes les réponses », pas de « aucune » ;',
+    '- x : une explication courte (une ou deux phrases) de la bonne réponse ;',
+    '- formules en LaTeX entre $…$ (\\dfrac, \\mathbb{R}…), en français.',
+    'Réponds en JSON selon le schéma.',
+    '',
+    text,
+  ].join('\n');
+}
+
+/** Garde les questions bien formées : énoncé, bonne réponse, trois mauvaises distinctes. */
+export function cleanQcm(o) {
+  const s = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+  const out = [];
+  const seen = new Set();
+  for (const it of o?.questions || []) {
+    const q = s(it.q, 400), a = s(it.a, 240), x = s(it.x, 500);
+    if (!q || !a || seen.has(q)) continue;
+    const w = [...new Set((it.wrong || []).map((t) => s(t, 240)).filter((t) => t && t !== a))].slice(0, 3);
+    if (w.length < 3) continue;
+    // les $ doivent être appariés, sinon l'affichage casse
+    if ([q, a, x, ...w].some((t) => (t.match(/\$/g) || []).length % 2)) continue;
+    seen.add(q);
+    out.push({ q, a, w, x });
+  }
+  return out;
+}
+
+/** Sujet de QCM écrit par Gemini à partir du texte du cours. */
+export async function generateQcm({ title, subjectName, text, signal }) {
+  const key = getGeminiKey();
+  if (!key) throw new Error('Pas de clé Gemini.');
+  const model = await pickModel(key);
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: qcmPrompt(title, subjectName, text) }] }],
+    generationConfig: { temperature: 0.4, responseMimeType: 'application/json', responseSchema: QCM_SCHEMA },
+  };
+  const r = await fetch(`${API}/${model}:generateContent`, {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw await apiError(r);
+  const j = await r.json();
+  const raw = (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+  let o;
+  try { o = JSON.parse(raw); } catch { const m = raw.match(/\{[\s\S]*\}/); if (!m) throw new Error('Réponse de Gemini illisible, réessaie.'); o = JSON.parse(m[0]); }
+  const qs = cleanQcm(o);
+  if (qs.length < 4) throw new Error('Gemini n’a pas écrit assez de questions utilisables, réessaie.');
+  return qs;
+}

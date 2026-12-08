@@ -122,7 +122,7 @@ function QcmCard() {
       <span class="deck-ic big-ic"><Icon name="check" size={22} /></span>
       <div class="grow">
         <h3>QCM de cours</h3>
-        <div class="small muted">Comme les QCM du prof : 10 questions inédites par chapitre, barème +2 / −2/3, note sur 20 et corrigé commenté.</div>
+        <div class="small muted">Comme les QCM du prof : 10 questions inédites par chapitre, même pour ceux qu’il n’a pas encore faits. Barème +2 / −2/3, note sur 20 et corrigé commenté.</div>
       </div>
       <Icon name="play" size={16} fill stroke={0} />
     </a>

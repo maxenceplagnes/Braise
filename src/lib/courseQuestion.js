@@ -48,7 +48,7 @@ export function tidy(snippet) {
 }
 const balanced = (x) => (x.match(/\(/g) || []).length === (x.match(/\)/g) || []).length && (x.match(/\[/g) || []).length === (x.match(/\]/g) || []).length;
 /** Morceau de texte présentable (pas de débris de formules mal extraites). */
-const okText = (x) => !!x && x.length >= 3 && x.length <= 170 && balanced(x)
+export const okText = (x) => !!x && x.length >= 3 && x.length <= 170 && balanced(x)
   && !/[′∣∑∏∫\u0300-\u036f]|\)\s[|(]|\s\d\s\d\b|[\u{1D400}-\u{1D7FF}]|^\W*[=⩽⩾<>⇔⇒]|(?:^|\s)[a-z] [A-Z](?=[\s,])|(?:^|\s)(\S{1,2}) \1(?:\s|$)/u.test(x) && /[A-Za-zÀ-ÿ]/.test(x);
 // hypothèses en tête de l'encadré (une ou plusieurs phrases : « Soit… On suppose que… »)
 const HYP1 = /^((?:Soit|Soient|On suppose|Supposons|On considère|Considérons)\b[^.]{2,150}?\.)\s*/;

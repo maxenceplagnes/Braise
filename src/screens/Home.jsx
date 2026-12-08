@@ -7,6 +7,7 @@ import { InstallPrompt } from '../components/Install.jsx';
 import { ClassDocsCard } from './Account.jsx';
 import { MistakesBeforeDs } from './Mistakes.jsx';
 import { DsPrepCard } from '../components/DsPrep.jsx';
+import { SyncFiles } from '../components/SyncFiles.jsx';
 import { useInstall } from '../lib/install.js';
 import { Flame } from '../components/Flame.jsx';
 import { Ring } from '../components/Ring.jsx';
@@ -115,6 +116,7 @@ export function Home() {
         <InstallPrompt variant="card" onDismiss={() => { localStorage.setItem('braise-install-later', new Date().toDateString()); setInstallHidden(true); }} />
       )}
 
+      <SyncFiles compact />
       <PlanningSetupCard />
       <ClassDocsCard />
       <DsPrepCard />
@@ -442,7 +444,7 @@ function QuickLinks() {
     ['#/exam', 'doc', 'Épreuve chronométrée'],
     ['#/gammes', 'bolt', 'Gammes de calcul'],
     ['#/jeux?game=daily', 'game', 'Défi du jour'],
-    ['#/qcm', 'check', 'QCM de maths'],
+    ['#/qcm', 'check', 'QCM de cours'],
     ['#/library?import=1', 'upload', 'Importer des fiches'],
     ['#/edt', 'calendar', 'Emploi du temps'],
     ['#/shop', 'trophy', 'Boutique'],
