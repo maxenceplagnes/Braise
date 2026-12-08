@@ -98,11 +98,8 @@ export function Settings({ query }) {
         </a>
       )}
 
-      <div class="section-title" id="voix"><h2>Lecture à voix haute</h2></div>
-      <details class="card help voice-set">
-        <summary>Voix des cartes, test et « pas de son »</summary>
-        <div style={{ marginTop: 10 }}><VoiceSettings /></div>
-      </details>
+      {getGeminiKey() && <div class="section-title" id="voix"><h2>Lecture à voix haute</h2></div>}
+      <VoiceSettings />
 
       <div class="section-title"><h2>Gemini (exercices sans corrigé)</h2></div>
       <div class="card stack" style={{ gap: 10 }}>

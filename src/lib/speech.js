@@ -177,31 +177,14 @@ export function speakParts(parts, { rate = 1, onEnd, onPart, key = null } = {}) 
 }
 export const stopParts = () => { current++; setPlaying(null); stopGemini(); if (canSpeak()) hardStop(); };
 
-/** Test de la voix du téléphone (réglages) : { ok, error, voices: { fr, en, total } }. */
-export async function testDeviceVoice() {
-  const vs = window.speechSynthesis?.getVoices?.() || [];
-  const count = (b) => vs.filter((v) => v.lang?.replace('_', '-').startsWith(b)).length;
-  const voices = { total: vs.length, fr: count('fr'), en: count('en') };
-  if (!canSpeak()) return { ok: false, error: 'unsupported', voices };
-  if (synthBusy()) { hardStop(); await new Promise((r) => setTimeout(r, 150)); }
-  const r = await sayAsync('Bonjour ! Si tu m’entends, la lecture fonctionne.', { lang: 'fr-FR' });
-  return { ...r, voices };
-}
 /** Test de la voix Gemini. */
 export const testGeminiVoice = () => { ttsCtx(); return sayGemini('Bonjour ! Voici la voix Gemini.', 'fr-FR'); };
 
 export const isAndroid = () => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
 const isIOS = () => typeof navigator !== 'undefined' && /iP(hone|ad|od)/.test(navigator.userAgent);
 export function troubleMessage(err) {
-  const voices = window.speechSynthesis?.getVoices?.() || [];
-  if (err === 'not-allowed') return 'Le téléphone a bloqué la lecture : touche « Lire » pour l’autoriser.';
-  if (!voices.length || /unavailable|synthesis-failed/.test(err || '')) {
-    return isIOS() ? 'Aucune voix disponible : Réglages → Accessibilité → Contenu énoncé → Voix.'
-      : 'Le moteur de synthèse vocale du téléphone ne parle pas. Touche « Pas de son ? » sous la carte pour régler ça.';
-  }
-  if (err === 'silence' && !isIOS()) return 'Le téléphone n’a rien dit. Touche « Pas de son ? » sous la carte : test et marche à suivre.';
-  return isIOS() ? 'Rien ne sort ? Monte le volume et désactive le mode silencieux (bouton sur le côté de l’iPhone).'
-    : 'Rien ne sort ? Monte le volume « Multimédia » du téléphone (pas celui de la sonnerie), ou touche « Pas de son ? ».';
+  if (err === 'not-allowed') return 'Le téléphone a bloqué la lecture : touche « Lire » pour l’autoriser.';
+  return isIOS() ? 'Le téléphone n’a pas lu la carte (vérifie le volume et le mode silencieux).' : 'Le téléphone n’a pas réussi à lire la carte.';
 }
 
 /**
