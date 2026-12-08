@@ -14,7 +14,7 @@ import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { MascotSpeech } from '../components/Mascot.jsx';
 import { Flame } from '../components/Flame.jsx';
 import { WordEditor } from './English.jsx';
-import { speak, speakParts, stopParts, canSpeak } from '../lib/speech.js';
+import { speak, speakParts, stopParts, canSpeak, speakingKey, onSpeaking, onSpeechTrouble, primeSpeech } from '../lib/speech.js';
 import { cardSpeech } from '../lib/cardSpeech.js';
 import { THEME_BY_ID } from '../data/vocab.js';
 import { GRAMMAR_BY_ID } from '../data/grammar.js';
@@ -57,25 +57,49 @@ export function cardTitle(card) {
 }
 
 
-/** Bouton 🔊 « Lire » : lit le recto (side q) ou le verso (side a) de la carte. */
-let stopActive = null;
-function ReadBtn({ card, side }) {
-  const [on, setOn] = useState(false);
-  const parts = useMemo(() => cardSpeech(card, { english: card.subjectId === 'anglais' })[side] || [], [card.id, side]);
-  useEffect(() => () => { if (stopActive === setOn) { stopParts(); stopActive = null; } }, [card.id, side]);
-  if (!canSpeak() || !parts.some((p) => p.text?.trim())) return null;
+/** Lecture à voix haute d'un côté de la carte (q = recto, a = verso). */
+const AUTO_KEY = 'braise-autoread';
+const readKey = (card, side) => `${card.id}:${side}`;
+const partsOf = (card, side) => cardSpeech(card, { english: card.subjectId === 'anglais' })[side] || [];
+function readSide(card, side) {
+  const parts = card ? partsOf(card, side) : [];
+  if (parts.some((p) => p.text?.trim())) speakParts(parts, { key: readKey(card, side) });
+}
+function useSpeakingKey() {
+  const [k, setK] = useState(speakingKey());
+  useEffect(() => { const off = onSpeaking(setK); return () => { off(); }; }, []);
+  return k;
+}
+
+/**
+ * Bouton 🔊 « Lire » (+ « Auto » : lit tout seul chaque nouvelle carte, puis la réponse
+ * quand on la retourne). Un appui long sur « Lire » active aussi la lecture automatique.
+ */
+function ReadBtn({ card, side, auto, onAuto }) {
+  const k = useSpeakingKey();
+  const on = k === readKey(card, side);
+  const ok = useMemo(() => partsOf(card, side).some((p) => p.text?.trim()), [card.id, side]);
+  const press = useRef({ t: null, long: false });
+  if (!canSpeak() || !ok) return null;
   const toggle = (e) => {
     e?.stopPropagation?.();
-    if (on) { stopParts(); setOn(false); return; }
-    stopActive?.(false);
-    stopActive = setOn;
-    setOn(true);
-    speakParts(parts, { onEnd: () => setOn(false) });
+    if (press.current.long) { press.current.long = false; return; }
+    if (on) stopParts(); else readSide(card, side);
   };
+  const down = () => { clearTimeout(press.current.t); press.current.long = false; press.current.t = setTimeout(() => { press.current.long = true; onAuto?.(); }, 650); };
+  const up = () => clearTimeout(press.current.t);
   return (
-    <button class={`read-btn ${on ? 'on' : ''}`} type="button" data-side={side} onClick={toggle} aria-label={on ? 'Arrêter la lecture' : side === 'q' ? 'Lire la question' : 'Lire la réponse'} title={`${on ? 'Arrêter' : 'Lire à voix haute'} (touche L)`}>
-      <Icon name={on ? 'stop' : 'speaker'} size={16} /> {on ? 'Stop' : 'Lire'}
-    </button>
+    <div class="read-group" onClick={(e) => e.stopPropagation()}>
+      <button class={`read-btn ${on ? 'on' : ''}`} type="button" data-side={side} onClick={toggle} onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}
+        aria-label={on ? 'Arrêter la lecture' : side === 'q' ? 'Lire la question' : 'Lire la réponse'} title={`${on ? 'Arrêter' : 'Lire à voix haute'} (touche L ; appui long : lecture automatique)`}>
+        <Icon name={on ? 'stop' : 'speaker'} size={16} /> {on ? 'Stop' : 'Lire'}
+      </button>
+      {onAuto && (
+        <button class={`read-auto ${auto ? 'on' : ''}`} type="button" aria-pressed={auto} onClick={onAuto} title="Lecture automatique : chaque carte est lue toute seule (touche A)">
+          Auto
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -431,9 +455,37 @@ export function Review({ subjectId, query }) {
   }, []);
   useEffect(() => { setShown(false); setTyped(''); window.scrollTo({ top: 0 }); }, [queue[0], queue.length]);
 
+  // ---- lecture à voix haute : bouton « Lire », et mode « Auto » (gardé d'une séance à l'autre)
+  const [auto, setAuto] = useState(() => { try { return localStorage.getItem(AUTO_KEY) === '1'; } catch { return false; } });
+  const autoRef = useRef(auto); autoRef.current = auto;
+  useEffect(() => { if (auto) primeSpeech(); }, [auto]);
+  useEffect(() => {
+    let last = 0;
+    onSpeechTrouble((text) => { if (Date.now() - last > 60000) { last = Date.now(); toast({ icon: '🔇', title: 'Le téléphone n’a pas pu lire', text }); } });
+    return () => { onSpeechTrouble(null); stopParts(); };
+  }, []);
+  // nouvelle carte : on coupe la lecture en cours ; en mode Auto, on lit la question
+  useEffect(() => {
+    if (!card || !autoRef.current) { if (speakingKey() != null) stopParts(); return; }
+    const t = setTimeout(() => readSide(card, 'q'), 250);
+    return () => clearTimeout(t);
+  }, [queue[0], queue.length]);
+  const toggleAuto = () => {
+    const v = !autoRef.current;
+    setAuto(v);
+    try { localStorage.setItem(AUTO_KEY, v ? '1' : '0'); } catch { /* rien */ }
+    if (v) readSide(card, shown ? 'a' : 'q'); else stopParts();
+    toast({ icon: v ? '🔊' : '🔇', title: v ? 'Lecture automatique' : 'Lecture automatique coupée', text: v ? 'Chaque carte est lue toute seule, puis sa réponse quand tu la retournes.' : 'Touche « Lire » quand tu veux entendre une carte.' });
+  };
+
   // anti double-clic : on ne note pas une carte dans la fraction de seconde qui suit « Afficher la réponse »
   const revealAt = useRef(0);
-  const reveal = () => { revealAt.current = Date.now(); setShown(true); if (card?.vocab && card.dir === 'fe') speak(card.en); };
+  const reveal = () => {
+    revealAt.current = Date.now(); setShown(true);
+    // lu tout de suite (dans le geste : l'iPhone l'accepte mieux)
+    if (autoRef.current) readSide(card, 'a');
+    else if (card?.vocab && card.dir === 'fe') speak(card.en);
+  };
   const typeable = card && (card.gram || (card.vocab && card.dir === 'fe'));
   const verdict = shown && typed.trim() && card ? checkAnswer(typed, card.gram ? card.back : card.en) : null;
   const rate = async (rating) => {
@@ -463,6 +515,7 @@ export function Review({ subjectId, query }) {
       if (!shown && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); reveal(); return; }
       if (shown && ['1', '2', '3', '4'].includes(e.key)) rate(Number(e.key) - 1);
       if (e.key === 'l' || e.key === 'L') document.querySelector(`.read-btn[data-side="${shown ? 'a' : 'q'}"]`)?.click();
+      if ((e.key === 'a' || e.key === 'A') && !e.ctrlKey && !e.metaKey) toggleAuto();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -511,7 +564,7 @@ export function Review({ subjectId, query }) {
         {!s.cardSrs.has(card.id) && <span class="chip new">Nouvelle</span>}
       </div>
       <div class="flash rise" key={card.id + ':' + queue.length}>
-        <ReadBtn card={card} side="q" />
+        <ReadBtn card={card} side="q" auto={auto} onAuto={toggleAuto} />
         <CardFront card={card} />
       </div>
       {!shown ? (

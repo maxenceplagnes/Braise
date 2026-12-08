@@ -2540,10 +2540,14 @@ button.prep-row { width: 100%; background: none; border: 0; border-bottom: 1px s
 
 /* Bouton 🔊 « Lire » des cartes */
 .flash, .card-back-wrap { position: relative; }
-.read-btn { position: absolute; top: 10px; right: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px 5px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: inherit; font-size: calc(13px * var(--ts, 1)); font-weight: 700; cursor: pointer; box-shadow: var(--shadow); transition: background .15s, color .15s; }
+.read-group { position: absolute; top: 10px; right: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; }
+.read-btn { display: inline-flex; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; align-items: center; gap: 5px; padding: 5px 11px 5px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: inherit; font-size: calc(13px * var(--ts, 1)); font-weight: 700; cursor: pointer; box-shadow: var(--shadow); transition: background .15s, color .15s; }
 .read-btn:hover { color: var(--primary); border-color: var(--primary); }
 .read-btn.on { background: var(--primary); color: #fff; border-color: var(--primary); animation: read-pulse 1.4s ease-in-out infinite; }
 @keyframes read-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 22%, transparent); } }
 .card-back-wrap { display: flex; flex-direction: column; }
-.card-back-wrap > .read-btn { position: static; align-self: flex-end; margin-bottom: 8px; }
-.flash .flash-front .eyebrow { padding-right: 76px; }
+.card-back-wrap > .read-group { position: static; align-self: flex-end; margin-bottom: 8px; }
+.read-auto { padding: 5px 10px; border-radius: 999px; border: 1px dashed var(--line); background: var(--surface); color: var(--ink-3, var(--ink-2)); font: inherit; font-size: calc(12px * var(--ts, 1)); font-weight: 700; cursor: pointer; box-shadow: var(--shadow); }
+.read-auto.on { border-style: solid; border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.read-auto.on::before { content: '● '; font-size: 9px; vertical-align: 2px; }
+.flash .flash-front .eyebrow { padding-right: 140px; }
