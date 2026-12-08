@@ -1,7 +1,9 @@
 // Gammes de calcul (maths) et physique express (unités, homogénéité, ordres de
 // grandeur, constantes) : des séries courtes en QCM, corrigées tout de suite.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { useStore, getState, addGammeResult } from '../lib/store.js';
+import { useStore, getState, addGammeResult, recordElement } from '../lib/store.js';
+import { elementStream, modeName } from '../lib/elements.js';
+import { Elements, PlaceQuiz } from './Elements.jsx';
 import { GAMMES, GAMME_MIX, gammeStream, bankStream } from '../lib/gammes.js';
 import { PHYS_QUIZZES, PHYS_BANKS, CONSTANTS, CONST_CATS } from '../data/physique-express.js';
 import { gammesHx } from '../lib/shop.js';
@@ -18,7 +20,7 @@ const M = ({ t, d, class: c = '' }) => <span class={`mt ${c}`} dangerouslySetInn
 const DURS = [[120, '2 min'], [300, '5 min'], [600, '10 min']];
 const COUNTS = [10, 20];
 
-export const sourceName = (src) => (src.startsWith('p:') ? PHYS_QUIZZES.find((p) => p.id === src.slice(2))?.name : [...GAMMES, GAMME_MIX].find((g) => g.id === src.slice(2))?.name) || 'Quiz';
+export const sourceName = (src) => (src.startsWith('e:') ? `Tableau périodique · ${modeName(src.split(':')[1])}` : src.startsWith('p:') ? PHYS_QUIZZES.find((p) => p.id === src.slice(2))?.name : [...GAMMES, GAMME_MIX].find((g) => g.id === src.slice(2))?.name) || 'Quiz';
 
 /** Meilleur score (bonnes réponses) pour une source et un format donnés. */
 function best(list, src, mode) {
@@ -28,6 +30,8 @@ function best(list, src, mode) {
 export function Gammes({ arg, query }) {
   if (arg === 'run') return <Runner query={query} key={location.hash} />;
   if (arg === 'constantes') return <ConstSheet />;
+  if (arg === 'elements') return <Elements />;
+  if (arg === 'placer') return <PlaceQuiz query={query} key={location.hash} />;
   return <Hub key={query.get('tab') || ''} query={query} />;
 }
 
@@ -95,6 +99,14 @@ function Hub({ query }) {
           <div class="gm-grid">
             {PHYS_QUIZZES.map((p) => tile(p, `p:${p.id}`, `n${count}`, `#/gammes/run?src=p:${p.id}&n=${count}`, p.desc))}
           </div>
+          <a class="card click row el-link" href="#/gammes/elements" style={{ gap: 12 }}>
+            <span class="tile-ic">⚛️</span>
+            <div class="grow">
+              <b>Tableau périodique</b>
+              <div class="tiny muted">Apprendre les éléments : tableau interactif, symboles, familles, configurations, placer les éléments</div>
+            </div>
+            <Icon name="chevron" size={18} />
+          </a>
           <a class="card click row" href="#/gammes/constantes" style={{ gap: 12 }}>
             <span class="tile-ic">📋</span>
             <div class="grow">
@@ -114,7 +126,7 @@ function Runner({ query }) {
   const dur = Number(query.get('d')) || 0;
   const n = Number(query.get('n')) || 0;
   const mode = dur ? `t${dur}` : `n${n || 10}`;
-  const next = useMemo(() => (src.startsWith('p:') ? bankStream(PHYS_BANKS[src.slice(2)] || []) : gammeStream(src.slice(2))), [src]);
+  const next = useMemo(() => (src.startsWith('e:') ? elementStream(src.split(':')[1], src.split(':')[2], getState().kv.elements || {}) : src.startsWith('p:') ? bankStream(PHYS_BANKS[src.slice(2)] || []) : gammeStream(src.slice(2))), [src]);
   const [q, setQ] = useState(() => next());
   const [picked, setPicked] = useState(null);
   const [stats, setStats] = useState({ ok: 0, total: 0, mistakes: [] });
@@ -123,7 +135,7 @@ function Runner({ query }) {
   const start = useRef(Date.now());
   const prevBest = useMemo(() => best(getState().kv.gammes, src, mode), []);
   const left = dur ? Math.max(0, dur - Math.floor((now - start.current) / 1000)) : null;
-  const back = `#/gammes?tab=${src.startsWith('p:') ? 'physique' : 'maths'}`;
+  const back = src.startsWith('e:') ? '#/gammes/elements' : `#/gammes?tab=${src.startsWith('p:') ? 'physique' : 'maths'}`;
 
   useEffect(() => {
     document.body.classList.add('session-mode');
@@ -159,6 +171,7 @@ function Runner({ query }) {
     const good = q.choices[i] === q.a;
     const st = { ok: stats.ok + (good ? 1 : 0), total: stats.total + 1, mistakes: good ? stats.mistakes : [...stats.mistakes, { q: q.q, a: q.a, pick: q.choices[i], x: q.x }] };
     setStats(st); setPicked(i);
+    if (q.el) recordElement(q.el, good);
     if (good) setTimeout(() => advance(st), 420);
   };
   useEffect(() => {

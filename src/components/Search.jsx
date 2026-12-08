@@ -47,6 +47,7 @@ const PAGES = [
   ['Vrai ou faux', '#/jeux?game=vf', 'game', 'vrai faux combo rapide 60 secondes'],
   ['Memory (dérivées, constantes, vocabulaire)', '#/jeux?game=memory', 'game', 'memory paires cartes memoire derivees constantes vocabulaire'],
   ['Pluie de calculs', '#/jeux?game=rain', 'game', 'pluie calcul mental gouttes tables carres'],
+  ['Tableau périodique des éléments', '#/gammes/elements', 'game', 'tableau periodique elements mendeleiev chimie symbole configuration electronique klechkowski famille'],
   ['Plus grand ? (ordres de grandeur)', '#/jeux?game=duel', 'game', 'plus grand comparer nombres ordre grandeur duel estimation'],
   ['L’intrus', '#/jeux?game=intrus', 'game', 'intrus parite limites unites vocabulaire premier'],
   ['Lettres en vrac (anglais)', '#/jeux?game=anagram', 'game', 'lettres vrac anagramme mot anglais vocabulaire'],

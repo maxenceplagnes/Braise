@@ -517,6 +517,7 @@ export function mergeKv(a = {}, b = {}, { preferB = false } = {}) {
     timetable: mergeById(a.timetable, b.timetable),
     games: mergeById(a.games, b.games).sort((p, q) => (p.ts || 0) - (q.ts || 0)).slice(-300),
     docsMeta: mergeById(a.docsMeta, b.docsMeta),
+    elements: mergeMap(a.elements, b.elements),
   };
 }
 

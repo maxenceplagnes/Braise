@@ -852,6 +852,12 @@ export function addSeasonResult(r) {
 }
 
 /** Gammes de calcul et quiz express : un résultat par série. */
+/** Tableau périodique : réussite par élément (3 bonnes réponses d'affilée = maîtrisé). */
+export function recordElement(sym, good) {
+  const cur = (state.kv.elements || {})[sym] || { n: 0, ok: 0, s: 0 };
+  const next = { n: cur.n + 1, ok: cur.ok + (good ? 1 : 0), s: good ? (cur.s || 0) + 1 : 0, updatedAt: Date.now() };
+  saveKv({ elements: { ...(state.kv.elements || {}), [sym]: next } });
+}
 export function addGammeResult(r) {
   const item = { id: `g:${uid()}`, ts: Date.now(), day: dayKey(), updatedAt: Date.now(), ...r };
   saveKv({ gammes: [...(state.kv.gammes || []), item] });
