@@ -6,7 +6,7 @@ import {
   useFocus, remaining, mmss, startWork, pause, resume, stop, tick, resetCycle,
   PRESETS, focusPrefs, setFocusPreset, focusSound, setFocusSound, LONG_EVERY, notify, chime, ambiencePrefs, setAmbience,
 } from '../lib/focus.js';
-import { SOUNDS, MUSICS, previewSound, stopSound, nowPlaying } from '../lib/ambience.js';
+import { SOUNDS, MUSICS, previewSound, stopSound, nowPlaying, prepareSound } from '../lib/ambience.js';
 import { addDays } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
 
@@ -155,6 +155,8 @@ export function Focus() {
 function AmbienceCard({ st }) {
   const a = ambiencePrefs();
   const running = st.phase === 'work' && !st.paused;
+  // calcul de l'ambiance choisie à l'avance : elle part dès le lancement du minuteur
+  useEffect(() => { if (a.ambience !== 'none' && !a.ambience.startsWith('m:')) prepareSound(a.ambience); }, [a.ambience]);
   const choose = (id) => {
     setAmbience({ ambience: id });
     if (id === 'none') stopSound();
@@ -185,7 +187,7 @@ function AmbienceCard({ st }) {
           <span aria-hidden="true">🔊</span>
         </label>
       )}
-      <div class="tiny faint" style={{ marginTop: 6 }}>{a.ambience === 'none' ? 'Choisis une musique ou un fond sonore si ça t’aide à te concentrer : il se lance avec le minuteur et se coupe pendant les pauses.' : `${a.ambience.startsWith('m:') ? 'Composée en direct, elle ne se répète jamais. ' : ''}Se lance avec le minuteur et se coupe pendant les pauses.${!running && nowPlaying() ? ` (aperçu de ${a.ambience.startsWith('m:') ? 15 : 5} secondes)` : ''}`}</div>
+      <div class="tiny faint" style={{ marginTop: 6 }}>{a.ambience === 'none' ? 'Choisis une musique ou un fond sonore si ça t’aide à te concentrer : il se lance avec le minuteur et se coupe pendant les pauses.' : `${a.ambience.startsWith('m:') ? 'Composée en direct, elle ne se répète jamais. ' : ''}Se lance avec le minuteur et se coupe pendant les pauses.${!running && nowPlaying() ? ` (aperçu de ${a.ambience.startsWith('m:') ? 15 : 7} secondes)` : ''}`}</div>
     </div>
   );
 }

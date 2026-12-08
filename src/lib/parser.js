@@ -8,7 +8,7 @@
 // Ce module ne dépend pas du DOM : il tourne aussi sous Node pour les tests.
 // Le rognage des marges blanches (au pixel près) est injecté via `trimSegment`.
 
-export const PARSER_VERSION = 4;
+export const PARSER_VERSION = 5;
 const ANCHOR_RE = /^\s*Exercice\s+(\d+)(?:\s*\.\s*(\d+))?\s*\.?(?=\s|$)/i;
 const STAR_RUN_RE = /^[HI]{5}$/; // police LaTeX à étoiles : H = pleine, I = vide
 const STAR_UNICODE_RE = /^[★☆✩✭✮⭐]{1,5}$/u;
@@ -130,10 +130,62 @@ function nearbyStars(pg, l) {
   return null;
 }
 
+/**
+ * Étoiles dessinées (TikZ) au bout de la ligne « Exercice n » : une rangée de 3 à 10
+ * petites formes identiques, régulièrement espacées ; pleine = remplie, vide = contour.
+ * Renvoie les rangées en coordonnées PDF (origine en bas à gauche).
+ */
+export async function vectorStarRows(page, OPS) {
+  const ol = await page.getOperatorList();
+  const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+  const FILL = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
+  const STROKE = new Set([OPS.stroke, OPS.closeStroke]);
+  const white = (c) => c != null && (/^#f[a-f0-9]f[a-f0-9]f[a-f0-9]$/i.test(String(c)) || c === 1 || (Array.isArray(c) && c.every((v) => v >= 0.94)));
+  let ctm = [1, 0, 0, 1, 0, 0], fill = null;
+  const stack = [], shapes = [];
+  for (let i = 0; i < ol.fnArray.length; i++) {
+    const f = ol.fnArray[i], a = ol.argsArray[i];
+    if (f === OPS.save) stack.push([ctm, fill]);
+    else if (f === OPS.restore) [ctm, fill] = stack.pop() || [[1, 0, 0, 1, 0, 0], null];
+    else if (f === OPS.transform) ctm = mul(ctm, a);
+    else if (f === OPS.paintFormXObjectBegin) { stack.push([ctm, fill]); if (a?.[0]) ctm = mul(ctm, Array.from(a[0])); }
+    else if (f === OPS.paintFormXObjectEnd) [ctm, fill] = stack.pop() || [[1, 0, 0, 1, 0, 0], null];
+    else if (f === OPS.setFillRGBColor || f === OPS.setFillGray || f === OPS.setFillColor) fill = f === OPS.setFillRGBColor ? a?.[0] ?? a : Array.from(a || []);
+    else if (f === OPS.constructPath) {
+      const op = a[0], mm = a[2];
+      if (!mm || !(FILL.has(op) || STROKE.has(op))) continue;
+      const xs = [ctm[0] * mm[0] + ctm[2] * mm[1] + ctm[4], ctm[0] * mm[2] + ctm[2] * mm[3] + ctm[4]];
+      const ys = [ctm[1] * mm[0] + ctm[3] * mm[1] + ctm[5], ctm[1] * mm[2] + ctm[3] * mm[3] + ctm[5]];
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const w = x1 - x0, h = y1 - y0;
+      if (w < 3 || h < 3 || w > 16 || h > 16 || Math.abs(w - h) > Math.max(w, h) * 0.35) continue;
+      shapes.push({ x0, x1, y0, y1, w, h, filled: FILL.has(op) && !white(fill) });
+    }
+  }
+  // une même étoile peut être remplie puis contournée : on fusionne par position
+  const uniq = [];
+  for (const s of shapes) {
+    const d = uniq.find((u) => Math.abs(u.x0 - s.x0) < 1 && Math.abs(u.y0 - s.y0) < 1 && Math.abs(u.w - s.w) < 1.5);
+    if (d) d.filled ||= s.filled; else uniq.push({ ...s });
+  }
+  uniq.sort((p, q) => q.y0 - p.y0 || p.x0 - q.x0);
+  const rows = [];
+  for (const s of uniq) {
+    const r = rows.find((r) => Math.abs(r.y0 - s.y0) < 1 && Math.abs(r.w - s.w) < 1.5 && s.x0 - r.x1 >= -0.5 && s.x0 - r.x1 < r.w * 1.2);
+    if (r) { r.items.push(s); r.x1 = s.x1; } else rows.push({ y0: s.y0, y1: s.y1, x0: s.x0, x1: s.x1, w: s.w, items: [s] });
+  }
+  return rows
+    .filter((r) => r.items.length >= 3 && r.items.length <= 10 && r.items.some((s) => s.filled))
+    .map((r) => ({ y0: r.y0, y1: r.y1, x0: r.x0, x1: r.x1, total: r.items.length, filled: r.items.filter((s) => s.filled).length }));
+}
+
 /** Détecte le type du document à partir du texte de la première page. */
 export function detectKind(firstPageText, fileName = '') {
+  // « solutions » revient souvent dans un cours (« l'ensemble des solutions ») : on ne
+  // regarde que le nom du fichier et l'en-tête de la première page.
+  const head = firstPageText.split('\n').slice(0, 8).join('\n');
+  if (/corrig|correction|solutions?\b/i.test(fileName) || /corrig|correction/i.test(head) || /^\s*solutions?\s*(?:des|du|de|d['’]|aux|:|$)/im.test(head)) return 'correction';
   const t = `${firstPageText} ${fileName}`.toLowerCase();
-  if (/corrig|correction|solutions?\b/.test(t)) return 'correction';
   if (/^\s*indications?\b/.test(firstPageText.toLowerCase())) return 'hints';
   if (/(^|[^a-z])(cours|poly(copi[ée])?)([^a-z]|$)/.test(fileName.toLowerCase())) return 'cours';
   return 'td';
@@ -318,6 +370,24 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
         if (b.length) colLines.push(...toLines(b).map((x) => Object.assign(x, { col: 1 })));
       }
       pg.content = colLines;
+      // Page « mixte » : quelques encadrés côte à côte au milieu d'une page pleine largeur
+      // (beaucoup de lignes traversent la séparation). Seule la bande des encadrés est en
+      // deux colonnes ; au-dessus et en dessous, on garde toute la largeur.
+      const crossing = colLines.filter((l) => l.fullWidth);
+      if (rightStarts.length && crossing.length >= 4 && crossing.length >= colLines.length * 0.08) {
+        const top = Math.min(...rightStarts.map((i) => pg.H - (i.y + i.size * 1.05) - 2)) - 4;
+        // bas de la bande : bas des encadrés dessinés qui commencent à sa hauteur…
+        const boxes = OPS ? await pageBoxes(pg.page, OPS, pg.H).catch(() => []) : [];
+        const side = boxes.filter((b) => b.x1 - b.x0 < pg.W * 0.6 && Math.abs(b.y0 - top) < 30);
+        let bot = side.length ? Math.max(...side.map((b) => b.y1)) + 3 : null;
+        // … sinon, la première ligne pleine largeur sous les exercices côte à côte
+        if (bot == null) {
+          const below = crossing.map((l) => pg.H - (l.y + l.size * 1.05) - 2).filter((y) => y > top + 20);
+          bot = below.length ? Math.min(...below) : pg.bottom;
+        }
+        pg.band = { top, bot };
+        prevTwoCol = false;
+      }
     } else {
       pg.content = toLines(pg.contentItems).map((l) => Object.assign(l, { col: 0 }));
     }
@@ -346,10 +416,20 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
         const a = m[1], b = m[2];
         const num = b != null ? `${a}.${b}` : a;
         let rest = l.text.slice(m[0].length).trim();
+        // encadré coupé par un saut de page (« Exercice 4.7. (suite) ») : même exercice, on continue
+        if (/\(\s*suite\s*\)\s*$/i.test(rest) && marks.some((o) => o.type === 'anchor' && o.num === num)) continue;
         const idx = l.items.findIndex((it) => /Exercice/i.test(it.str));
         let stars = parseStars(l, Math.max(0, idx) + (/\d/.test(l.items[Math.max(0, idx)].str) ? 0 : 1));
         if (stars == null) stars = nearbyStars(pg, l);
         let scale = stars == null ? null : 5, title = null;
+        if (stars == null && OPS) {
+          // étoiles dessinées sur la ligne de « Exercice n », à sa droite
+          pg.starRows ??= await vectorStarRows(pg.page, OPS).catch(() => []);
+          const mid = l.y + l.size * 0.35;
+          // la plus proche à droite (deux encadrés côte à côte : chacun a sa rangée)
+          const row = pg.starRows.filter((r) => r.x0 > l.x && Math.abs((r.y0 + r.y1) / 2 - mid) < Math.max(l.size, 6)).sort((p, q) => p.x0 - q.x0)[0];
+          if (row) { stars = row.filled; scale = row.total; }
+        }
         const dots = rest.match(DOTS_RE);
         if (stars == null && dots) {
           stars = (dots[1].match(/[●⚫]/gu) || []).length;
@@ -397,28 +477,38 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
     }
   }
   // Ordre de lecture : page, (titres pleine largeur au-dessus), colonne, haut → bas
-  const rank = (m) => (m.fullWidth ? -1 : m.col);
+  // (page mixte : au-dessus de la bande, colonne de gauche, colonne de droite, en dessous)
+  const rank = (m) => {
+    const b = pages[m.page - 1]?.band;
+    if (!b) return m.fullWidth ? -1 : m.col;
+    return m.y < b.top ? 0 : m.y >= b.bot ? 3 : 1 + (m.col || 0);
+  };
   marks.sort((p, q) => p.page - q.page || rank(p) - rank(q) || p.y - q.y);
+  const slotsOf = (pg) => pg.band
+    ? [[left, right, pg.top, pg.band.top], [...pg.cols[0], pg.band.top, pg.band.bot], [...pg.cols[1], pg.band.top, pg.band.bot], [left, right, pg.band.bot, pg.bottom]]
+    : pg.cols.map(([x0, x1]) => [x0, x1, pg.top, pg.bottom]);
 
   // Avance colonne par colonne depuis un repère jusqu'au suivant
   const walk = (m, next, maxSeg = 8) => {
     const segments = [];
-    let p = m.page, c = m.col, y0 = m.y;
+    let p = m.page, c = pages[m.page - 1]?.band ? rank(m) : m.col, y0 = m.y;
     while (p <= pages.length && segments.length < maxSeg) {
       const pg = pages[p - 1];
-      const ci = Math.min(c, pg.cols.length - 1);
-      const [x0, x1] = pg.cols[ci];
-      let y1 = pg.bottom, stop = false;
-      if (next && next.page === p && (next.fullWidth || next.col === ci) && next.y >= y0) {
+      const slots = slotsOf(pg);
+      const ci = Math.min(c, slots.length - 1);
+      const [x0, x1, , sy1] = slots[ci];
+      let y1 = sy1, stop = false;
+      const sameSlot = next && next.page === p && (pg.band ? rank(next) === ci : (next.fullWidth || next.col === ci));
+      if (sameSlot && next.y >= y0) {
         y1 = next.y;
         stop = true;
       }
       if (y1 - y0 > 4) segments.push({ page: p, x0, y0: Math.max(y0, pg.top), x1, y1 });
       if (stop) break;
-      if (ci + 1 < pg.cols.length) c = ci + 1;
+      if (ci + 1 < slots.length) c = ci + 1;
       else { p += 1; c = 0; }
       if (p > pages.length) break;
-      y0 = pages[p - 1].top;
+      y0 = slotsOf(pages[p - 1])[c][2];
     }
     return segments;
   };
@@ -444,7 +534,7 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
     const am = [];
     for (const it of aiPlan.items || []) { const m = it.start != null ? lineMark(it.start) : posMark(it); if (m) am.push({ ...m, type: 'anchor', it }); }
     for (const id of aiPlan.stops || []) { const m = markOf(id); if (m) am.push({ ...m, type: 'stop' }); }
-    am.sort((p, q) => p.page - q.page || (p.fullWidth ? -1 : p.col) - (q.fullWidth ? -1 : q.col) || p.y - q.y);
+    am.sort((p, q) => p.page - q.page || rank(p) - rank(q) || p.y - q.y);
     const ROLES = { statement: 'statement', hint: 'hint', correction: 'correction' };
     let n = 0;
     am.forEach((m, i) => {

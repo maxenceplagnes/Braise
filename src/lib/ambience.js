@@ -1,5 +1,6 @@
-// Ambiances sonores et musiques chill du mode concentration, fabriquées en direct
+// Ambiances sonores et musiques chill du mode concentration, fabriquées sur l'appareil
 // (Web Audio) : rien à télécharger, ça marche hors ligne. Jouées pendant les séances de travail.
+// Les bruits de nature sont des boucles longues calculées une fois (ambienceSynth.js).
 import { useEffect } from 'preact/hooks';
 import { useFocus, ambiencePrefs } from './focus.js';
 import { createMusic } from './music.js';
@@ -26,7 +27,7 @@ export const SOUNDS = [
   { id: 'white', name: 'Bruit blanc', icon: '⚪' },
 ];
 
-let ctx = null, master = null, bus = null, playing = null, timers = [], sources = [];
+let ctx = null, master = null, bus = null, playing = null, timers = [], sources = [], gen = 0;
 const buffers = {};
 
 function audio() {
@@ -42,45 +43,88 @@ function audio() {
   return ctx;
 }
 
-/** Bruits de base (4 s, en boucle). */
+/** Bruit bref (4 s) pour les petits événements : page qu'on tourne, stylo posé… */
 function noise(kind) {
   if (buffers[kind]) return buffers[kind];
   const len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
   for (let i = 0; i < len; i++) {
     const w = Math.random() * 2 - 1;
     if (kind === 'white') d[i] = w * 0.5;
-    else if (kind === 'pink') {
+    else {
       b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852;
       b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
       d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
-    } else { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+    }
   }
-  // fondu des extrémités pour une boucle sans clic
-  for (let i = 0; i < 2000; i++) { const k = i / 2000; d[i] *= k; d[len - 1 - i] *= k; }
   buffers[kind] = buf;
   return buf;
 }
 
-function loop(kind, gain = 1, filters = []) {
-  const src = ctx.createBufferSource();
-  src.buffer = noise(kind); src.loop = true;
-  src.loopStart = Math.random() * 2; // décalage pour éviter les répétitions audibles
-  const g = ctx.createGain(); g.gain.value = gain;
-  let node = src;
-  for (const f of filters) { node.connect(f); node = f; }
-  node.connect(g); g.connect(bus);
-  src.start(0, Math.random() * 3);
-  sources.push(src);
-  return { src, g };
+// ---- Couches longues (pluie, feu, vagues…) calculées par ambienceSynth.js, dans un Worker
+let worker = null, workerId = 0;
+const pending = new Map();
+const layers = new Map(); // nom → Promise<AudioBuffer>
+const ready = new Map(); // nom → AudioBuffer (pour un accès immédiat : tonnerre)
+let used = new Set();
+
+function direct(name) {
+  return import('./ambienceSynth.js').then((m) => (name.startsWith('thunder') ? m.thunder(Number(name.slice(7)) || 0) : m.renderLayer(name)));
+}
+function compute(name) {
+  if (worker === null && typeof Worker !== 'undefined') {
+    try {
+      worker = new Worker(new URL('./ambienceWorker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => {
+        const p = pending.get(data.id); pending.delete(data.id);
+        if (p) data.error ? p.reject(new Error(data.error)) : p.resolve(data);
+      };
+      worker.onerror = () => { worker = false; pending.forEach((p) => p.reject(new Error('worker'))); pending.clear(); };
+    } catch { worker = false; }
+  }
+  if (!worker) return direct(name);
+  return new Promise((resolve, reject) => { const id = ++workerId; pending.set(id, { resolve, reject }); worker.postMessage({ id, name }); })
+    .catch(() => direct(name)); // navigateur sans Worker de module : on calcule ici
+}
+const raw = new Map(); // nom → Promise<{ rate, data }> (calcul lancé d'avance)
+function rawLayer(name) {
+  if (!raw.has(name)) raw.set(name, compute(name).catch((e) => { raw.delete(name); throw e; }));
+  return raw.get(name);
+}
+function layer(name) {
+  used.add(name);
+  if (!layers.has(name)) {
+    layers.set(name, rawLayer(name).then((b) => {
+      raw.delete(name);
+      if (!b) throw new Error(name);
+      const buf = ctx.createBuffer(b.data.length, b.data[0].length, b.rate);
+      b.data.forEach((c, i) => (buf.copyToChannel ? buf.copyToChannel(c, i) : buf.getChannelData(i).set(c)));
+      ready.set(name, buf);
+      return buf;
+    }).catch((e) => { layers.delete(name); throw e; }));
+  }
+  return layers.get(name);
+}
+
+/** Joue une couche en boucle (sans raccord audible), avec un fondu d'entrée. */
+function loop(name, gain = 1, filters = []) {
+  const g = ctx.createGain(); g.gain.value = 0; g.connect(bus);
+  const mine = gen;
+  layer(name).then((buf) => {
+    if (mine !== gen) return;
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    let node = src;
+    for (const f of filters) { node.connect(f); node = f; }
+    node.connect(g);
+    const t = ctx.currentTime;
+    src.start(t, Math.random() * buf.duration); // départ au hasard dans la boucle
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 1.5);
+    sources.push(src);
+  }).catch(() => {});
+  return { g };
 }
 const filt = (type, freq, Q = 0.7) => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = Q; return f; };
-const lfo = (target, freq, depth, base) => {
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  o.frequency.value = freq; g.gain.value = depth; target.value = base;
-  o.connect(g); g.connect(target); o.start(); sources.push(o);
-};
-/** Petit bruit bref (goutte, crépitement, page…) */
+/** Petit bruit bref (page, stylo…) */
 function burst(t, { dur = 0.02, freq = 3000, type = 'highpass', gain = 0.3, kind = 'white', Q = 1 }) {
   const src = ctx.createBufferSource(); src.buffer = noise(kind);
   const f = filt(type, freq, Q), g = ctx.createGain();
@@ -94,7 +138,7 @@ function tick(t, freq, gain = 0.08) {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
   o.connect(f); f.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.05);
 }
-/** Planifie des événements aléatoires (gouttes, crépitements…) un peu en avance. */
+/** Planifie des événements aléatoires un peu en avance. */
 function every(rate, fn) {
   let next = ctx.currentTime + 0.1;
   const id = setInterval(() => {
@@ -103,50 +147,43 @@ function every(rate, fn) {
   timers.push(id);
 }
 
+const THUNDERS = ['thunder0', 'thunder1', 'thunder2'];
+const LAYERS_OF = {
+  white: ['white'], pink: ['pink'], brown: ['brown'], exam: ['brown', 'pink'], waves: ['waves'], wind: ['wind'],
+  rain: ['rainBed', 'rainDrops'], 'm:lofirain': ['rainBed', 'rainDrops'], fire: ['fireBed', 'fireCrackle'],
+  storm: ['rainBed', 'rainDrops', 'rumble', ...THUNDERS],
+};
+/** Lance le calcul d'une ambiance à l'avance (écran Concentration ouvert) : elle démarrera tout de suite. */
+export function prepareSound(id) {
+  const names = LAYERS_OF[id] || [];
+  for (const n of [...raw.keys()]) if (!names.includes(n)) raw.delete(n);
+  names.forEach((n) => { if (!layers.has(n)) rawLayer(n).catch(() => {}); });
+}
 const BUILD = {
-  white: () => loop('white', 0.5, [filt('lowpass', 9000)]),
+  white: () => loop('white', 1.2),
   pink: () => loop('pink', 0.9),
-  brown: () => loop('brown', 0.9, [filt('lowpass', 800)]),
-  rain: () => {
-    loop('pink', 0.55, [filt('highpass', 500), filt('lowpass', 7000)]);
-    loop('brown', 0.3, [filt('lowpass', 400)]);
-    every(28, (t) => burst(t, { dur: 0.01 + Math.random() * 0.03, freq: 2500 + Math.random() * 4000, type: 'bandpass', Q: 2, gain: 0.05 + Math.random() * 0.12 }));
-  },
+  brown: () => loop('brown', 1.2),
+  rain: () => { loop('rainBed', 0.85); loop('rainDrops', 0.75); },
   storm: () => {
-    BUILD.rain();
-    const { g } = loop('brown', 0.6, [filt('lowpass', 140)]);
-    lfo(g.gain, 0.05, 0.3, 0.5);
-    every(1 / 22, (t) => { // tonnerre lointain
-      const src = ctx.createBufferSource(); src.buffer = noise('brown');
-      const f = filt('lowpass', 200), gg = ctx.createGain(), d = 3 + Math.random() * 4;
-      gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(1.4, t + 0.3 + Math.random()); gg.gain.exponentialRampToValueAtTime(0.001, t + d);
-      src.connect(f); f.connect(gg); gg.connect(bus); src.start(t, Math.random()); src.stop(t + d + 0.1);
+    loop('rainBed', 1); loop('rainDrops', 0.85); loop('rumble', 0.7);
+    THUNDERS.forEach((n) => layer(n).catch(() => {}));
+    let last = 0;
+    every(1 / 18, (t) => { // tonnerre, plus ou moins proche
+      const ok = THUNDERS.filter((n) => ready.has(n));
+      if (!ok.length || t - last < 9) return;
+      last = t;
+      const src = ctx.createBufferSource(), g = ctx.createGain(), lp = filt('lowpass', 500 + Math.random() * 2500);
+      src.buffer = ready.get(ok[Math.floor(Math.random() * ok.length)]);
+      g.gain.value = 0.5 + Math.random() * 0.7;
+      src.connect(lp); lp.connect(g); g.connect(bus); src.start(t); sources.push(src);
     });
   },
-  fire: () => {
-    const { g } = loop('brown', 0.7, [filt('lowpass', 500)]);
-    lfo(g.gain, 0.3, 0.15, 0.6);
-    loop('pink', 0.06, [filt('bandpass', 1200, 0.8)]);
-    every(6, (t) => burst(t, { dur: 0.004 + Math.random() * 0.02, freq: 1500 + Math.random() * 3500, gain: 0.15 + Math.random() * 0.45 }));
-    every(0.7, (t) => { for (let i = 0; i < 3 + Math.random() * 5; i++) burst(t + i * (0.02 + Math.random() * 0.05), { dur: 0.006, freq: 2500, gain: 0.1 + Math.random() * 0.25 }); });
-  },
-  waves: () => {
-    const f = filt('lowpass', 900);
-    const { g } = loop('pink', 0.8, [f]);
-    lfo(g.gain, 0.09, 0.45, 0.5);
-    lfo(f.frequency, 0.09, 600, 1000);
-    loop('brown', 0.35, [filt('lowpass', 250)]);
-  },
-  wind: () => {
-    const f = filt('bandpass', 500, 1.5);
-    const { g } = loop('white', 0.7, [f]);
-    lfo(f.frequency, 0.07, 300, 550);
-    lfo(g.gain, 0.04, 0.25, 0.6);
-    loop('brown', 0.3, [filt('lowpass', 300)]);
-  },
+  fire: () => { loop('fireBed', 0.95); loop('fireCrackle', 1); },
+  waves: () => loop('waves', 1),
+  wind: () => loop('wind', 1),
   exam: () => {
-    loop('brown', 0.25, [filt('lowpass', 260)]); // ventilation
-    loop('pink', 0.025, [filt('bandpass', 700, 0.6)]);
+    loop('brown', 0.35, [filt('lowpass', 260)]); // ventilation
+    loop('pink', 0.03, [filt('bandpass', 700, 0.6)]);
     let even = false;
     const t0 = Math.ceil(ctx.currentTime) + 0.2;
     let n = 0;
@@ -166,7 +203,7 @@ function music(style, withRain = false) {
   timers.push(id);
   if (withRain) {
     const main = bus, sub = ctx.createGain();
-    sub.gain.value = 0.45; sub.connect(main);
+    sub.gain.value = 0.35; sub.connect(main);
     bus = sub; BUILD.rain(); bus = main;
   }
   return m;
@@ -180,7 +217,10 @@ export function playSound(id, volume = 0.5) {
   if (playing === id) { setVolume(volume); return; }
   stopSound(true);
   bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master);
+  used = new Set();
   BUILD[id]?.();
+  // on ne garde en mémoire que les couches de l'ambiance en cours
+  for (const n of [...layers.keys()]) if (!used.has(n)) { layers.delete(n); ready.delete(n); }
   playing = id;
   master.gain.cancelScheduledValues(ctx.currentTime);
   master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
@@ -193,6 +233,7 @@ export function setVolume(v) {
 }
 export function stopSound(now = false) {
   timers.forEach(clearInterval); timers = [];
+  gen++;
   const old = sources, oldBus = bus;
   sources = []; playing = null;
   if (!ctx || !oldBus) return;
@@ -207,7 +248,7 @@ let previewTimer = null;
 export function previewSound(id, volume) {
   clearTimeout(previewTimer);
   playSound(id, volume);
-  previewTimer = setTimeout(() => { previewTimer = null; if (!shouldPlay()) stopSound(); }, id.startsWith('m:') ? 15000 : 5000);
+  previewTimer = setTimeout(() => { previewTimer = null; if (!shouldPlay()) stopSound(); }, id.startsWith('m:') ? 15000 : 7000);
 }
 let shouldPlay = () => false;
 
