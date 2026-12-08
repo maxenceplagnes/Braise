@@ -64,15 +64,19 @@ export function sayAsync(text, { lang = 'fr-FR', rate = 1, useVoice = true } = {
     const synth = window.speechSynthesis;
     const u = new SpeechSynthesisUtterance(String(text));
     u.lang = lang;
-    const v = useVoice ? voiceFor(lang) : null;
+    // Android : Chrome annonce des voix qui ne sont pas forcément installées ; en imposer une
+    // peut donner un silence complet. On donne seulement la langue au moteur du téléphone.
+    const v = useVoice && !isAndroid() ? voiceFor(lang) : null;
     if (v) u.voice = v;
     u.rate = rate;
     keep = u;
     let done = false, started = false;
+    const t0 = Date.now();
     const end = (r) => { if (!done) { done = true; clearTimeout(t); resolve(r); } };
     const t = setTimeout(() => end({ ok: started, error: started ? null : 'silence' }), 3000 + String(text).length * 120 / rate);
     u.onstart = () => { started = true; };
-    u.onend = () => end({ ok: true });
+    // fini sans jamais avoir commencé, et bien trop vite pour avoir parlé : le moteur n'a rien dit
+    u.onend = () => end(!started && Date.now() - t0 < Math.max(250, String(text).length * 30) ? { ok: false, error: 'silence' } : { ok: true });
     u.onerror = (e) => {
       const err = e?.error || 'erreur';
       if (err === 'interrupted' || err === 'canceled') return end({ ok: true, stopped: true });
@@ -87,7 +91,7 @@ export function sayAsync(text, { lang = 'fr-FR', rate = 1, useVoice = true } = {
 }
 export const stopSpeech = () => hardStop();
 
-// ---- état de lecture partagé (bouton « Lire » allumé sur la bonne carte)
+// ---- état de lecture partagé (bouton « Lire » allumé sur la bonne carte)
 let current = 0, playingKey = null;
 const listeners = new Set();
 const setPlaying = (k) => { playingKey = k; listeners.forEach((f) => f(k)); };
@@ -97,20 +101,73 @@ let troubleCb = null;
 /** Appelé quand le téléphone n'arrive pas à parler (message à afficher). */
 export function onSpeechTrouble(fn) { troubleCb = fn; }
 
+// ---- choix de la voix : téléphone, ou Gemini (secours quand le téléphone reste muet)
+const ENGINE_KEY = 'braise-voice-engine'; // auto | device | gemini
+const DEVICE_BAD = 'braise-voice-device-bad';
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* rien */ } };
+export const voiceEngine = () => lsGet(ENGINE_KEY) || 'auto';
+export function setVoiceEngine(e) { lsSet(ENGINE_KEY, e === 'auto' ? null : e); }
+/** Le son du téléphone ne sort pas (constaté, ou dit par l'élève dans le test). */
+export const deviceVoiceBad = () => lsGet(DEVICE_BAD) === '1';
+export function setDeviceVoiceBad(bad) { lsSet(DEVICE_BAD, bad ? '1' : null); }
+const hasKey = () => !!lsGet('braise-gemini-key');
+export const usingGemini = () => hasKey() && (voiceEngine() === 'gemini' || (voiceEngine() === 'auto' && deviceVoiceBad()));
+
+let audioCtx = null;
+function ttsCtx() {
+  const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+  if (!AC) return null;
+  if (!audioCtx) audioCtx = new AC();
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+let playback = null, abort = null;
+async function sayGemini(text, lang) {
+  const ctx = ttsCtx();
+  if (!ctx) return { ok: false, error: 'gemini', message: 'Ce navigateur ne peut pas jouer de son.' };
+  const m = await import('./geminiTts.js');
+  abort = new AbortController();
+  try {
+    const audio = await m.geminiAudio(text, lang, abort.signal);
+    playback = m.playPcm(ctx, audio);
+    await playback.done;
+    return { ok: true };
+  } catch (e) {
+    if (e?.name === 'AbortError') return { ok: true, stopped: true };
+    return { ok: false, error: 'gemini', message: e?.message || String(e) };
+  } finally { playback = null; abort = null; }
+}
+function stopGemini() { try { abort?.abort(); } catch { /* rien */ } playback?.stop(); playback = null; }
+/** Prépare le son Gemini à l'avance (réponse de la carte), sans le jouer. */
+export function prefetchParts(parts) {
+  if (!usingGemini()) return;
+  import('./geminiTts.js').then((m) => { for (const p of parts) if (p.text?.trim()) m.geminiAudio(p.text, p.lang).catch(() => {}); });
+}
+
 /** Lit des morceaux [{ text, lang }] à la suite ; un nouvel appel (ou stopParts) interrompt. */
 export function speakParts(parts, { rate = 1, onEnd, onPart, key = null } = {}) {
   const id = ++current;
-  if (!canSpeak()) return id;
-  const busy = synthBusy();
+  const gem = usingGemini();
+  if (!canSpeak() && !gem) return id;
+  if (gem) ttsCtx(); // dans le geste : le navigateur autorise le son
+  const busy = canSpeak() && synthBusy();
   if (busy) hardStop();
+  stopGemini();
   setPlaying(key);
   const run = async () => {
     for (const p of parts) {
       if (id !== current) return;
       onPart?.(p);
-      const r = await sayAsync(p.text, { lang: p.lang, rate });
+      let r = usingGemini() ? await sayGemini(p.text, p.lang) : await sayAsync(p.text, { lang: p.lang, rate });
       if (id !== current || r.stopped) return;
-      if (!r.ok) { troubleCb?.(troubleMessage(r.error)); break; }
+      // le téléphone n'a rien dit : on passe à la voix Gemini si elle est disponible
+      if (!r.ok && r.error !== 'gemini' && voiceEngine() === 'auto' && hasKey()) {
+        setDeviceVoiceBad(true);
+        r = await sayGemini(p.text, p.lang);
+        if (id !== current || r.stopped) return;
+      }
+      if (!r.ok) { troubleCb?.(r.message || troubleMessage(r.error)); break; }
     }
     if (id === current) { setPlaying(null); onEnd?.(); }
   };
@@ -118,18 +175,33 @@ export function speakParts(parts, { rate = 1, onEnd, onPart, key = null } = {}) 
   if (busy) setTimeout(run, 150); else run();
   return id;
 }
-export const stopParts = () => { current++; setPlaying(null); hardStop(); };
+export const stopParts = () => { current++; setPlaying(null); stopGemini(); if (canSpeak()) hardStop(); };
 
+/** Test de la voix du téléphone (réglages) : { ok, error, voices: { fr, en, total } }. */
+export async function testDeviceVoice() {
+  const vs = window.speechSynthesis?.getVoices?.() || [];
+  const count = (b) => vs.filter((v) => v.lang?.replace('_', '-').startsWith(b)).length;
+  const voices = { total: vs.length, fr: count('fr'), en: count('en') };
+  if (!canSpeak()) return { ok: false, error: 'unsupported', voices };
+  if (synthBusy()) { hardStop(); await new Promise((r) => setTimeout(r, 150)); }
+  const r = await sayAsync('Bonjour ! Si tu m’entends, la lecture fonctionne.', { lang: 'fr-FR' });
+  return { ...r, voices };
+}
+/** Test de la voix Gemini. */
+export const testGeminiVoice = () => { ttsCtx(); return sayGemini('Bonjour ! Voici la voix Gemini.', 'fr-FR'); };
+
+export const isAndroid = () => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
 const isIOS = () => typeof navigator !== 'undefined' && /iP(hone|ad|od)/.test(navigator.userAgent);
 export function troubleMessage(err) {
   const voices = window.speechSynthesis?.getVoices?.() || [];
-  if (err === 'not-allowed') return 'Le téléphone a bloqué la lecture : touche « Lire » pour l’autoriser.';
+  if (err === 'not-allowed') return 'Le téléphone a bloqué la lecture : touche « Lire » pour l’autoriser.';
   if (!voices.length || /unavailable|synthesis-failed/.test(err || '')) {
     return isIOS() ? 'Aucune voix disponible : Réglages → Accessibilité → Contenu énoncé → Voix.'
-      : 'Aucune voix n’est installée : Paramètres du téléphone → Synthèse vocale (moteur Google) → installer les voix français et anglais.';
+      : 'Le moteur de synthèse vocale du téléphone ne parle pas. Touche « Pas de son ? » sous la carte pour régler ça.';
   }
+  if (err === 'silence' && !isIOS()) return 'Le téléphone n’a rien dit. Touche « Pas de son ? » sous la carte : test et marche à suivre.';
   return isIOS() ? 'Rien ne sort ? Monte le volume et désactive le mode silencieux (bouton sur le côté de l’iPhone).'
-    : 'Rien ne sort ? Monte le volume « Multimédia » du téléphone (pas celui de la sonnerie).';
+    : 'Rien ne sort ? Monte le volume « Multimédia » du téléphone (pas celui de la sonnerie), ou touche « Pas de son ? ».';
 }
 
 /**

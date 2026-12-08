@@ -2551,3 +2551,8 @@ button.prep-row { width: 100%; background: none; border: 0; border-bottom: 1px s
 .read-auto.on { border-style: solid; border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 .read-auto.on::before { content: '● '; font-size: 9px; vertical-align: 2px; }
 .flash .flash-front .eyebrow { padding-right: 140px; }
+
+/* Lecture à voix haute : aide « Pas de son ? » */
+.voice-help-link { display: block; margin: 8px auto 0; border: 0; background: none; color: var(--ink-3, var(--ink-2)); font: inherit; font-size: calc(13px * var(--ts, 1)); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.voice-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.voice-set > summary { cursor: pointer; font-weight: 700; }

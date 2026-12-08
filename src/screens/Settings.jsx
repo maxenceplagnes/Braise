@@ -11,6 +11,7 @@ import { InstallPrompt } from '../components/Install.jsx';
 import { APP_VERSION } from '../lib/version.js';
 import { startTour } from '../components/Tour.jsx';
 import { GeminiKeyForm } from '../components/Gemini.jsx';
+import { VoiceSettings } from '../components/VoiceHelp.jsx';
 import { getGeminiKey } from '../lib/gemini.js';
 import { reminderSupport, askPermission } from '../lib/reminder.js';
 
@@ -96,6 +97,12 @@ export function Settings({ query }) {
           <Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} />
         </a>
       )}
+
+      <div class="section-title" id="voix"><h2>Lecture à voix haute</h2></div>
+      <details class="card help voice-set">
+        <summary>Voix des cartes, test et « pas de son »</summary>
+        <div style={{ marginTop: 10 }}><VoiceSettings /></div>
+      </details>
 
       <div class="section-title"><h2>Gemini (exercices sans corrigé)</h2></div>
       <div class="card stack" style={{ gap: 10 }}>

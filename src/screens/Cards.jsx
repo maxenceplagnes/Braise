@@ -14,7 +14,8 @@ import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { MascotSpeech } from '../components/Mascot.jsx';
 import { Flame } from '../components/Flame.jsx';
 import { WordEditor } from './English.jsx';
-import { speak, speakParts, stopParts, canSpeak, speakingKey, onSpeaking, onSpeechTrouble, primeSpeech } from '../lib/speech.js';
+import { speak, speakParts, stopParts, canSpeak, speakingKey, onSpeaking, onSpeechTrouble, primeSpeech, usingGemini, prefetchParts } from '../lib/speech.js';
+import { VoiceHelpSheet, voiceConfirmed } from '../components/VoiceHelp.jsx';
 import { cardSpeech } from '../lib/cardSpeech.js';
 import { THEME_BY_ID } from '../data/vocab.js';
 import { GRAMMAR_BY_ID } from '../data/grammar.js';
@@ -61,9 +62,14 @@ export function cardTitle(card) {
 const AUTO_KEY = 'braise-autoread';
 const readKey = (card, side) => `${card.id}:${side}`;
 const partsOf = (card, side) => cardSpeech(card, { english: card.subjectId === 'anglais' })[side] || [];
+let triedRead = false;
 function readSide(card, side) {
   const parts = card ? partsOf(card, side) : [];
-  if (parts.some((p) => p.text?.trim())) speakParts(parts, { key: readKey(card, side) });
+  if (!parts.some((p) => p.text?.trim())) return;
+  triedRead = true;
+  speakParts(parts, { key: readKey(card, side) });
+  // voix Gemini : la réponse est préparée pendant qu'on réfléchit
+  if (side === 'q') prefetchParts(partsOf(card, 'a'));
 }
 function useSpeakingKey() {
   const [k, setK] = useState(speakingKey());
@@ -80,7 +86,7 @@ function ReadBtn({ card, side, auto, onAuto }) {
   const on = k === readKey(card, side);
   const ok = useMemo(() => partsOf(card, side).some((p) => p.text?.trim()), [card.id, side]);
   const press = useRef({ t: null, long: false });
-  if (!canSpeak() || !ok) return null;
+  if ((!canSpeak() && !usingGemini()) || !ok) return null;
   const toggle = (e) => {
     e?.stopPropagation?.();
     if (press.current.long) { press.current.long = false; return; }
@@ -457,11 +463,13 @@ export function Review({ subjectId, query }) {
 
   // ---- lecture à voix haute : bouton « Lire », et mode « Auto » (gardé d'une séance à l'autre)
   const [auto, setAuto] = useState(() => { try { return localStorage.getItem(AUTO_KEY) === '1'; } catch { return false; } });
+  const [voiceHelp, setVoiceHelp] = useState(false);
+  useSpeakingKey(); // pour afficher « Pas de son ? » après une première lecture
   const autoRef = useRef(auto); autoRef.current = auto;
   useEffect(() => { if (auto) primeSpeech(); }, [auto]);
   useEffect(() => {
     let last = 0;
-    onSpeechTrouble((text) => { if (Date.now() - last > 60000) { last = Date.now(); toast({ icon: '🔇', title: 'Le téléphone n’a pas pu lire', text }); } });
+    onSpeechTrouble((text) => { if (Date.now() - last > 60000) { last = Date.now(); toast({ icon: '🔇', title: 'Le téléphone n’a pas pu lire', text, duration: 7000 }); } });
     return () => { onSpeechTrouble(null); stopParts(); };
   }, []);
   // nouvelle carte : on coupe la lecture en cours ; en mode Auto, on lit la question
@@ -567,6 +575,8 @@ export function Review({ subjectId, query }) {
         <ReadBtn card={card} side="q" auto={auto} onAuto={toggleAuto} />
         <CardFront card={card} />
       </div>
+      {triedRead && !voiceConfirmed() && <button class="voice-help-link" type="button" onClick={() => { stopParts(); setVoiceHelp(true); }}>🔇 Pas de son ?</button>}
+      {voiceHelp && <VoiceHelpSheet onClose={() => setVoiceHelp(false)} />}
       {!shown ? (
         <>
           {typeable && <input class="search typed" value={typed} onInput={(e) => setTyped(e.target.value)} placeholder="Écris ta réponse (facultatif)…" autocapitalize="off" autocomplete="off" spellcheck={false} />}
