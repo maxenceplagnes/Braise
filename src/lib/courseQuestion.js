@@ -6,7 +6,12 @@ import { SCI_TOPICS } from '../data/questions-sci.js';
 export const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, ' ');
 const lowerFirst = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 /** « Racines et factorisation » → « les racines et la factorisation »… à défaut, « la partie « … » ». */
-const lowerTopic = (t) => (/^(l[ea]s?|l['’]|un|une|des|du)\b/i.test(t) ? lowerFirst(t) : `la partie « ${t} »`);
+const NOUN_ART = [[/^(formules|lois|relations|inégalités|identités|règles|propriétés|fonctions|suites)\b/i, 'les '], [/^(formule|loi|relation|identité|règle|propriété|caractérisation|méthode|fonction)\b/i, 'la '], [/^(inégalité|égalité|exponentielle)\b/i, 'l’'], [/^(théorème|principe|lemme|critère|corollaire|binôme|logarithme)\b/i, 'le ']];
+const lowerTopic = (t) => {
+  if (/^(l[ea]s?|l['’]|un|une|des|du)\b/i.test(t)) return lowerFirst(t);
+  const a = NOUN_ART.find(([re]) => re.test(t));
+  return a ? `${a[1]}${lowerFirst(t)}` : `la partie « ${t} »`;
+};
 
 /** Intertitre lisible : sans numérotation (« b. », « II. », « 2) »), sans majuscules criardes. */
 export function cleanHeading(t) {
@@ -18,11 +23,25 @@ export function cleanHeading(t) {
 
 /** Intertitre le plus précis d'une carte (dernier niveau du fil « A › B › C »). */
 const topicOf = (card) => cleanHeading((card.context || '').split(' › ').pop());
+/** Intertitre du niveau au-dessus (« Le symbole ∑ » pour « Propriétés élémentaires »). */
+const parentOf = (card) => { const p = (card.context || '').split(' › '); return p.length > 1 ? cleanHeading(p[p.length - 2]) : ''; };
+/** De quoi parle un encadré plein de formules (pour orienter la réponse). */
+function objectsOf(snippet) {
+  const t = String(snippet || '');
+  const o = [];
+  if (/∑/.test(t)) o.push('sommes ∑');
+  if (/∏/.test(t)) o.push('produits ∏');
+  if (/∫/.test(t)) o.push('intégrales');
+  if (/→\s*[+−]?∞|−→\s*[ℓ0-9]|\blim\b|converge|tend vers/.test(t)) o.push('limites');
+  if (/′/.test(t) && /dériv/.test(t)) o.push('dérivées');
+  if (/\|[^|]{1,12}\|/.test(t) && !o.length) o.push('valeurs absolues ou modules');
+  return o.length ? ` (formules sur les ${o.slice(0, 3).join(', ')})` : '';
+}
 
 /** Début de l'encadré, en indice (seulement si le texte est propre). */
 function startOf(snippet) {
   const t = String(snippet || '').replace(/\s+/g, ' ').replace(/^(que|qu['’])\s*/i, '').trim();
-  if (t.length < 25 || /[…]{1}|\.{4,}|[\u{1D400}-\u{1D7FF}]/u.test(t) || /\s-?\d\s-?\d\b/.test(t)) return null;
+  if (t.length < 25 || /[…]{1}|\.{4,}|[\u{1D400}-\u{1D7FF}]/u.test(t) || /\s-?\d\s-?\d\b/.test(t) || /^(?:\d|[A-Z]\s|[∗◦′∞])|−−/.test(t)) return null;
   const words = t.split(' ').slice(0, 9).join(' ');
   return okText(words) ? `${words}…` : null;
 }
@@ -38,13 +57,13 @@ const SUP = { 2: '²', 3: '³', 4: '⁴', n: 'ⁿ' };
 /** Texte de l'encadré, débarrassé des défauts d'extraction les plus courants. */
 export function tidy(snippet) {
   let t = String(snippet || '').replace(/\s+/g, ' ').trim()
-    .replace(/⇐⇒/g, '⇔').replace(/=⇒/g, '⇒').replace(/⇐=/g, '⇐').replace(/7−→|7→/g, '↦').replace(/−→/g, '→').replace(/\b6=/g, '≠').replace(/ 6= /g, ' ≠ ')
+    .replace(/⇐⇒/g, '⇔').replace(/=⇒/g, '⇒').replace(/⇐=/g, '⇐').replace(/7−→|7→/g, '↦').replace(/−→/g, '→').replace(/\b6=/g, '≠').replace(/ 6= /g, ' ≠ ').replace(/ = 06(?=[\s,.]|$)/g, ' ≠ 0')
     .replace(/([A-Z]) \[X\]/g, '$1[X]').replace(/(?:^|(?<=[\s:]))([a-zθ]{1,3}) e :=/g, 'e^($1) :=');
   // exposant détaché en tête (« 2 Soit (z, w) ∈ C » ← « (z, w) ∈ C² »)
   const lead = t.match(/^([234n])\s+(?=(Soi|On |Pour |Si |L|U|Il ))/);
   if (lead) { t = t.slice(2); t = t.replace(/∈ ([A-Z])(?=[\s,.;])/, `∈ $1${SUP[lead[1]]}`); }
   // débris en tête : exposants, flèches de vecteurs (« ∗ 2 Soit… », « −→ −→ Soient… », « 1 z 1 Supposons… »)
-  t = t.replace(/^∗\s+/, '').replace(/^(?:(?:[a-zθ0-9+−∗′*]{1,4}|ème|→)\s+){1,5}(?=[A-ZÀ-Ý▶•]|L['’])/, '');
+  t = t.replace(/^(?:[◦′∞]\s+)+/, '').replace(/(?<=\.\s)◦\s+/g, '').replace(/^(?:∗|N)\s+(?=[A-ZÀ-Ý])/, '').replace(/^(?:(?:[a-zθ0-9+−∗′*]{1,4}|ème|→)\s+){1,5}(?=[A-ZÀ-Ý▶•]|L['’])/, '');
   // parenthèse ouvrante perdue (« Un, ×) est un groupe » ← « (Un, ×) »)
   const c = t.indexOf(')'), o = t.indexOf('(');
   if (c >= 0 && (o < 0 || c < o) && c < 20) t = `(${t}`;
@@ -70,38 +89,96 @@ const art = (term) => {
   return /^[aeiouyhéèêâ]/i.test(t) ? `l’${t}` : /s$/.test(t.split(' ')[0]) ? `les ${t}` : `la ${t}`;
 };
 
-/** Définition : « Quand dit-on que… ? », « Qu’appelle-t-on… ? », « Qu’est-ce qu’une… ? ». */
+/** Phrases et points d'un encadré (▶, •, fins de phrase). */
+const pieces = (t) => t.split(/\s*[▶•]\s*|(?<!\b(?:resp|i\.e|cf|ex|etc|c\.-à-d))\.\s+(?=[A-ZÀ-Ý▶•])/).map((x) => x.trim()).filter((x) => x.length > 3);
+const uniq = (xs, n = 3) => [...new Set(xs)].slice(0, n);
+const joinEt = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}` : xs[0]);
+// fin du sujet défini : avant la condition, une formule ou une explication
+const CUT = /\s*(?:,\s*)?(?:\s(?:lorsque|lorsqu['’]|si|quand|s['’]il|s['’]ils|dès que)\b|\s?:\s|\s\((?:E|resp)|\s(?:par|défini(?:e|s|es)? par)\s)/;
+const short = (x, n = 110) => { const c = x.search(CUT); const y = (c > 0 ? x.slice(0, c) : x).replace(/[\s,;:.]+$/, ''); return y.length <= n ? y : null; };
+const elide = (q) => q.replace(/(^|\s)que (?=[aeiouyéèêàâ])/gi, '$1qu’');
+const fine = (x) => !!x && okText(x) && !/\b(?:cette|ce|ces) (?:fonction|suite|application|bijection|ensemble)\b/.test(x);
+
+/** Définition : « Quand dit-on que… ? », « Qu’appelle-t-on… ? », « Comment note-t-on… ? ». */
 export function definitionFromText(snippet) {
-  const t = tidy(snippet);
+  const t = tidy(snippet).replace(/\s*…$/, '');
   const hm = t.match(HYP);
-  const hyp = hm && okText(hm[1]) ? `${hm[1]} ` : '';
-  const said = [...t.matchAll(/On dit que (.{2,90}?)\s*(?:,\s*)?(?:lorsque|lorsqu['’]|si |quand |s['’]il|s['’]ils)/g)].map((m) => m[1].trim()).filter(okText);
-  if (said.length) {
-    const subj = [...new Set(said.map((x) => x.replace(/\s+et (?:on )?(?:le |la |les |l['’])?not.*$/, '')))].slice(0, 3);
-    return `${hyp}Quand dit-on que ${subj.join(' ; que ')}${said.length > 3 ? '…' : ''} ?`;
-  }
-  let m = t.match(/On appelle (.{2,60}?)\s+(?:le|la|les|l['’]|un|une|tout|toute|tous)\b/);
-  if (m && okText(m[1])) return `${hyp}Qu’appelle-t-on ${m[1]} ?`;
-  m = t.match(/On l['’]appelle (.{3,50}?)(?:\s+et\b|[.,;]|$)/);
-  if (m && okText(m[1])) return `Qu’appelle-t-on ${m[1]} ?`;
+  const hyp = hm && okText(hm[1]) && hm[1].length <= 200 ? `${hm[1]} ` : '';
+  const body = hm ? t.slice(hm[0].length) : t;
+  const ps = pieces(body);
+  const all = (re, f) => ps.flatMap((x) => [...x.matchAll(re)].map(f)).filter(fine);
+
+  // « On dit que u est en progression arithmétique de raison r lorsque… » (plusieurs : un par point)
+  const said = all(/(?:^|\s)[Oo]n dit (?:que |qu['’]\s?)(.{2,150})/g, (m) => short(m[1].replace(/\s+et (?:on )?(?:le |la |les |l['’])?not.*$/, ''), 120));
+  if (said.length) return `${hyp}${elide(`Quand dit-on que ${uniq(said).join(' ; que ')}`)}${said.length > 3 ? '…' : ''} ?`;
+  // « Une suite u est dite stationnaire lorsqu’elle… »
+  const dite = all(/^(?:(?:Soit|Soient) [^,]{2,40},\s*)?((?:Un|Une|Le|La|L['’]|Les|On)\b.{1,70}?) (?:est|sont) dite?s? (.{2,60}?)(?=\s(?:lorsque|lorsqu['’]|si|quand|s['’]il)\b|\s?[:,]|$)/g, (m2) => `${lowerFirst(m2[1])} est ${m2[2]}`);
+  if (dite.length) return `${hyp}${elide(`Quand dit-on que ${uniq(dite).join(' ; que ')}`)} ?`;
+  // « Une suite réelle (xn) converge vers un réel ℓ lorsque : … »
+  const when = all(/^((?:Un|Une|Le|La|L['’]|Les)\b.{3,90}?)\s+(?:lorsque|lorsqu['’]|si)\s*:/g, (m2) => lowerFirst(m2[1]));
+  if (when.length) return `${hyp}${elide(`Quand dit-on que ${uniq(when).join(' ; que ')}`)} ?`;
+  // « On appelle problème de Cauchy en (t0, y0) … le problème … »
+  const called = all(/(?:^|\s)[Oo]n appelle (?:respectivement )?(.{2,220}?)\s+(?:(?:le|la|les|un|une|tout|toute|tous|toutes|ce|cette|ces)\s|l['’])/g,
+    (m) => { const x = (m[1].length > 80 ? m[1].replace(/\s(?:associée?s?|relati(?:f|ve)s?) à(?=\s).*$/, '') : m[1]).replace(/\s+(?:associée?s?\s+)?(?:à|de|du|des|pour)$/, ''); return x.length <= 110 ? x : ''; });
+  if (called.length) return `${hyp}Qu’appelle-t-on ${joinEt(uniq(called))} ?`;
+  // « … est appelée fonction logarithme et est notée ln », « … est appelé classe d’équivalence de x »
+  const named = all(/(?:est|sont) appelée?s? (.{3,70}?)(?=\s+et\b|\s*[,.;(]|\s+(?:de|du) [A-Z]\b|$)/g, (m) => m[1].replace(/\s+(?:sur|dans) [A-Z].*$/, ''));
+  if (named.length) return `${hyp}Qu’appelle-t-on ${joinEt(uniq(named))} ?`;
+  // « On l’appelle … »
+  let m = body.match(/On l['’]appelle (.{3,50}?)(?:\s+et\b|[.,;]|$)/);
+  if (m && fine(m[1])) return `${hyp}Qu’appelle-t-on ${m[1]} ?`;
+  // « On pose / On note x := … »
   m = t.match(/(?:on pose|On pose|On note)\s*:?\s*(\S(?:.{0,14}?\S)?)\s*:=/);
-  if (m && (okText(m[1]) || m[1].length <= 2 || /^e\^\(/.test(m[1]))) {
+  const declared = (x) => x.length === 1 && /(?:Soit|Soient)\b/.test(t) && new RegExp(`(?:Soit|Soient)[^.]*?(?:^|[\\s,(])${x}(?=[\\s,)∈>])`).test(t);
+  if (m && (okText(m[1]) || m[1].length <= 2 || /^e\^\(/.test(m[1])) && !declared(m[1])) {
     const pre = t.slice(0, m.index).replace(/[\s,]+$/, '');
     return `${pre && okText(pre) ? `${pre}, c` : hyp ? `${hyp}C` : 'C'}omment définit-on ${m[1]} ?`;
   }
-  m = t.match(/On définit (l[ea]s? |l['’]|un |une )(.{2,60}?)\s+(?:comme|par|en)\b/);
-  if (m && okText(m[2])) return `${hyp}Comment définit-on ${m[1]}${m[2]} ?`;
-  m = t.match(/^(Un|Une) (.{3,60}?) (?:est|sont) (?:un|une|le|la|l['’]|des)\b/);
-  if (m && okText(m[2])) return `${hyp}Qu’est-ce ${m[1] === 'Une' ? 'qu’une' : 'qu’un'} ${m[2]} ?`;
-  m = t.match(/^(L['’]|Le |La |Les )(.{3,70}?) (?:est|sont) noté(?:e|s|es)? /);
-  if (m && okText(m[2])) return `${hyp}Comment note-t-on (et appelle-t-on) ${m[1].toLowerCase()}${m[2]} ?`;
+  // « On note cos(θ) et sin(θ) l’abscisse et l’ordonnée… » / « On note ∑ zi la somme de tous les zi… »
+  const noted = ps.map((x) => x.match(/(?:^|\s)[Oo]n note (.{1,40}?)\s+(l[ea]s?|l['’])\s?(.{4,90}?)(?=\s*[.;]|$)/)).filter(Boolean);
+  if (noted.length) {
+    const [, sym, a, what] = noted[0];
+    if (/[a-z]\(.+\)|^\S{3,}$/.test(sym) && okText(sym) && !/\s\S{1,2}$/.test(sym)) return `${hyp}Comment définit-on ${sym} ?`;
+    const w = short(what, 90);
+    if (fine(w)) return `${hyp}Comment note-t-on ${a.toLowerCase()}${/['’]$/.test(a) ? '' : ' '}${w} ?`;
+  }
+  // « On définit les intervalles : … », « On définit la suite u par … »
+  m = body.match(/On définit (l[ea]s? |l['’]|un |une |des )(.{2,70}?)\s*(?:comme|par|en|:|\.|$)/);
+  if (m && fine(m[2])) return `${hyp}Comment définit-on ${m[1]}${m[2]} ?`;
+  // « Résoudre une équation, c’est déterminer… »
+  m = body.match(/^([A-ZÀ-Ý][^,]{3,50}), c['’]est /);
+  if (m && fine(m[1])) return `${hyp}Que signifie « ${lowerFirst(m[1])} » ?`;
+  // « La suite u + v est la suite définie par… », « Le diamètre de I est le réel… » (un par point)
+  const isDef = all(/^(L['’]|Le |La |Les |Un |Une )(.{2,70}?) (?:est|sont) (?:(?:le|la|l['’]|les|un|une|des)\b|défini|noté)/g, (m2) => `${m2[1].toLowerCase()}${m2[2]}`)
+    .filter((x) => !/^(?:une?|la|le|l['’]) (?:fonction|application|suite) (?:est|sont)?$/.test(x));
+  if (isDef.length) {
+    const ones = uniq(isDef).map((x) => x.replace(/^une? /i, (a) => (a.trim().toLowerCase() === 'un' ? 'un ' : 'une ')));
+    if (/^une? /.test(ones[0]) && ones.length === 1) return `${hyp}Qu’est-ce ${/^une /.test(ones[0]) ? 'qu’une' : 'qu’un'} ${ones[0].replace(/^une? /, '')} ?`;
+    return `${hyp}Comment définit-on ${joinEt(ones)}${isDef.length > 3 ? '…' : ''} ?`;
+  }
+  // « L’ensemble des fonctions … est noté C^k(I, K) »
+  m = body.match(/(?:^|,\s|\.\s)([Ll]['’]|[Ll]e |[Ll]a |[Ll]es )(.{3,90}?) (?:est|sont) noté(?:e|s|es)? /);
+  if (m && fine(m[2])) return `${hyp}Comment note-t-on ${m[1].toLowerCase()}${m[2]} ?`;
+  return null;
+}
+
+/** Repli : la première phrase de l'encadré, à compléter (« Le diamètre de I est … »). */
+export function definitionCloze(snippet) {
+  const t = tidy(snippet).replace(/\s*…$/, '');
+  const hm = t.match(HYP);
+  const hyp = hm && okText(hm[1]) && hm[1].length <= 200 ? `${hm[1]} ` : '';
+  for (const x of pieces(hm ? t.slice(hm[0].length) : t).slice(0, 3)) {
+    const c = cloze(x);
+    if (c && c.length >= 12 && !/^(?:Si|Lorsque|Quand)\b/.test(c)) return `${hyp}Complète la définition : « ${hyp ? lowerStart(c) : c} »`;
+  }
   return null;
 }
 
 // relations, de la plus « forte » à la plus faible : on coupe à la relation principale de la phrase
 const RELS = [
-  [' ⇔ ', 3], [' si et seulement si ', 3], [' si et seulement s’il ', 3], [" si et seulement s'il ", 3], [' si et seulement s’ils ', 3], [' ⇒ ', 2],
-  [' est ', 1], [' sont ', 1], [' admet ', 1], [' admettent ', 1], [' vérifie ', 1], [' existe ', 1], [' tel que ', 1], [' telle que ', 1], [' tels que ', 1], [' est égal à ', 1],
+  [' ⇔ ', 3], [' ssi ', 3], [' si et seulement si ', 3], [' si et seulement s’il ', 3], [" si et seulement s'il ", 3], [' si et seulement s’ils ', 3], [' ⇒ ', 2],
+  [' est ', 1], [' sont ', 1], [' converge vers ', 1], [' convergent vers ', 1], [' diverge vers ', 1], [' divergent vers ', 1], [' tend vers ', 1], [' tendent vers ', 1],
+  [' aboutit à ', 1], [' aboutissent à ', 1], [' équivaut à ', 1], [' coïncide avec ', 1], [' coïncident avec ', 1], [' admet ', 1], [' admettent ', 1], [' vérifie ', 1], [' existe ', 1], [' tel que ', 1], [' telle que ', 1], [' tels que ', 1], [' est égal à ', 1],
   [' = ', 0], [' ⩽ ', 0], [' ⩾ ', 0], [' < ', 0], [' > ', 0], [' ≠ ', 0],
 ];
 const mathy = (x) => x.trim().length >= 2 && !/\s/.test(x.trim()) && /[A-Za-zθλ]/.test(x) && balanced(x);
@@ -114,7 +191,7 @@ const LOST = /(?:^|[\s,(])(\S{1,4}) = \1(?=[\s,).]|$)/;
 export function cloze(sentence) {
   const x = sentence.replace(/^(?:[▶•▷◮-]\s*)+/, '').replace(/^(?:on a|on a :|:)\s*/i, '').replace(/^qu(?:e\s+|['’]\s*)/i, '').trim();
   // « Si ∆ ≠ 0, … » : la condition est la question
-  const si = x.match(/^(Si|Lorsque|Quand) ([^,]{2,80}),\s*(.{3,})$/);
+  const si = x.match(/^([Ss]i|[Ll]orsque|[Qq]uand) ([^,]{2,80}),\s*(.{3,})$/);
   if (si && okText(si[2])) return `${si[1]} ${si[2]}, …`;
   let best = null;
   for (const [r, rank] of RELS) {
@@ -155,7 +232,7 @@ export function statementFromText(snippet, name = '') {
   const bullets = (t.match(/[▶•]/g) || []).length;
   const Name = name ? name[0].toUpperCase() + name.slice(1) : '';
   // points nommés : « • les lois de Morgan : … », « ▶ Formules d’Euler : … »
-  const named = [...t.matchAll(/[▶•]\s*((?:(?:le|la|les|l['’])\s?)?[A-Za-zÀ-ÿ’'][A-Za-zÀ-ÿ’' -]{3,48}?)\s*:/g)].map((m) => m[1].trim()).filter((n) => okText(n) && !/^(on a|alors)$/i.test(n));
+  const named = [...t.matchAll(/[▶•]\s*((?:(?:le|la|les|l['’])\s?)?[A-Za-zÀ-ÿ’'][A-Za-zÀ-ÿ’' -]{3,48}?)\s*:/g)].map((m) => m[1].trim()).filter((n) => okText(n) && !/^(on a|alors)$/i.test(n) && !/\s(?:est|sont|si|et)$|\s(?:est|sont)\s/.test(n));
   if (named.length) {
     const names = [...new Set(named)].slice(0, 3).map((n) => art(n[0].toLowerCase() + n.slice(1)));
     const more = bullets > named.length ? ' (et les autres points de l’encadré)' : '';
@@ -174,11 +251,25 @@ export function statementFromText(snippet, name = '') {
     if (list && (!intro || (okText(intro) && intro.length <= 170))) return `${head}${intro ? `${intro}\n` : ''}Complète :\n${list}`;
   }
   const first = rest.split(/\s*(?:;|(?<!\b(?:resp|i\.e|cf|ex|etc))\.\s|[▶•])\s*/).filter((x) => x.replace(/[▶•:\s]/g, '').length > 2)[0] || '';
-  let c = cloze(first);
+  // primes perdues à l'extraction (« ′ Alors, f = 0 » pour f′ = 0) : formule à ne pas montrer telle quelle
+  const stray = /(?:^|\s)′(?:\s|$)/.test(rest0);
+  const suspect = (x) => stray && /(?:^|[\s,(])[a-zA-Zφ](?:\s?\([^)]*\))?\s?(?:=|⩽|⩾|<|>)\s/.test(x);
+  let c = cloze(first.replace(/^′\s+(?:Alors,?\s*)?/, ''));
+  if (c && suspect(c)) c = null;
   if (c) {
     if (hyp) c = lowerStart(c);
     const more = bullets >= 2 ? ` (${bullets} points)` : '';
-    return `${head}Complète : « ${hyp && !/^(Si|Lorsque|Quand|Pour tout)\b/.test(c) ? 'Alors, ' : ''}${c} »${more}`;
+    return `${head}Complète : « ${hyp && !/^(Si|Lorsque|Quand|Pour tout)\b/i.test(c) ? 'Alors, ' : ''}${c} »${more}`;
+  }
+  // « … c − a A, B, C sont alignés si et seulement si … » : on garde la proposition propre juste avant
+  const iff = rest0.match(/^(.*?)\s(si et seulement si|si et seulement s['’]ils?|ssi|⇔)\s/);
+  if (iff) {
+    const toks = iff[1].split(/\s+/);
+    let k = toks.length;
+    while (k > 0 && !/^(?:[−+=×/<>⩽⩾∈]|Alors,?|alors,?|−→\S*|[a-z]\)?)$/.test(toks[k - 1])) k--;
+    const clause = toks.slice(k).join(' ');
+    const cutAtEq = k > 0 && /^[=<>⩽⩾∈]$/.test(toks[k - 1]);
+    if (!cutAtEq && /^[A-Za-zÀ-ÿ(]/.test(clause) && clause.split(' ').length >= 3 && okText(clause) && !LOST.test(clause) && !suspect(clause)) return `${head}Complète : « ${hyp ? 'Alors, ' : ''}${lowerStart(clause)} ${iff[2]} … »`;
   }
   return null;
 }
@@ -238,7 +329,7 @@ export function courseQuestion(card) {
   const hint = startOf(card.snippet);
 
   if (/^definitions?\b/.test(l)) {
-    const fromText = card.subjectId === 'maths' || !topic ? definitionFromText(card.snippet) : null;
+    const fromText = definitionFromText(card.snippet) || (card.subjectId === 'maths' || !topic ? definitionCloze(card.snippet) : null);
     if (fromText) return { q: fromText, hint: null, generic: false, math: true };
     return title
       ? { q: `Donne la définition : ${lowerFirst(title)}.`, hint: topic ? `Partie « ${topic} »` : hint, generic: false }
@@ -249,18 +340,24 @@ export function courseQuestion(card) {
     const art = { theoreme: 'le théorème', proposition: 'la proposition', propriete: 'la propriété', corollaire: 'le corollaire', lemme: 'le lemme' }[kind[1]];
     const name = title && !NOT_A_NAME.test(norm(title)) ? title : '';
     if (/^\S+\s+(de|du|des|d['’])\s/i.test(label)) return { q: `Énonce ${art.split(' ')[0]} ${lowerFirst(label)}.`, hint: topic ? `Partie « ${topic} »` : hint, generic: false };
+    // résultat qui porte un nom connu (« Lemme des pics », « Inégalité triangulaire ») : on le demande par son nom
+    const w = name ? norm(name.split(' ')[0]) : '';
+    const det = /^(formules|lois|relations|inegalites|identites|regles|proprietes)$/.test(w) ? 'les ' : /^(formule|loi|relation|inegalite|egalite|identite|regle|propriete|caracterisation|methode|definition)$/.test(w) ? 'la ' : /^(theoreme|principe|lemme|critere|corollaire)$/.test(w) ? 'le ' : null;
+    const byName = det ? `${det === 'la ' && /^[aeiouyhéèê]/i.test(name) ? 'l’' : det}${lowerFirst(name)}` : '';
+    if (byName && name.split(/\s+/).length >= 2) return { q: `Énonce ${byName}${topic && norm(topic) !== norm(name) ? ` (${lowerFirst(topic).replace(/[.\s]+$/, '')})` : ''}.`, hint: null, generic: false };
     const fromText = statementFromText(card.snippet, name);
     if (fromText) return { q: fromText, hint: null, generic: false, math: true };
     if (name) {
-      const w = norm(name.split(' ')[0]);
-      const det = /^(formules|lois|relations|inegalites|identites|regles|proprietes)$/.test(w) ? 'les ' : /^(formule|loi|relation|inegalite|identite|regle|propriete|caracterisation|methode|definition)$/.test(w) ? 'la ' : /^(theoreme|principe|lemme|critere|corollaire)$/.test(w) ? 'le ' : null;
-      const what = det ? `${det}${lowerFirst(name)}` : `le résultat « ${name} »`;
+      const what = byName || `le résultat « ${name} »`;
       return { q: `Énonce ${what}${topic ? ` (${lowerFirst(topic)})` : ''}.`, hint: null, generic: false };
     }
     const hm = tidy(card.snippet).match(HYP);
     const hyp = hm && okText(hm[1]) ? `${hm[1]} ` : '';
-    if (hyp && topic) return { q: `${hyp}Que dit ${art} du cours sur ${lowerTopic(topic)} ? Énonce la conclusion.`, hint: null, generic: false, math: true };
-    return { q: topic ? `Énonce ${art} du cours sur ${lowerTopic(topic)}${hint ? `, qui commence par « ${hint} »` : ''}.` : `Énonce ${art} ${label.replace(/^\S+\s*/, '')} du cours.`, hint: null, generic: !hint };
+    const parent = parentOf(card);
+    const where = topic ? `${lowerTopic(topic)}${parent && norm(parent) !== norm(topic) ? ` (${lowerFirst(parent)})` : ''}` : '';
+    const objs = objectsOf(card.snippet);
+    if (hyp && topic) return { q: `${hyp}Que dit ${art} du cours sur ${where} ? Énonce la conclusion${objs}.`, hint: null, generic: false, math: true };
+    return { q: topic ? `Énonce ${art} du cours sur ${where}${objs}${hint ? `, qui commence par « ${hint} »` : ''}.` : `Énonce ${art} ${label.replace(/^\S+\s*/, '')} du cours.`, hint: null, generic: !hint && !objs && !parent };
   }
   // loi, relation, formule nommée : « Relation de conjugaison de Descartes »
   const named = l.match(/^(lois?|relations?|formules?|principe|theoreme de|modele)\b/);

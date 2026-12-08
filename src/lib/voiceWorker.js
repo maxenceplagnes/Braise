@@ -10,12 +10,24 @@ import * as ort from 'onnxruntime-web/wasm';
 import createPiperPhonemize from '../vendor/piper_phonemize.js';
 
 const CACHE = 'epsilon-voix';
-const HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_GB/alba/medium/en_GB-alba-medium.onnx';
+const HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/';
+const hf = (lang, region, name, q, speaker) => {
+  const model = `${HF}${lang}/${region}/${name}/${q}/${region}-${name}-${q}.onnx`;
+  return { model: () => model, config: () => `${model}.json`, speaker };
+};
 let base = '';
-const voices = () => ({
-  fr: { model: `${base}fr-siwis-low.onnx.gzip`, config: `${base}fr-siwis-low.onnx.json` },
-  en: { model: HF, config: `${HF}.json` },
-});
+// voix proposées (identifiants partagés avec builtinVoice.js) ; la première de chaque langue
+// est la voix de base, servie par le site d'Epsilon
+const VOICES = {
+  'fr-siwis-low': { model: () => `${base}fr-siwis-low.onnx.gzip`, config: () => `${base}fr-siwis-low.onnx.json` },
+  'fr-siwis-medium': hf('fr', 'fr_FR', 'siwis', 'medium'),
+  'fr-tom-medium': hf('fr', 'fr_FR', 'tom', 'medium'),
+  'fr-upmc-jessica': hf('fr', 'fr_FR', 'upmc', 'medium', 'jessica'),
+  'fr-upmc-pierre': hf('fr', 'fr_FR', 'upmc', 'medium', 'pierre'),
+  'en-alba-medium': hf('en', 'en_GB', 'alba', 'medium'),
+  'en-alan-medium': hf('en', 'en_GB', 'alan', 'medium'),
+};
+const BASE_VOICE = { fr: 'fr-siwis-low', en: 'en-alba-medium' };
 
 // ---- téléchargements (avec progression), gardés sur l'appareil
 const progress = new Map(); // url → { loaded, total }
@@ -112,38 +124,41 @@ function runtime() {
   }
   return ortReady;
 }
-const sessions = new Map();
-function voice(lang) {
-  if (!sessions.has(lang)) {
-    const v = voices()[lang];
-    const job = Promise.all([runtime(), json(v.config), file(v.model)])
+const sessions = new Map(); // adresse du modèle → { config, session }
+function load(id) {
+  const v = VOICES[id] || VOICES[BASE_VOICE.fr];
+  const url = v.model();
+  if (!sessions.has(url)) {
+    const job = Promise.all([runtime(), json(v.config()), file(url)])
       .then(async ([, config, model]) => {
         const session = await ort.InferenceSession.create(model, { executionProviders: ['wasm'] });
-        files.delete(v.model); // le moteur a sa copie : on libère la nôtre
+        files.delete(url); // le moteur a sa copie : on libère la nôtre
         return { config, session };
       });
-    job.catch(() => sessions.delete(lang));
-    sessions.set(lang, job);
+    job.catch(() => sessions.delete(url));
+    sessions.set(url, job);
   }
-  return sessions.get(lang);
+  return sessions.get(url).then((x) => ({ ...x, sid: v.speaker ? x.config.speaker_id_map?.[v.speaker] ?? 0 : 0 }));
 }
-const ready = new Set();
-// voix anglaise : grosse (≈60 Mo) et hébergée ailleurs ; en attendant (ou si elle ne vient
-// pas), la voix française prononce les phonèmes anglais.
-let enTried = 0;
-async function voiceFor(lang) {
-  if (lang !== 'en' || ready.has('en')) return voice(lang);
-  if (Date.now() - enTried > 10 * 60 * 1000) {
-    enTried = Date.now();
-    voice('en').then(() => ready.add('en')).catch(() => {});
+// Une voix téléchargée à part (grosse, hébergée ailleurs) n'est pas attendue : en attendant
+// (ou si elle ne vient pas), la voix de base dit le texte avec les phonèmes de la bonne langue.
+const ready = new Set(), tried = new Map();
+const onDevice = async (url) => { try { return !!(await (await caches.open(CACHE)).match(url)); } catch { return false; } };
+async function voiceFor(id, l) {
+  // déjà sur l'appareil (téléchargée lors d'une visite précédente) : on l'attend, c'est rapide
+  if (id === BASE_VOICE.fr || ready.has(id) || await onDevice(VOICES[id].model())) return load(id).then((x) => { ready.add(id); return x; });
+  if (Date.now() - (tried.get(id) || 0) > 10 * 60 * 1000) {
+    tried.set(id, Date.now());
+    load(id).then(() => ready.add(id)).catch(() => {});
   }
-  const fr = await voice('fr');
-  return { ...fr, config: { ...fr.config, espeak: { voice: 'en-gb-x-rp' } } };
+  const fr = await load(BASE_VOICE.fr);
+  return l === 'en' ? { ...fr, config: { ...fr.config, espeak: { voice: 'en-gb-x-rp' } } } : fr;
 }
 
-async function say({ text, lang, rate = 1 }) {
+async function say({ text, lang, rate = 1, voice, wait }) {
   const l = /^en/i.test(lang || '') ? 'en' : 'fr';
-  const { config, session } = await voiceFor(l);
+  const id = VOICES[voice] && voice.startsWith(l) ? voice : BASE_VOICE[l];
+  const { config, session, sid } = wait ? await load(id) : await voiceFor(id, l);
   let ids = await phonemize(String(text), config.espeak?.voice || (l === 'en' ? 'en-gb-x-rp' : 'fr'));
   // voix plus anciennes (130 symboles) : les signes ajoutés depuis (tilde des nasales…) n'y
   // existent pas ; on les saute avec leur séparateur, comme Piper le faisait à l'entraînement.
@@ -157,7 +172,7 @@ async function say({ text, lang, rate = 1 }) {
     input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(ids.length)]), [1]),
     scales: new ort.Tensor('float32', Float32Array.from([inf.noise_scale ?? 0.667, (inf.length_scale ?? 1) / Math.max(0.5, rate), inf.noise_w ?? 0.8]), [3]),
   };
-  if (config.speaker_id_map && Object.keys(config.speaker_id_map).length) feeds.sid = new ort.Tensor('int64', BigInt64Array.from([0n]), [1]);
+  if (config.speaker_id_map && Object.keys(config.speaker_id_map).length) feeds.sid = new ort.Tensor('int64', BigInt64Array.from([BigInt(sid || 0)]), [1]);
   const out = await session.run(feeds);
   const pcm = Float32Array.from(out.output.data);
   // volume régulier : on ramène le pic vers 0,9 (sans amplifier plus de 3 fois)
@@ -172,9 +187,22 @@ self.onmessage = async ({ data: m }) => {
   if (m.base) base = m.base;
   try {
     if (m.type === 'prepare') {
-      await voice(/^en/i.test(m.lang || '') ? 'en' : 'fr');
+      const l = /^en/i.test(m.lang || m.voice || '') ? 'en' : 'fr';
+      await load(VOICES[m.voice] ? m.voice : BASE_VOICE[l]);
+      if (m.voice) ready.add(m.voice);
       await phonemizer();
       self.postMessage({ type: 'prepared', id: m.id });
+    } else if (m.type === 'prune') {
+      // voix téléchargées qui ne servent plus : on rend la place
+      const keep = new Set((m.keep || []).map((v) => VOICES[v]?.model()).filter(Boolean));
+      const cache = await caches.open(CACHE).catch(() => null);
+      for (const [id, v] of Object.entries(VOICES)) {
+        const url = v.model();
+        if (id === BASE_VOICE.fr || keep.has(url) || !url.startsWith(HF)) continue;
+        await cache?.delete(url); await cache?.delete(v.config());
+        sessions.delete(url); ready.delete(id);
+      }
+      self.postMessage({ type: 'pruned', id: m.id });
     } else if (m.type === 'say') {
       const { pcm, rate } = await say(m);
       self.postMessage({ type: 'audio', id: m.id, pcm, rate }, [pcm.buffer]);

@@ -48,7 +48,10 @@ export function cardSpeech(card, { english = false } = {}) {
   const fb = english ? 'en-GB' : 'fr-FR';
   if (card.auto && !card.front) {
     const cq = courseQuestion(card);
-    return { q: [fr(cq.q)], a: card.snippet ? [fr(card.snippet)] : [] };
+    // réponse : le début de l'encadré (quelques phrases), pas tout le texte extrait
+    const sn = String(card.snippet || '');
+    const cut = sn.length > 320 ? `${sn.slice(0, 320).replace(/(?<=[.;:])\s[^.;:]*$|\s+\S*$/, '')}…` : sn;
+    return { q: [fr(cq.q)], a: cut ? [fr(cut)] : [] };
   }
   return { q: mixed(card.front, fb), a: mixed(card.back, fb) };
 }

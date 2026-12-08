@@ -227,7 +227,7 @@ function CompareSheet({ ex, list, urls, index, setIndex, onRemove, onClose }) {
         ) : (
           <>
             <button class="btn primary" disabled={sending} onClick={askGemini}><Icon name="sparkle" size={17} /> {sending ? 'Préparation…' : 'Faire relire ma copie par Gemini'}</button>
-            <p class="tiny faint center" style={{ margin: 0 }}>Envoie l’énoncé et ta photo à l’appli Gemini. Avec ta clé Gemini gratuite (<a class="link" href="#/settings">Réglages → Gemini</a>), la correction s’affiche ici et tes erreurs vont dans ton carnet.</p>
+            <p class="tiny faint center" style={{ margin: 0 }}>Envoie l’énoncé et ta photo à l’appli Gemini. Avec ta clé Gemini gratuite (<a class="link" href="#/settings?p=ia">Réglages → Gemini</a>), la correction s’affiche ici et tes erreurs vont dans ton carnet.</p>
           </>
         )}
         {check && <CopyCheck r={check} onAdd={addToNotebook} />}

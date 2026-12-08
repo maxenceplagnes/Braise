@@ -1,5 +1,5 @@
 // Lecture à voix haute : synthèse du téléphone, voix intégrée d'Epsilon ou voix Gemini.
-import { builtinSupported, builtinAudio, playFloat } from './builtinVoice.js';
+import { builtinSupported, builtinAudio, playFloat, previewVoice } from './builtinVoice.js';
 let voice = null;
 function pickVoice() {
   const vs = window.speechSynthesis?.getVoices?.() || [];
@@ -119,6 +119,9 @@ export function setVoiceEngine(e) { lsSet(ENGINE_KEY, e === 'auto' ? null : e); 
 export const deviceVoiceBad = () => lsGet(DEVICE_BAD) === '1';
 export function setDeviceVoiceBad(bad) { lsSet(DEVICE_BAD, bad ? '1' : null); }
 const hasKey = () => !!lsGet('braise-gemini-key');
+/** Vitesse de lecture choisie (Réglages) : 0,85 / 1 / 1,15. */
+export const voiceRate = () => { const r = Number(lsGet('braise-voice-rate')); return r >= 0.5 && r <= 2 ? r : 1; };
+export function setVoiceRate(r) { lsSet('braise-voice-rate', r === 1 ? null : String(r)); }
 const hasSynth = () => typeof window !== 'undefined' && !!window.speechSynthesis;
 
 /** Voix qui lira la prochaine phrase. */
@@ -184,6 +187,7 @@ const sayWith = (engine, p, rate, id) => (engine === 'gemini' ? sayGemini(p.text
 
 /** Prépare le son à l'avance (réponse de la carte), sans le jouer. */
 export function prefetchParts(parts, rate = 1) {
+  rate *= voiceRate();
   const e = activeEngine();
   if (e === 'gemini') import('./geminiTts.js').then((m) => { for (const p of parts) if (p.text?.trim()) m.geminiAudio(p.text, p.lang).catch(() => {}); });
   else if (e === 'builtin') for (const p of parts) if (p.text?.trim()) builtinAudio(p.text, p.lang, rate).catch(() => {});
@@ -192,6 +196,7 @@ export function prefetchParts(parts, rate = 1) {
 /** Lit des morceaux [{ text, lang }] à la suite ; un nouvel appel (ou stopParts) interrompt. */
 export function speakParts(parts, { rate = 1, onEnd, onPart, onError, key = null } = {}) {
   const id = ++current;
+  rate *= voiceRate();
   const engine0 = activeEngine();
   if (!canSpeak()) return id;
   if (engine0 !== 'device') ttsCtx(); // dans le geste : le navigateur autorise le son
@@ -239,6 +244,13 @@ export function testVoice() {
       onEnd: () => resolve(err ? { ok: false, message: err } : { ok: true }),
     });
   });
+}
+/** Fait entendre un timbre de la voix intégrée (Réglages), en le téléchargeant si besoin. */
+export async function previewBuiltin(id) {
+  stopParts();
+  const ctx = ttsCtx();
+  if (!ctx) return { ok: false, message: 'Ce navigateur ne peut pas jouer de son.' };
+  try { playback = await previewVoice(ctx, id); await playback.done; return { ok: true }; } catch (e) { return { ok: false, message: e?.message || String(e) }; } finally { playback = null; }
 }
 /** Test de la voix Gemini. */
 export const testGeminiVoice = () => { ttsCtx(); return sayGemini('Bonjour ! Voici la voix Gemini.', 'fr-FR'); };

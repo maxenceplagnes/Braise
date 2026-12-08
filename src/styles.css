@@ -2552,3 +2552,18 @@ button.prep-row { width: 100%; background: none; border: 0; border-bottom: 1px s
 .read-auto.on::before { content: '● '; font-size: 9px; vertical-align: 2px; }
 .flash .flash-front .eyebrow { padding-right: 140px; }
 
+
+/* timbre de la voix intégrée (Réglages) */
+.voice-opt { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); }
+.voice-opt.on { border-color: var(--primary-2); background: var(--primary-soft); box-shadow: var(--shadow); }
+.voice-opt .voice-name { font-weight: 800; min-width: 74px; }
+.voice-opt:disabled { opacity: .5; }
+
+/* Réglages : menu de catégories */
+.set-menu { display: flex; flex-direction: column; gap: 10px; }
+.set-menu > .card { margin: 0; gap: 12px; }
+.set-menu .ti-ic { flex: none; width: 34px; text-align: center; font-size: calc(26px * var(--ts, 1)); }
+.set-page .page-head { gap: 6px; }
+@media (min-width: 900px) {
+  .set-menu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+}

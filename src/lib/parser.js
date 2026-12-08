@@ -8,7 +8,7 @@
 // Ce module ne dépend pas du DOM : il tourne aussi sous Node pour les tests.
 // Le rognage des marges blanches (au pixel près) est injecté via `trimSegment`.
 
-export const PARSER_VERSION = 5;
+export const PARSER_VERSION = 6;
 const ANCHOR_RE = /^\s*Exercice\s+(\d+)(?:\s*\.\s*(\d+))?\s*\.?(?=\s|$)/i;
 const STAR_RUN_RE = /^[HI]{5}$/; // police LaTeX à étoiles : H = pleine, I = vide
 const STAR_UNICODE_RE = /^[★☆✩✭✮⭐]{1,5}$/u;
@@ -604,7 +604,7 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
     if (at >= 0 && at < 40) t = t.slice(at + m.label.length);
     if (m.title) t = t.replace(m.title, '');
     t = t.replace(/^[\s()–—:.\-]+/, '').trim();
-    return t.length > 160 ? t.slice(0, 160).replace(/\s+\S*$/, '') + '…' : t || null;
+    return t.length > 700 ? t.slice(0, 700).replace(/\s+\S*$/, '') + '…' : t || null;
   };
   if ((kind === 'td' || kind === 'cours') && !aiPlan) {
     const boxCache = new Map();

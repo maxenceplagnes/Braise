@@ -1,8 +1,8 @@
 // Réglage de la voix qui lit les cartes : automatique, téléphone, voix intégrée, Gemini (avec une clé).
 import { useState, useEffect } from 'preact/hooks';
 import { getGeminiKey } from '../lib/gemini.js';
-import { voiceEngine, setVoiceEngine, setDeviceVoiceBad, activeEngine, testVoice, isAndroid } from '../lib/speech.js';
-import { builtinSupported, onVoiceProgress } from '../lib/builtinVoice.js';
+import { voiceEngine, setVoiceEngine, setDeviceVoiceBad, activeEngine, testVoice, isAndroid, voiceRate, setVoiceRate, previewBuiltin, stopParts } from '../lib/speech.js';
+import { builtinSupported, onVoiceProgress, VOICES, chosenVoice, setChosenVoice } from '../lib/builtinVoice.js';
 
 const NAMES = { device: 'la voix du téléphone', builtin: 'la voix intégrée d’Epsilon', gemini: 'la voix Gemini' };
 
@@ -35,6 +35,51 @@ export function VoiceSettings() {
         {test === 'testing' ? (dl ? `Téléchargement de la voix… ${Math.round(dl.loaded / 1e6)} Mo` : 'Lecture…') : '🔊 Tester la voix'}
       </button>
       {test && test !== 'testing' && <div class="small">{test === 'ok' ? '✅ Si tu as entendu la phrase, tout est prêt.' : `⚠️ ${test}`}</div>}
+      <b style={{ marginTop: 6 }}>Vitesse</b>
+      <div class="seg">
+        {[[0.85, 'Lente'], [1, 'Normale'], [1.15, 'Rapide']].map(([r, l]) => <button class={voiceRate() === r ? 'on' : ''} onClick={() => { setVoiceRate(r); force((x) => x + 1); }}>{l}</button>)}
+      </div>
+      {(activeEngine() === 'builtin' || engine === 'builtin') && <VoicePicker />}
+    </div>
+  );
+}
+
+/** Timbre de la voix intégrée, par langue, avec écoute (téléchargement au premier essai). */
+function VoicePicker() {
+  const [, force] = useState(0);
+  const [busy, setBusy] = useState(null); // id en cours d'écoute
+  const [err, setErr] = useState(null);
+  const [dl, setDl] = useState(null);
+  useEffect(() => onVoiceProgress((m) => setDl(m.done ? null : m)), []);
+  useEffect(() => () => stopParts(), []);
+  const listen = async (lang, id) => {
+    if (busy) { stopParts(); setBusy(null); return; }
+    setErr(null); setBusy(id);
+    const r = await previewBuiltin(id);
+    setBusy(null);
+    if (r.ok) { setChosenVoice(lang, id); force((x) => x + 1); }
+    else setErr({ id, message: /téléchargement|fetch|réseau|connexion/i.test(r.message) ? 'Téléchargement impossible : vérifie ta connexion, puis réessaie. La voix actuelle reste en place.' : r.message });
+  };
+  return (
+    <div class="stack voice-picker" style={{ gap: 6, marginTop: 6 }}>
+      <b>Timbre de la voix intégrée</b>
+      <div class="tiny faint">Touche une voix pour l’écouter : elle est gardée si elle te plaît (téléchargée une fois, puis hors connexion). Les voix « HD » sonnent moins robotiques.</div>
+      {[['fr', 'Français'], ['en', 'Anglais']].map(([lang, title]) => (
+        <div class="stack" style={{ gap: 4 }}>
+          <div class="tiny faint" style={{ marginTop: 4 }}>{title}</div>
+          {VOICES[lang].map((v) => {
+            const on = chosenVoice(lang) === v.id;
+            return (
+              <button type="button" class={`voice-opt ${on ? 'on' : ''}`} data-voice={v.id} onClick={() => listen(lang, v.id)} disabled={!!busy && busy !== v.id}>
+                <span class="voice-name">{on ? '✓ ' : ''}{v.name}</span>
+                <span class="tiny faint grow">{v.desc}</span>
+                <span class="tiny">{busy === v.id ? (dl ? `${Math.round(dl.loaded / 1e6)} Mo…` : '🔊 …') : '▶︎ Écouter'}</span>
+              </button>
+            );
+          })}
+          {err && VOICES[lang].some((v) => v.id === err.id) && <div class="small">⚠️ {err.message}</div>}
+        </div>
+      ))}
     </div>
   );
 }

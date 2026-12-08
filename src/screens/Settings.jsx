@@ -15,6 +15,19 @@ import { VoiceSettings } from '../components/VoiceHelp.jsx';
 import { getGeminiKey } from '../lib/gemini.js';
 import { reminderSupport, askPermission } from '../lib/reminder.js';
 
+// Réglages : une page d'accueil (catégories) et une sous-page par catégorie (#/settings?p=…).
+const PAGES = [
+  { id: 'compte', icon: '👤', title: 'Compte et classe', sub: 'Connexion Google, synchronisation, profil' },
+  { id: 'affichage', icon: '🎨', title: 'Affichage', sub: 'Thème, taille du texte, mode sobre, mascotte' },
+  { id: 'son', icon: '🔊', title: 'Son et voix', sub: 'Lecture à voix haute : voix, timbre, vitesse' },
+  { id: 'revisions', icon: '📚', title: 'Révisions et colles', sub: 'Objectifs du jour, nouvelles cartes, carnet d’erreurs, colles' },
+  { id: 'rappels', icon: '🔔', title: 'Rappel quotidien', sub: 'Notification pour ne pas oublier de travailler' },
+  { id: 'ia', icon: '✨', title: 'Gemini (IA)', sub: 'Clé gratuite : corrigés, découpage, voix' },
+  { id: 'appli', icon: '📲', title: 'Installer l’appli', sub: 'Écran d’accueil, autres appareils' },
+  { id: 'donnees', icon: '🗂️', title: 'Matières et données', sub: 'Matières, sauvegarde, tout effacer' },
+];
+const ALIASES = { voix: 'son', gemini: 'ia', theme: 'affichage', profil: 'compte' };
+
 export function Settings({ query }) {
   const s = useStore();
   const st = s.kv.settings;
@@ -22,21 +35,53 @@ export function Settings({ query }) {
   const [, force] = useState(0);
   const [idEdit, setIdEdit] = useState(false);
   const wantId = query?.get('profil') === '1';
+  const raw = query?.get('p') || (wantId ? 'compte' : '');
+  const page = PAGES.find((x) => x.id === (ALIASES[raw] || raw));
   useEffect(() => { if (wantId && s.user) setIdEdit(true); }, [wantId, !!s.user]);
-  const closeId = () => { document.activeElement?.blur?.(); setIdEdit(false); if (wantId) location.replace('#/settings'); };
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [page?.id]);
+  const closeId = () => { document.activeElement?.blur?.(); setIdEdit(false); if (wantId) location.replace('#/settings?p=compte'); };
   const syncLabel = { idle: 'Prêt', syncing: 'Synchronisation…', ok: 'À jour', error: 'Erreur', loading: 'Chargement…', signedout: 'Non connecté' }[s.sync.status];
 
+  if (!page) {
+    return (
+      <div>
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Réglages</div>
+            <h1>Ton espace</h1>
+          </div>
+        </div>
+        <div class="set-menu">
+          {PAGES.map((x) => (
+            <a class="card click row set-menu-item" href={`#/settings?p=${x.id}`} data-page={x.id}>
+              <span class="ti-ic">{x.icon}</span>
+              <div class="grow" style={{ minWidth: 0 }}><b>{x.title}</b><div class="small muted">{x.id === 'compte' && s.user ? `${s.user.name} · ${syncLabel}` : x.sub}</div></div>
+              <Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} />
+            </a>
+          ))}
+        </div>
+        <div class="set-menu" style={{ marginTop: 18 }}>
+      <button class="card click row tour-invite" style={{ gap: 12, width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit' }} onClick={startTour}><span class="ti-ic">🧭</span><div class="grow"><b>Revoir le tutoriel</b><div class="small muted">La visite guidée de toutes les fonctionnalités</div></div><Icon name="play" size={16} fill stroke={0} /></button>
+      <a class="card click row fb-link" style={{ gap: 12 }} href="#/avis"><span class="ti-ic">💬</span><div class="grow"><b>Donner mon avis · signaler un bug</b><div class="small muted">Ton message arrive directement chez le créateur d’Epsilon</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
+      <a class="card click row" style={{ gap: 12 }} href="#/shop"><img src="./hx-coin.png" width="34" height="34" alt="" /><div class="grow"><b>Boutique</b><div class="small muted">Couleurs, flammes, fonds, titres… avec tes HX</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
+        </div>
+        <p class="tiny faint center" style={{ marginTop: 26 }}>Epsilon · v{APP_VERSION} · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+      </div>
+    );
+  }
+
   return (
-    <div>
+    <div class="set-page">
       <div class="page-head">
-        <div>
+        <a class="btn icon ghost" href="#/settings" aria-label="Retour aux réglages"><Icon name="back" size={20} /></a>
+        <div class="grow">
           <div class="eyebrow">Réglages</div>
-          <h1>Ton espace</h1>
+          <h1>{page.icon} {page.title}</h1>
         </div>
       </div>
 
-      <div class="set-cols"><div class="set-col">
-      <div class="section-title" style={{ marginTop: 6 }}><h2>Compte</h2></div>
+      {page.id === 'compte' && (
+        <>
       <div class="card">
         {!syncAvailable ? (
           <div class="row" style={{ alignItems: 'flex-start' }}>
@@ -98,39 +143,55 @@ export function Settings({ query }) {
         </a>
       )}
 
-      <div class="section-title" id="voix"><h2>Lecture à voix haute</h2></div>
-      <VoiceSettings />
+        </>
+      )}
 
-      <div class="section-title"><h2>Gemini (exercices sans corrigé)</h2></div>
-      <div class="card stack" style={{ gap: 10 }}>
-        <div class="small muted">Quand un exercice n’a pas de corrigé, le bouton <b>Corrigé par Gemini</b> ouvre l’app ou le site Gemini avec l’énoncé. Avec une clé gratuite, la correction s’affiche directement dans Epsilon.</div>
-        <div class="small">{getGeminiKey() ? '✅ Réponse dans Epsilon activée sur cet appareil.' : 'Réponse dans Epsilon : pas encore activée.'}</div>
-        <details class="help">
-          <summary>{getGeminiKey() ? 'Changer la clé' : 'Activer (2 minutes, gratuit)'}</summary>
-          <div style={{ marginTop: 8 }}><GeminiKeyForm onSaved={() => force((x) => x + 1)} /></div>
-        </details>
-        <div class="tiny faint">La clé reste sur cet appareil, elle n’est jamais synchronisée. L’énoncé est envoyé directement à Google.</div>
+      {page.id === 'affichage' && (
+        <>
+      <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
+        <div class="set-row">
+          <div>
+            <b>Thème</b>
+            <div class="small muted">« Auto » suit le réglage du téléphone</div>
+          </div>
+          <div class="seg">
+            {[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, l]) => (
+              <button class={st.theme === k ? 'on' : ''} onClick={() => updateSettings({ theme: k })}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div class="set-row set-ts">
+          <div>
+            <b>Taille du texte</b>
+            <div class="small muted">Pour lire les fiches et les énoncés plus confortablement</div>
+          </div>
+          <div class="seg ts-seg" role="radiogroup" aria-label="Taille du texte">
+            {TEXT_SIZES.map(([k, l, z]) => (
+              <button role="radio" aria-checked={(st.textSize || 'm') === k} class={(st.textSize || 'm') === k ? 'on' : ''} onClick={() => updateSettings({ textSize: k })} title={l} aria-label={l}>
+                <span style={{ fontSize: `${Math.round(15 * z)}px`, fontWeight: 800 }}>A</span><span class="ts-l">{l}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div class="set-row">
+          <div>
+            <b>Mode sobre</b>
+            <div class="small muted">Noir et blanc, sans animations, flammes, mascotte ni récompenses : juste l’essentiel pour travailler. Marche en clair comme en sombre.</div>
+          </div>
+          <button class={`switch ${st.sober ? 'on' : ''}`} role="switch" aria-checked={!!st.sober} aria-label="Mode sobre" onClick={() => updateSettings({ sober: !st.sober })} />
+        </div>
+        <div class="set-row">
+          <div><b>Messages de {mascotName(st)}</b><div class="small muted">félicitations et remarques à la fin des exercices et des séries</div></div>
+          <button class={`switch ${st.mascot !== false ? 'on' : ''}`} onClick={() => updateSettings({ mascot: st.mascot === false })} aria-label="Messages de la mascotte" />
+        </div>
       </div>
+        </>
+      )}
 
-      <div class="section-title"><h2>Appli sur l’écran d’accueil</h2></div>
-      <div class="card">
-        <InstallPrompt variant="row" />
-        <a class="btn outline small" style={{ marginTop: 10, whiteSpace: "normal", maxWidth: "100%", textAlign: "center" }} href="#/telecharger"><Icon name="monitor" size={16} /> Installer sur un autre appareil (PC, Mac, iPhone…)</a>
-        <details class="help">
-          <summary>L’icône sur l’écran d’accueil n’a pas changé ?</summary>
-          <ol class="small muted">
-            <li>Chrome met l’icône à jour tout seul, au plus une fois par jour : ouvre Epsilon depuis l’écran d’accueil, avec internet, puis réessaie le lendemain.</li>
-            <li>Pour l’avoir tout de suite : <b>exporte d’abord une sauvegarde</b> (en bas de cette page, par prudence), appuie longuement sur l’icône → <i>Désinstaller</i> ou <i>Retirer</i>, puis ouvre <b>maxenceplagnes.github.io/Epsilon</b> dans Chrome → menu ⋮ → <i>Installer l’application</i>. Tes données restent dans Chrome.</li>
-            <li>Sur Xiaomi : si l’icône n’apparaît pas, autorise Chrome à créer des raccourcis (Paramètres → Applications → Chrome → Autorisations → <i>Raccourcis sur l’écran d’accueil</i>).</li>
-          </ol>
-        </details>
-      </div>
+      {page.id === 'son' && <VoiceSettings />}
 
-      <button class="card click row tour-invite" style={{ gap: 12, marginTop: 18, width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit' }} onClick={startTour}><span class="ti-ic">🧭</span><div class="grow"><b>Revoir le tutoriel</b><div class="small muted">La visite guidée de toutes les fonctionnalités</div></div><Icon name="play" size={16} fill stroke={0} /></button>
-      <a class="card click row fb-link" style={{ gap: 12, marginTop: 12 }} href="#/avis"><span class="ti-ic">💬</span><div class="grow"><b>Donner mon avis · signaler un bug</b><div class="small muted">Ton message arrive directement chez le créateur d’Epsilon</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
-      <a class="card click row" style={{ gap: 12, marginTop: 12 }} href="#/shop"><img src="./hx-coin.png" width="34" height="34" alt="" /><div class="grow"><b>Boutique</b><div class="small muted">Couleurs, flammes, fonds, titres… avec tes HX</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
-      </div><div class="set-col">
-      <div class="section-title"><h2>Rythme</h2></div>
+      {page.id === 'revisions' && (
+        <>
       <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
         {(exerciseSubjects().length ? exerciseSubjects() : [{ id: null, name: 'Exercices' }]).map((subj) => (
           <div class="set-row">
@@ -174,49 +235,7 @@ export function Settings({ query }) {
           </div>
           <button class={`switch ${st.mistakePrompt !== false ? 'on' : ''}`} role="switch" aria-checked={st.mistakePrompt !== false} aria-label="Proposer de noter mes erreurs" onClick={() => updateSettings({ mistakePrompt: st.mistakePrompt === false })} />
         </div>
-        <div class="set-row">
-          <div>
-            <b>Thème</b>
-            <div class="small muted">« Auto » suit le réglage du téléphone</div>
-          </div>
-          <div class="seg">
-            {[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, l]) => (
-              <button class={st.theme === k ? 'on' : ''} onClick={() => updateSettings({ theme: k })}>{l}</button>
-            ))}
-          </div>
-        </div>
-        <div class="set-row set-ts">
-          <div>
-            <b>Taille du texte</b>
-            <div class="small muted">Pour lire les fiches et les énoncés plus confortablement</div>
-          </div>
-          <div class="seg ts-seg" role="radiogroup" aria-label="Taille du texte">
-            {TEXT_SIZES.map(([k, l, z]) => (
-              <button role="radio" aria-checked={(st.textSize || 'm') === k} class={(st.textSize || 'm') === k ? 'on' : ''} onClick={() => updateSettings({ textSize: k })} title={l} aria-label={l}>
-                <span style={{ fontSize: `${Math.round(15 * z)}px`, fontWeight: 800 }}>A</span><span class="ts-l">{l}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div class="set-row">
-          <div>
-            <b>Mode sobre</b>
-            <div class="small muted">Noir et blanc, sans animations, flammes, mascotte ni récompenses : juste l’essentiel pour travailler. Marche en clair comme en sombre.</div>
-          </div>
-          <button class={`switch ${st.sober ? 'on' : ''}`} role="switch" aria-checked={!!st.sober} aria-label="Mode sobre" onClick={() => updateSettings({ sober: !st.sober })} />
-        </div>
       </div>
-
-      <Reminder st={st} />
-
-      <div class="section-title"><h2>Mascotte</h2></div>
-      <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
-        <div class="set-row">
-          <div><b>Messages de {mascotName(st)}</b><div class="small muted">félicitations et remarques à la fin des exercices et des séries</div></div>
-          <button class={`switch ${st.mascot !== false ? 'on' : ''}`} onClick={() => updateSettings({ mascot: st.mascot === false })} aria-label="Messages de la mascotte" />
-        </div>
-      </div>
-
       <div class="section-title"><h2>Colles</h2></div>
       <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
         <div class="set-row">
@@ -238,6 +257,46 @@ export function Settings({ query }) {
         )}
       </div>
 
+        </>
+      )}
+
+      {page.id === 'rappels' && <Reminder st={st} />}
+
+      {page.id === 'ia' && (
+        <>
+      <div class="card stack" style={{ gap: 10 }}>
+        <div class="small muted">Quand un exercice n’a pas de corrigé, le bouton <b>Corrigé par Gemini</b> ouvre l’app ou le site Gemini avec l’énoncé. Avec une clé gratuite, la correction s’affiche directement dans Epsilon.</div>
+        <div class="small">{getGeminiKey() ? '✅ Réponse dans Epsilon activée sur cet appareil.' : 'Réponse dans Epsilon : pas encore activée.'}</div>
+        <details class="help">
+          <summary>{getGeminiKey() ? 'Changer la clé' : 'Activer (2 minutes, gratuit)'}</summary>
+          <div style={{ marginTop: 8 }}><GeminiKeyForm onSaved={() => force((x) => x + 1)} /></div>
+        </details>
+        <div class="tiny faint">La clé reste sur cet appareil, elle n’est jamais synchronisée. L’énoncé est envoyé directement à Google.</div>
+      </div>
+
+        </>
+      )}
+
+      {page.id === 'appli' && (
+        <>
+      <div class="card">
+        <InstallPrompt variant="row" />
+        <a class="btn outline small" style={{ marginTop: 10, whiteSpace: "normal", maxWidth: "100%", textAlign: "center" }} href="#/telecharger"><Icon name="monitor" size={16} /> Installer sur un autre appareil (PC, Mac, iPhone…)</a>
+        <details class="help">
+          <summary>L’icône sur l’écran d’accueil n’a pas changé ?</summary>
+          <ol class="small muted">
+            <li>Chrome met l’icône à jour tout seul, au plus une fois par jour : ouvre Epsilon depuis l’écran d’accueil, avec internet, puis réessaie le lendemain.</li>
+            <li>Pour l’avoir tout de suite : <b>exporte d’abord une sauvegarde</b> (Réglages → Matières et données, par prudence), appuie longuement sur l’icône → <i>Désinstaller</i> ou <i>Retirer</i>, puis ouvre <b>maxenceplagnes.github.io/Epsilon</b> dans Chrome → menu ⋮ → <i>Installer l’application</i>. Tes données restent dans Chrome.</li>
+            <li>Sur Xiaomi : si l’icône n’apparaît pas, autorise Chrome à créer des raccourcis (Paramètres → Applications → Chrome → Autorisations → <i>Raccourcis sur l’écran d’accueil</i>).</li>
+          </ol>
+        </details>
+      </div>
+
+        </>
+      )}
+
+      {page.id === 'donnees' && (
+        <>
       <div class="section-title"><h2>Matières</h2></div>
       <div class="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
         {s.kv.subjects.map((x) => {
@@ -268,8 +327,8 @@ export function Settings({ query }) {
           <Icon name="trash" size={16} /> Tout effacer sur cet appareil
         </button>
       </div>
-      </div></div>
-      <p class="tiny faint center" style={{ marginTop: 26 }}>Epsilon · v{APP_VERSION} · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+        </>
+      )}
     </div>
   );
 }
@@ -289,7 +348,6 @@ function Reminder({ st }) {
   const setHour = (h) => updateSettings({ reminder: { ...r, hour: (h + 24) % 24 } });
   return (
     <>
-      <div class="section-title"><h2>Rappel quotidien</h2></div>
       <div class="card" style={{ paddingTop: 4, paddingBottom: 8 }}>
         <div class="set-row">
           <div>
