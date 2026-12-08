@@ -341,6 +341,83 @@ export function cleanPlan(o, lines) {
   return { kind: o?.kind || 'td', chapter: Number.isInteger(o?.chapter) ? o.chapter : null, chapterTitle: typeof o?.chapterTitle === 'string' ? o.chapterTitle : null, items, stops };
 }
 
+// ------------------------------------------------------------------
+// PDF scanné (pas de texte) : Gemini regarde les pages en image et dit, pour chaque exercice,
+// sur quelle page et à quelle hauteur il commence (en millièmes de la hauteur de page).
+
+const POS = { type: 'OBJECT', properties: { page: { type: 'INTEGER' }, y: { type: 'INTEGER', description: 'haut de la ligne, en millièmes de la hauteur de la page (0 = haut, 1000 = bas)' } }, required: ['page', 'y'] };
+const SCAN_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    kind: PLAN_SCHEMA.properties.kind,
+    chapter: { type: 'INTEGER', nullable: true },
+    chapterTitle: { type: 'STRING' },
+    items: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          ...POS.properties,
+          role: { type: 'STRING', enum: ['statement', 'hint', 'correction'] },
+          num: { type: 'STRING' },
+          title: { type: 'STRING' },
+          stars: { type: 'INTEGER', nullable: true },
+        },
+        required: ['page', 'y', 'role', 'num'],
+      },
+    },
+    stops: { type: 'ARRAY', items: POS },
+  },
+  required: ['kind', 'items'],
+};
+
+export function scanPrompt(fileName, subjectName, n) {
+  return [
+    `Voici les ${n} pages scannées d'un document de prépa MPSI (${subjectName || 'sciences'}), fichier « ${fileName} », dans l'ordre (image 1 = page 1).`,
+    'Découpe-le pour une appli de révision :',
+    '- kind : « td » (énoncés d’exercices), « correction » (corrigés), « hints » (indications), « cours », sinon « autre » ;',
+    '- chapter : le numéro du chapitre s’il apparaît, sinon null ; chapterTitle : son titre ;',
+    '- items : chaque exercice, dans l’ordre de lecture, avec page = numéro de la page où il commence et y = position verticale du HAUT de sa ligne de titre (« Exercice 4 », « 2) »…),',
+    '  en millièmes de la hauteur de la page : 0 = bord du haut, 500 = milieu, 1000 = bord du bas. Sois précis : c’est là que l’appli coupe la page ;',
+    '  role = statement (énoncé), hint (indication) ou correction (corrigé) ; num = son numéro tel qu’écrit ; title s’il a un titre ; stars = difficulté sur 5 si indiquée ;',
+    '- stops : positions (page, y) où un exercice se termine sans qu’un autre commence (titre de partie, « Corrigés », fin des exercices…).',
+    'Document en deux colonnes : traite la colonne de gauche puis celle de droite, mais donne seulement page et y. Réponds en JSON selon le schéma.',
+  ].join('\n');
+}
+
+/** Plan d'un PDF scanné par Gemini (images des pages : Blobs JPEG). */
+export async function planScanned({ images, fileName, subjectName, signal }) {
+  const key = getGeminiKey();
+  if (!key) throw new Error('Pas de clé Gemini.');
+  const model = await pickModel(key);
+  const parts = [{ text: scanPrompt(fileName, subjectName, images.length) }];
+  for (const img of images) parts.push({ inline_data: { mime_type: 'image/jpeg', data: await b64(img) } });
+  const body = { contents: [{ role: 'user', parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: SCAN_SCHEMA } };
+  const r = await fetch(`${API}/${model}:generateContent`, {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw await apiError(r);
+  const j = await r.json();
+  const text = (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+  let o;
+  try { o = JSON.parse(text); } catch { const m = text.match(/\{[\s\S]*\}/); if (!m) throw new Error('Réponse de Gemini illisible, réessaie.'); o = JSON.parse(m[0]); }
+  return cleanScanPlan(o, images.length);
+}
+
+/** Garde les positions valables (page existante, 0 ≤ y ≤ 1000), sans doublon, dans l'ordre. */
+export function cleanScanPlan(o, numPages) {
+  const ok = (x) => x && Number.isInteger(Number(x.page)) && Number(x.page) >= 1 && Number(x.page) <= numPages && Number(x.y) >= 0 && Number(x.y) <= 1000;
+  const seen = new Set();
+  const key = (x) => `${Number(x.page)}:${Math.round(Number(x.y) / 8)}`;
+  const items = (Array.isArray(o?.items) ? o.items : []).filter((it) => ok(it) && !seen.has(key(it)) && seen.add(key(it)))
+    .map((it) => ({ page: Number(it.page), y: Math.round(Number(it.y)), role: ['statement', 'hint', 'correction'].includes(it.role) ? it.role : 'statement', num: String(it.num || '').slice(0, 20), title: it.title || null, stars: Number.isInteger(it.stars) ? it.stars : null }))
+    .sort((a, b) => a.page - b.page || a.y - b.y);
+  const stops = (Array.isArray(o?.stops) ? o.stops : []).filter((x) => ok(x) && !seen.has(key(x))).map((x) => ({ page: Number(x.page), y: Math.round(Number(x.y)) }));
+  return { kind: o?.kind || 'td', chapter: Number.isInteger(o?.chapter) ? o.chapter : null, chapterTitle: typeof o?.chapterTitle === 'string' ? o.chapterTitle : null, items, stops, scanned: true };
+}
+
 // Réponses gardées sur l'appareil (pas besoin de redemander)
 export const savedAnswer = (exId) => db.get('kv', `gemini:${exId}`);
 export const saveAnswer = (exId, a) => db.put('kv', { ...a, ts: Date.now() }, `gemini:${exId}`);

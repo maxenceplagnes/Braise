@@ -38,6 +38,8 @@ const PAGES = [
   ['Site de la classe (mpsi2joffre.ovh)', '#/ressources', 'link', 'site web classe lien mpsi 2 joffre ovh cahier de textes'],
   ['Ajouter un lien (site, ENT…)', '#/ressources?lien=1', 'link', 'lien url site ent cahier de textes'],
   ['Qui est en ligne ?', '#/classe?tab=members', 'chat', 'en ligne connecte presence statut membres pastille'],
+  ['Mode audio des cartes (écouter)', '#/cards', 'speaker', 'audio ecouter voix lire a voix haute transports marcher mains libres'],
+  ['Veille de DS : plan de révision', '#/', 'calendar', 'ds revision veille plan preparer controle devoir surveille'],
   ['Notes de DS', '#/stats?tab=grades', 'note', 'notes ds dm interro moyenne bulletin resultats'],
   ['Quiz en direct (Classe → Jeux)', '#/classe?tab=games', 'game', 'kahoot quiz jeu direct classe multijoueur survie elimination'],
   ['Jeux', '#/jeux', 'game', 'jeux jouer amusant records'],

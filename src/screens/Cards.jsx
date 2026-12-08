@@ -1,3 +1,4 @@
+import { AudioBar } from '../components/AudioCards.jsx';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
   useStore, deckStats, deckCards, cardQueue, logCard, previewCardIntervals,
@@ -261,12 +262,14 @@ export function Cards() {
               <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
                 <a class={`btn small ${c.vocab.todo ? 'primary' : 'outline'}`} href={c.vocab.todo ? '#/review/anglais?sub=vocab' : '#/deck/anglais'}>🗂️ Vocabulaire{c.vocab.todo ? ` · ${c.vocab.todo}` : ''}</a>
                 <a class={`btn small ${c.grammar.todo ? 'primary' : 'outline'}`} href={c.grammar.todo ? '#/review/anglais?sub=grammar' : '#/deck/anglais?tab=grammar'}>✍️ Grammaire{c.grammar.todo ? ` · ${c.grammar.todo}` : ''}</a>
+                {c.todo > 0 && <a class="btn small outline" href={`#/review/anglais?sub=${c.vocab.todo ? 'vocab' : 'grammar'}&audio=1`} title="L’appli lit les cartes à voix haute"><Icon name="speaker" size={15} /> Écouter</a>}
                 <a class="btn small ghost" href="#/deck/anglais">Listes & réglages</a>
               </div>
             ) : (
             <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
               {c.todo > 0 ? (
-                <a class="btn primary small" href={`#/review/${encodeURIComponent(subj.id)}`}><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.due} dues{c.newAvail ? ` + ${c.newAvail} nouvelles` : ''}</a>
+                <><a class="btn primary small" href={`#/review/${encodeURIComponent(subj.id)}`}><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.due} dues{c.newAvail ? ` + ${c.newAvail} nouvelles` : ''}</a>
+                <a class="btn small outline" href={`#/review/${encodeURIComponent(subj.id)}?audio=1`} title="L’appli lit les cartes à voix haute"><Icon name="speaker" size={15} /> Écouter</a></>
               ) : c.total > 0 ? (
                 <span class="small muted" style={{ padding: '8px 4px' }}>✓ Rien à revoir aujourd’hui</span>
               ) : null}
@@ -398,6 +401,7 @@ export function Review({ subjectId, query }) {
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sum, setSum] = useState({ n: 0, xp: 0, ok: 0 });
+  const [audio, setAudio] = useState(() => query.get('audio') === '1');
   const card = queue[0] && s.cards.get(queue[0]);
   const elapsed = useElapsed(queue[0] + ':' + queue.length);
   const ivs = useMemo(() => (card ? previewCardIntervals(card.id) : []), [card?.id, s.cardSrs.get(card?.id)]);
@@ -480,7 +484,9 @@ export function Review({ subjectId, query }) {
         <a class="btn icon ghost" href={back} aria-label="Quitter"><Icon name="close" /></a>
         <div class="progress"><div style={{ width: `${(done / Math.max(1, total)) * 100}%` }} /></div>
         <span class="tiny faint" style={{ minWidth: 44, textAlign: 'right' }}>{done + 1}/{total}</span>
+        {!audio && <button class="btn icon ghost" onClick={() => setAudio(true)} aria-label="Mode audio" title="Mode audio : l’appli lit les cartes à voix haute"><Icon name="speaker" size={20} /></button>}
       </div>
+      {audio && <AudioBar card={card} runKey={`${card.id}:${queue.length}`} onReveal={(v) => setShown(v !== false)} onSkip={() => setQueue((q) => q.slice(1))} onExit={() => setAudio(false)} />}
       <div class="row between small muted" style={{ margin: '6px 2px 10px' }}>
         <span><span class="sw" style={{ background: subj.color }} /> {subj.short || subj.name}{ch ? ` · ${ch.label}` : ''}{sub === 'grammar' ? ' · grammaire' : sub === 'vocab' ? ' · vocabulaire' : ''}{listId ? ` · ${THEME_BY_ID[listId]?.name || GRAMMAR_BY_ID[listId]?.name || ''}` : ''}</span>
         {!s.cardSrs.has(card.id) && <span class="chip new">Nouvelle</span>}

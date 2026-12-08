@@ -2383,3 +2383,39 @@ a.res-doc:hover { background: var(--surface-2); }
 .res-link-ico.site { background: var(--primary); color: #fff; }
 .res-add { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px; padding: 12px 14px; border: 1.5px dashed var(--line); border-radius: 16px; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; }
 .res-add:hover { border-color: var(--primary); color: var(--primary); }
+.rate.locked { opacity: .5; cursor: not-allowed; filter: saturate(.6); }
+.rate.locked .iv { font-variant-numeric: tabular-nums; }
+
+/* ---------- Veille de DS ---------- */
+.prep-card { border: 1.5px solid color-mix(in srgb, var(--primary) 25%, transparent); }
+.prep-card.is-eve { background: linear-gradient(160deg, color-mix(in srgb, var(--primary) 8%, var(--surface)), var(--surface)); }
+.prep-days { display: flex; gap: 4px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
+.prep-day { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px; border-radius: 12px; background: var(--surface-2); min-width: 38px; }
+.prep-day .pd-wd { font-size: calc(11px * var(--ts, 1)); font-weight: 800; text-transform: capitalize; color: var(--muted); }
+.prep-day .pd-ch { font-size: calc(12px * var(--ts, 1)); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.prep-day.past { opacity: .55; }
+.prep-day.done .pd-ch { color: var(--mint); }
+.prep-day.now { background: var(--primary); color: var(--primary-ink); box-shadow: var(--shadow); }
+.prep-day.now .pd-wd { color: inherit; opacity: .85; }
+.prep-day.now.done .pd-ch { color: inherit; }
+.prep-day.ds { background: none; border: 1.5px dashed var(--line); }
+.prep-todo { margin-top: 10px; border-top: 1px solid var(--line); }
+.prep-row { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; font-size: calc(14px * var(--ts, 1)); font-weight: 600; }
+.prep-row > svg { color: var(--muted); }
+.prep-ck { width: 20px; height: 20px; flex: none; border-radius: 6px; border: 1.5px solid var(--line); display: grid; place-items: center; font-size: calc(12px * var(--ts, 1)); font-weight: 900; color: #fff; }
+.prep-row.ok .prep-ck { background: var(--mint); border-color: var(--mint); }
+.prep-row.ok .grow { opacity: .7; }
+.prep-chs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip.rescue.prep { background: var(--primary-soft); color: var(--primary); }
+
+/* ---------- Mode audio des cartes ---------- */
+.audio-bar { margin: 4px 0 12px; padding: 10px 12px; border-radius: 16px; background: var(--primary-soft); border: 1px solid color-mix(in srgb, var(--primary) 20%, transparent); }
+.audio-bar .audio-label { display: block; font-size: calc(15px * var(--ts, 1)); color: var(--primary); }
+.audio-play { background: var(--primary); color: var(--primary-ink); border-radius: 50%; width: 40px; height: 40px; }
+.audio-meter { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--primary) 18%, transparent); margin-top: 6px; overflow: hidden; }
+.audio-meter i { display: block; height: 100%; background: var(--primary); transition: width 1s linear; }
+.audio-opts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-top: 8px; }
+.audio-opts .small-seg button { padding: 4px 10px; font-size: calc(12.5px * var(--ts, 1)); }
+.audio-chk { display: inline-flex; align-items: center; gap: 6px; font-size: calc(13px * var(--ts, 1)); font-weight: 600; }
+.audio-bar.phase-wait { background: color-mix(in srgb, var(--mint) 12%, var(--surface)); border-color: color-mix(in srgb, var(--mint) 35%, transparent); }
+.audio-bar.phase-wait .audio-label { color: var(--mint); }

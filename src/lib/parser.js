@@ -286,8 +286,9 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
 
   // Marges horizontales du texte (sur tout le document)
   const allItems = pages.flatMap((pg) => pg.contentItems);
-  const left = Math.max(0, Math.min(...allItems.map((i) => i.x)) - 8);
-  const right = Math.min(first.W, Math.max(...allItems.map((i) => i.x + i.w)) + 8);
+  // (PDF scanné : aucun texte, on prend toute la largeur)
+  const left = allItems.length ? Math.max(0, Math.min(...allItems.map((i) => i.x)) - 8) : 0;
+  const right = allItems.length ? Math.min(first.W, Math.max(...allItems.map((i) => i.x + i.w)) + 8) : first.W;
 
   // ---- Colonnes ----
   // Une page est en deux colonnes si un « Exercice » commence dans sa moitié droite.
@@ -432,9 +433,17 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
       if (!l) return null;
       return { page: pg.num, col: l.col, x: l.x, y: Math.max(pg.top, pg.H - (l.y + l.size * 1.05) - 2), lineY: l.y, fullWidth: !!l.fullWidth };
     };
+    // PDF scanné : position donnée en millièmes de la hauteur de la page
+    const posMark = (p) => {
+      const pg = pages[Number(p?.page) - 1];
+      const y = Number(p?.y);
+      if (!pg || !(y >= 0 && y <= 1000)) return null;
+      return { page: pg.num, col: 0, x: 0, y: Math.min(pg.H - 10, Math.max(0, (y / 1000) * pg.H - 6)), fullWidth: true };
+    };
+    const markOf = (x) => (x && typeof x === 'object' ? posMark(x) : lineMark(x));
     const am = [];
-    for (const it of aiPlan.items || []) { const m = lineMark(it.start); if (m) am.push({ ...m, type: 'anchor', it }); }
-    for (const id of aiPlan.stops || []) { const m = lineMark(id); if (m) am.push({ ...m, type: 'stop' }); }
+    for (const it of aiPlan.items || []) { const m = it.start != null ? lineMark(it.start) : posMark(it); if (m) am.push({ ...m, type: 'anchor', it }); }
+    for (const id of aiPlan.stops || []) { const m = markOf(id); if (m) am.push({ ...m, type: 'stop' }); }
     am.sort((p, q) => p.page - q.page || (p.fullWidth ? -1 : p.col) - (q.fullWidth ? -1 : q.col) || p.y - q.y);
     const ROLES = { statement: 'statement', hint: 'hint', correction: 'correction' };
     let n = 0;

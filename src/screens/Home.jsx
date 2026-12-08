@@ -6,6 +6,7 @@ import { planningEvents } from '../lib/planning.js';
 import { InstallPrompt } from '../components/Install.jsx';
 import { ClassDocsCard } from './Account.jsx';
 import { MistakesBeforeDs } from './Mistakes.jsx';
+import { DsPrepCard } from '../components/DsPrep.jsx';
 import { useInstall } from '../lib/install.js';
 import { Flame } from '../components/Flame.jsx';
 import { Ring } from '../components/Ring.jsx';
@@ -115,6 +116,7 @@ export function Home() {
       )}
 
       <ClassDocsCard />
+      <DsPrepCard />
       <RescueCard />
       <MistakesBeforeDs />
 

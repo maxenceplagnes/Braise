@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { useStore, getState, planStatus, planBySubject, logReview, previewIntervals, toast, addExtraToPlan, rescueChapters, updateSettings } from '../lib/store.js';
+import { useStore, getState, planStatus, planBySubject, logReview, previewIntervals, toast, addExtraToPlan, boostChapters, updateSettings } from '../lib/store.js';
 import { RATINGS } from '../lib/srs.js';
 import { GeminiButton } from '../components/Gemini.jsx';
 import { Crop } from '../components/Crop.jsx';
@@ -24,6 +24,8 @@ function useTimer(key) {
   return t;
 }
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+/** « Réussi » et « Facile » ne se donnent qu'après quelques secondes : pas de HX en enchaînant les clics. */
+export const MIN_SUCCESS_SEC = 5;
 
 /** Écran d'un exercice : énoncé, indication, correction, puis auto-évaluation. */
 function ExercisePlayer({ ex, onRated, position }) {
@@ -38,8 +40,9 @@ function ExercisePlayer({ ex, onRated, position }) {
 
   useEffect(() => { setHint(false); setCorr(false); window.scrollTo({ top: 0 }); }, [ex.id]);
 
+  const lockLeft = Math.max(0, MIN_SUCCESS_SEC - elapsed);
   const rate = async (rating) => {
-    if (busy) return;
+    if (busy || (rating >= 2 && lockLeft > 0)) return;
     setBusy(true);
     const res = await logReview({ exId: ex.id, rating, usedHint: hint, usedCorrection: corr, durationSec: elapsed });
     setBusy(false);
@@ -71,7 +74,13 @@ function ExercisePlayer({ ex, onRated, position }) {
         </div>
         <div class="row wrap small muted" style={{ marginTop: 6 }}>
           {srsState ? <span class="chip due">Révision · déjà fait {srsState.count}×</span> : <span class="chip new">Nouveau</span>}
-          {rescueChapters().has(ex.chapterKey) && <span class="chip rescue" title="Ce chapitre était dans un DS raté : il revient en priorité">🔁 Rattrapage DS</span>}
+          {(() => {
+            const b = boostChapters().get(ex.chapterKey);
+            if (!b) return null;
+            return b.kind === 'prep'
+              ? <span class="chip rescue prep" title={`Au programme du ${b.prep.ev.title || 'DS'}`}>📝 Révision DS</span>
+              : <span class="chip rescue" title="Ce chapitre était dans un DS raté : il revient en priorité">🔁 Rattrapage DS</span>;
+          })()}
           {(ex.title || ex.section) && <span>{ex.title || ex.section}</span>}
           {position && <span class="faint">· {position}</span>}
         </div>
@@ -115,12 +124,16 @@ function ExercisePlayer({ ex, onRated, position }) {
           <span class="tiny faint">prochaine fois</span>
         </div>
         <div class="rate-grid">
-          {RATINGS.map((r) => (
-            <button class={`rate ${r.tone}`} disabled={busy} onClick={() => rate(r.v)} title={`${r.hint} (touche ${r.v + 1})`}>
-              {r.label}
-              <span class="iv">{inDays(ivs[r.v])}</span>
-            </button>
-          ))}
+          {RATINGS.map((r) => {
+            const locked = r.v >= 2 && lockLeft > 0;
+            return (
+              <button class={`rate ${r.tone} ${locked ? 'locked' : ''}`} disabled={busy || locked} onClick={() => rate(r.v)}
+                title={locked ? `Disponible dans ${lockLeft} s : prends le temps de chercher` : `${r.hint} (touche ${r.v + 1})`}>
+                {r.label}
+                <span class="iv">{locked ? `dans ${lockLeft} s` : inDays(ivs[r.v])}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
       </div>

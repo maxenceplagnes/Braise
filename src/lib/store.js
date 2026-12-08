@@ -17,6 +17,7 @@ import { guessChapters } from './sciColle.js';
 import { parseProgramme } from './programme.js';
 import { syncReminder, setBadge } from './reminder.js';
 import { parseColloscope } from './colloscope.js';
+import { planningEvents } from './planning.js';
 import { browserInfo, isStandalone } from './install.js';
 import { APP_VERSION } from './version.js';
 
@@ -394,19 +395,36 @@ export const parsedEmpty = (parsed) => !(parsed?.items || []).some((it) => ['sta
  * chaque exercice ; Epsilon calcule ensuite les zones comme d'habitude. Le plan est gardé
  * avec le document (et synchronisé) : pas besoin de redemander à Gemini.
  */
+/** Pages scannées envoyées à Gemini d'un coup, au plus. */
+export const SCAN_MAX_PAGES = 30;
+async function pageJpeg(pdf, num) {
+  const { renderPage } = await import('./pdf.js');
+  const c = await renderPage(pdf, num, 1100 / (window.devicePixelRatio || 1));
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Image de la page impossible'))), 'image/jpeg', 0.72));
+}
 export async function aiSplitDoc(docId, { onStep } = {}) {
   const doc = state.docs.find((d) => d.id === docId);
   const buffer = doc && await db.get('blobs', docId);
   if (!buffer) throw new Error('Document introuvable sur cet appareil.');
-  const { planDocument } = await import('./gemini.js');
+  const { planDocument, planScanned } = await import('./gemini.js');
   onStep?.('read');
   const pdf = await loadPdfFromBuffer(buffer.slice(0));
-  let lines;
-  try { ({ lines } = await parsePdf(pdf, { fileName: doc.name, linesOnly: true })); } finally { pdf.close(); }
-  if (lines.length < 4) throw new Error('Ce PDF ne contient pas de texte lisible (document scanné ?) : il ne peut pas encore être découpé.');
-  onStep?.('ai');
   const subjectName = state.kv.subjects.find((x) => x.id === doc.subjectId)?.name;
-  const plan = await planDocument({ lines, fileName: doc.name, subjectName });
+  let lines, images = null;
+  try {
+    ({ lines } = await parsePdf(pdf, { fileName: doc.name, linesOnly: true }));
+    // PDF scanné (pas de texte) : on envoie les pages en image
+    if (lines.length < 4) {
+      if (pdf.numPages > SCAN_MAX_PAGES) throw new Error(`Document scanné de ${pdf.numPages} pages : Gemini en lit au plus ${SCAN_MAX_PAGES} d’un coup. Découpe le PDF en plusieurs fichiers.`);
+      onStep?.('scan');
+      images = [];
+      for (let p = 1; p <= pdf.numPages; p++) images.push(await pageJpeg(pdf, p));
+    }
+  } finally { pdf.close(); }
+  onStep?.('ai');
+  const plan = images
+    ? await planScanned({ images, fileName: doc.name, subjectName })
+    : await planDocument({ lines, fileName: doc.name, subjectName });
   if (!plan.items.length && plan.kind !== 'cours') throw new Error('Gemini n’a trouvé aucun exercice dans ce document.');
   onStep?.('cut');
   const parsed = await parseBuffer(buffer, { name: doc.name, kindHint: null, aiPlan: plan });
@@ -545,20 +563,123 @@ export function setGradeRescue(id, mode) {
   ensurePlan(true);
 }
 
+// ------------------------------------------------------------ veille de DS
+/** Combien de jours avant un DS la séance du jour se met en mode révision. */
+export const DS_PREP_DAYS = 5;
+const diffD = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+
+/** Chapitres probables d'un DS : ceux travaillés ou importés depuis le DS précédent de la matière. */
+export function guessDsChapters(ev, s = state) {
+  const chs = s.library.chapters.filter((c) => c.subjectId === ev.subject && c.exercises.some((e) => e.statement));
+  if (!chs.length) return [];
+  const prev = planningEvents(s.kv, addDays(ev.date, -150), addDays(ev.date, -1))
+    .filter((e) => e.kind === 'ds' && e.subject === ev.subject).map((e) => e.date).sort().pop();
+  const since = prev ? addDays(prev, 1) : addDays(ev.date, -42);
+  const sinceMs = Date.parse(since);
+  const keys = new Set();
+  for (const l of s.logs) {
+    if (l.cardId || l.ts < sinceMs) continue;
+    const k = s.library.exercises.get(l.exId)?.chapterKey;
+    if (k) keys.add(k);
+  }
+  for (const d of s.docs) {
+    if ((d.addedAt || 0) >= sinceMs && d.subjectId === ev.subject && d.parsed?.chapter != null) keys.add(chapterKey(d.subjectId, d.parsed.chapter));
+  }
+  const picked = chs.filter((c) => keys.has(c.key)).map((c) => c.key);
+  return picked.length ? picked : chs.map((c) => c.key);
+}
+
+/**
+ * DS à préparer : ceux des 5 prochains jours (pas le jour même), dans une matière qui a des fiches.
+ * Chaque DS a ses chapitres (devinés, modifiables), répartis sur les jours de révision ;
+ * la veille sert à tout relire (carnet d'erreurs, cartes) plutôt qu'à attaquer du nouveau.
+ * @returns [{ ev, chapters, days: [{ date, chapters, eve }], today, left, eve }]
+ */
+let prepCache = null;
+export function dsPreps(s = state) {
+  const today = s.today || dayKey();
+  const sig = [today, s.kv, s.library, s.logs.length, s.docs.length];
+  if (prepCache && prepCache.sig.every((x, i) => x === sig[i])) return prepCache.val;
+  const val = computeDsPreps(s, today);
+  prepCache = { sig, val };
+  return val;
+}
+function computeDsPreps(s, today) {
+  const conf = s.kv.settings.dsPrep || {};
+  if (s.kv.settings.dsPrepOff) return [];
+  const evs = planningEvents(s.kv, addDays(today, 1), addDays(today, DS_PREP_DAYS)).filter((e) => e.kind === 'ds');
+  const out = [];
+  const seen = new Set();
+  for (const ev of evs) {
+    const key = `${ev.date}:${ev.subject}`;
+    if (seen.has(key) || conf[key]?.off) continue;
+    seen.add(key);
+    const valid = new Set(s.library.chapters.filter((c) => c.subjectId === ev.subject).map((c) => c.key));
+    const chapters = (conf[key]?.chapters || guessDsChapters(ev, s)).filter((k) => valid.has(k));
+    if (!chapters.length) continue;
+    // jours de révision : de J-5 à J-2, la veille (J-1) à part
+    const start = addDays(ev.date, -DS_PREP_DAYS), eveDay = addDays(ev.date, -1);
+    const work = [];
+    for (let d = start; d < eveDay; d = addDays(d, 1)) work.push(d);
+    // chapitre j → jour j mod (nombre de jours) ; s'il y a moins de chapitres que de jours, on tourne
+    const days = work.map((date, i) => ({
+      date, eve: false,
+      chapters: chapters.length >= work.length ? chapters.filter((_, j) => j % work.length === i) : [chapters[i % chapters.length]],
+    }));
+    days.push({ date: eveDay, chapters, eve: true });
+    const todayPlan = days.find((d) => d.date === today) || null;
+    out.push({ key, ev, chapters, days, today: todayPlan, left: diffD(today, ev.date), eve: todayPlan?.eve || false, auto: !conf[key]?.chapters });
+  }
+  return out.sort((a, b) => a.ev.date.localeCompare(b.ev.date));
+}
+/** Règle la préparation d'un DS : { chapters } ou { off: true }. */
+export function setDsPrep(key, patch) {
+  const all = { ...(state.kv.settings.dsPrep || {}) };
+  all[key] = { ...(all[key] || {}), ...patch };
+  // on oublie les DS passés
+  const today = dayKey();
+  for (const k of Object.keys(all)) if (k.slice(0, 10) < today) delete all[k];
+  updateSettings({ dsPrep: all });
+  ensurePlan(true);
+}
+
+/**
+ * Chapitres mis en avant dans la séance et les cartes : veille de DS (poids 3, 4 pour ceux du
+ * jour) et rattrapage après un DS raté (poids 1 ou 2).
+ * @returns Map chapterKey → { w, kind: 'prep'|'rescue', until, prep?, grade? }
+ */
+export function boostChapters(s = state) {
+  const map = new Map();
+  for (const [k, r] of rescueChapters(s)) map.set(k, { ...r, kind: 'rescue' });
+  for (const p of dsPreps(s)) {
+    const focus = new Set(p.today?.chapters || []);
+    for (const k of p.chapters) {
+      const w = focus.has(k) && !p.eve ? 4 : 3;
+      if (!map.has(k) || map.get(k).w < w) map.set(k, { w, kind: 'prep', until: p.ev.date, prep: p });
+    }
+  }
+  return map;
+}
+
 function nextExercises(count, exclude = new Set(), subjectId = null) {
   const today = dayKey();
   const all = [...state.library.exercises.values()].filter((e) => e.statement && !exclude.has(e.id) && (!subjectId || e.subjectId === subjectId));
-  const rescue = rescueChapters();
+  const rescue = boostChapters();
   const boosted = (e) => rescue.has(e.chapterKey);
+  const prepFor = (e) => (rescue.get(e.chapterKey)?.kind === 'prep' ? rescue.get(e.chapterKey) : null);
   const dueAll = all
     .filter((e) => { const s = state.srs.get(e.id); return s && s.due <= today; })
     .sort((a, b) => state.srs.get(a.id).due.localeCompare(state.srs.get(b.id).due) || (diff5(a) || 3) - (diff5(b) || 3));
   // rattrapage DS : les exercices déjà faits mais mal réussis de ces chapitres reviennent en avance
   const rescueEx = rescue.size ? all
-    .filter((e) => { const s = state.srs.get(e.id); return boosted(e) && s && s.due > today && s.last !== today && (s.lastRating == null || s.lastRating < 3 || s.lapses); })
+    // veille de DS : aussi ceux dont la révision tomberait avant le DS
+    .filter((e) => { const s = state.srs.get(e.id); return boosted(e) && s && s.due > today && s.last !== today && (s.lastRating == null || s.lastRating < 3 || s.lapses || (prepFor(e) && s.due <= prepFor(e).until)); })
     .sort((a, b) => (rescue.get(b.chapterKey).w - rescue.get(a.chapterKey).w) || (state.srs.get(a.id).lastRating ?? 0) - (state.srs.get(b.id).lastRating ?? 0) || (state.srs.get(b.id).lapses || 0) - (state.srs.get(a.id).lapses || 0))
     : [];
-  const due = [...dueAll.filter(boosted), ...rescueEx.slice(0, Math.max(1, Math.floor(count / 2))), ...dueAll.filter((e) => !boosted(e))];
+  const prepping = all.some(prepFor);
+  const eve = prepping && dsPreps().some((p) => p.eve && (!subjectId || p.ev.subject === subjectId));
+  const dueAllSorted = [...dueAll.filter(boosted)].sort((a, b) => rescue.get(b.chapterKey).w - rescue.get(a.chapterKey).w);
+  const due = [...dueAllSorted, ...rescueEx.slice(0, prepping ? count : Math.max(1, Math.floor(count / 2))), ...dueAll.filter((e) => !boosted(e))];
   // nouveaux exercices : chapitres actifs (et chapitres en rattrapage d'abord), difficulté croissante, chapitres alternés
   const byChapter = new Map();
   for (const e of all) {
@@ -569,10 +690,14 @@ function nextExercises(count, exclude = new Set(), subjectId = null) {
   const bySheet = state.kv.settings.newOrder === 'sheet';
   for (const list of byChapter.values()) list.sort((a, b) => (bySheet ? 0 : (diff5(a) || 3) - (diff5(b) || 3)) || a.order - b.order);
   const fresh = [];
-  for (const queues of [[...byChapter.values()].filter((q) => boosted(q[0])), [...byChapter.values()].filter((q) => !boosted(q[0]))]) {
+  const wOf = (q) => rescue.get(q[0].chapterKey)?.w || 0;
+  const qs = [...byChapter.values()];
+  for (const queues of [qs.filter((q) => wOf(q) >= 4), qs.filter((q) => wOf(q) > 0 && wOf(q) < 4), qs.filter((q) => !boosted(q[0]))]) {
     while (queues.some((q) => q.length)) for (const q of queues) if (q.length) fresh.push(q.shift());
   }
-  return [...due, ...fresh].slice(0, count).map((e) => e.id);
+  // la veille d'un DS : pas d'exercice nouveau et difficile, on consolide
+  const freshOk = eve ? fresh.filter((e) => !prepFor(e) || (diff5(e) || 3) <= 3) : fresh;
+  return [...due, ...freshOk].slice(0, count).map((e) => e.id);
 }
 
 /** Matières qui ont des exercices (maths, physique-chimie, SI…), dans l'ordre de la bibliothèque. */
@@ -582,6 +707,13 @@ export function exerciseSubjects() {
 }
 /** Objectif quotidien d'une matière (réglable matière par matière). */
 export const subjectGoal = (sid) => state.kv.settings.dailyGoals?.[sid] ?? (state.kv.settings.dailyGoal || 3);
+/** Objectif du jour : +2 exercices les jours de révision d'un DS de la matière (pas la veille). */
+export const DS_PREP_EXTRA = 2;
+export function dayGoal(sid) {
+  const g = subjectGoal(sid);
+  const p = dsPreps().find((x) => x.ev.subject === sid && x.today);
+  return p && !p.eve && g > 0 ? Math.min(12, g + DS_PREP_EXTRA) : g;
+}
 export function setSubjectGoal(sid, n) {
   updateSettings({ dailyGoals: { ...(state.kv.settings.dailyGoals || {}), [sid]: Math.max(0, Math.min(12, n)) } });
 }
@@ -605,7 +737,7 @@ export function ensurePlan(force = false) {
   const ids = [...keep];
   for (const subj of exerciseSubjects()) {
     const mine = keep.filter((id) => state.library.exercises.get(id)?.subjectId === subj.id).length;
-    ids.push(...nextExercises(Math.max(0, subjectGoal(subj.id) - mine), new Set([...ids, ...done]), subj.id));
+    ids.push(...nextExercises(Math.max(0, dayGoal(subj.id) - mine), new Set([...ids, ...done]), subj.id));
   }
   return savePlan({ day: today, v: PLAN_V, ids });
 }
@@ -633,7 +765,7 @@ export function planStatus(subjectId = null) {
 export function planBySubject() {
   return exerciseSubjects().map((subj) => {
     const st = planStatus(subj.id);
-    return { subj, ...st, goal: subjectGoal(subj.id) };
+    return { subj, ...st, goal: dayGoal(subj.id) };
   });
 }
 
@@ -780,7 +912,7 @@ export function deckStats(subjectId, chKey = null, opts = {}) {
     const st = early.has(card.id) ? 'due' : statusOf(state.cardSrs.get(card.id), today);
     c[st]++;
   }
-  const rescueSet = rescueChapters();
+  const rescueSet = boostChapters();
   const newOk = list.filter((x) => !state.cardSrs.has(x.id) && (cardChapterActive(x) || rescueSet.has(x.chapterKey)) && siblingReady(x)).length;
   const budget = chKey || opts.list ? Infinity : Math.max(0, (state.kv.settings.newCardsPerDay ?? 10) - newCardsSeenToday(subjectId, opts.sub));
   c.newAvail = Math.min(newOk, budget);
@@ -790,10 +922,12 @@ export function deckStats(subjectId, chKey = null, opts = {}) {
 
 /** Rattrapage DS : cartes (déjà vues) des chapitres du DS dont la révision tombe dans les 7 jours. */
 function rescueCards(list, today = dayKey()) {
-  const rescue = rescueChapters();
+  const rescue = boostChapters();
   if (!rescue.size) return [];
-  const limit = addDays(today, 7);
-  return list.filter((c) => { const s = state.cardSrs.get(c.id); return rescue.has(c.chapterKey) && s && s.due > today && s.due <= limit && s.last !== today; })
+  const week = addDays(today, 7);
+  // veille de DS : toutes les cartes vues des chapitres du DS qui reviendraient avant le DS
+  const limit = (k) => (rescue.get(k).kind === 'prep' ? rescue.get(k).until : week);
+  return list.filter((c) => { const s = state.cardSrs.get(c.id); return rescue.has(c.chapterKey) && s && s.due > today && s.due <= limit(c.chapterKey) && s.last !== today; })
     .sort((a, b) => state.cardSrs.get(a.id).due.localeCompare(state.cardSrs.get(b.id).due))
     .slice(0, 20);
 }
@@ -804,7 +938,7 @@ export function cardQueue(subjectId, { chKey = null, all = false, sub = null, li
   if (subjectId === 'anglais' && !sub) sub = 'vocab';
   const opts = { sub, list: listId };
   const list = deckCards(subjectId, chKey, opts);
-  const rescue = rescueChapters();
+  const rescue = boostChapters();
   const boosted = (c) => rescue.has(c.chapterKey);
   const due = list.filter((c) => { const s = state.cardSrs.get(c.id); return s && s.due <= today; })
     .sort((a, b) => boosted(b) - boosted(a) || state.cardSrs.get(a.id).due.localeCompare(state.cardSrs.get(b.id).due));

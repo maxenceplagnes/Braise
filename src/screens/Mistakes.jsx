@@ -2,7 +2,7 @@
 // ajouts à la main), rangées par chapitre, avec les types les plus fréquents, à relire
 // avant un DS et à imprimer.
 import { useState } from 'preact/hooks';
-import { useStore, addMistake, updateMistake, deleteMistake, toast } from '../lib/store.js';
+import { useStore, addMistake, updateMistake, deleteMistake, toast, dsPreps } from '../lib/store.js';
 import { MISTAKE_TYPES, mistakeType, frequentTypes, byChapter } from '../lib/mistakes.js';
 import { planningEvents } from '../lib/planning.js';
 import { addDays, parseDay, diffDays } from '../lib/dates.js';
@@ -229,6 +229,8 @@ export function MistakesBeforeDs() {
   const s = useStore();
   const ds = nextDs(s.kv, s.today, null, 7);
   if (!ds) return null;
+  // déjà dans le plan de révision du DS (veille de DS)
+  if (dsPreps(s).some((p) => p.ev.date === ds.date && p.ev.subject === ds.subject)) return null;
   const n = (s.kv.mistakes || []).filter((m) => !m.deleted && !m.solved && m.subjectId === ds.subject).length;
   if (!n) return null;
   const when = parseDay(ds.date).toLocaleDateString('fr-FR', { weekday: 'long' });
