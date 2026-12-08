@@ -1,4 +1,3 @@
-import { AudioBar } from '../components/AudioCards.jsx';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   useStore, deckStats, deckCards, cardQueue, logCard, previewCardIntervals,
@@ -14,8 +13,9 @@ import { courseQuestion, courseEyebrow } from '../lib/courseQuestion.js';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { MascotSpeech } from '../components/Mascot.jsx';
 import { Flame } from '../components/Flame.jsx';
-import { SpeakBtn, WordEditor } from './English.jsx';
-import { speak } from '../lib/speech.js';
+import { WordEditor } from './English.jsx';
+import { speak, speakParts, stopParts, canSpeak } from '../lib/speech.js';
+import { cardSpeech } from '../lib/cardSpeech.js';
 import { THEME_BY_ID } from '../data/vocab.js';
 import { GRAMMAR_BY_ID } from '../data/grammar.js';
 
@@ -57,13 +57,34 @@ export function cardTitle(card) {
 }
 
 
+/** Bouton 🔊 « Lire » : lit le recto (side q) ou le verso (side a) de la carte. */
+let stopActive = null;
+function ReadBtn({ card, side }) {
+  const [on, setOn] = useState(false);
+  const parts = useMemo(() => cardSpeech(card, { english: card.subjectId === 'anglais' })[side] || [], [card.id, side]);
+  useEffect(() => () => { if (stopActive === setOn) { stopParts(); stopActive = null; } }, [card.id, side]);
+  if (!canSpeak() || !parts.some((p) => p.text?.trim())) return null;
+  const toggle = (e) => {
+    e?.stopPropagation?.();
+    if (on) { stopParts(); setOn(false); return; }
+    stopActive?.(false);
+    stopActive = setOn;
+    setOn(true);
+    speakParts(parts, { onEnd: () => setOn(false) });
+  };
+  return (
+    <button class={`read-btn ${on ? 'on' : ''}`} type="button" data-side={side} onClick={toggle} aria-label={on ? 'Arrêter la lecture' : side === 'q' ? 'Lire la question' : 'Lire la réponse'} title={`${on ? 'Arrêter' : 'Lire à voix haute'} (touche L)`}>
+      <Icon name={on ? 'stop' : 'speaker'} size={16} /> {on ? 'Stop' : 'Lire'}
+    </button>
+  );
+}
+
 function VocabFront({ card }) {
   const ef = card.dir === 'ef';
   return (
     <div class="flash-front">
       <div class="eyebrow">{ef ? '🇬🇧 Anglais → français 🇫🇷' : '🇫🇷 Français → anglais 🇬🇧'}</div>
       <div class="flash-q vocab-q">{ef ? card.en : card.fr}</div>
-      {ef && <div style={{ marginTop: 8 }}><SpeakBtn text={card.en} size={20} /></div>}
       <div class="flash-prompt">{ef ? 'Traduis en français' : 'Comment le dire en anglais ?'}</div>
     </div>
   );
@@ -75,7 +96,6 @@ function VocabBack({ card }) {
     <div class="flash-back vocab-back">
       <div class="row" style={{ gap: 8 }}>
         <div class="vocab-a grow">{ef ? card.fr : card.en}</div>
-        {!ef && <SpeakBtn text={card.en} size={20} />}
       </div>
       {card.example && <p class="small muted" style={{ fontStyle: 'italic', marginTop: 8 }}>{card.example}</p>}
       {card.theme && THEME_BY_ID[card.theme] && <div class="tiny faint" style={{ marginTop: 8 }}>{THEME_BY_ID[card.theme].emoji} {THEME_BY_ID[card.theme].name}</div>}
@@ -96,7 +116,7 @@ function GramFront({ card }) {
 function GramBack({ card }) {
   return (
     <div class="flash-back">
-      <div class="row" style={{ gap: 8 }}><div class="vocab-a grow">{card.back}</div>{card.irregular && <SpeakBtn text={`${card.base}, ${card.back.replace(/·/g, ',').replace(/\//g, ' or ')}`} size={20} />}</div>
+      <div class="vocab-a">{card.back}</div>
       {card.why && <p class="small muted" style={{ marginTop: 8 }}>{card.why}</p>}
     </div>
   );
@@ -263,14 +283,12 @@ export function Cards() {
               <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
                 <a class={`btn small ${c.vocab.todo ? 'primary' : 'outline'}`} href={c.vocab.todo ? '#/review/anglais?sub=vocab' : '#/deck/anglais'}>🗂️ Vocabulaire{c.vocab.todo ? ` · ${c.vocab.todo}` : ''}</a>
                 <a class={`btn small ${c.grammar.todo ? 'primary' : 'outline'}`} href={c.grammar.todo ? '#/review/anglais?sub=grammar' : '#/deck/anglais?tab=grammar'}>✍️ Grammaire{c.grammar.todo ? ` · ${c.grammar.todo}` : ''}</a>
-                {c.todo > 0 && <a class="btn small outline" href={`#/review/anglais?sub=${c.vocab.todo ? 'vocab' : 'grammar'}&audio=1`} title="L’appli lit les cartes à voix haute"><Icon name="speaker" size={15} /> Écouter</a>}
                 <a class="btn small ghost" href="#/deck/anglais">Listes & réglages</a>
               </div>
             ) : (
             <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
               {c.todo > 0 ? (
-                <><a class="btn primary small" href={`#/review/${encodeURIComponent(subj.id)}`}><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.due} dues{c.newAvail ? ` + ${c.newAvail} nouvelles` : ''}</a>
-                <a class="btn small outline" href={`#/review/${encodeURIComponent(subj.id)}?audio=1`} title="L’appli lit les cartes à voix haute"><Icon name="speaker" size={15} /> Écouter</a></>
+                <a class="btn primary small" href={`#/review/${encodeURIComponent(subj.id)}`}><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.due} dues{c.newAvail ? ` + ${c.newAvail} nouvelles` : ''}</a>
               ) : c.total > 0 ? (
                 <span class="small muted" style={{ padding: '8px 4px' }}>✓ Rien à revoir aujourd’hui</span>
               ) : null}
@@ -402,7 +420,6 @@ export function Review({ subjectId, query }) {
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sum, setSum] = useState({ n: 0, xp: 0, ok: 0 });
-  const [audio, setAudio] = useState(() => query.get('audio') === '1');
   const card = queue[0] && s.cards.get(queue[0]);
   const elapsed = useElapsed(queue[0] + ':' + queue.length);
   const ivs = useMemo(() => (card ? previewCardIntervals(card.id) : []), [card?.id, s.cardSrs.get(card?.id)]);
@@ -445,6 +462,7 @@ export function Review({ subjectId, query }) {
       if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) { if (e.key === 'Enter' && !shown) { e.preventDefault(); reveal(); } return; }
       if (!shown && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); reveal(); return; }
       if (shown && ['1', '2', '3', '4'].includes(e.key)) rate(Number(e.key) - 1);
+      if (e.key === 'l' || e.key === 'L') document.querySelector(`.read-btn[data-side="${shown ? 'a' : 'q'}"]`)?.click();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -487,14 +505,13 @@ export function Review({ subjectId, query }) {
         <a class="btn icon ghost" href={back} aria-label="Quitter"><Icon name="close" /></a>
         <div class="progress"><div style={{ width: `${(done / Math.max(1, total)) * 100}%` }} /></div>
         <span class="tiny faint" style={{ minWidth: 44, textAlign: 'right' }}>{done + 1}/{total}</span>
-        {!audio && <button class="btn icon ghost" onClick={() => setAudio(true)} aria-label="Mode audio" title="Mode audio : l’appli lit les cartes à voix haute"><Icon name="speaker" size={20} /></button>}
       </div>
-      {audio && <AudioBar card={card} runKey={`${card.id}:${queue.length}`} onReveal={(v) => setShown(v !== false)} onSkip={() => setQueue((q) => q.slice(1))} onExit={() => setAudio(false)} />}
       <div class="row between small muted" style={{ margin: '6px 2px 10px' }}>
         <span><span class="sw" style={{ background: subj.color }} /> {subj.short || subj.name}{ch ? ` · ${ch.label}` : ''}{sub === 'grammar' ? ' · grammaire' : sub === 'vocab' ? ' · vocabulaire' : ''}{listId ? ` · ${THEME_BY_ID[listId]?.name || GRAMMAR_BY_ID[listId]?.name || ''}` : ''}</span>
         {!s.cardSrs.has(card.id) && <span class="chip new">Nouvelle</span>}
       </div>
       <div class="flash rise" key={card.id + ':' + queue.length}>
+        <ReadBtn card={card} side="q" />
         <CardFront card={card} />
       </div>
       {!shown ? (
@@ -505,7 +522,7 @@ export function Review({ subjectId, query }) {
       ) : (
         <>
           {verdict && <div class={`verdict ${verdict}`}>{verdict === 'ok' ? '✓ Bonne réponse' : verdict === 'close' ? '≈ Presque : vérifie l’orthographe' : `✗ Ta réponse : ${typed}`}</div>}
-          <div class="rise" style={{ marginTop: 14 }}><CardBack card={card} /></div>
+          <div class="rise card-back-wrap" style={{ marginTop: 14 }}><ReadBtn card={card} side="a" /><CardBack card={card} /></div>
           <div class="rate-panel">
             <div class="row between"><b>Tu savais ?</b><span class="tiny faint">prochaine fois</span></div>
             <div class="rate-grid">
