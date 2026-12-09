@@ -10,7 +10,8 @@ const cache = new Map();
 
 export async function loadPdfFromBuffer(buffer) {
   // pdf.js « consomme » le buffer : on lui donne une copie
-  const task = pdfjs.getDocument({ data: new Uint8Array(buffer.slice(0)), isEvalSupported: false });
+  // fontExtraProperties : noms des polices, pour repérer le gras (mots définis)
+  const task = pdfjs.getDocument({ data: new Uint8Array(buffer.slice(0)), isEvalSupported: false, fontExtraProperties: true });
   const pdf = await task.promise;
   pdf.close = () => task.destroy();
   return pdf;

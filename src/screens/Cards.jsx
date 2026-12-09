@@ -16,6 +16,7 @@ import { Flame } from '../components/Flame.jsx';
 import { WordEditor } from './English.jsx';
 import { CardImportSheet } from '../components/CardImport.jsx';
 import { CourseBack } from '../components/CourseBack.jsx';
+import { useCourseMask, MaskedCrop, courseMask } from '../components/MaskedCourse.jsx';
 import { getGeminiKey } from '../lib/gemini.js';
 import { speak, speakParts, stopParts, canSpeak, speakingKey, onSpeaking, onSpeechTrouble, primeSpeech, prefetchParts } from '../lib/speech.js';
 import { onVoiceProgress } from '../lib/builtinVoice.js';
@@ -52,11 +53,14 @@ export function promptFor(card) {
   return 'Réponds, puis retourne la carte';
 }
 
+const topicLabel = (card) => { const t = courseEyebrow(card); return t && t !== card.label ? t.replace(/^[^·]*·\s*/, '') : ''; };
+
 /** Titre court d'une carte (listes). */
 export function cardTitle(card) {
   if (card.vocab) return card.dir === 'ef' ? `${card.en} → ${card.fr}` : `${card.fr} → ${card.en}`;
   if (!card.auto) return (card.front || '').replace(/\$+/g, '').split('\n')[0].slice(0, 90) || 'Carte';
   if (card.front) return card.front.replace(/\$+/g, '').slice(0, 90);
+  if (courseMask(card)) return [card.label, card.title || topicLabel(card)].filter(Boolean).join(' · ');
   return courseQuestion(card).q.slice(0, 120) || [card.label, card.title].filter(Boolean).join(' · ');
 }
 
@@ -160,7 +164,7 @@ function GramBack({ card }) {
   );
 }
 
-function CardFront({ card }) {
+function CardFront({ card, shown = false }) {
   if (card.gram) return <GramFront card={card} />;
   if (card.vocab) return <VocabFront card={card} />;
   if (!card.auto || card.front) {
@@ -168,6 +172,24 @@ function CardFront({ card }) {
       <div class="flash-front">
         {card.auto && <div class="eyebrow">{card.label}</div>}
         <MathText text={card.front || ''} class="big" />
+      </div>
+    );
+  }
+  return <AutoFront card={card} shown={shown} />;
+}
+
+/** Recto d'une carte du cours : l'encadré à trous (sans IA), sinon la question écrite. */
+function AutoFront({ card, shown }) {
+  const { mask, pending } = useCourseMask(card);
+  if (pending) return <div class="flash-front"><div class="skeleton" style={{ height: 140 }} /></div>;
+  if (mask) {
+    return (
+      <div class="flash-front masked-front">
+        <div class="eyebrow">{courseEyebrow(card)}</div>
+        {card.title && mask.mode !== 'name' && !/^(admis|provisoirement|hors programme|à savoir|important|rappel)/i.test(card.title) && <div class="mask-title">{card.title}</div>}
+        <div class="mask-prompt">{shown ? 'Les caches sont levés : compare' : mask.prompt}</div>
+        <MaskedCrop card={card} mask={mask} revealed={shown} />
+        {!shown && <div class="tiny faint mask-tip">Touche un cache pour jeter un œil</div>}
       </div>
     );
   }
@@ -185,8 +207,22 @@ function CardFront({ card }) {
 function CardBack({ card }) {
   if (card.gram) return <GramBack card={card} />;
   if (card.vocab) return <VocabBack card={card} />;
-  if (card.auto) return <CourseBack card={card} />;
+  if (card.auto) return <AutoBack card={card} />;
   return <div class="flash-back"><MathText text={card.back || ''} /></div>;
+}
+
+/** Verso sous la carte (rien si le recto à trous vient de se dévoiler : la réponse est dessus). */
+function AnswerSide({ card }) {
+  const { mask, pending } = useCourseMask(card.auto ? card : null);
+  if (pending || mask) return null;
+  return <div class="rise card-back-wrap" style={{ marginTop: 14 }}><ReadBtn card={card} side="a" /><CardBack card={card} /></div>;
+}
+
+/** Verso d'une carte du cours : rien à rajouter si le recto à trous vient de se dévoiler. */
+function AutoBack({ card }) {
+  const { mask, pending } = useCourseMask(card);
+  if (pending || mask) return null;
+  return <CourseBack card={card} />;
 }
 
 // ---------------- Éditeur de carte ----------------
@@ -636,7 +672,7 @@ export function Review({ subjectId, query }) {
       </div>
       <div class="flash rise" key={card.id + ':' + queue.length}>
         <ReadBtn card={card} side="q" auto={auto} onAuto={toggleAuto} />
-        <CardFront card={card} />
+        <CardFront card={card} shown={shown} />
       </div>
       {!shown ? (
         <>
@@ -646,7 +682,7 @@ export function Review({ subjectId, query }) {
       ) : (
         <>
           {verdict && <div class={`verdict ${verdict}`}>{verdict === 'ok' ? '✓ Bonne réponse' : verdict === 'close' ? '≈ Presque : vérifie l’orthographe' : `✗ Ta réponse : ${typed}`}</div>}
-          <div class="rise card-back-wrap" style={{ marginTop: 14 }}><ReadBtn card={card} side="a" /><CardBack card={card} /></div>
+          <AnswerSide card={card} />
           <div class="rate-panel">
             <div class="row between"><b>Tu savais ?</b><span class="tiny faint">prochaine fois</span></div>
             <div class="rate-grid">

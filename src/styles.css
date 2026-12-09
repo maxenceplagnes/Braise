@@ -254,6 +254,27 @@ h3 { font-size: calc(17px * var(--ts, 1)); }
 [data-theme='dark'] .zoom-hint { background: rgba(255, 255, 255, 0.1); color: var(--ink-2); }
 [data-theme='dark'] .reader-page { background: #1f1f1f; }
 [data-theme='dark'] .reader-page canvas { filter: invert(0.88) hue-rotate(180deg) saturate(1.3); }
+.crop-seg { position: relative; margin: 0 auto; }
+.paper.zoomed .crop-seg { margin: 0; }
+.crop-seg + .crop-seg, .crop-seg + canvas, canvas + .crop-seg { margin-top: 2px; }
+/* cache d'une carte à trous : posé sur le PDF, on peut le toucher pour jeter un œil */
+.crop-mask {
+  position: absolute; border-radius: 6px; cursor: help;
+  background: repeating-linear-gradient(-45deg, #ffe7c2 0 7px, #ffdcaa 7px 14px);
+  box-shadow: 0 0 0 1.5px #f0b462 inset; transition: opacity 0.25s;
+}
+.crop-mask.peek { opacity: 0.18; }
+[data-theme='dark'] .crop-mask { background: repeating-linear-gradient(-45deg, #5a4122 0 7px, #4d371b 7px 14px); box-shadow: 0 0 0 1.5px #b77a2e inset; }
+.paper.revealed .crop-mask { opacity: 0; pointer-events: none; transition: opacity 0.5s; }
+.masked-front { text-align: left; }
+.masked-front .mask-title { font-family: var(--serif); font-weight: 700; font-size: calc(19px * var(--ts, 1)); margin-top: 6px; }
+.masked-front .mask-prompt { display: inline-block; margin: 10px 0 10px; padding: 5px 12px; border-radius: 999px; background: #fff1dc; color: #8a5414; font-weight: 800; font-size: calc(13px * var(--ts, 1)); }
+[data-theme='dark'] .masked-front .mask-prompt { background: #3d2c16; color: #f3c487; }
+.flash:has(.masked-front) { padding: 18px 10px 16px; }
+.masked-front .paper { box-shadow: none; padding: 8px 2px; border-radius: 14px; }
+.masked-front .paper.can-zoom { padding-bottom: 34px; }
+.masked-front .eyebrow, .masked-front .mask-title, .masked-front .mask-prompt { margin-left: 6px; }
+.masked-front .mask-tip { margin-top: 8px; text-align: center; }
 .paper.hint { border-color: #ddd2fb; box-shadow: inset 4px 0 0 #c9b8f7, var(--shadow); }
 .paper.corr { border-color: #c4ebd5; box-shadow: inset 4px 0 0 #9fdcb9, var(--shadow); }
 .part-label { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: calc(14px * var(--ts, 1)); margin: 18px 4px 8px; }

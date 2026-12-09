@@ -8,7 +8,7 @@
 // Ce module ne dépend pas du DOM : il tourne aussi sous Node pour les tests.
 // Le rognage des marges blanches (au pixel près) est injecté via `trimSegment`.
 
-export const PARSER_VERSION = 6;
+export const PARSER_VERSION = 7;
 const ANCHOR_RE = /^\s*Exercice\s+(\d+)(?:\s*\.\s*(\d+))?\s*\.?(?=\s|$)/i;
 const STAR_RUN_RE = /^[HI]{5}$/; // police LaTeX à étoiles : H = pleine, I = vide
 const STAR_UNICODE_RE = /^[★☆✩✭✮⭐]{1,5}$/u;
@@ -606,6 +606,35 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
     t = t.replace(/^[\s()–—:.\-]+/, '').trim();
     return t.length > 700 ? t.slice(0, 700).replace(/\s+\S*$/, '') + '…' : t || null;
   };
+  // lignes d'un encadré avec leur position (repère de la page, y vers le bas) : pour cacher la
+  // fin d'une définition ou la conclusion d'un théorème au recto de la carte
+  // (un 4e champ à 1 marque le texte en gras : en général le mot défini)
+  const boldCache = new Map();
+  const isBold = (pg, font) => {
+    const k = pg.num + '|' + font;
+    if (!boldCache.has(k)) {
+      let b = false;
+      try { const f = font && pg.page.commonObjs.has(font) ? pg.page.commonObjs.get(font) : null; b = !!(f && (f.bold || f.black || /bold|black/i.test(f.name || ''))); } catch { /* police pas encore chargée */ }
+      boldCache.set(k, b);
+    }
+    return boldCache.get(k);
+  };
+  const boxLines = async (segments) => {
+    const out = [];
+    const r1 = (v) => Math.round(v * 10) / 10;
+    for (let s = 0; s < segments.length; s++) {
+      const sg = segments[s];
+      const pg = pages[sg.page - 1];
+      if (OPS) await pg.page.getOperatorList().catch(() => {}); // charge les polices de la page (en cache dans pdf.js)
+      for (const l of pg.content) {
+        const top = pg.H - l.y - l.size;
+        if (top < sg.y0 - 2 || top > sg.y1 || l.x < sg.x0 - 4 || l.x > sg.x1) continue;
+        out.push({ s, t: r1(top), b: r1(pg.H - l.y + l.size * 0.28), x: r1(l.x), r: r1(l.right),
+          it: l.items.map((i) => isBold(pg, i.font) ? [r1(i.x), r1(i.w), i.str, 1] : [r1(i.x), r1(i.w), i.str]) });
+      }
+    }
+    return out.length && out.length <= 80 ? out : null;
+  };
   if ((kind === 'td' || kind === 'cours') && !aiPlan) {
     const boxCache = new Map();
     const boxesOf = async (pg) => {
@@ -644,7 +673,9 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
         if (b.y1 > pg.bottom - 30 && m.page < pages.length) {
           const np = pages[m.page];
           const nb = (await boxesOf(np)).filter((x) => x.y0 < np.top + 40 && Math.abs(x.x0 - b.x0) < 6).sort((p, q) => q.y1 - p.y1)[0];
-          if (nb) segments.push({ page: np.num, x0: Math.max(0, nb.x0 - 3), y0: Math.max(np.top, nb.y0 - 3), x1: Math.min(np.W, nb.x1 + 3), y1: Math.min(np.bottom, nb.y1 + 3) });
+          // … sauf si ce cadre est un nouvel encadré (son titre « Définition … » est dedans ou juste au-dessus)
+          const fresh = nb && marks.some((x) => x.type !== 'chead' && x.lineY != null && x.page === np.num && np.H - x.lineY > nb.y0 - 25 && np.H - x.lineY < nb.y0 + 40);
+          if (nb && !fresh) segments.push({ page: np.num, x0: Math.max(0, nb.x0 - 3), y0: Math.max(np.top, nb.y0 - 3), x1: Math.min(np.W, nb.x1 + 3), y1: Math.min(np.bottom, nb.y1 + 3) });
         }
       } else {
         const next = marks.slice(i + 1).find((x) => x.type !== 'chead' || /^([IVX]{1,4}|[A-H]|\d{1,2}|[a-h])[.)/]/.test(x.text)) || null;
@@ -665,7 +696,7 @@ export async function parsePdf(pdf, { fileName = '', kindHint = null, trimSegmen
       items.push({
         role: 'card', chapter, num: `${slug}#${n}`, label: m.label, title: m.title,
         context: [head, sub].filter(Boolean).join(' › ') || null,
-        snippet: boxText(segments, m), at: i,
+        snippet: boxText(segments, m), lines: await boxLines(segments).catch(() => null), at: i,
         order: order++, segments,
       });
     }

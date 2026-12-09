@@ -3,6 +3,7 @@
 // formules LaTeX dites comme à l'oral).
 import { mathToSpeech } from './texSpeech.js';
 import { courseQuestion } from './courseQuestion.js';
+import { courseMask } from './cardMask.js';
 
 const EN_WORDS = /\b(the|is|are|was|were|of|to|and|in|that|it|for|you|with|on|be|this|have|has|had|by|from|they|we|he|she|his|her|their|will|would|should|can|could|not|do|does|did|an|a|at|as|or|which|who|what|when|where|why|how|been|being|there|these|those|my|your|our|its|than|then|so|if|but|about|into|over)\b/gi;
 const FR_WORDS = /\b(le|la|les|de|des|du|et|est|un|une|que|qui|en|pour|dans|pas|sur|au|aux|ce|ces|cette|il|elle|ils|elles|on|nous|vous|je|tu|son|sa|ses|leur|leurs|par|plus|ne|se|sont|été|être|avec|mais|ou|où|donc|car|si|tout|tous|toute)\b/gi;
@@ -49,10 +50,13 @@ export function cardSpeech(card, { english = false } = {}) {
   if (card.auto && !card.front && card.aiA) return { q: [fr(card.aiQ)], a: mixed(card.aiA, fb) };
   if (card.auto && !card.front) {
     const cq = courseQuestion(card);
+    // carte à trous : on lit le début visible de l'encadré, puis un blanc
+    const mk = courseMask(card);
+    const q = mk ? `${mk.prompt.replace(/\s*\?$/, '')}. ${mk.lead ? `${mk.lead} …` : ''}` : cq.q;
     // réponse : le début de l'encadré (quelques phrases), pas tout le texte extrait
     const sn = String(card.snippet || '');
     const cut = sn.length > 320 ? `${sn.slice(0, 320).replace(/(?<=[.;:])\s[^.;:]*$|\s+\S*$/, '')}…` : sn;
-    return { q: [fr(cq.q)], a: cut ? [fr(cut)] : [] };
+    return { q: [fr(q)], a: cut ? [fr(cut)] : [] };
   }
   return { q: mixed(card.front, fb), a: mixed(card.back, fb) };
 }

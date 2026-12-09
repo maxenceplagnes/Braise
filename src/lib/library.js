@@ -78,7 +78,7 @@ export function buildLibrary(docs) {
         if (cards.has(id)) continue;
         const card = {
           id, auto: true, subjectId: doc.subjectId, chapterKey: chapterKey(doc.subjectId, chNum), chapter: chNum,
-          label: it.label, title: it.title, context: it.context, snippet: it.snippet || null, at: it.at ?? null, part: { docId: doc.id, segments: it.segments }, order: it.order,
+          label: it.label, title: it.title, context: it.context, snippet: it.snippet || null, lines: it.lines || null, at: it.at ?? null, part: { docId: doc.id, segments: it.segments }, order: it.order,
         };
         cards.set(id, card);
         getChapter(doc.subjectId, chNum).cards.push(card);

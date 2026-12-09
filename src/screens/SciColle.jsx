@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon.jsx';
 import { MathText } from '../components/MathText.jsx';
 import { GeminiButton } from '../components/Gemini.jsx';
 import { CourseBack } from '../components/CourseBack.jsx';
+import { useCourseMask, MaskedCrop } from '../components/MaskedCourse.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { Stars } from '../components/Stars.jsx';
 import { Confetti } from '../components/Toasts.jsx';
@@ -134,21 +135,34 @@ function QuestionBlock({ c, proof, setProof, onReroll, locked }) {
       </section>
     );
   }
-  if (c.card) {
-    const card = c.card;
-    return (
-      <section class="card sci-block q-block">
-        <div class="row between"><div class="eyebrow">Question de cours · {courseEyebrow(card) || 'encadré du cours'}</div>{!locked && <button class="btn ghost small" onClick={onReroll} title="Une autre question"><Icon name="shuffle" size={15} /></button>}</div>
-        <div class="flash-q" style={{ fontSize: 19, margin: '8px 0 2px', lineHeight: 1.4 }}><MathText text={courseQuestion(card).q} /></div>
-        {courseQuestion(card).hint && <div class="small muted">{courseQuestion(card).hint}</div>}
-        <div class="tiny faint" style={{ marginTop: 4 }}>Réponds à voix haute, comme au tableau.</div>
-        {proof
-          ? <div style={{ marginTop: 10 }}>{card.auto ? <CourseBack card={card} /> : <div class="paper pad"><MathText text={card.back || ''} /></div>}</div>
-          : <button class="btn outline small" style={{ marginTop: 10 }} onClick={() => setProof(true)}><Icon name="key" size={15} /> Voir la réponse</button>}
-      </section>
-    );
-  }
+  if (c.card) return <CourseCardBlock card={c.card} locked={locked} onReroll={onReroll} proof={proof} setProof={setProof} />;
   return null;
+}
+
+/** Question de cours tirée d'un encadré : à trous sur le PDF si possible, sinon question écrite. */
+function CourseCardBlock({ card, locked, onReroll, proof, setProof }) {
+  const { mask, pending } = useCourseMask(card);
+  const cq = courseQuestion(card);
+  return (
+    <section class="card sci-block q-block">
+      <div class="row between"><div class="eyebrow">Question de cours · {courseEyebrow(card) || 'encadré du cours'}</div>{!locked && <button class="btn ghost small" onClick={onReroll} title="Une autre question"><Icon name="shuffle" size={15} /></button>}</div>
+      {pending ? <div class="skeleton" style={{ height: 100, marginTop: 8 }} /> : mask ? (
+        <div class="masked-front" style={{ marginTop: 6 }}>
+          <div class="mask-prompt">{proof ? 'Les caches sont levés : compare' : mask.prompt}</div>
+          <MaskedCrop card={card} mask={mask} revealed={proof} />
+        </div>
+      ) : (
+        <>
+          <div class="flash-q" style={{ fontSize: 19, margin: '8px 0 2px', lineHeight: 1.4 }}><MathText text={cq.q} /></div>
+          {cq.hint && <div class="small muted">{cq.hint}</div>}
+        </>
+      )}
+      <div class="tiny faint" style={{ marginTop: 4 }}>Réponds à voix haute, comme au tableau.</div>
+      {proof
+        ? (mask ? null : <div style={{ marginTop: 10 }}>{card.auto ? <CourseBack card={card} /> : <div class="paper pad"><MathText text={card.back || ''} /></div>}</div>)
+        : <button class="btn outline small" style={{ marginTop: 10 }} onClick={() => setProof(true)}><Icon name="key" size={15} /> Voir la réponse</button>}
+    </section>
+  );
 }
 
 export function SciColle({ query }) {

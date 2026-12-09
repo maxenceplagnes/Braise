@@ -317,6 +317,7 @@ export function courseEyebrow(card) {
   const label = String(card.label || '').trim();
   if (/retiendra|retenir/i.test(label)) return topic || label;
   const kind = label.replace(/\s*\d+(?:[.,]\d+)*\s*$/, '');
+  if (topic && norm(topic).replace(/s$/, '') === norm(kind).replace(/s$/, '')) return kind; // « Définition · Définitions »
   return topic && kind !== label ? `${kind} · ${topic}` : label;
 }
 
