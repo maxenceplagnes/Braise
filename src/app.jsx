@@ -62,22 +62,21 @@ const TABS = [
   ['library', 'book', 'Fiches'],
   ['cards', 'cards', 'Cartes'],
   ['colles', 'mic', 'Colle'],
-  ['stats', 'chart', 'Stats'],
+  ['stats', 'chart', 'Stats', 'desk-only'],
   ['planning', 'calendar', 'Planning', 'desk-only'],
   ['ressources', 'folder', 'Ressources', 'desk-only'],
   ['shop', 'bag', 'Boutique', 'desk-only'],
   ['settings', 'gear', 'Réglages', 'desk-only'],
 ];
 
-/** Lien « Classe » (chat), visible quand on est dans une classe, avec les messages non lus. */
+/** Onglet « Classe », toujours là : la classe (chat, messages non lus) ou, sans classe, la rejoindre. */
 function ChatNav({ active }) {
   const s = useStore();
   const c = useChat();
   useEffect(() => { startChat(); startSocial(); startPresence(); }, []);
-  if (!s.kv.settings.classCode) return null;
-  const { n, mentions } = active ? { n: 0, mentions: 0 } : unreadCount(c);
+  const { n, mentions } = active || !s.kv.settings.classCode ? { n: 0, mentions: 0 } : unreadCount(c);
   return (
-    <a href="#/classe" class={`nav-chat ${active ? 'on' : ''}`} title="Ta classe : discussion, classement, membres">
+    <a href="#/classe" class={`nav-chat ${active ? 'on' : ''}`} title={s.kv.settings.classCode ? 'Ta classe : discussion, classement, membres' : 'Rejoindre ta classe (code ou QR code)'}>
       <span class="nav-ic"><Icon name="chat" size={23} stroke={active ? 2.4 : 2} />{n > 0 && <span class={`nav-badge ${mentions ? 'ment' : ''}`}>{mentions ? '@' : n > 99 ? '99+' : n}</span>}</span>
       Classe
     </a>

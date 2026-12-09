@@ -8,6 +8,7 @@ import { InstallWelcome, copyAppLink } from '../components/Install.jsx';
 import { isStandalone, browserInfo, chromeIntent } from '../lib/install.js';
 import { Sheet } from '../components/Toasts.jsx';
 import { qrMatrix, qrPath, qrPng } from '../lib/qr.js';
+import { QrScanSheet } from '../components/QrScan.jsx';
 import { FramedAvatar, Name, openProfile } from '../components/Profile.jsx';
 import { usePresence, presenceText } from '../lib/presence.js';
 import { CLASS_SITE } from './Resources.jsx';
@@ -105,6 +106,41 @@ export function ClassSetup() {
       {joining && <JoinSheet onClose={() => setJoining(false)} />}
       {creating && <CreateSheet onClose={() => setCreating(false)} />}
     </>
+  );
+}
+
+/** Onglet Classe sans classe : entrer le code, scanner le QR code d'invitation, ou créer la classe. */
+export function JoinClassPanel() {
+  const s = useStore();
+  const [code, setCode] = useState('');
+  const [scan, setScan] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const join = (c, name) => {
+    if (!joinClass(c, name)) return;
+    const n = (name || '').trim() || 'la classe';
+    toast({ icon: '🎒', title: `Bienvenue dans ${n} !`, text: s.user ? 'Ses fiches partagées t’attendent sur l’accueil.' : 'Connecte-toi pour entrer dans la classe.', duration: 4500 });
+  };
+  const ok = normCode(code).length >= 8;
+  return (
+    <div class="stack chat-empty join-panel">
+      <div style={{ fontSize: 46 }}>🎒</div>
+      <h1>Rejoins ta classe</h1>
+      <p class="muted">Discussion, classement de la semaine, fiches partagées et jeux avec tes camarades.</p>
+      <div class="card join-card">
+        <form onSubmit={(e) => { e.preventDefault(); if (ok) join(code); }}>
+          <label class="field" style={{ marginTop: 0 }}><span>Code de la classe</span>
+            <input value={code} onInput={(e) => setCode(e.target.value)} placeholder="ABCD-EFGH-JK" autocapitalize="characters" autocomplete="off" spellcheck={false} maxLength={20} aria-label="Code de la classe" />
+          </label>
+          <button class="btn primary big join-go" type="submit" disabled={!ok}>Rejoindre</button>
+        </form>
+        <div class="join-or"><span>ou</span></div>
+        <button class="btn outline big join-scan" onClick={() => setScan(true)}><Icon name="qr" size={19} /> Scanner un QR code</button>
+      </div>
+      <p class="small muted">Le code et le QR code sont chez tes camarades : onglet Classe → nom de la classe.</p>
+      <button class="btn ghost" onClick={() => setCreating(true)}><Icon name="plus" size={17} /> Personne ne l’a encore créée ? Créer ma classe</button>
+      {scan && <QrScanSheet onClose={() => setScan(false)} onFound={(inv) => { setScan(false); join(inv.code, inv.name); }} />}
+      {creating && <CreateSheet onClose={() => setCreating(false)} />}
+    </div>
   );
 }
 
@@ -384,7 +420,7 @@ function JoinSheet({ onClose }) {
   return (
     <Sheet onClose={onClose}>
       <h2>Rejoindre une classe</h2>
-      <p class="small muted">Demande le lien d’invitation ou le code à un camarade (onglet Classe → nom de la classe).</p>
+      <p class="small muted">Demande le lien d’invitation ou le code à un camarade (onglet Classe → nom de la classe), ou scanne son QR code depuis l’onglet Classe.</p>
       <label class="field"><span>Code de la classe</span><input value={code} onInput={(e) => setCode(e.target.value)} placeholder="ABCD-EFGH-JK" autocapitalize="characters" /></label>
       <button class="btn primary big" style={{ width: '100%', marginTop: 14 }} disabled={normCode(code).length < 8} onClick={() => { if (joinClass(code)) { toast({ icon: '🎒', title: 'Classe rejointe', text: 'Ses fiches partagées t’attendent sur l’accueil.', duration: 4500 }); location.hash = '#/'; } onClose(); }}>Rejoindre</button>
     </Sheet>

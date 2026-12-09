@@ -342,6 +342,55 @@ function refreshUser() {
   if (u.name !== state.user?.name || u.photo !== state.user?.photo) set({ user: u });
 }
 
+// ------------------------------------------------------------ pseudo unique
+const PSEUDO_OK = 'braise-pseudo-ok'; // « uid|clé » : pseudo déjà réservé pour ce compte
+const cleanPseudo = (t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, PSEUDO_MAX);
+/**
+ * Change de pseudo (vide : reprendre le nom Google). Le pseudo est réservé pour le compte :
+ * refusé ({ taken: true }) si un autre élève l'a déjà. Sans compte ou sans réseau, il est gardé
+ * et vérifié à la prochaine synchronisation.
+ */
+export async function setPseudo(name) {
+  const next = cleanPseudo(name);
+  const prev = state.kv.settings.displayName || '';
+  if (next === prev) return { ok: true, same: true };
+  const u = state.user;
+  if (u && sync.syncAvailable) {
+    try {
+      if (navigator.onLine === false) throw new Error('hors connexion');
+      // sans réseau, Firestore réessaie longtemps : au-delà de 8 s, on garde le pseudo et on revérifie plus tard
+      await Promise.race([sync.claimPseudo(u.uid, next, prev), new Promise((_, rej) => setTimeout(() => rej(new Error('délai dépassé')), 8000))]);
+      localStorage.setItem(PSEUDO_OK, `${u.uid}|${sync.pseudoKey(next)}`);
+    } catch (e) {
+      if (e.code === 'pseudo/taken') return { ok: false, taken: true };
+      console.warn('pseudo non vérifié', e); // hors connexion : revérifié à la prochaine synchro
+      localStorage.removeItem(PSEUDO_OK);
+    }
+  }
+  updateSettings({ displayName: next });
+  return { ok: true };
+}
+/** Vérifie (une fois par pseudo et par compte) que le pseudo choisi est bien réservé pour soi. */
+let pseudoChecking = false;
+async function checkPseudo() {
+  const u = state.user;
+  const name = cleanPseudo(state.kv.settings.displayName);
+  if (!u || !name || pseudoChecking || !sync.syncAvailable) return;
+  const tag = `${u.uid}|${sync.pseudoKey(name)}`;
+  if (localStorage.getItem(PSEUDO_OK) === tag) return;
+  pseudoChecking = true;
+  try {
+    await sync.claimPseudo(u.uid, name, null);
+    localStorage.setItem(PSEUDO_OK, tag);
+  } catch (e) {
+    if (e.code === 'pseudo/taken' && cleanPseudo(state.kv.settings.displayName) === name) {
+      updateSettings({ displayName: '' });
+      import('./social.js').then((m) => m.publishNow()).catch(() => {});
+      toast({ icon: '✏️', title: `Le pseudo « ${name} » est déjà pris`, text: 'Un autre élève l’a choisi avant toi : tu reprends ton nom Google. Choisis un autre pseudo dans Réglages → Compte et classe.', duration: 9000 });
+    }
+  } finally { pseudoChecking = false; }
+}
+
 export function toggleTheme() {
   const dark = document.documentElement.dataset.theme === 'dark';
   updateSettings({ theme: dark ? 'light' : 'dark' });
@@ -1382,6 +1431,7 @@ export async function syncNow() {
     refreshUser();
     ensurePlan(false);
     set({ sync: { status: 'ok', at: Date.now(), error: null, problems: res.problems || [] } });
+    checkPseudo();
     // les fiches du compte (importées sur un autre appareil) : une par une, chacune utilisable dès
     // qu'elle arrive, sans bloquer le reste de l'appli
     await fetchAccountDocs(res.toFetch);

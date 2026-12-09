@@ -1,10 +1,10 @@
 // Mode concentration : grand minuteur, choix du rythme, séances du jour ;
 // plus le petit minuteur de la barre latérale et la pastille flottante.
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useStore, logFocus, toast } from '../lib/store.js';
 import {
   useFocus, remaining, mmss, startWork, pause, resume, stop, tick, resetCycle,
-  PRESETS, focusPrefs, setFocusPreset, focusSound, setFocusSound, LONG_EVERY, notify, chime, ambiencePrefs, setAmbience,
+  PRESETS, focusPrefs, setFocusPreset, setCustomDurations, WORK_RANGE, BREAK_RANGE, focusSound, setFocusSound, LONG_EVERY, notify, chime, ambiencePrefs, setAmbience,
 } from '../lib/focus.js';
 import { SOUNDS, MUSICS, previewSound, stopSound, nowPlaying, prepareSound } from '../lib/ambience.js';
 import { addDays } from '../lib/dates.js';
@@ -66,6 +66,29 @@ export function Controls({ st, compact = false }) {
   );
 }
 
+/** Durée en minutes, réglable avec − / + (appui : ±step) ou en tapant le nombre. */
+function MinStepper({ label, value, range, step, onChange }) {
+  const [txt, setTxt] = useState(String(value));
+  useEffect(() => { setTxt(String(value)); }, [value]);
+  const bump = (d) => {
+    // − / + : multiples du pas (27 → 30 avec +5, → 25 avec −5), jamais hors des bornes
+    const next = d > 0 ? Math.floor(value / step) * step + step : Math.ceil(value / step) * step - step;
+    onChange(Math.min(range[1], Math.max(range[0], next)));
+  };
+  const commit = () => { const n = parseInt(txt, 10); if (Number.isFinite(n)) onChange(n); else setTxt(String(value)); };
+  return (
+    <div class="min-stepper">
+      <span class="small">{label}</span>
+      <div class="row" style={{ gap: 6 }}>
+        <button class="btn icon outline" onClick={() => bump(-1)} disabled={value <= range[0]} aria-label={`${label} : moins`}>−</button>
+        <label class="ms-val"><input type="number" inputMode="numeric" min={range[0]} max={range[1]} value={txt} aria-label={`${label} (minutes)`}
+          onInput={(e) => setTxt(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /> min</label>
+        <button class="btn icon outline" onClick={() => bump(1)} disabled={value >= range[1]} aria-label={`${label} : plus`}>+</button>
+      </div>
+    </div>
+  );
+}
+
 export function Focus() {
   const st = useFocus();
   const focus = useStore((s) => s.kv.focus || []);
@@ -108,8 +131,17 @@ export function Focus() {
           {st.phase === 'break' && <div class="small muted center" style={{ marginTop: 12 }}>Lève-toi, étire-toi, bois un verre d’eau. Pas d’écran si tu peux 🙂</div>}
           {st.phase === 'idle' && (
             <div class="stack" style={{ gap: 10, marginTop: 18, alignItems: 'center' }}>
-              <div class="seg">{PRESETS.map((p) => <button class={prefs.id === p.id ? 'on' : ''} onClick={() => setFocusPreset(p.id)}>{p.label}</button>)}</div>
-              <div class="tiny faint">minutes de travail / de pause · grande pause de {prefs.long} min toutes les {LONG_EVERY} séances</div>
+              <div class="seg focus-presets">
+                {PRESETS.map((p) => <button class={prefs.id === p.id ? 'on' : ''} onClick={() => setFocusPreset(p.id)}>{p.label}</button>)}
+                <button class={prefs.id === 'perso' ? 'on' : ''} onClick={() => setFocusPreset('perso')}>Perso</button>
+              </div>
+              {prefs.id === 'perso' && (
+                <div class="focus-custom">
+                  <MinStepper label="Concentration" value={prefs.work} range={WORK_RANGE} step={5} onChange={(v) => setCustomDurations({ work: v })} />
+                  <MinStepper label="Pause" value={prefs.brk} range={BREAK_RANGE} step={1} onChange={(v) => setCustomDurations({ brk: v })} />
+                </div>
+              )}
+              <div class="tiny faint">{prefs.id === 'perso' ? 'Règle les minutes avec − / + ou tape la durée' : 'minutes de travail / de pause'} · grande pause de {prefs.long} min toutes les {LONG_EVERY} séances</div>
             </div>
           )}
         </section>

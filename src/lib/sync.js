@@ -443,6 +443,43 @@ export async function syncNow(uid, local) {
   return { logs: remoteLogs, kv, toFetch, deleted: [...deleted], lastPull, pushedLogIds: toPush.map((l) => l.id), problems };
 }
 
+// ------------------------------------------------------------ pseudos uniques
+// Collection « pseudos » : un document par pseudo réservé, nommé d'après sa forme simplifiée
+// (sans accents, espaces ni ponctuation, en minuscules : « Max P. » et « maxp » sont le même).
+// Créé dans une transaction : deux élèves ne peuvent pas prendre le même pseudo.
+export function pseudoKey(name) {
+  const base = String(name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const k = base.replace(/[^a-z0-9]/g, '');
+  return (k || encodeURIComponent(base.replace(/\s+/g, '')).replace(/[./]/g, '_')).slice(0, 60) || null;
+}
+/** Uid de l'élève qui a réservé ce pseudo (null s'il est libre). */
+export async function pseudoOwner(name) {
+  const key = pseudoKey(name);
+  if (!key) return null;
+  const { db, fs } = await load();
+  const snap = await fs.getDoc(fs.doc(db, 'pseudos', key));
+  return snap.exists() ? snap.data().uid : null;
+}
+/**
+ * Réserve « name » pour uid et libère l'ancien pseudo (prev). Lève une erreur de code
+ * 'pseudo/taken' si un autre élève l'a déjà.
+ */
+export async function claimPseudo(uid, name, prev) {
+  const { db, fs } = await load();
+  const key = pseudoKey(name);
+  const old = prev ? pseudoKey(prev) : null;
+  await fs.runTransaction(db, async (tx) => {
+    // toutes les lectures avant les écritures
+    const ref = key && fs.doc(db, 'pseudos', key);
+    const oref = old && old !== key ? fs.doc(db, 'pseudos', old) : null;
+    const snap = ref ? await tx.get(ref) : null;
+    const osnap = oref ? await tx.get(oref) : null;
+    if (snap?.exists() && snap.data().uid !== uid) { const e = new Error('Ce pseudo est déjà pris.'); e.code = 'pseudo/taken'; throw e; }
+    if (ref && (!snap.exists() || snap.data().name !== name)) tx.set(ref, { uid, name, at: fs.serverTimestamp() });
+    if (osnap?.exists() && osnap.data().uid === uid) tx.delete(oref);
+  });
+}
+
 // ------------------------------------------------------------ avis et signalements
 // Collection « feedback » : tout le monde peut écrire (même sans compte), seul le créateur de
 // l'appli peut lire (son identifiant est dans « admins », rempli à la main dans la console Firebase).

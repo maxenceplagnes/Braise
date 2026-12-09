@@ -2567,3 +2567,28 @@ button.prep-row { width: 100%; background: none; border: 0; border-bottom: 1px s
 @media (min-width: 900px) {
   .set-menu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 }
+.pseudo-err { margin: 6px 0 0; color: var(--rose); font-weight: 600; }
+
+/* ---------- v1.31 : rejoindre une classe (code ou QR code) ---------- */
+.join-panel { max-width: 460px; }
+.join-card { width: 100%; box-sizing: border-box; text-align: left; display: flex; flex-direction: column; gap: 12px; }
+.join-card form { display: flex; flex-direction: column; gap: 12px; }
+.join-card input { text-transform: uppercase; letter-spacing: 0.08em; font-weight: 800; text-align: center; font-size: calc(18px * var(--ts, 1)) !important; }
+.join-card input::placeholder { letter-spacing: 0.08em; font-weight: 600; text-transform: none; }
+.join-card .btn.big { width: 100%; justify-content: center; }
+.join-or { display: flex; align-items: center; gap: 10px; color: var(--ink-3); font-size: calc(13px * var(--ts, 1)); font-weight: 700; }
+.join-or::before, .join-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.qr-cam { position: relative; width: 100%; aspect-ratio: 1; max-height: 56vh; border-radius: var(--r-sm); overflow: hidden; background: #0d1426; display: grid; place-items: center; margin: 0 auto; }
+.qr-cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.qr-cam:not(.live) video { opacity: 0; }
+.qr-frame { position: absolute; inset: 16%; border-radius: 18px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35); border: 3px solid rgba(255, 255, 255, 0.92); animation: qr-pulse 1.6s ease-in-out infinite; }
+@keyframes qr-pulse { 50% { border-color: color-mix(in srgb, var(--flame) 85%, #fff); } }
+.qr-cam-msg { position: relative; color: #e8ecf6; text-align: center; padding: 0 24px; font-size: calc(14px * var(--ts, 1)); display: flex; flex-direction: column; align-items: center; gap: 10px; line-height: 1.45; }
+.qr-hint { margin: 10px 0 0; color: var(--ink-2); }
+.focus-custom { display: flex; gap: 14px 22px; flex-wrap: wrap; justify-content: center; }
+.min-stepper { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.min-stepper .row > .btn.icon { flex: 0 0 auto; width: 40px !important; min-width: 0; height: 40px; border-radius: 50%; font-size: calc(20px * var(--ts, 1)); font-weight: 800; padding: 0; }
+.ms-val { display: inline-flex; align-items: baseline; gap: 4px; font-weight: 700; color: var(--ink-2); font-size: calc(14px * var(--ts, 1)); }
+.ms-val input { width: 3.6em; text-align: center; font: inherit; font-weight: 800; font-size: calc(18px * var(--ts, 1)); color: var(--ink); padding: 6px 4px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); -moz-appearance: textfield; }
+.ms-val input::-webkit-outer-spin-button, .ms-val input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ms-val input:focus { outline: none; border-color: var(--primary-2); }

@@ -102,6 +102,7 @@ export function Home() {
           {!kv.settings.sober && <a class="freeze-pill" href="#/shop?freeze=1" title="Gels de série : protègent ta flamme si tu rates un jour (achetables à la boutique)">
             <Icon name="snow" size={16} /> {game.freezes}
           </a>}
+          <a class="btn icon theme-btn mobile-only stats-btn" href="#/stats" aria-label="Statistiques" title="Statistiques"><Icon name="chart" size={19} stroke={2.1} /></a>
           <a class="btn icon theme-btn mobile-only" href="#/settings" aria-label="Réglages" title="Réglages"><Icon name="gear" size={19} /></a>
           <a class="btn icon theme-btn cal-btn" href="#/planning" aria-label="Planning" title="Planning">
             <Icon name="calendar" size={20} stroke={2.1} />

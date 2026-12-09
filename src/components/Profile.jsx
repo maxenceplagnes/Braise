@@ -1,7 +1,7 @@
 // Profils : avatar avec cadre, pseudo en couleur, et fiche de profil (à la Steam)
 // qu'on ouvre en touchant la photo ou le nom de quelqu'un.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useStore, getState, updateSettings, equipItem, loadClassroom, toast, PSEUDO_MAX } from '../lib/store.js';
+import { useStore, getState, updateSettings, equipItem, loadClassroom, toast, PSEUDO_MAX, setPseudo as claimMyPseudo } from '../lib/store.js';
 import { ITEM_BY_ID, ITEMS, CATEGORIES, DEFAULT_EQUIP } from '../lib/shop.js';
 import { BADGES, levelFor } from '../lib/game.js';
 import { myPublic, weekOf, weekKey, publishNow, periodOf, monthKey, seasonName, monthName, seasonEmoji } from '../lib/social.js';
@@ -208,12 +208,19 @@ export function IdentityEditor() {
   useEffect(() => { setPseudo(st.displayName || u?.name || ''); }, [st.displayName, u?.googleName]);
   const republish = () => setTimeout(publishNow, 50);
   const clean = (t) => t.replace(/\s+/g, ' ').trim().slice(0, PSEUDO_MAX);
-  const savePseudo = () => {
+  const [err, setErr] = useState('');
+  const [checking, setChecking] = useState(false);
+  const savePseudo = async () => {
     const v = clean(pseudo);
     const next = v && v !== u?.googleName ? v : '';
     if (!v) setPseudo(u?.googleName || '');
-    if (next === (st.displayName || '')) return;
-    updateSettings({ displayName: next });
+    if (next === (st.displayName || '')) { setErr(''); return; }
+    setChecking(true);
+    const r = await claimMyPseudo(next).catch(() => ({ ok: false }));
+    setChecking(false);
+    if (r.taken) { setErr(`« ${next} » est déjà pris par un autre élève : choisis-en un autre.`); return; }
+    if (!r.ok) { setErr('Pseudo non enregistré, réessaie.'); return; }
+    setErr('');
     republish();
     toast({ icon: '✏️', title: next ? `Tu t’appelles maintenant « ${next} »` : 'Nom Google rétabli' });
   };
@@ -243,14 +250,16 @@ export function IdentityEditor() {
         <label class="field" style={{ margin: 0 }}>
           <span>Pseudo <span class="tiny faint">({clean(pseudo).length}/{PSEUDO_MAX})</span></span>
           <input value={pseudo} maxLength={PSEUDO_MAX + 10} placeholder={u?.googleName || 'Ton pseudo'} aria-label="Pseudo"
-            onInput={(e) => setPseudo(e.target.value)} onBlur={savePseudo} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+            aria-invalid={err ? 'true' : undefined} onInput={(e) => { setPseudo(e.target.value); if (err) setErr(''); }} onBlur={savePseudo} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
         </label>
+        {checking && <p class="tiny faint" style={{ margin: '4px 0 0' }}>Vérification du pseudo…</p>}
+        {err && <p class="tiny pseudo-err" role="alert">{err}</p>}
         <div class="row wrap id-actions">
           <button class="btn outline small" onClick={() => file.current?.click()} disabled={busy}><Icon name="image" size={14} /> {busy ? 'Photo…' : 'Changer la photo'}</button>
           {custom && u?.googlePhoto && <button class="btn ghost small" onClick={() => setAvatar('')}>Photo Google</button>}
           {me.photo && <button class="btn ghost small" onClick={() => setAvatar('none')}>Retirer la photo</button>}
           {st.avatar === 'none' && u?.googlePhoto && <button class="btn ghost small" onClick={() => setAvatar('')}>Remettre ma photo Google</button>}
-          {st.displayName && u?.googleName && <button class="btn ghost small" onClick={() => { updateSettings({ displayName: '' }); republish(); }}>Reprendre « {u.googleName} »</button>}
+          {st.displayName && u?.googleName && <button class="btn ghost small" onClick={async () => { await claimMyPseudo(''); setErr(''); republish(); }}>Reprendre « {u.googleName} »</button>}
         </div>
       </div>
       <p class="tiny faint id-note">Visibles par ta classe : discussion, classement, jeux. Ton compte Google ne change pas.</p>

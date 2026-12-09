@@ -7,7 +7,7 @@ import { allMessages, markRead, loadOlder, sendMessage, editMessage, deleteMessa
 import { mathToHtml } from '../components/MathText.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
-import { GoogleButton, Avatar, ClassSetup } from './Account.jsx';
+import { GoogleButton, Avatar, JoinClassPanel } from './Account.jsx';
 import { FramedAvatar, Name, openProfile } from '../components/Profile.jsx';
 
 const KIND = { td: 'TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
@@ -40,20 +40,14 @@ const hhmm = (ts) => new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit',
 export function ClassGate() {
   const s = useStore();
   if (!syncAvailable) return <p class="muted">La classe n’est pas disponible sur cette version.</p>;
+  // pas encore de classe : la rejoindre (code ou QR code) ou la créer
+  if (!s.kv.settings.classCode) return <JoinClassPanel />;
   if (!s.user) return (
     <div class="stack chat-empty">
       <div style={{ fontSize: 46 }}>🎒</div>
-      <h1>Ta classe</h1>
-      <p class="muted">Connecte-toi pour discuter avec ta classe, voir le classement de la semaine et les profils de tes camarades.</p>
+      <h1>{s.kv.settings.className || 'Ta classe'}</h1>
+      <p class="muted">Connecte-toi pour entrer dans ta classe : discussion, classement de la semaine, fiches partagées et profils de tes camarades.</p>
       <GoogleButton />
-    </div>
-  );
-  if (!s.kv.settings.classCode) return (
-    <div class="stack chat-empty">
-      <div style={{ fontSize: 46 }}>🎒</div>
-      <h1>Ta classe</h1>
-      <p class="muted">Rejoins ou crée ta classe pour discuter avec tes camarades, partager des fiches, faire des sondages et te mesurer au classement.</p>
-      <ClassSetup />
     </div>
   );
   return null;

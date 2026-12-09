@@ -18,7 +18,25 @@ let st = read(KEY, { phase: 'idle', cycle: 0 });
 const subs = new Set();
 const save = () => { localStorage.setItem(KEY, JSON.stringify(st)); subs.forEach((f) => f()); window.dispatchEvent(new Event('braise-focus')); };
 
-export const focusPrefs = () => PRESETS.find((p) => p.id === read(PREFS, {}).preset) || PRESETS[0];
+/** Durées choisies à la main (préréglage « Perso ») : travail 1 à 240 min, pause 1 à 60 min. */
+export const WORK_RANGE = [1, 240];
+export const BREAK_RANGE = [1, 60];
+const clampMin = (v, [a, b], d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
+export const customDurations = () => { const c = read(PREFS, {}).custom || {}; return { work: clampMin(c.work, WORK_RANGE, 30), brk: clampMin(c.brk, BREAK_RANGE, 5) }; };
+export function setCustomDurations(patch) {
+  const c = { ...customDurations(), ...patch };
+  const custom = { work: clampMin(c.work, WORK_RANGE, 30), brk: clampMin(c.brk, BREAK_RANGE, 5) };
+  localStorage.setItem(PREFS, JSON.stringify({ ...read(PREFS, {}), custom, preset: 'perso' }));
+  subs.forEach((f) => f());
+}
+export const focusPrefs = () => {
+  const id = read(PREFS, {}).preset;
+  if (id === 'perso') {
+    const { work, brk } = customDurations();
+    return { id: 'perso', work, brk, long: Math.min(60, Math.max(brk, brk * 3)), label: 'Perso' };
+  }
+  return PRESETS.find((p) => p.id === id) || PRESETS[0];
+};
 export function setFocusPreset(id) { localStorage.setItem(PREFS, JSON.stringify({ ...read(PREFS, {}), preset: id })); subs.forEach((f) => f()); }
 /** Ambiance sonore pendant les séances (choix de l'élève, silence par défaut). */
 export const ambiencePrefs = () => { const p = read(PREFS, {}); return { ambience: p.ambience || 'none', ambVol: p.ambVol ?? 0.5 }; };
