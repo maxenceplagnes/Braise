@@ -370,7 +370,24 @@ export async function setPseudo(name) {
   updateSettings({ displayName: next });
   return { ok: true };
 }
-/** Vérifie (une fois par pseudo et par compte) que le pseudo choisi est bien réservé pour soi. */
+/**
+ * Variante libre d'un pseudo déjà pris : « Max » → « Max 2 », « Max 3 »… (réservée pour uid).
+ * null si aucune n'est libre ; lève l'erreur réseau éventuelle (on réessaiera à la prochaine synchro).
+ */
+async function claimVariant(uid, name) {
+  for (let n = 2; n <= 30; n++) {
+    const suffix = ` ${n}`;
+    const cand = cleanPseudo(`${name.slice(0, PSEUDO_MAX - suffix.length).trim()}${suffix}`);
+    try { await sync.claimPseudo(uid, cand, null); return cand; }
+    catch (e) { if (e.code !== 'pseudo/taken') throw e; }
+  }
+  return null;
+}
+/**
+ * Vérifie (une fois par pseudo et par compte) que le pseudo choisi est bien réservé pour soi.
+ * Deux élèves avaient parfois le même pseudo avant les pseudos uniques : le premier à se
+ * synchroniser le garde, l'autre reçoit une variante libre (« Max 2 ») plutôt que son nom Google.
+ */
 let pseudoChecking = false;
 async function checkPseudo() {
   const u = state.user;
@@ -383,12 +400,67 @@ async function checkPseudo() {
     await sync.claimPseudo(u.uid, name, null);
     localStorage.setItem(PSEUDO_OK, tag);
   } catch (e) {
-    if (e.code === 'pseudo/taken' && cleanPseudo(state.kv.settings.displayName) === name) {
-      updateSettings({ displayName: '' });
-      import('./social.js').then((m) => m.publishNow()).catch(() => {});
-      toast({ icon: '✏️', title: `Le pseudo « ${name} » est déjà pris`, text: 'Un autre élève l’a choisi avant toi : tu reprends ton nom Google. Choisis un autre pseudo dans Réglages → Compte et classe.', duration: 9000 });
-    }
+    if (e.code !== 'pseudo/taken') return; // hors connexion, règles… : on réessaiera
+    const alt = await claimVariant(u.uid, name).catch(() => undefined);
+    if (alt === undefined) return; // coupure pendant la recherche : on réessaiera
+    if (cleanPseudo(state.kv.settings.displayName) !== name) return; // changé entre-temps
+    updateSettings({ displayName: alt || '' });
+    if (alt) localStorage.setItem(PSEUDO_OK, `${u.uid}|${sync.pseudoKey(alt)}`);
+    import('./social.js').then((m) => m.publishNow()).catch(() => {});
+    toast({
+      icon: '✏️', title: alt ? `Tu t’appelles maintenant « ${alt} »` : `Le pseudo « ${name} » est déjà pris`,
+      text: `Un autre élève avait aussi le pseudo « ${name} » et l’a gardé.${alt ? ' ' : ' Tu reprends ton nom Google. '}Tu peux choisir un autre pseudo dans Réglages → Compte et classe.`,
+      href: '#/settings?p=compte', duration: 10000,
+    });
   } finally { pseudoChecking = false; }
+}
+
+// ------------------------------------------------------------ pseudo changé par le créateur
+/**
+ * Change le pseudo d'un membre (créateur de la classe, ou créateur de l'appli).
+ * { ok } ou { taken } si un autre élève a déjà ce pseudo.
+ */
+export async function renameMember(m, name) {
+  const next = cleanPseudo(name);
+  const code = state.kv.settings.classCode;
+  if (!next || !code || !state.user) return { ok: false };
+  if (next === m.name) return { ok: true, same: true };
+  try {
+    await sync.renameMember(code, state.user.uid, m.uid, next);
+  } catch (e) {
+    if (e.code === 'pseudo/taken') return { ok: false, taken: true };
+    toast({ icon: '⚠️', title: 'Pseudo non modifié', text: /permission/i.test(e.message) ? 'Tu n’as pas les droits pour ça (ou les règles Firestore ne sont pas à jour).' : e.message });
+    return { ok: false };
+  }
+  toast({ icon: '✏️', title: `${m.name} s’appelle maintenant « ${next} »`, text: 'Le changement s’appliquera sur ses appareils à sa prochaine ouverture de l’appli.', duration: 5000 });
+  await loadClassroom();
+  return { ok: true };
+}
+/**
+ * Pseudo changé par le créateur de la classe : appliqué ici avant de s'inscrire ou de republier
+ * son profil (sinon l'ancien pseudo reviendrait).
+ */
+let renaming = null, renameAt = 0;
+export function applyRename() {
+  const code = state.kv.settings.classCode, u = state.user;
+  if (!code || !u || !sync.syncAvailable) return Promise.resolve();
+  if (renaming) return renaming;
+  if (Date.now() - renameAt < 45_000) return Promise.resolve(); // une lecture au plus toutes les 45 s
+  renameAt = Date.now();
+  renaming = (async () => {
+    const r = await sync.getRename(code, u.uid);
+    const name = cleanPseudo(r?.name);
+    if (!r || state.user?.uid !== u.uid) return;
+    if (name && name !== cleanPseudo(state.kv.settings.displayName)) {
+      const prev = state.kv.settings.displayName || '';
+      // le pseudo a été réservé pour nous ; on libère l'ancien
+      await sync.claimPseudo(u.uid, name, prev).then(() => localStorage.setItem(PSEUDO_OK, `${u.uid}|${sync.pseudoKey(name)}`)).catch((e) => console.warn('pseudo', e));
+      updateSettings({ displayName: name });
+      toast({ icon: '✏️', title: `Ton pseudo est maintenant « ${name} »`, text: 'Le créateur de la classe l’a changé. Tu peux en choisir un autre dans Réglages → Compte et classe.', href: '#/settings?p=compte', duration: 10000 });
+    }
+    await sync.clearRename(code, u.uid);
+  })().catch((e) => console.warn('renommage', e)).finally(() => { renaming = null; });
+  return renaming;
 }
 
 export function toggleTheme() {
@@ -1523,7 +1595,8 @@ export function enterClassNow(force = false) {
   const user = state.user;
   if (!code || !user || !sync.syncAvailable) return Promise.resolve(null);
   if (!force && entered && entered.code === code && entered.uid === user.uid && Date.now() - entered.at < 6 * 3600_000) return entered.p;
-  const p = sync.enterClass(code, user, state.kv.settings.className).then((r) => {
+  // pseudo changé par le créateur : appliqué d'abord, pour s'inscrire sous le bon nom
+  const p = applyRename().then(() => sync.enterClass(code, state.user || user, state.kv.settings.className)).then((r) => {
     if (state.kv.settings.classCode !== code) return r;
     if (r.status === 'banned') {
       const name = r.cls.name || state.kv.settings.className || 'la classe';

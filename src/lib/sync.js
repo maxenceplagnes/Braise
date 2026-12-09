@@ -480,6 +480,35 @@ export async function claimPseudo(uid, name, prev) {
   });
 }
 
+/**
+ * Le créateur de la classe (ou de l'appli) change le pseudo d'un membre, en une transaction :
+ * le pseudo est réservé pour l'élève, affiché tout de suite dans la classe, et une note
+ * (classes/{code}/renames/{uid}) le fait appliquer sur les appareils de l'élève.
+ */
+export async function renameMember(code, by, uid, name) {
+  const { db, fs } = await load();
+  const key = pseudoKey(name);
+  if (!key) throw new Error('Pseudo vide.');
+  const ref = fs.doc(db, 'pseudos', key);
+  await fs.runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (snap.exists() && snap.data().uid !== uid) { const e = new Error('Ce pseudo est déjà pris.'); e.code = 'pseudo/taken'; throw e; }
+    if (!snap.exists() || snap.data().name !== name) tx.set(ref, { uid, name, at: fs.serverTimestamp(), by, code });
+    tx.update(fs.doc(db, 'classes', code, 'members', uid), { name });
+    tx.set(fs.doc(db, 'classes', code, 'renames', uid), { name, by, at: fs.serverTimestamp() });
+  });
+}
+/** Pseudo donné par le créateur de la classe, pas encore appliqué (null sinon). */
+export async function getRename(code, uid) {
+  const { db, fs } = await load();
+  const snap = await fs.getDoc(fs.doc(db, 'classes', code, 'renames', uid));
+  return snap.exists() ? snap.data() : null;
+}
+export async function clearRename(code, uid) {
+  const { db, fs } = await load();
+  await fs.deleteDoc(fs.doc(db, 'classes', code, 'renames', uid));
+}
+
 // ------------------------------------------------------------ avis et signalements
 // Collection « feedback » : tout le monde peut écrire (même sans compte), seul le créateur de
 // l'appli peut lire (son identifiant est dans « admins », rempli à la main dans la console Firebase).

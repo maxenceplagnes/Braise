@@ -1,8 +1,8 @@
 // Compte et classe : écran de bienvenue (connexion Google), invitation dans une
 // classe, et bibliothèque partagée (les fiches importées par les camarades).
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { useStore, getState, signIn, createClass, joinClass, leaveClass, inviteLink, prettyCode, normCode, classDocs, addClassDoc, updateSettings, ensureSubject, toast, loadClassroom, makeAdmin, removeAdmin, removeMember, readmitMember, renameClass, transferOwner, unshareClassDoc } from '../lib/store.js';
-import { syncAvailable } from '../lib/sync.js';
+import { useStore, getState, signIn, createClass, joinClass, leaveClass, inviteLink, prettyCode, normCode, classDocs, addClassDoc, updateSettings, ensureSubject, toast, loadClassroom, makeAdmin, removeAdmin, removeMember, readmitMember, renameClass, transferOwner, unshareClassDoc, renameMember, PSEUDO_MAX } from '../lib/store.js';
+import { syncAvailable, isAppAdmin } from '../lib/sync.js';
 import { Icon } from '../components/Icon.jsx';
 import { InstallWelcome, copyAppLink } from '../components/Install.jsx';
 import { isStandalone, browserInfo, chromeIntent } from '../lib/install.js';
@@ -322,6 +322,47 @@ function MembersPreview({ onOpen }) {
   );
 }
 
+/** Créateur de l'appli (document « admins » dans Firestore) : vérifié une fois par compte. */
+const appAdminCache = {};
+function useAppAdmin(uid) {
+  const [v, setV] = useState(uid ? appAdminCache[uid] === true : false);
+  useEffect(() => {
+    if (!uid || !syncAvailable) return;
+    if (!(uid in appAdminCache)) appAdminCache[uid] = isAppAdmin(uid).then((x) => (appAdminCache[uid] = !!x));
+    Promise.resolve(appAdminCache[uid]).then((x) => setV(!!x));
+  }, [uid]);
+  return v;
+}
+
+/** Nouveau pseudo pour un membre (créateur de la classe ou de l'appli). */
+function RenameForm({ m, onDone }) {
+  const [v, setV] = useState(m.name || '');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async (e) => {
+    e.preventDefault();
+    const name = v.replace(/\s+/g, ' ').trim();
+    if (!name) { setErr('Le pseudo ne peut pas être vide.'); return; }
+    setBusy(true);
+    const r = await renameMember(m, name);
+    setBusy(false);
+    if (r.taken) setErr(`« ${name} » est déjà pris par un autre élève.`);
+    else if (r.ok) onDone();
+  };
+  return (
+    <form class="member-rename" onSubmit={save}>
+      <label class="small" for={`rn-${m.uid}`}>Nouveau pseudo de {m.name}</label>
+      <div class="row">
+        <input id={`rn-${m.uid}`} class="input grow" value={v} maxLength={PSEUDO_MAX} autoFocus disabled={busy}
+          aria-invalid={err ? 'true' : undefined} onInput={(e) => { setV(e.target.value); if (err) setErr(''); }} />
+        <button class="btn small primary" disabled={busy || !v.trim()}>{busy ? '…' : 'Enregistrer'}</button>
+        <button type="button" class="btn small ghost" disabled={busy} onClick={onDone}>Annuler</button>
+      </div>
+      {err && <p class="pseudo-err small" role="alert">{err}</p>}
+    </form>
+  );
+}
+
 /** Liste des membres (avec actions des admins). Utilisée dans la feuille et dans l'onglet Classe. */
 export function MembersPanel() {
   const s = useStore();
@@ -343,10 +384,15 @@ export function MembersPanel() {
   const removed = all?.filter((m) => banned.has(m.uid)) || [];
   const run = async (f, m) => { setBusy(true); await f(m); setBusy(false); setOpen(null); };
   const isAdmin = !!c.me?.admin, isOwner = !!c.me?.owner;
+  const appAdmin = useAppAdmin(me);
+  const canRename = isOwner || appAdmin;
+  const [renaming, setRenaming] = useState(null);
 
   const actions = (m) => {
-    if (!isAdmin || m.uid === me || m.uid === c.owner) return [];
+    if (m.uid === me) return [];
     const a = [];
+    if (canRename) a.push({ label: 'Changer le pseudo', icon: '✏️', cls: 'outline', rename: true });
+    if (!isAdmin || m.uid === c.owner) return a;
     if (!admins.has(m.uid)) a.push({ label: 'Nommer admin', icon: '⭐', cls: 'outline', f: makeAdmin });
     else if (isOwner) {
       a.push({ label: 'Retirer le titre d’admin', icon: '👤', cls: 'outline', f: removeAdmin });
@@ -360,7 +406,7 @@ export function MembersPanel() {
     <div class="members-panel">
       <h2 class="sr-only">Membres de {c.name || s.kv.settings.className || 'la classe'}</h2>
       <p class="small muted" style={{ margin: '0 0 6px' }}>
-        {isOwner ? 'Tu as créé cette classe : tu es admin. Tu peux nommer d’autres admins et retirer des élèves.'
+        {isOwner ? 'Tu as créé cette classe : tu es admin. Tu peux nommer d’autres admins, retirer des élèves et changer leur pseudo.'
           : isAdmin ? 'Tu es admin : tu peux nommer d’autres admins et retirer des élèves.'
           : 'Les admins peuvent retirer des élèves et nommer d’autres admins.'}
       </p>
@@ -376,7 +422,7 @@ export function MembersPanel() {
             return (
               <>{head && <div class="members-group">{head}</div>}
               <div class={`member ${p.st === 'off' ? 'is-off' : ''}`}>
-                <button class="member-row" onClick={() => (acts.length ? setOpen(open === m.uid ? null : m.uid) : openProfile(m.uid))} aria-expanded={acts.length ? open === m.uid : undefined}>
+                <button class="member-row" onClick={() => { setRenaming(null); acts.length ? setOpen(open === m.uid ? null : m.uid) : openProfile(m.uid); }} aria-expanded={acts.length ? open === m.uid : undefined}>
                   <FramedAvatar m={m} size={38} onClick={() => openProfile(m.uid)} status={p.st} />
                   <span class="grow" style={{ minWidth: 0 }}>
                     <b class="member-name"><Name m={m} />{m.uid === me && <span class="faint"> (toi)</span>}</b>
@@ -385,12 +431,13 @@ export function MembersPanel() {
                   {m.uid === c.owner ? <span class="role-badge owner">Créateur</span> : admins.has(m.uid) ? <span class="role-badge">Admin</span> : null}
                   {acts.length > 0 && <span class="member-more" aria-hidden="true">⋯</span>}
                 </button>
-                {open === m.uid && (
+                {open === m.uid && renaming !== m.uid && (
                   <div class="member-actions row wrap">
                     <button class="btn small outline" onClick={() => openProfile(m.uid)}>👤 Voir le profil</button>
-                    {acts.map((a) => <button class={`btn small ${a.cls}`} disabled={busy} onClick={() => (!a.confirm || confirm(a.confirm)) && run(a.f, m)}>{a.icon} {a.label}</button>)}
+                    {acts.map((a) => <button class={`btn small ${a.cls}`} disabled={busy} onClick={() => (a.rename ? setRenaming(m.uid) : (!a.confirm || confirm(a.confirm)) && run(a.f, m))}>{a.icon} {a.label}</button>)}
                   </div>
                 )}
+                {open === m.uid && renaming === m.uid && <RenameForm m={m} onDone={() => { setRenaming(null); setOpen(null); }} />}
               </div></>
             );
           })}

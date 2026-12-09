@@ -1,7 +1,7 @@
 // Profil et classement : ce que chaque membre publie pour sa classe (statistiques,
 // personnalisation, bio, vitrine de badges), recalculé à partir de l'historique.
 import { gamesPublic } from './games.js';
-import { getState, onStore, enterClassNow, addSeasonResult, toast } from './store.js';
+import { getState, onStore, enterClassNow, addSeasonResult, toast, applyRename } from './store.js';
 import * as sync from './sync.js';
 import { dayKey, addDays, parseDay } from './dates.js';
 import { xpFor, isCard, isSuccess, levelFor } from './game.js';
@@ -152,6 +152,7 @@ export function seasonResult(s = getState()) {
 // ------------------------------------------------------------ publication
 let timer = null, lastSent = '', lastAt = 0;
 async function publish(force = false) {
+  if (getState().kv.settings.classCode) await applyRename(); // pseudo changé par le créateur de la classe
   const s = getState();
   const code = s.kv.settings.classCode;
   if (!code || !s.user || !sync.syncAvailable) return;

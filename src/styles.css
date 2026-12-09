@@ -1244,6 +1244,10 @@ a.wk-mini { text-decoration: none; color: inherit; gap: 12px; }
 .role-badge { flex: none; font-size: calc(11px * var(--ts, 1)); font-weight: 800; padding: 3px 8px; border-radius: 99px; background: var(--surface-2); color: var(--muted); }
 .role-badge.owner { background: color-mix(in srgb, var(--flame) 18%, transparent); color: var(--flame); }
 .member-actions { gap: 8px; padding: 0 2px 12px 50px; }
+.member-rename { padding: 0 2px 14px 50px; display: grid; gap: 6px; }
+.member-rename .row { gap: 6px; align-items: center; }
+.member-rename .input { padding: 8px 12px; }
+@media (max-width: 520px) { .member-rename { padding-left: 2px; } .member-rename .row { flex-wrap: wrap; } .member-rename .input { flex-basis: 100%; } }
 .sheet { min-width: 0; }
 .member-row > .grow { overflow: hidden; }
 .avatar.initial { color: #fff; background: var(--av, var(--lilac)); }
