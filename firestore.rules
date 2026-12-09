@@ -174,6 +174,18 @@ service cloud.firestore {
         }
       }
 
+      // Cartes de cours rédigées par Gemini, partagées : un document par PDF (son empreinte).
+      // Un élève avec une clé Gemini les écrit, ses camarades qui ont le même cours les reprennent.
+      match /aicards/{docId} {
+        allow read: if isMember();
+        allow create, update: if isMember() && request.resource.data.by == request.auth.uid
+          && request.resource.data.keys().hasOnly(['by', 'at', 'model', 'n', 'cards'])
+          && request.resource.data.at == request.time
+          && request.resource.data.cards is string && request.resource.data.cards.size() <= 800000
+          && request.resource.data.n is int && request.resource.data.model is string && request.resource.data.model.size() <= 60;
+        allow delete: if signedIn() && (resource.data.by == request.auth.uid || isAdmin());
+      }
+
       // Bibliothèque de la classe : réservée aux membres.
       match /docs/{sha} {
         allow read: if isMember();

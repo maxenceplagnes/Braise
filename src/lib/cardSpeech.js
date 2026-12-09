@@ -46,6 +46,7 @@ export function cardSpeech(card, { english = false } = {}) {
     return { q, a: [card.irregular && card.base ? en(`${card.base}, ${back.replace(/\//g, ' or ')}`) : en(back)] };
   }
   const fb = english ? 'en-GB' : 'fr-FR';
+  if (card.auto && !card.front && card.aiA) return { q: [fr(card.aiQ)], a: mixed(card.aiA, fb) };
   if (card.auto && !card.front) {
     const cq = courseQuestion(card);
     // réponse : le début de l'encadré (quelques phrases), pas tout le texte extrait

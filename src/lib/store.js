@@ -1,6 +1,7 @@
 // État global de l'application + actions.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, sha256, uid } from './db.js';
+import { applyAiCards, boxesOf } from './aiCards.js';
 import { loadPdfFromBuffer, makeTrimmer, forgetPdf, OPS } from './pdf.js';
 import { parsePdf, PARSER_VERSION } from './parser.js';
 import { buildLibrary, DEFAULT_SUBJECTS, SUBJECT_PRESETS, exerciseId, diff5, chapterKey } from './library.js';
@@ -28,7 +29,7 @@ let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, settingsStamps: {}, docsMeta: [], userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [], mistakes: [], qcmAi: [] },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, settingsStamps: {}, docsMeta: [], userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [], mistakes: [], qcmAi: [], cardsAi: [] },
   challenges: null,
   hx: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
@@ -100,6 +101,8 @@ function derive(partial = {}) {
     if (e?.off) continue;
     cards.set(c.id, e?.front ? { ...c, front: e.front } : c);
   }
+  // questions et réponses rédigées par Gemini (à la place de celles tirées du texte du PDF)
+  applyAiCards(cards, library, s.docs, s.kv.cardsAi, edits);
   for (const u of s.kv.userCards || []) {
     if (u.deleted) continue;
     if (u.kind === 'vocab') {
@@ -198,7 +201,7 @@ const reminderDone = () => (state.game?.doneToday || 0) > 0;
 
 // ---------------- Initialisation ----------------
 export async function init() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv, settingsStamps, docsMetaKv, qcmAiKv] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv, settingsStamps, docsMetaKv, qcmAiKv, cardsAiKv] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -227,6 +230,7 @@ export async function init() {
     db.get('kv', 'settingsStamps'),
     db.get('kv', 'docsMeta'),
     db.get('kv', 'qcmAi'),
+    db.get('kv', 'cardsAi'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -255,6 +259,7 @@ export async function init() {
     games: gamesKv || [],
     mistakes: mistakesKv || [],
     qcmAi: qcmAiKv || [],
+    cardsAi: cardsAiKv || [],
   };
   // le paquet d'anglais (vocabulaire + grammaire) est toujours là
   if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
@@ -265,6 +270,7 @@ export async function init() {
   flushFeedback();
   window.addEventListener('online', flushFeedback);
   upgradeDocs();
+  scheduleAiCards(8000); // cours déjà importés sans cartes rédigées
   applyFreezes();
   applyTheme();
   ensurePlan();
@@ -619,6 +625,110 @@ export async function aiQcmChapter(chKey) {
   return qs.length;
 }
 
+// ---------------- Cartes de cours rédigées par Gemini ----------------
+// Pour chaque cours importé (hors anglais) : Gemini lit le PDF et rédige une question explicite et
+// la réponse de chaque encadré. Automatique dès qu'un cours arrive, si l'élève a une clé Gemini ;
+// sinon on reprend celles d'un camarade de la classe qui a le même PDF.
+const AI_FAIL = 'braise-aicards-fail'; // { docId: date du dernier échec } : on réessaie le lendemain
+const aiFails = () => { try { return JSON.parse(localStorage.getItem(AI_FAIL) || '{}'); } catch { return {}; } };
+/** Documents qui ont du cours : classés « cours », ou dont des encadrés ont été repérés (poly cours + TD). */
+export const hasCourse = (d) => d.subjectId !== 'anglais' && !!d.parsed && (d.kind === 'cours' || (d.parsed.items || []).some((it) => it.role === 'card'));
+const aiCardsDocs = () => state.docs.filter(hasCourse);
+export const aiCardsOf = (docId) => (state.kv.cardsAi || []).find((x) => x.id === docId && !x.deleted) || null;
+const classChecked = new Set(); // copies de la classe déjà cherchées pendant cette session
+let aiRunning = false, aiRetryTimer = null;
+
+async function saveAiCards(doc, out, by) {
+  const item = { id: doc.id, name: doc.name, cards: out.cards, skip: out.skip || [], model: out.model || null, by, updatedAt: Date.now() };
+  await saveKv({ cardsAi: [...(state.kv.cardsAi || []).filter((x) => x.id !== doc.id), item] });
+  return item;
+}
+
+/** Fait rédiger les cartes d'un cours par Gemini (et les partage avec la classe). */
+export async function aiCardsForDoc(docId) {
+  const doc = state.docs.find((d) => d.id === docId);
+  if (!doc) throw new Error('Cours introuvable.');
+  const { generateCards, getGeminiKey } = await import('./gemini.js');
+  if (!getGeminiKey()) throw new Error('Pas de clé Gemini.');
+  const buffer = await db.get('blobs', doc.id);
+  let text = '';
+  if (!buffer || buffer.byteLength > 18 * 1024 * 1024) {
+    text = (doc.parsed.items || []).filter((it) => it.role === 'card' && it.snippet).map((it) => `${it.label} : ${it.snippet}`).join('\n');
+    if (text.length < 200) throw new Error('PDF absent de cet appareil.');
+  }
+  const ch = state.library.chapters.find((x) => x.docs.some((d) => d.id === doc.id));
+  const subjectName = state.kv.subjects.find((x) => x.id === doc.subjectId)?.name;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5 * 60_000);
+  let out;
+  try {
+    out = await generateCards({ pdf: buffer && !text ? buffer : null, text, title: ch?.title || doc.parsed.chapterTitle || doc.name.replace(/\.pdf$/i, ''), subjectName, boxes: boxesOf(doc), signal: ctrl.signal });
+  } finally { clearTimeout(timer); }
+  const item = await saveAiCards(doc, out, 'gemini');
+  const code = state.kv.settings.classCode;
+  if (code && state.user && sync.syncAvailable) sync.putClassAiCards(code, state.user.uid, doc.id, item).catch((e) => console.warn('cartes classe', e));
+  return item;
+}
+
+/**
+ * File d'attente : les cours sans cartes rédigées, un par un. force : réessayer aussi ceux
+ * qui ont échoué (bouton « Rédiger »). Renvoie le nombre de cours traités.
+ */
+export async function runAiCards({ force = false, only = null } = {}) {
+  if (aiRunning) return 0;
+  aiRunning = true;
+  let done = 0;
+  try {
+    const { getGeminiKey } = await import('./gemini.js');
+    const fails = aiFails();
+    const todo = aiCardsDocs().filter((d) => (!only || only.includes(d.id)) && (force || !aiCardsOf(d.id))
+      && (force || !fails[d.id] || Date.now() - fails[d.id] > 20 * 3600_000));
+    const code = state.kv.settings.classCode;
+    for (const doc of todo) {
+      // 1. un camarade de la classe a déjà les cartes de ce PDF
+      if (!force && code && state.user && sync.syncAvailable && !classChecked.has(doc.id)) {
+        classChecked.add(doc.id);
+        const shared = await sync.getClassAiCards(code, doc.id).catch(() => null);
+        if (shared?.cards?.length) { await saveAiCards(doc, shared, 'classe'); done++; continue; }
+      }
+      // 2. sinon Gemini, avec la clé de l'élève
+      if (!getGeminiKey() || (!force && state.kv.settings.aiCards === false)) continue; // coupé : seulement à la demande
+      set({ aiCards: { busy: doc.id, name: doc.name, left: todo.length - done } });
+      try {
+        await aiCardsForDoc(doc.id);
+        done++;
+        const f = aiFails(); delete f[doc.id]; localStorage.setItem(AI_FAIL, JSON.stringify(f));
+      } catch (e) {
+        console.warn('cartes Gemini', doc.name, e);
+        if (e.status === 429) { // quota gratuit : on reprend dans une minute
+          clearTimeout(aiRetryTimer);
+          aiRetryTimer = setTimeout(() => runAiCards({ only }), 70_000);
+          set({ aiCards: { error: e.message } });
+          break;
+        }
+        const f = aiFails(); f[doc.id] = Date.now(); localStorage.setItem(AI_FAIL, JSON.stringify(f));
+        set({ aiCards: { error: `${doc.name} : ${e.message}` } });
+        if (/clé/i.test(e.message)) break;
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  } finally {
+    aiRunning = false;
+    if (state.aiCards?.busy) set({ aiCards: null });
+  }
+  return done;
+}
+let aiTimer = null;
+/** Lance la file un peu plus tard (après un import, une synchro, au démarrage). */
+export function scheduleAiCards(ms = 4000) {
+  clearTimeout(aiTimer);
+  aiTimer = setTimeout(() => runAiCards().catch((e) => console.warn(e)), ms);
+}
+/** Revenir aux questions automatiques pour un cours. */
+export function dropAiCards(docId) {
+  return saveKv({ cardsAi: (state.kv.cardsAi || []).map((x) => (x.id === docId ? { id: x.id, cards: [], deleted: true, updatedAt: Date.now() } : x)) });
+}
+
 /** Oublier le sujet Gemini d'un chapitre (retour aux questions tirées du cours). */
 export function dropAiQcm(chKey) {
   return saveKv({ qcmAi: (state.kv.qcmAi || []).map((x) => (x.id === chKey ? { id: x.id, qs: [], deleted: true, updatedAt: Date.now() } : x)) });
@@ -673,6 +783,7 @@ export async function importFiles(files, { subjectId = 'maths', kindHint = null,
   }
   ensurePlan(true);
   scheduleSync();
+  if (reports.some((r) => r.status === 'ok' && (r.kind === 'cours' || r.counts?.card > 0))) scheduleAiCards(1500);
   return reports;
 }
 
@@ -1526,6 +1637,7 @@ export async function syncNow() {
     ensurePlan(false);
     set({ sync: { status: 'ok', at: Date.now(), error: null, problems: res.problems || [] } });
     checkPseudo();
+    scheduleAiCards(6000); // cours arrivés d'un autre appareil, cartes d'un camarade
     // les fiches du compte (importées sur un autre appareil) : une par une, chacune utilisable dès
     // qu'elle arrive, sans bloquer le reste de l'appli
     await fetchAccountDocs(res.toFetch);

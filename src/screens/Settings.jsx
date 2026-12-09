@@ -1,7 +1,7 @@
 import { mascotName } from '../components/Mascot.jsx';
 import { SyncFiles } from '../components/SyncFiles.jsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useStore, updateSettings, TEXT_SIZES, exerciseSubjects, subjectGoal, setSubjectGoal, signOut, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject } from '../lib/store.js';
+import { useStore, updateSettings, TEXT_SIZES, exerciseSubjects, subjectGoal, setSubjectGoal, signOut, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject, runAiCards, aiCardsOf, hasCourse, getState } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
 import { GoogleButton } from './Account.jsx';
 import { openProfile, IdentityEditor } from '../components/Profile.jsx';
@@ -273,6 +273,7 @@ export function Settings({ query }) {
         </details>
         <div class="tiny faint">La clé reste sur cet appareil, elle n’est jamais synchronisée. L’énoncé est envoyé directement à Google.</div>
       </div>
+      <AiCardsSettings key={getGeminiKey() ? 'k' : 'n'} />
 
         </>
       )}
@@ -384,5 +385,38 @@ function Reminder({ st }) {
         </details>
       </div>
     </>
+  );
+}
+
+/** Cartes de cours rédigées par Gemini : interrupteur et rédaction de tous les cours. */
+function AiCardsSettings() {
+  const s = useStore();
+  const [busy, setBusy] = useState(false);
+  const docs = s.docs.filter(hasCourse);
+  const done = docs.filter((d) => aiCardsOf(d.id)).length;
+  const key = !!getGeminiKey();
+  const on = s.kv.settings.aiCards !== false;
+  const all = async () => {
+    setBusy(true);
+    const n = await runAiCards({ force: true, only: docs.filter((d) => !aiCardsOf(d.id)).map((d) => d.id) });
+    setBusy(false);
+    toast(n ? { icon: '✨', title: `Cartes rédigées pour ${n} cours` } : { icon: '⚠️', title: 'Rien de rédigé', text: getState().aiCards?.error || 'Réessaie dans un moment.' });
+  };
+  return (
+    <div class="card stack ai-settings" style={{ gap: 10, marginTop: 12 }}>
+      <div class="set-row" style={{ padding: 0 }}>
+        <div class="grow">
+          <b>Cartes de cours rédigées par Gemini</b>
+          <div class="small muted">Pour chaque cours importé (maths, physique…), Gemini lit le PDF et écrit une question claire et la réponse de chaque encadré, formules comprises. Automatique à chaque nouveau cours.</div>
+        </div>
+        <button class={`switch ${on ? 'on' : ''}`} onClick={() => updateSettings({ aiCards: !on })} aria-label="Cartes rédigées par Gemini" aria-pressed={on} />
+      </div>
+      {docs.length > 0 && <div class="small">{done} cours sur {docs.length} {done > 1 ? 'ont leurs' : 'a ses'} cartes rédigées.{s.aiCards?.busy ? ' Rédaction en cours…' : ''}</div>}
+      {key && docs.length > done && (
+        <button class="btn small primary" disabled={busy || !!s.aiCards?.busy} onClick={all}>{busy || s.aiCards?.busy ? 'Rédaction en cours…' : `✨ Rédiger les cartes de ${docs.length - done} cours`}</button>
+      )}
+      {!key && <div class="small muted">Il faut une clé Gemini (ci-dessus). Sans clé, Epsilon reprend les cartes rédigées par un camarade de ta classe qui a le même cours.</div>}
+      <div class="tiny faint">Le PDF du cours est envoyé à Google avec ta clé (quota gratuit : environ une minute par cours). Les cartes sont gardées dans ton compte et partagées avec ta classe ; tes révisions sont conservées.</div>
+    </div>
   );
 }

@@ -2655,3 +2655,18 @@ button.m-stage { font: inherit; color: inherit; background: none; border: 2px so
 .imp-side .katex { font-size: 1em; }
 .imp-side > .tiny { display: block; text-transform: uppercase; letter-spacing: .06em; font-weight: 800; margin-bottom: 2px; }
 .cards-import { flex-shrink: 0; }
+
+/* v1.35 : cartes rédigées par Gemini */
+.ai-bar { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--primary-soft) 55%, var(--surface)); border: 1.5px solid color-mix(in srgb, var(--primary) 22%, var(--line)); font-size: calc(13.5px * var(--ts, 1)); }
+.ai-bar.todo { background: color-mix(in srgb, #ffd86b 18%, var(--surface)); border-color: color-mix(in srgb, #e0a800 35%, var(--line)); }
+.ai-bar-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ai-bar-row > span { flex: 1 1 200px; min-width: 0; }
+.ai-bar .ai-go { flex-shrink: 0; }
+.ai-err { color: var(--rose); margin-top: 6px; }
+.ai-spin { flex: 0 0 auto !important; width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, var(--primary) 30%, transparent); border-top-color: var(--primary); animation: spin 0.9s linear infinite; }
+.course-back { display: grid; gap: 10px; }
+.ai-answer { padding: 14px 16px; border-radius: 16px; background: var(--surface); border: 1.5px solid var(--line); text-align: left; line-height: 1.5; overflow-x: auto; }
+.ai-answer .katex-display { overflow-x: auto; overflow-y: hidden; }
+.ai-box summary { cursor: pointer; font-weight: 700; font-size: calc(13.5px * var(--ts, 1)); color: var(--ink-2); padding: 2px 0; }
+.ai-box[open] summary { margin-bottom: 8px; }
+.ai-by { text-align: center; }

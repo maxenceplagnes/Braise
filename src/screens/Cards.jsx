@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   useStore, deckStats, deckCards, cardQueue, logCard, previewCardIntervals,
-  saveUserCard, deleteUserCard, editAutoCard, toast, getState,
+  saveUserCard, deleteUserCard, editAutoCard, toast, getState, runAiCards, aiCardsOf, hasCourse,
 } from '../lib/store.js';
 import { CARD_RATINGS, statusOf } from '../lib/srs.js';
 import { flameTier, CARDS_FOR_DAY } from '../lib/game.js';
@@ -15,6 +15,8 @@ import { MascotSpeech } from '../components/Mascot.jsx';
 import { Flame } from '../components/Flame.jsx';
 import { WordEditor } from './English.jsx';
 import { CardImportSheet } from '../components/CardImport.jsx';
+import { CourseBack } from '../components/CourseBack.jsx';
+import { getGeminiKey } from '../lib/gemini.js';
 import { speak, speakParts, stopParts, canSpeak, speakingKey, onSpeaking, onSpeechTrouble, primeSpeech, prefetchParts } from '../lib/speech.js';
 import { onVoiceProgress } from '../lib/builtinVoice.js';
 import { cardSpeech } from '../lib/cardSpeech.js';
@@ -183,7 +185,7 @@ function CardFront({ card }) {
 function CardBack({ card }) {
   if (card.gram) return <GramBack card={card} />;
   if (card.vocab) return <VocabBack card={card} />;
-  if (card.auto) return <Crop part={card.part} />;
+  if (card.auto) return <CourseBack card={card} />;
   return <div class="flash-back"><MathText text={card.back || ''} /></div>;
 }
 
@@ -346,6 +348,46 @@ export function Cards({ query } = {}) {
   );
 }
 
+// ---------------- Cartes rédigées par Gemini : état et boutons ----------------
+export function AiCardsBar({ subjectId, chKey = null }) {
+  const s = useStore();
+  const [busy, setBusy] = useState(false);
+  if (subjectId === 'anglais') return null;
+  const docs = s.docs.filter((d) => hasCourse(d) && d.subjectId === subjectId
+    && (!chKey || s.library.chapterMap.get(chKey)?.docs.some((x) => x.id === d.id)));
+  if (!docs.length) return null;
+  const done = docs.filter((d) => aiCardsOf(d.id));
+  const missing = docs.filter((d) => !aiCardsOf(d.id));
+  const key = !!getGeminiKey();
+  const running = s.aiCards?.busy && docs.some((d) => d.id === s.aiCards.busy);
+  const go = async (list, force) => {
+    setBusy(true);
+    const n = await runAiCards({ force, only: list.map((d) => d.id) });
+    setBusy(false);
+    toast(n ? { icon: '✨', title: `Cartes rédigées pour ${n} cours`, text: 'Questions et réponses écrites par Gemini à partir du PDF.' }
+      : { icon: '⚠️', title: 'Cartes non rédigées', text: getState().aiCards?.error || 'Réessaie dans un moment.' });
+  };
+  let body;
+  if (running || busy) {
+    body = <><span class="ai-spin" aria-hidden="true" /> <span>Gemini rédige les cartes{s.aiCards?.name ? <> de <b>{s.aiCards.name.replace(/\.pdf$/i, '')}</b></> : null}… (environ une minute par cours)</span></>;
+  } else if (missing.length && key) {
+    body = <><span>✨ {missing.length} cours {chKey ? '' : `sur ${docs.length} `}avec des questions automatiques, moins précises.</span>
+      <button class="btn small primary ai-go" onClick={() => go(missing, true)}>Faire rédiger par Gemini</button></>;
+  } else if (missing.length) {
+    body = <><span>Les questions automatiques peuvent être imprécises (formules mal lues dans le PDF). Avec une <b>clé Gemini gratuite</b>, Epsilon fait rédiger chaque carte à partir de tes cours, et toute ta classe en profite.</span>
+      <a class="btn small outline ai-go" href="#/settings?p=ia">Ajouter ma clé Gemini</a></>;
+  } else {
+    body = <><span>✨ Questions et réponses rédigées par Gemini à partir de {done.length > 1 ? `tes ${done.length} cours` : 'ton cours'}.</span>
+      {key && <button class="btn small ghost ai-go" onClick={() => confirm(`Faire réécrire les cartes ${chKey ? 'de ce chapitre' : `de ${docs.length > 1 ? `tes ${docs.length} cours` : 'ce cours'}`} par Gemini ? Ta progression est gardée.`) && go(docs, true)}>Réécrire</button>}</>;
+  }
+  return (
+    <div class={`ai-bar ${missing.length && !running && !busy ? 'todo' : ''}`}>
+      <div class="ai-bar-row">{body}</div>
+      {s.aiCards?.error && !running && !busy && missing.length > 0 && <div class="tiny ai-err">{s.aiCards.error}</div>}
+    </div>
+  );
+}
+
 // ---------------- Un paquet ----------------
 export function Deck({ subjectId }) {
   const s = useStore();
@@ -405,6 +447,7 @@ export function Deck({ subjectId }) {
         </div>
         <button class="linkish small deck-import" style={{ marginTop: 10 }} onClick={() => setImporting(true)}>📥 Importer des cartes (CSV, Anki, Quizlet)</button>
       </div>
+      <AiCardsBar subjectId={subjectId} chKey={chKey || null} />
       {groups.map((g) => (
         <div>
           <div class="section-title" style={{ marginTop: 18 }}><h3 class="muted" style={{ fontSize: 15 }}>{g.name}</h3><span class="tiny faint">{g.list.length}</span></div>

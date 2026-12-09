@@ -8,6 +8,7 @@ import { dayKey } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
 import { MathText } from '../components/MathText.jsx';
 import { GeminiButton } from '../components/Gemini.jsx';
+import { CourseBack } from '../components/CourseBack.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { Stars } from '../components/Stars.jsx';
 import { Confetti } from '../components/Toasts.jsx';
@@ -142,7 +143,7 @@ function QuestionBlock({ c, proof, setProof, onReroll, locked }) {
         {courseQuestion(card).hint && <div class="small muted">{courseQuestion(card).hint}</div>}
         <div class="tiny faint" style={{ marginTop: 4 }}>Réponds à voix haute, comme au tableau.</div>
         {proof
-          ? <div style={{ marginTop: 10 }}>{card.auto ? <Crop part={card.part} /> : <div class="paper pad"><MathText text={card.back || ''} /></div>}</div>
+          ? <div style={{ marginTop: 10 }}>{card.auto ? <CourseBack card={card} /> : <div class="paper pad"><MathText text={card.back || ''} /></div>}</div>
           : <button class="btn outline small" style={{ marginTop: 10 }} onClick={() => setProof(true)}><Icon name="key" size={15} /> Voir la réponse</button>}
       </section>
     );

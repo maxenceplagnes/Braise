@@ -311,7 +311,7 @@ function toChunks(buffer) {
 // et un gros carnet d'erreurs ne doit pas bloquer toute la synchro. Les données sont rangées en
 // texte JSON (Firestore refuse les tableaux imbriqués et les valeurs « undefined »).
 // meta/state.kvHash donne l'empreinte de chaque liste : on ne relit que ce qui a changé.
-export const LIST_KEYS = ['userCards', 'cardEdits', 'colles', 'purchases', 'programmes', 'events', 'planningEdits', 'colloscopes', 'focus', 'seasons', 'gammes', 'grades', 'mistakes', 'timetable', 'games', 'docsMeta', 'qcmAi'];
+export const LIST_KEYS = ['userCards', 'cardEdits', 'colles', 'purchases', 'programmes', 'events', 'planningEdits', 'colloscopes', 'focus', 'seasons', 'gammes', 'grades', 'mistakes', 'timetable', 'games', 'docsMeta', 'qcmAi', 'cardsAi'];
 const SMALL_KEYS = ['settings', 'settingsStamps', 'settingsUpdatedAt', 'subjects', 'frozenDays', 'deletedDocs'];
 const PART = 700_000; // caractères JSON par document
 
@@ -507,6 +507,23 @@ export async function getRename(code, uid) {
 export async function clearRename(code, uid) {
   const { db, fs } = await load();
   await fs.deleteDoc(fs.doc(db, 'classes', code, 'renames', uid));
+}
+
+// ------------------------------------------------------------ cartes de cours rédigées par Gemini
+// Partagées dans la classe (classes/{code}/aicards/{empreinte du PDF}) : un seul élève avec une
+// clé Gemini suffit, ses camarades qui ont le même cours récupèrent les cartes.
+export async function getClassAiCards(code, docId) {
+  const { db, fs } = await load();
+  const snap = await fs.getDoc(fs.doc(db, 'classes', code, 'aicards', docId));
+  if (!snap.exists()) return null;
+  const x = snap.data();
+  try { return { ...JSON.parse(x.cards), model: x.model || null, by: x.by }; } catch { return null; }
+}
+export async function putClassAiCards(code, uid, docId, { cards, skip, model }) {
+  const { db, fs } = await load();
+  const json = JSON.stringify({ cards, skip: skip || [] });
+  if (json.length > 800_000) return;
+  await fs.setDoc(fs.doc(db, 'classes', code, 'aicards', docId), { by: uid, at: fs.serverTimestamp(), model: String(model || '').slice(0, 60), n: cards.length, cards: json });
 }
 
 // ------------------------------------------------------------ avis et signalements

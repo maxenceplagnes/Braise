@@ -7,6 +7,7 @@ import { THEMATIC_LISTS } from '../data/vocab.js';
 import { addDays } from '../lib/dates.js';
 import { Icon } from './Icon.jsx';
 import { startTour } from './Tour.jsx';
+import { CourseBack } from './CourseBack.jsx';
 import { Crop } from './Crop.jsx';
 import { MathText } from './MathText.jsx';
 
@@ -263,7 +264,7 @@ function CardPreview({ card, onBack, onClose }) {
       <button class="btn ghost small" onClick={onBack} style={{ marginLeft: -8 }}><Icon name="back" size={16} /> Résultats</button>
       <div class="eyebrow" style={{ marginTop: 6 }}>{card.context || ch?.label || 'Carte'}</div>
       <h3 style={{ margin: '4px 0 10px' }}>{card.auto ? `${card.label}${card.title ? ` · ${card.title}` : ''}` : 'Carte perso'}</h3>
-      {card.part ? <Crop part={card.part} /> : (
+      {card.aiA || card.part ? <CourseBack card={card} /> : (
         <div class="card tint">
           <MathText text={card.front || ''} />
           {card.back && <><hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '10px 0' }} /><MathText text={card.back} /></>}

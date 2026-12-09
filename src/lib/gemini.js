@@ -501,3 +501,103 @@ export async function generateQcm({ title, subjectName, text, signal }) {
   if (qs.length < 4) throw new Error('Gemini n’a pas écrit assez de questions utilisables, réessaie.');
   return qs;
 }
+
+// ------------------------------------------------------------------
+// Cartes de cours rédigées par Gemini : il lit le PDF lui-même (formules comprises) et écrit,
+// pour chaque encadré repéré par Epsilon, une question explicite et la réponse du cours.
+
+const CARDS_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    cards: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          label: { type: 'STRING', description: 'étiquette de l’encadré recopiée de la liste (ex. « Définition 10.1 »), ou vide pour une carte en plus' },
+          notion: { type: 'STRING', description: 'le sujet de la carte en 2 à 6 mots' },
+          q: { type: 'STRING', description: 'la question (recto), vide si l’encadré ne mérite pas de carte' },
+          a: { type: 'STRING', description: 'la réponse du cours (verso)' },
+        },
+        required: ['label', 'notion', 'q', 'a'],
+      },
+    },
+  },
+  required: ['cards'],
+};
+
+/**
+ * Consigne pour les cartes d'un cours. boxes : encadrés repérés [{ label, title, page, start }].
+ */
+export function cardsPrompt({ title, subjectName, boxes = [], extra = 12 }) {
+  const list = boxes.map((b) => `- ${b.label}${b.title ? ` (${b.title})` : ''}${b.page ? `, page ${b.page}` : ''}${b.start ? ` : « ${b.start} »` : ''}`);
+  return [
+    `Voici le PDF d’un cours de prépa MPSI (${subjectName || 'sciences'}) : « ${title} ».`,
+    'Rédige les cartes de révision de ce cours (recto : une question, verso : la réponse), pour l’apprendre par cœur.',
+    '',
+    ...(boxes.length ? [
+      'Encadrés repérés dans le PDF : écris une carte pour CHACUN, avec son label recopié exactement.',
+      ...list,
+      '',
+      `Tu peux ajouter au plus ${extra} cartes (label vide) pour des définitions, résultats, formules ou méthodes importants qui ne sont dans aucun de ces encadrés.`,
+    ] : [
+      'Aucun encadré n’a été repéré : écris une carte (label vide) pour chaque définition, théorème, proposition, formule, loi ou méthode importante du cours, au plus 60.',
+    ]),
+    '',
+    'Règles :',
+    '- q : une question précise qu’on comprend SANS le poly sous les yeux. Jamais « la définition 10.1 », « ce théorème », « la proposition ci-dessus », « d’après le cours ». Nomme la notion ou le résultat et rappelle le cadre et les notations nécessaires (ensembles, objets, hypothèses). Exemples : « Soit $(u_n)$ une suite réelle. Quand dit-on qu’elle est majorée ? », « Énonce le théorème des accroissements finis (avec ses hypothèses). », « Donne l’énergie cinétique d’un point matériel de masse $m$ et de vitesse $v$. ».',
+    '- Si un encadré contient plusieurs résultats, la question les demande tous (« Énonce les trois propriétés de … »).',
+    '- a : la réponse exacte et complète du cours (hypothèses, conclusion, unités), sans démonstration, en 1 à 8 lignes ; une liste commence par « • » ; retours à la ligne permis.',
+    '- notion : le sujet de la carte en 2 à 6 mots (« Suites majorées », « Loi de Snell-Descartes »).',
+    '- Formules en LaTeX entre $…$ ($$…$$ pour une formule centrée) : \\mathbb{R}, \\dfrac, \\vec{v}, \\mathrm{m\\,s^{-1}}. Pas de Markdown (pas de **, de # ni de `).',
+    '- Un encadré qui n’est qu’un exemple, une figure ou une remarque sans rien à retenir : renvoie sa carte avec q vide.',
+    '- Uniquement ce qui est dans ce cours, en français.',
+    'Réponds en JSON selon le schéma.',
+  ].join('\n');
+}
+
+/** Garde les cartes bien formées ; « skip » : les encadrés jugés sans intérêt (q vide). */
+export function cleanCards(o) {
+  const line = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+  const text = (v, max) => (typeof v === 'string'
+    ? v.replace(/\r/g, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^#+\s*/gm, '').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max)
+    : '');
+  const cards = [], skip = [];
+  const seen = new Set();
+  for (const it of o?.cards || []) {
+    const l = line(it.label, 80), n = line(it.notion, 80), q = text(it.q, 600), a = text(it.a, 2500);
+    if (l && !q) { skip.push(l); continue; }
+    if (!q || !a || seen.has(q)) continue;
+    seen.add(q);
+    cards.push({ l, n, q, a });
+  }
+  return { cards, skip };
+}
+
+/**
+ * Cartes d'un cours écrites par Gemini (clé de l'élève). pdf : le fichier (ArrayBuffer) ;
+ * text : texte du cours, si le PDF est trop gros pour être envoyé.
+ */
+export async function generateCards({ pdf, text, title, subjectName, boxes, signal }) {
+  const key = getGeminiKey();
+  if (!key) throw new Error('Pas de clé Gemini.');
+  const model = await pickModel(key);
+  const prompt = cardsPrompt({ title, subjectName, boxes });
+  const parts = pdf && pdf.byteLength <= 18 * 1024 * 1024
+    ? [{ inline_data: { mime_type: 'application/pdf', data: await b64(new Blob([pdf], { type: 'application/pdf' })) } }, { text: prompt }]
+    : [{ text: `${prompt}\n\nTexte du cours :\n${String(text || '').slice(0, 150_000)}` }];
+  const body = { contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.3, responseMimeType: 'application/json', responseSchema: CARDS_SCHEMA } };
+  const r = await fetch(`${API}/${model}:generateContent`, {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) { const e = await apiError(r); e.status = r.status; throw e; }
+  const j = await r.json();
+  const raw = (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+  let o;
+  try { o = JSON.parse(raw); } catch { const m = raw.match(/\{[\s\S]*\}/); if (!m) throw new Error('Réponse de Gemini illisible.'); o = JSON.parse(m[0]); }
+  const out = cleanCards(o);
+  if (!out.cards.length) throw new Error('Gemini n’a écrit aucune carte utilisable.');
+  return { ...out, model: model.replace(/^models\//, '') };
+}
