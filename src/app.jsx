@@ -137,7 +137,7 @@ export function App() {
     case 'chapter': screen = <Chapter chapterKey={arg} />; break;
     case 'progress':
     case 'stats': screen = <Stats query={query} />; wide = true; break;
-    case 'cards': screen = <Cards />; break;
+    case 'cards': screen = <Cards query={query} key={query.get('t') || query.get('import') || ''} />; break;
     case 'deck': screen = arg === 'anglais' ? <EnglishDeck query={query} /> : <Deck subjectId={arg} />; narrow = true; break;
     case 'review': screen = <Review subjectId={arg} query={query} key={location.hash} />; narrow = true; break;
     case 'settings': screen = <Settings query={query} />; break;

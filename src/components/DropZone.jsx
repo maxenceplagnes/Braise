@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { toast } from '../lib/store.js';
 import { Icon } from './Icon.jsx';
+import { isCardFile, setPendingCardFile } from './CardImport.jsx';
 
 let pending = null;
 /** Fichiers déposés en attente d'import (lus une seule fois). */
@@ -27,7 +28,13 @@ export function DropZone() {
       if (sheetOpen()) return;
       const files = [...e.dataTransfer.files];
       const pdfs = files.filter(isPdf);
-      if (!pdfs.length) { toast({ icon: '📄', title: 'Seuls les PDF s’importent', text: 'Cours, fiche de TD, corrigé ou programme de colle.' }); return; }
+      // cartes (CSV, export Anki ou Quizlet) : feuille d'import des cartes
+      if (!pdfs.length && files.some(isCardFile)) {
+        setPendingCardFile(files.find(isCardFile));
+        location.hash = `#/cards?import=1&t=${Date.now()}`;
+        return;
+      }
+      if (!pdfs.length) { toast({ icon: '📄', title: 'Seuls les PDF et les CSV s’importent', text: 'PDF : cours, fiche de TD, corrigé ou programme de colle. CSV : des cartes (Anki, Quizlet, tableur).' }); return; }
       pending = pdfs;
       location.hash = '#/library?import=1&drop=1';
       window.dispatchEvent(new Event('braise-drop'));
@@ -49,7 +56,7 @@ export function DropZone() {
       <div class="dz-box">
         <Icon name="upload" size={44} />
         <b>Dépose tes PDF pour les importer</b>
-        <span class="small">Cours, fiches de TD, corrigés : Epsilon reconnaît tout seul ce que c’est.</span>
+        <span class="small">Cours, fiches de TD, corrigés : Epsilon reconnaît tout seul ce que c’est. Un CSV ou un export Anki devient des cartes.</span>
       </div>
     </div>
   );

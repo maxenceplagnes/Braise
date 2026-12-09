@@ -14,6 +14,7 @@ import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { MascotSpeech } from '../components/Mascot.jsx';
 import { Flame } from '../components/Flame.jsx';
 import { WordEditor } from './English.jsx';
+import { CardImportSheet } from '../components/CardImport.jsx';
 import { speak, speakParts, stopParts, canSpeak, speakingKey, onSpeaking, onSpeechTrouble, primeSpeech, prefetchParts } from '../lib/speech.js';
 import { onVoiceProgress } from '../lib/builtinVoice.js';
 import { cardSpeech } from '../lib/cardSpeech.js';
@@ -284,9 +285,11 @@ function DeckBar({ c }) {
 }
 
 // ---------------- Onglet « Cartes » : un paquet par matière ----------------
-export function Cards() {
+export function Cards({ query } = {}) {
   const s = useStore();
   const [editor, setEditor] = useState(null);
+  const [importing, setImporting] = useState(() => query?.get('import') === '1');
+  const closeImport = () => { setImporting(false); if (query?.get('import')) history.replaceState(null, '', '#/cards'); };
   const decks = s.kv.subjects.map((subj) => ({ subj, c: deckStats(subj.id) }));
   const totalTodo = decks.reduce((a, d) => a + d.c.todo, 0);
 
@@ -297,6 +300,7 @@ export function Cards() {
           <div class="eyebrow">Cartes de révision</div>
           <h1>Mes paquets</h1>
         </div>
+        <button class="btn outline cards-import" onClick={() => setImporting(true)}><Icon name="upload" size={17} /> Importer</button>
       </div>
       <p class="small muted" style={{ marginTop: -8 }}>
         Un paquet par matière, jamais mélangés. Les encadrés de tes cours (définitions, théorèmes, « À retenir »…) deviennent des cartes automatiquement ; tu peux aussi écrire les tiennes.
@@ -335,7 +339,9 @@ export function Cards() {
         ))}
       </div>
       <p class="tiny faint center sober-hide" style={{ marginTop: 18 }}>🔥 Réviser {CARDS_FOR_DAY} cartes suffit aussi à garder ta flamme allumée.</p>
+      <p class="tiny faint center" style={{ marginTop: 6 }}>Tes cartes Anki, Quizlet ou d’un tableur : <button class="linkish tiny" onClick={() => setImporting(true)}>importe un fichier CSV</button>.</p>
       {editor === 'anglais' ? <WordEditor onClose={() => setEditor(null)} /> : editor && <CardEditor subjectId={editor} onClose={() => setEditor(null)} />}
+      {importing && <CardImportSheet onClose={closeImport} />}
     </div>
   );
 }
@@ -347,6 +353,7 @@ export function Deck({ subjectId }) {
   const [chKey, setChKey] = useState(null);
   const [open, setOpen] = useState(null);
   const [editor, setEditor] = useState(null);
+  const [importing, setImporting] = useState(false);
   if (!subj) return <p class="muted">Matière introuvable.</p>;
   const cards = deckCards(subjectId);
   const chapters = s.library.chapters.filter((c) => c.subjectId === subjectId && cards.some((x) => x.chapterKey === c.key));
@@ -357,8 +364,11 @@ export function Deck({ subjectId }) {
     const list = shown.filter((x) => x.chapterKey === ch.key);
     if (list.length) groups.push({ key: ch.key, name: `${ch.label}${ch.title ? ` — ${ch.title}` : ''}`, list });
   }
-  const loose = shown.filter((x) => !x.chapterKey && !x.vocab);
+  const loose = shown.filter((x) => !x.chapterKey && !x.vocab && !x.set);
   if (loose.length) groups.push({ key: '', name: 'Mes cartes sans chapitre', list: loose });
+  // cartes importées (CSV, Anki…) : un groupe par lot
+  const lots = [...new Set(shown.filter((x) => !x.chapterKey && !x.vocab && x.set).map((x) => x.set))];
+  for (const lot of lots) groups.push({ key: `set:${lot}`, name: `📥 ${lot}`, list: shown.filter((x) => !x.chapterKey && !x.vocab && x.set === lot) });
   const vocab = shown.filter((x) => x.vocab);
   const vThemes = [...new Set(vocab.map((x) => x.theme || ''))];
   for (const t of vThemes) {
@@ -393,6 +403,7 @@ export function Deck({ subjectId }) {
             <Icon name="play" size={15} fill stroke={0} /> {chKey ? 'Réviser ce chapitre' : 'Réviser'}
           </a>
         </div>
+        <button class="linkish small deck-import" style={{ marginTop: 10 }} onClick={() => setImporting(true)}>📥 Importer des cartes (CSV, Anki, Quizlet)</button>
       </div>
       {groups.map((g) => (
         <div>
@@ -424,13 +435,14 @@ export function Deck({ subjectId }) {
         <div class="card welcome" style={{ marginTop: 14 }}>
           <div style={{ fontSize: 40 }}>🃏</div>
           <h2>Paquet vide</h2>
-          <p class="muted small">Importe un cours de {subj.name.toLowerCase()} (ses encadrés deviennent des cartes) ou crée ta première carte.</p>
+          <p class="muted small">Importe un cours de {subj.name.toLowerCase()} (ses encadrés deviennent des cartes), crée ta première carte, ou <button class="linkish small" onClick={() => setImporting(true)}>importe tes cartes Anki, Quizlet ou CSV</button>.</p>
         </div>
       )}
       {openCard && <CardSheet card={openCard} onClose={() => setOpen(null)} onEdit={() => { setEditor({ card: openCard }); setOpen(null); }} />}
       {editor && (editor.card?.vocab || (subjectId === 'anglais' && !editor.card)
         ? <WordEditor word={editor.card ? s.kv.userCards.find((u) => u.id === editor.card.wordId) : null} onClose={() => setEditor(null)} />
         : <CardEditor subjectId={subjectId} card={editor.card} chapterKey={chKey || null} onClose={() => setEditor(null)} />)}
+      {importing && <CardImportSheet subjectId={subjectId} onClose={() => setImporting(false)} />}
     </div>
   );
 }

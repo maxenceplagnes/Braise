@@ -1176,6 +1176,28 @@ export function saveUserCard(card) {
   return value;
 }
 
+/**
+ * Importe des cartes ({ front, back, deck? }) dans le paquet d'une matière (fichier CSV, export
+ * Anki ou Quizlet). « set » : nom du lot (paquet Anki, nom du fichier) pour les regrouper.
+ * Les cartes déjà présentes (même recto et verso) sont ignorées.
+ */
+export function importUserCards(items, { subjectId, chapter = null, set = '' }) {
+  const now = Date.now();
+  const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const known = new Set((state.kv.userCards || []).filter((c) => !c.deleted && c.subjectId === subjectId && c.kind !== 'vocab').map((c) => `${norm(c.front)}\u0000${norm(c.back)}`));
+  const fresh = [];
+  for (const it of items) {
+    const front = String(it.front || '').trim(), back = String(it.back || '').trim();
+    const k = `${norm(front)}\u0000${norm(back)}`;
+    if (!front || !back || known.has(k)) continue;
+    known.add(k);
+    const lot = String(it.deck || set || '').trim().slice(0, 60);
+    fresh.push({ id: `ucard:${uid()}`, subjectId, chapter, front, back, ...(lot ? { set: lot } : {}), imported: true, createdAt: now + fresh.length, updatedAt: now });
+  }
+  if (fresh.length) saveKv({ userCards: [...(state.kv.userCards || []), ...fresh] });
+  return { added: fresh.length, dup: items.length - fresh.length };
+}
+
 export function deleteUserCard(id) {
   saveKv({ userCards: (state.kv.userCards || []).map((c) => (c.id === id ? { id, deleted: true, updatedAt: Date.now() } : c)) });
 }

@@ -2638,3 +2638,20 @@ button.m-stage { font: inherit; color: inherit; background: none; border: 2px so
 .m-stage .tiny { text-align: center; line-height: 1.15; }
 .m-sp-pic { display: block; width: 58px; height: 58px; overflow: visible; }
 .m-sp-pic .mascot { transform: scale(var(--k, 1)); transform-origin: 50% 92%; }
+
+/* v1.34 : import de cartes (CSV, Anki, Quizlet) */
+.imp-help { margin-top: 12px; }
+.imp-help summary { cursor: pointer; font-weight: 700; font-size: calc(14px * var(--ts, 1)); color: var(--ink-2); }
+.imp-help ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); }
+.imp-cols { gap: 10px; }
+.imp-cols .field { margin-top: 8px; }
+.imp-check { gap: 8px; align-items: flex-start; margin-top: 10px; cursor: pointer; }
+.imp-check input { margin-top: 3px; flex-shrink: 0; }
+.imp-preview { display: grid; gap: 8px; margin-top: 12px; }
+.imp-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); }
+.imp-side { padding: 10px 12px; min-width: 0; font-size: calc(14px * var(--ts, 1)); overflow-wrap: anywhere; max-height: 9.5em; overflow: hidden; }
+.imp-side + .imp-side { border-left: 1.5px solid var(--line); background: var(--surface-2); }
+.imp-side .katex-display { margin: 4px 0; overflow-x: auto; overflow-y: hidden; }
+.imp-side .katex { font-size: 1em; }
+.imp-side > .tiny { display: block; text-transform: uppercase; letter-spacing: .06em; font-weight: 800; margin-bottom: 2px; }
+.cards-import { flex-shrink: 0; }

@@ -24,6 +24,7 @@ const PAGES = [
   ['Membres de la classe', '#/classe?tab=members', 'gear', 'membres admins classe profils'],
   ['Importer des fiches (PDF)', '#/library?import=1', 'upload', 'ajouter pdf importer'],
   ['Cartes de révision', '#/cards', 'cards', 'flashcards paquets reviser'],
+  ['Importer des cartes (CSV, Anki, Quizlet)', '#/cards?import=1', 'upload', 'importer csv anki quizlet tableur excel flashcards cartes fichier txt'],
   ['Colles', '#/colles', 'mic', 'oral kholle simulation'],
   ['Simuler une colle de maths', '#/colles?s=maths', 'mic', 'demonstrations'],
   ['Colles d’anglais', '#/colles?s=anglais', 'mic', 'article press review'],
