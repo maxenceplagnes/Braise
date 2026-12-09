@@ -1,43 +1,27 @@
-// La mascotte : une petite flamme qui grandit avec ton niveau (6 stades), prend la
-// couleur de ta flamme, porte les tenues de la boutique, réagit quand on la touche
+// La mascotte : une flamme, une goutte, un hibou, une pousse ou une étoile (au choix), qui grandit
+// avec ton niveau (10 stades jusqu'au niveau 100), prend la couleur de ta flamme (flamme), porte les tenues de la boutique, réagit quand on la touche
 // et te parle à la fin de chaque exercice, série, gamme ou partie.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore, getState, updateSettings, equipItem } from '../lib/store.js';
 import { levelFor } from '../lib/game.js';
 import { ITEMS, ITEM_BY_ID, equipped } from '../lib/shop.js';
 import { Sheet, Confetti } from './Toasts.jsx';
+import { SPECIES_LIST, speciesOf, stageIndex, STAGE_LEVELS, STAGE_SCALE, STAGE_PARTICLES, STAR, shade } from './mascots.jsx';
 
-export const STAGES = [
-  { min: 1, name: 'Étincelle', s: 0.62, colors: ['#ffc15a', '#ff8a3d', '#fff3c4'], embers: 2, desc: 'Une toute petite flamme, curieuse de tout.' },
-  { min: 3, name: 'Flammèche', s: 0.74, colors: ['#ffa64a', '#ff6a2b', '#ffe8a8'], arms: true, embers: 3, desc: 'Elle a des petits bras et adore applaudir.' },
-  { min: 6, name: 'Flamme', s: 0.86, colors: ['#ff8a3d', '#f0482b', '#ffdc85'], arms: true, embers: 4, desc: 'Une vraie flamme, vive et pleine d’énergie.' },
-  { min: 10, name: 'Brasier', s: 0.96, colors: ['#ff6a3a', '#d42a2a', '#ffc25e'], arms: true, sparks: true, embers: 6, desc: 'Ça crépite ! Des étincelles volent autour d’elle.' },
-  { min: 15, name: 'Feu bleu', s: 1, colors: ['#7cc0ff', '#2b6fe0', '#f0f8ff'], arms: true, sparks: true, embers: 7, desc: 'La flamme la plus chaude : elle vire au bleu.' },
-  { min: 22, name: 'Phénix', s: 1, colors: ['#ffd25a', '#e8613c', '#fff7d6'], arms: true, sparks: true, wings: true, embers: 8, desc: 'Le stade ultime : des ailes de feu.' },
-];
-export const stageFor = (level) => STAGES.reduce((b, st, i) => (level >= st.min ? i : b), 0);
-export const mascotName = (settings = getState().kv.settings) => (settings.mascotName && settings.mascotName !== 'Braisou' ? settings.mascotName : 'Epsi').slice(0, 20);
-
-// Silhouette en trois poses de même structure : on passe de l'une à l'autre pour que la flamme ondule.
-const BODY = [
-  'M50 92C27 92 18 77 20 62C22 51 29 45 33 37C35 31 34 25 31 19C39 21 44 27 45 33C47 24 52 14 61 8C60 17 63 24 68 30C73 36 77 41 79 49C82 58 82 66 80 72C76 85 64 92 50 92Z',
-  'M50 92C27 92 18 77 20 62C22 51 28 45 32 37C34 31 32 26 27 21C37 22 43 27 45 33C47 23 50 13 56 6C58 16 62 24 68 30C73 36 78 41 80 49C82 58 82 66 80 72C76 85 64 92 50 92Z',
-  'M50 92C27 92 18 77 20 62C22 51 30 45 34 37C36 31 36 24 34 18C41 21 45 27 45 33C48 25 54 15 65 10C62 18 64 24 69 30C74 36 77 41 79 49C82 58 82 66 80 72C76 85 64 92 50 92Z',
-];
-const CORE = [
-  'M50 89C38 89 32 81 33 72C34 64 40 60 43 53C45 58 47 60 49 58C51 52 55 47 60 44C60 52 64 56 66 62C69 70 66 80 61 85C58 88 54 89 50 89Z',
-  'M50 89C38 89 32 81 33 72C34 63 39 59 41 51C44 57 47 59 49 57C51 50 54 45 58 41C59 50 64 55 66 62C69 70 66 80 61 85C58 88 54 89 50 89Z',
-];
-const morph = (paths, dur, begin = '0s') => (
-  <animate attributeName="d" dur={dur} begin={begin} repeatCount="indefinite" calcMode="spline"
-    keyTimes={paths.length === 3 ? '0;.25;.5;.75;1' : '0;.5;1'} keySplines={paths.length === 3 ? '.45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1' : '.45 0 .55 1;.45 0 .55 1'}
-    values={paths.length === 3 ? [paths[0], paths[1], paths[0], paths[2], paths[0]].join(';') : [paths[0], paths[1], paths[0]].join(';')} />
-);
-/** Assombrit (f < 0) ou éclaircit (f > 0) une couleur #rrggbb. */
-const shade = (hex, f) => {
-  const n = parseInt(hex.slice(1), 16), t = f < 0 ? 0 : 255, p = Math.abs(f);
-  const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round((t - v) * p + v));
-  return `rgb(${c.join(',')})`;
+/** Stades d'une espèce : niveau minimal, nom, phrase, couleurs, taille et effets. */
+export function stagesOf(kind) {
+  const sp = speciesOf(kind);
+  return sp.stages.map((st, i) => ({ ...st, min: STAGE_LEVELS[i], s: STAGE_SCALE[i], arms: i >= 1, embers: STAGE_PARTICLES[i], sparks: i >= 3 }));
+}
+/** Espèce choisie (flamme par défaut). */
+export const mascotKind = (settings = getState().kv.settings) => speciesOf(settings.mascotKind).id;
+export const STAGES = stagesOf('flamme');
+export const stageFor = (level) => stageIndex(level);
+const DEFAULT_NAMES = new Set(['', 'Braisou', ...SPECIES_LIST.map((x) => x.defName)]);
+/** Nom de la mascotte : celui qu'on lui a donné, sinon celui de son espèce (Epsi, Ploc, Hulu…). */
+export const mascotName = (settings = getState().kv.settings) => {
+  const n = String(settings.mascotName || '').trim();
+  return (DEFAULT_NAMES.has(n) ? speciesOf(settings.mascotKind).defName : n).slice(0, 20);
 };
 
 /** Tenues : dessinées dans le repère du corps (visage autour de y = 64). */
@@ -63,7 +47,7 @@ const ACCS = {
 
 const EYE_Y = 64;
 const DARK = '#2a1608';
-function Face({ mood, look }) {
+function Face({ mood, look, mouthDy = 0 }) {
   const closed = mood === 'proud' || mood === 'love' || mood === 'cheer';
   const eye = (x) => {
     if (closed) return <path d={`M${x - 4.6} ${EYE_Y + 1.8}q4.6-6.4 9.2 0`} fill="none" stroke={DARK} stroke-width="2.7" stroke-linecap="round" />;
@@ -102,14 +86,13 @@ function Face({ mood, look }) {
       {eye(41)}{eye(59)}
       <ellipse cx="34.5" cy="71" rx="4.2" ry="2.5" fill="#ff5f6d" opacity={blush} class="m-blush" />
       <ellipse cx="65.5" cy="71" rx="4.2" ry="2.5" fill="#ff5f6d" opacity={blush} class="m-blush" />
-      {mouth}
+      {mouthDy ? <g transform={`translate(0 ${mouthDy})`}>{mouth}</g> : mouth}
       {mood === 'sad' && <path d="M36.5 68c-1.4 2.4-1.8 3.6-1.8 4.4a1.8 1.8 0 0 0 3.6 0c0-.8-.4-2-1.8-4.4z" fill="#8fd3ff" class="m-tear" />}
     </g>
   );
 }
 
 const HEART = 'M0 2.2c-1.6-3.2-6-2-5 1.6L0 8.4l5-4.6C6 .2 1.6-1 0 2.2z';
-const STAR = 'M0-4l1.1 2.9L4 0 1.1 1.1 0 4-1.1 1.1-4 0-1.1-1.1z';
 const MOOD_ACT = { proud: 'jump', love: 'jump', cheer: 'dance', wow: 'spin', sad: 'droop', think: 'tilt', sleepy: 'breathe', dizzy: 'wobble' };
 const TAPS = [['love', 'wiggle'], ['cheer', 'jump'], ['wow', 'spin'], ['happy', 'wiggle'], ['proud', 'jump']];
 
@@ -118,17 +101,19 @@ const TAPS = [['love', 'wiggle'], ['cheer', 'jump'], ['wow', 'spin'], ['happy', 
  * `act` : animation (jump, spin, dance, wave, droop, tilt…), `track` : suit le doigt / la souris des yeux,
  * `interactive` : réagit quand on la touche (onTap reçoit l'humeur choisie).
  */
-export function Mascot({ size = 96, mood = 'happy', level, hat, acc, skin, animate = true, dim = false, stage: forceStage, act, track = false, interactive = false, onTap }) {
+export function Mascot({ size = 96, mood = 'happy', level, hat, acc, skin, animate = true, dim = false, stage: forceStage, act, track = false, interactive = false, onTap, kind }) {
   const s = useStore();
-  const lv = level ?? levelFor(s.game?.xp || 0).level;
-  const si = forceStage ?? stageFor(lv);
-  const st = STAGES[si];
   const set = s.kv.settings;
+  const sp = speciesOf(kind ?? set.mascotKind);
+  const lv = level ?? levelFor(s.game?.xp || 0).level;
+  const si = Math.max(0, Math.min(9, forceStage ?? stageIndex(lv)));
+  const st = sp.stages[si];
   const flame = skin !== undefined ? skin : equipped(set, 'flame');
-  const colors = flame?.colors && si < 4 ? flame.colors : st.colors;
+  const colors = sp.id === 'flamme' && flame?.colors && si < 4 ? flame.colors : st.colors;
+  const scale = STAGE_SCALE[si];
   const hatId = (hat ?? equipped(set, 'mhat')?.id ?? '').split(':')[1];
   const accId = (acc ?? equipped(set, 'macc')?.id ?? '').split(':')[1];
-  const uid = `m${si}${colors[0].slice(1)}${colors[1].slice(1)}`;
+  const uid = `m${sp.id.slice(0, 2)}${si}${colors[0].slice(1)}${colors[1].slice(1)}`;
   const svg = useRef(null);
   const [look, setLook] = useState(null);
   const [tap, setTap] = useState(null); // { mood, act, n }
@@ -169,13 +154,35 @@ export function Mascot({ size = 96, mood = 'happy', level, hat, acc, skin, anima
 
   const curMood = dim ? 'sleepy' : tap?.mood || mood;
   const curAct = animate ? (tap?.act || act || MOOD_ACT[curMood] || '') : '';
-  const arms = st.arms;
   const up = ['proud', 'love', 'cheer', 'wow'].includes(curMood) || curAct === 'dance';
   const wave = curAct === 'wave';
-  const outline = shade(colors[1], -0.38);
-  const armCol = shade(colors[1], -0.08);
+  const parts = sp.render({ si, colors, uid, animate, arms: si >= 1, up, wave });
+  const nPart = STAGE_PARTICLES[si];
+  const falling = sp.particle === 'feather' || (sp.particle === 'spore' && si === 6);
+  const particle = (i) => {
+    const x = 50 + ((i * 37) % 30) - 15, y = 92 - 70 * scale + ((i * 13) % 12);
+    const fx = ((i * 29) % 70) + 15, fy = 24 + ((i * 11) % 14);
+    const style = { animationDelay: `${(i * 0.53) % 2.6}s`, animationDuration: `${(falling ? 3.4 : 2.2) + ((i * 0.37) % 1.2)}s` };
+    switch (sp.particle) {
+      case 'bubble': return <circle cx={x} cy={y + 6} r={1.2 + ((i * 7) % 5) / 4} fill={colors[2]} fill-opacity=".35" stroke="#fff" stroke-width=".7" style={style} />;
+      case 'feather': return <ellipse cx={fx} cy={fy} rx=".9" ry="2.4" fill={i % 2 ? colors[2] : colors[0]} stroke={shade(colors[1], -0.1)} stroke-width=".3" style={style} />;
+      case 'spore': return si === 6
+        ? <ellipse cx={fx} cy={fy} rx="1.7" ry="1.1" fill="#ffb3cf" style={style} />
+        : <circle cx={x} cy={y} r={0.8 + ((i * 7) % 5) / 6} fill={i % 2 ? '#fff6a8' : '#c8f59a'} style={style} />;
+      case 'sparkle': return <path d={STAR} transform={`translate(${x} ${y}) scale(${0.35 + ((i * 7) % 5) / 14})`} fill={i % 2 ? '#fff' : colors[0]} style={style} />;
+      default: return <circle cx={x} cy={y} r={0.9 + ((i * 7) % 5) / 6} fill={i % 2 ? colors[2] : colors[0]} style={style} />;
+    }
+  };
+  const rays = si >= 8 && animate && (
+    <g class="m-rays" style={{ transformOrigin: '50px 60px' }} opacity=".3">
+      {Array.from({ length: 12 }, (_, i) => {
+        const a = (i * 30 * Math.PI) / 180, a1 = a - 0.07, a2 = a + 0.07;
+        return <path d={`M50 60L${(50 + 52 * Math.cos(a1)).toFixed(1)} ${(60 + 52 * Math.sin(a1)).toFixed(1)}L${(50 + 52 * Math.cos(a2)).toFixed(1)} ${(60 + 52 * Math.sin(a2)).toFixed(1)}Z`} fill={i % 2 ? colors[2] : colors[0]} />;
+      })}
+    </g>
+  );
   return (
-    <svg ref={svg} class={`mascot ${animate ? 'anim' : ''} ${dim ? 'dim' : ''} ${interactive ? 'tappable' : ''} st-${si} ${curAct ? `act-${curAct}` : ''}`} width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" onClick={onClick}>
+    <svg ref={svg} class={`mascot sp-${sp.id} ${animate ? 'anim' : ''} ${dim ? 'dim' : ''} ${interactive ? 'tappable' : ''} st-${si} ${curAct ? `act-${curAct}` : ''}`} width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" onClick={onClick}>
       <defs>
         <radialGradient id={`${uid}b`} cx="48%" cy="74%" r="72%">
           <stop offset="0" stop-color={colors[2]} />
@@ -190,51 +197,45 @@ export function Mascot({ size = 96, mood = 'happy', level, hat, acc, skin, anima
           <stop offset="0" stop-color={colors[0]} stop-opacity=".5" />
           <stop offset="1" stop-color={colors[0]} stop-opacity="0" />
         </radialGradient>
-        {st.wings && (
-          <linearGradient id={`${uid}w`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#fff1b0" />
-            <stop offset=".5" stop-color="#ffb347" />
-            <stop offset="1" stop-color="#e8613c" />
-          </linearGradient>
-        )}
+        <linearGradient id={`${uid}w`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fff1b0" />
+          <stop offset=".5" stop-color="#ffb347" />
+          <stop offset="1" stop-color="#e8613c" />
+        </linearGradient>
+        <linearGradient id={`${uid}x`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color={colors[2]} />
+          <stop offset=".55" stop-color={colors[0]} />
+          <stop offset="1" stop-color={colors[1]} />
+        </linearGradient>
+        <linearGradient id={`${uid}t`} x1="1" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color={colors[0]} stop-opacity=".9" />
+          <stop offset="1" stop-color={colors[2]} stop-opacity="0" />
+        </linearGradient>
       </defs>
-      {animate && <circle cx="50" cy={92 - 34 * st.s} r={46 * st.s} fill={`url(#${uid}g)`} class="m-glow" />}
-      <ellipse cx="50" cy="95" rx={26 * st.s} ry="3" fill="#000" opacity=".12" class="m-shadow" />
+      {rays}
+      {animate && <circle cx="50" cy={92 - 34 * scale} r={46 * scale} fill={`url(#${uid}g)`} class="m-glow" />}
+      {si >= 6 && animate && <g class="m-aura" fill="none" stroke={colors[0]} stroke-width="1.6"><circle cx="50" cy="60" r="36" /><circle cx="50" cy="60" r="36" style={{ animationDelay: '-1.4s' }} /></g>}
+      <ellipse cx="50" cy="95" rx={26 * scale} ry="3" fill="#000" opacity=".12" class="m-shadow" />
       <g class="m-bob">
         <g class="m-act" key={tap?.n || curAct}>
-          <g transform={`translate(50 92) scale(${st.s}) translate(-50 -92)`}>
-            {st.wings && (
-              <g class="m-wings">
-                <path class="m-wing-l" d="M25 66C9 62 1 47 4 31c5 7 10 9 15 9-3 3-3 6 1 8-4 2-3 6 1 8-1 3 0 6 4 10z" fill={`url(#${uid}w)`} stroke="#e8613c" stroke-width="1.4" stroke-linejoin="round" />
-                <path class="m-wing-r" d="M75 66c16-4 24-19 21-35-5 7-10 9-15 9 3 3 3 6-1 8 4 2 3 6-1 8 1 3 0 6-4 10z" fill={`url(#${uid}w)`} stroke="#e8613c" stroke-width="1.4" stroke-linejoin="round" />
-              </g>
-            )}
-            {/* flamme arrière, plus sombre : donne du volume */}
-            <path d={BODY[1]} fill={colors[1]} opacity=".55" transform="translate(50 92) scale(1.07 1.05) translate(-50 -92)">{animate && morph([BODY[2], BODY[0], BODY[1]], '2.9s', '-1.1s')}</path>
-            {arms && (
-              <g stroke={armCol} stroke-width="6.2" stroke-linecap="round" fill="none">
-                <path class="m-arm-l" d={up ? 'M24 70q-8-6-9-16' : 'M24 72q-7 3-8 10'} />
-                <path class={`m-arm-r ${wave ? 'waving' : ''}`} d={up || wave ? 'M76 70q8-6 9-16' : 'M76 72q7 3 8 10'} />
-              </g>
-            )}
-            <path d={BODY[0]} fill={`url(#${uid}b)`} stroke={outline} stroke-opacity=".45" stroke-width="1.3" class="m-body">{animate && morph(BODY, '2.4s')}</path>
-            <path d={CORE[0]} fill={`url(#${uid}c)`} opacity=".6" class="m-core">{animate && morph(CORE, '1.7s')}</path>
-            <path d="M28.5 66C27 57 31 50 35.5 44.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3.2" stroke-linecap="round" />
-            <circle cx="37.5" cy="40.5" r="1.6" fill="#fff" opacity=".55" />
+          <g transform={`translate(50 92) scale(${scale}) translate(-50 -92)`}>
+            {parts.behind}
+            <g class={si === 9 && animate ? 'm-prism' : ''}>{parts.body}</g>
             {accId === 'scarf' || accId === 'bow' || accId === 'medal' ? ACCS[accId] : null}
-            <Face mood={curMood} look={track ? look : null} />
+            <Face mood={curMood} look={track ? look : null} mouthDy={parts.mouthDy} />
+            {parts.front}
             {accId && !['scarf', 'bow', 'medal'].includes(accId) ? ACCS[accId] : null}
-            {hatId && HATS[hatId]}
+            {hatId && HATS[hatId] && <g transform={`translate(0 ${sp.hatDy})`}>{HATS[hatId]}</g>}
+            {si === 9 && !hatId && <g transform={`translate(0 ${sp.hatDy - 5})`}><g class="m-crown">{HATS.crown}</g></g>}
           </g>
         </g>
-        {animate && (
-          <g class="m-embers">
-            {Array.from({ length: st.embers }, (_, i) => (
-              <circle cx={50 + ((i * 37) % 30) - 15} cy={92 - 70 * st.s + ((i * 13) % 12)} r={0.9 + ((i * 7) % 5) / 6} fill={i % 2 ? colors[2] : colors[0]} style={{ animationDelay: `${(i * 0.53) % 2.6}s`, animationDuration: `${2.2 + ((i * 0.37) % 1.2)}s` }} />
-            ))}
-          </g>
-        )}
-        {st.sparks && animate && <g class="m-sparks">{[[16, 30], [86, 26], [82, 62], [12, 60]].map(([x, y], i) => <path d={STAR} transform={`translate(${x} ${y}) scale(${0.8 + (i % 2) * 0.3})`} fill={i % 2 ? '#fff6c8' : colors[0]} style={{ animationDelay: `${i * 0.55}s` }} />)}</g>}
+        {animate && <g class={`m-embers ${falling ? 'fall' : ''}`}>{Array.from({ length: nPart }, (_, i) => particle(i))}</g>}
+        {si >= 3 && animate && <g class="m-sparks">{[[16, 30], [86, 26], [82, 62], [12, 60]].map(([x, y], i) => <path d={STAR} transform={`translate(${x} ${y}) scale(${0.8 + (i % 2) * 0.3})`} fill={i % 2 ? '#fff6c8' : colors[0]} style={{ animationDelay: `${i * 0.55}s` }} />)}</g>}
+        {si >= 7 && animate && <g class="m-orbs">{[0, 1, 2].map((i) => (
+          <circle r={2.4 - i * 0.3} fill={i === 1 ? colors[0] : colors[2]} stroke={shade(colors[1], -0.1)} stroke-width=".6">
+            <animateMotion dur="4.5s" begin={`${-i * 1.5}s`} repeatCount="indefinite" path="M90 64a40 12 0 1 1-80 0a40 12 0 1 1 80 0" />
+          </circle>
+        ))}</g>}
         {curMood === 'love' && animate && <g class="m-hearts">{[[70, 44], [28, 40], [76, 30]].map(([x, y], i) => <path d={HEART} transform={`translate(${x} ${y}) scale(${0.7 + i * 0.12})`} fill="#ff5f8a" style={{ animationDelay: `${i * 0.35}s` }} />)}</g>}
         {curMood === 'think' && animate && <g class="m-dots">{[0, 1, 2].map((i) => <circle cx={74 + i * 5} cy={34 - i * 4} r={1.2 + i * 0.5} fill="var(--ink-3)" style={{ animationDelay: `${i * 0.25}s` }} />)}</g>}
         {(dim || curMood === 'sleepy') && <g class="m-zz"><text x="70" y="34" font-size="11" font-weight="900" fill="var(--ink-3)">z</text><text x="78" y="24" font-size="8" font-weight="900" fill="var(--ink-3)">z</text></g>}
@@ -342,6 +343,7 @@ function Evolution({ from, to, onDone }) {
     return () => { clearTimeout(a); clearTimeout(b); };
   }, []);
   const name = mascotName();
+  const STAGES = stagesOf(mascotKind());
   return (
     <div class={`m-evolve ph-${phase}`} role="dialog" aria-label={`${name} évolue`}>
       {phase === 2 && <Confetti count={70} />}
@@ -392,19 +394,30 @@ export function dailyLine(s) {
 
 const PLAY = [['jump', 'proud', 'Saute'], ['dance', 'cheer', 'Danse'], ['spin', 'wow', 'Pirouette'], ['wave', 'happy', 'Coucou']];
 
-/** Fiche de la mascotte : nom, stades, tenues. */
+/** Fiche de la mascotte : choix de l'espèce, nom, 10 stades (aperçu), tenues. */
 export function MascotSheet({ onClose }) {
   const s = useStore();
   const lv = levelFor(s.game?.xp || 0);
   const si = stageFor(lv.level);
+  const kind = mascotKind(s.kv.settings);
+  const STAGES = stagesOf(kind);
   const [name, setName] = useState(mascotName(s.kv.settings));
   const [play, setPlay] = useState(null); // [act, mood, n]
   const [said, setSaid] = useState(null);
+  const [peek, setPeek] = useState(null); // stade montré en aperçu
   const owned = s.hx.owned;
   const next = STAGES[si + 1];
-  const pct = next ? Math.max(0, Math.min(1, (lv.level - STAGES[si].min) / (next.min - STAGES[si].min))) : 1;
-  const saveName = () => { const n = name.trim().slice(0, 20); updateSettings({ mascotName: n || 'Epsi' }); };
+  const pct = next ? Math.max(0, Math.min(1, (lv.level - STAGES[si].min + lv.progress) / (next.min - STAGES[si].min))) : 1;
+  useEffect(() => { setName(mascotName(s.kv.settings)); setPeek(null); }, [kind]);
+  const saveName = () => { const n = name.trim().slice(0, 20); updateSettings({ mascotName: n }); if (!n) setName(mascotName({ ...s.kv.settings, mascotName: '' })); };
   useEffect(() => { if (!play) return; const t = setTimeout(() => setPlay(null), 2200); return () => clearTimeout(t); }, [play]);
+  const choose = (id) => {
+    if (id === kind) return;
+    updateSettings({ mascotKind: id });
+    setPlay(['jump', 'cheer', Date.now()]);
+    const sp = SPECIES_LIST.find((x) => x.id === id);
+    setSaid(`${DEFAULT_NAMES.has(String(s.kv.settings.mascotName || '').trim()) ? `Salut, moi c’est ${sp.defName} !` : 'Nouvelle apparence !'} ${sp.blurb}`);
+  };
   const row = (cat) => ITEMS.filter((i) => i.cat === cat).map((it) => {
     const has = owned.has(it.id), on = equipped(s.kv.settings, cat).id === it.id;
     return (
@@ -414,28 +427,42 @@ export function MascotSheet({ onClose }) {
       </button>
     );
   });
+  const shown = peek ?? si;
   return (
     <Sheet onClose={onClose}>
       <div class="m-hero">
         <div class="m-hero-bg" />
-        <Mascot size={150} mood={play ? play[1] : 'happy'} act={play ? play[0] : 'wave'} key={play ? play[2] : 'idle'} track interactive onTap={(m) => setSaid(pickOne(TAP_LINES[m] || TAP_LINES.happy))} />
-        <div class="mascot-bubble big m-hero-say"><Typed text={said || `Salut, c’est ${mascotName(s.kv.settings)} ! Touche-moi pour voir.`} /></div>
+        <Mascot size={150} stage={peek ?? undefined} mood={play ? play[1] : 'happy'} act={play ? play[0] : 'wave'} key={`${kind}-${peek}-${play ? play[2] : 'idle'}`} track interactive onTap={(m) => setSaid(pickOne(TAP_LINES[m] || TAP_LINES.happy))} />
+        <div class="mascot-bubble big m-hero-say"><Typed text={peek != null ? `Au niveau ${STAGES[peek].min}, je deviendrai ${STAGES[peek].name} ! ${STAGES[peek].desc}` : said || `Salut, c’est ${mascotName(s.kv.settings)} ! Touche-moi pour voir.`} /></div>
       </div>
-      <div class="m-play">{PLAY.map(([a, m, l]) => <button class="chip-btn" onClick={() => setPlay([a, m, Date.now()])}>{l}</button>)}</div>
-      <label class="field" style={{ marginTop: 10 }}><span>Son nom</span>
-        <input value={name} maxLength={20} onInput={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} aria-label="Nom de ta mascotte" />
+      <div class="m-play">{PLAY.map(([a, m, l]) => <button class="chip-btn" onClick={() => { setPeek(null); setPlay([a, m, Date.now()]); }}>{l}</button>)}</div>
+
+      <div class="section-title" style={{ marginTop: 14 }}><h2>Ta mascotte</h2><span class="tiny faint">change quand tu veux</span></div>
+      <div class="m-species" role="radiogroup" aria-label="Choisir ta mascotte">
+        {SPECIES_LIST.map((sp) => (
+          <button role="radio" aria-checked={sp.id === kind} class={`m-sp ${sp.id === kind ? 'on' : ''}`} data-kind={sp.id} onClick={() => choose(sp.id)}>
+            {/* agrandie selon le stade, pour que les petites formes restent lisibles */}
+            <span class="m-sp-pic" style={{ '--k': 1 / STAGE_SCALE[si] }}><Mascot kind={sp.id} size={58} animate={sp.id === kind} hat="" acc="" /></span>
+            <b class="small">{sp.label}</b>
+            <span class="tiny faint">{sp.stages[si].name}</span>
+          </button>
+        ))}
+      </div>
+
+      <label class="field" style={{ marginTop: 12 }}><span>Son nom</span>
+        <input value={name} maxLength={20} placeholder={speciesOf(kind).defName} onInput={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} aria-label="Nom de ta mascotte" />
       </label>
       <div class="m-level">
-        <div class="row between"><b class="small">{STAGES[si].name} · niveau {lv.level}</b><span class="tiny faint">{next ? `${next.name} au niveau ${next.min}` : 'stade ultime !'}</span></div>
+        <div class="row between"><b class="small">{STAGES[si].name} · niveau {lv.level}{lv.max ? ' (max)' : ''}</b><span class="tiny faint">{next ? `${next.name} au niveau ${next.min}` : 'stade ultime !'}</span></div>
         <div class="progress"><div style={{ width: `${pct * 100}%` }} /></div>
-        <p class="tiny muted" style={{ margin: '6px 0 0' }}>{STAGES[si].desc} Elle grandit quand tu gagnes de l’XP : exercices, cartes, colles, gammes.</p>
+        <p class="tiny muted" style={{ margin: '6px 0 0' }}>{STAGES[si].desc} Elle grandit quand tu gagnes de l’XP (exercices, cartes, colles, gammes), jusqu’au niveau 100. Change d’espèce quand tu veux : elle garde ton niveau.</p>
       </div>
-      <div class="m-stages">
+      <div class="m-stages" aria-label="Les 10 stades (touche pour voir)">
         {STAGES.map((st, i) => (
-          <div class={`m-stage ${i <= si ? 'got' : ''} ${i === si ? 'cur' : ''}`}>
+          <button class={`m-stage ${i <= si ? 'got' : ''} ${i === si ? 'cur' : ''} ${i === shown && peek != null ? 'peek' : ''}`} onClick={() => { setPlay(null); setPeek(i === si ? null : i); }} title={`${st.name} · niveau ${st.min}`}>
             <Mascot size={46} stage={i} level={st.min} animate={false} mood={i <= si ? 'happy' : 'sleepy'} skin={null} hat="" acc="" />
             <span class="tiny">{i <= si ? st.name : `niv. ${st.min}`}</span>
-          </div>
+          </button>
         ))}
       </div>
       <div class="section-title"><h2>Chapeaux</h2><a class="small" href="#/shop?cat=mascot" onClick={onClose}>Boutique</a></div>

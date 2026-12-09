@@ -117,7 +117,7 @@ export function ProfileSheet({ uid, onClose }) {
       <div class={`prof-banner pbg-${pbg}`}>
         {pbg === 'embers' && <span class="embers">{Array.from({ length: 14 }, (_, i) => <i style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.37) % 3}s` }} />)}</span>}
         {lvl && <span class="prof-level" title={`Niveau ${lvl.level}`}><b>{lvl.level}</b><span>niv.</span></span>}
-        {lvl && !hiddenForOthers && <span class="prof-mascot"><Mascot size={70} level={lvl.level} hat={cos(m, 'mhat')?.id || ''} acc={cos(m, 'macc')?.id || ''} skin={flame?.colors ? flame : null} mood="happy" /></span>}
+        {lvl && !hiddenForOthers && <span class="prof-mascot"><Mascot size={70} kind={m.profile?.mascot || 'flamme'} level={lvl.level} hat={cos(m, 'mhat')?.id || ''} acc={cos(m, 'macc')?.id || ''} skin={flame?.colors ? flame : null} mood="happy" /></span>}
       </div>
       <div class="prof-head">
         <FramedAvatar m={m} size={84} status={pres?.st} />

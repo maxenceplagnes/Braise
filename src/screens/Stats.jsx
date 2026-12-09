@@ -197,7 +197,7 @@ function Overview({ s, subject, period }) {
           <div class="right small muted">{game.xp} XP</div>
         </div>
         <div class="level-bar" style={{ marginTop: 10 }}><div style={{ width: `${lv.progress * 100}%` }} /></div>
-        <div class="tiny faint" style={{ marginTop: 6 }}>Encore {lv.toNext} XP pour le niveau {lv.level + 1}. Plus l’exercice est difficile, plus il rapporte ; une carte rapporte 2 XP.</div>
+        <div class="tiny faint" style={{ marginTop: 6 }}>{lv.max ? 'Niveau 100 : le niveau maximal, bravo !' : `Encore ${lv.toNext} XP pour le niveau ${lv.level + 1}.`} Plus l’exercice est difficile, plus il rapporte ; une carte rapporte 2 XP.</div>
         <FairPlay fair={fair} />
       </div>
     </div>

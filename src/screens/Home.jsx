@@ -22,7 +22,7 @@ import { equipped } from '../lib/shop.js';
 import { flameTier, FLAME_TIERS, levelFor } from '../lib/game.js';
 import { addDays, dayKey, longToday, parseDay, diffDays, prettyDay } from '../lib/dates.js';
 import { currentProgramme, isNextWeek } from '../lib/sciColle.js';
-import { Mascot, MascotSheet, dailyLine, mascotName, STAGES, stageFor, Typed, TAP_LINES } from '../components/Mascot.jsx';
+import { Mascot, MascotSheet, dailyLine, mascotName, stagesOf, stageFor, Typed, TAP_LINES } from '../components/Mascot.jsx';
 
 const LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
@@ -301,7 +301,7 @@ function MascotCard() {
   const [tapLine, setTapLine] = useState(null);
   const [mood, text] = tapLine ? ['happy', tapLine] : daily;
   const lv = levelFor(s.game?.xp || 0);
-  const st = STAGES[stageFor(lv.level)];
+  const st = stagesOf(s.kv.settings.mascotKind)[stageFor(lv.level)];
   const dim = s.game.streak > 0 && !s.game.doneToday && new Date().getHours() >= 21;
   const [greet] = useState(() => { const k = 'braise-mascot-hi'; const d = dayKey(); if (sessionStorage.getItem(k) === d) return false; sessionStorage.setItem(k, d); return true; });
   return (

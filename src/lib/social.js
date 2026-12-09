@@ -72,7 +72,7 @@ export function myPublic(s = getState()) {
   const st = s.kv.settings;
   const prof = st.profile || {};
   const cosmetics = Object.fromEntries(PROFILE_CATS.map((c) => [c, equipped(st, c).id]));
-  const profile = { bio: String(prof.bio || '').slice(0, 160), showcase: (prof.showcase || []).filter((id) => s.badges.includes(id)).slice(0, 40), cosmetics, hidden: !!prof.hidden };
+  const profile = { bio: String(prof.bio || '').slice(0, 160), showcase: (prof.showcase || []).filter((id) => s.badges.includes(id)).slice(0, 40), cosmetics, mascot: st.mascotKind || 'flamme', hidden: !!prof.hidden };
   if (prof.hidden) return { profile, stats: null };
   const wk = weekKey(s.today);
   const w = weekStats(s, wk);
@@ -191,7 +191,7 @@ export function startSocial() {
       }, 0);
     }
     // on republie quand l'historique, les achats ou le profil changent
-    const sig = s.user && s.kv.settings.classCode ? `${s.user.uid}|${s.user.name}|${s.user.photo}|${s.kv.settings.classCode}|${s.logs.length}|${s.hx.balance}|${s.badges.length}|${(s.kv.focus || []).length}|${(s.kv.seasons || []).length}|${s.game?.streak}|${JSON.stringify(s.kv.settings.profile || {})}|${JSON.stringify(s.kv.settings.cosmetics || {})}|${s.today}` : null;
+    const sig = s.user && s.kv.settings.classCode ? `${s.user.uid}|${s.user.name}|${s.user.photo}|${s.kv.settings.classCode}|${s.logs.length}|${s.hx.balance}|${s.badges.length}|${(s.kv.focus || []).length}|${(s.kv.seasons || []).length}|${s.game?.streak}|${JSON.stringify(s.kv.settings.profile || {})}|${JSON.stringify(s.kv.settings.cosmetics || {})}|${s.kv.settings.mascotKind || ""}|${s.today}` : null;
     if (sig && sig !== prev) { prev = sig; schedule(); }
   });
 }

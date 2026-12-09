@@ -44,11 +44,23 @@ export function xpFor(log) {
   return Math.round((log.stars || 2) * 10 * mult);
 }
 
+/**
+ * Niveaux 1 à 100. Jusqu'au niveau 22, il faut 60·n XP pour passer du niveau n au suivant
+ * (0, 60, 180, 360, 600…) ; ensuite chaque niveau coûte 1 320 XP (sinon le niveau 100 serait hors
+ * d'atteinte en deux ans de prépa). Au niveau 100, la barre est pleine.
+ */
+export const MAX_LEVEL = 100;
+const STEP_CAP = 22;
+export function xpForLevel(n) {
+  const k = Math.min(n, STEP_CAP);
+  return (60 * k * (k - 1)) / 2 + Math.max(0, n - STEP_CAP) * 60 * STEP_CAP;
+}
 export function levelFor(xp) {
-  // niveau n atteint à 60·n·(n−1)/2 XP : 0, 60, 180, 360, 600…
+  xp = Math.max(0, xp || 0);
+  if (xp >= xpForLevel(MAX_LEVEL)) return { level: MAX_LEVEL, progress: 1, toNext: 0, max: true };
   let n = 1;
-  while (60 * (n * (n + 1)) / 2 <= xp) n++;
-  const base = (60 * (n * (n - 1))) / 2, next = (60 * (n * (n + 1))) / 2;
+  while (xpForLevel(n + 1) <= xp) n++;
+  const base = xpForLevel(n), next = xpForLevel(n + 1);
   return { level: n, progress: (xp - base) / (next - base), toNext: next - xp };
 }
 
