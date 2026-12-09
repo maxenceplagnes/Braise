@@ -219,6 +219,13 @@ export function Settings({ query }) {
         </div>
         <div class="set-row">
           <div>
+            <b>Base de cours MPSI</b>
+            <div class="small muted">Cartes de maths : question précise et réponse rédigée pour chaque encadré reconnu, même à trous, et les notions du programme qui manquent. Sans IA, hors ligne.</div>
+          </div>
+          <button class={`switch ${st.refCards !== false ? 'on' : ''}`} role="switch" aria-checked={st.refCards !== false} aria-label="Base de cours MPSI" onClick={() => updateSettings({ refCards: st.refCards === false })} />
+        </div>
+        <div class="set-row">
+          <div>
             <b>Nouveaux exercices</b>
             <div class="small muted">dans quel ordre les découvrir</div>
           </div>

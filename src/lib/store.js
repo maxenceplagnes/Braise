@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, sha256, uid } from './db.js';
 import { applyAiCards, boxesOf } from './aiCards.js';
+import { applyRefCards } from './refCards.js';
 import { loadPdfFromBuffer, makeTrimmer, forgetPdf, OPS } from './pdf.js';
 import { parsePdf, PARSER_VERSION } from './parser.js';
 import { buildLibrary, DEFAULT_SUBJECTS, SUBJECT_PRESETS, exerciseId, diff5, chapterKey } from './library.js';
@@ -103,6 +104,8 @@ function derive(partial = {}) {
   }
   // questions et réponses rédigées par Gemini (à la place de celles tirées du texte du PDF)
   applyAiCards(cards, library, s.docs, s.kv.cardsAi, edits);
+  // puis la base de cours MPSI intégrée (hors ligne) : question précise et réponse propre pour les encadrés reconnus
+  if (s.kv.settings.refCards !== false) applyRefCards(cards, library, edits);
   for (const u of s.kv.userCards || []) {
     if (u.deleted) continue;
     if (u.kind === 'vocab') {
