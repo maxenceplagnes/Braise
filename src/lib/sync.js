@@ -13,7 +13,7 @@
 //   classes/{code}/messages/{id}      chat de la classe (réservé aux membres)
 // Les PDF sont re-découpés localement après téléchargement : seul l'historique
 // voyage, le planning est recalculé à l'identique sur chaque appareil.
-import { firebaseConfig } from '../firebase-config.js';
+import { firebaseConfig, appCheckSiteKey } from '../firebase-config.js';
 import { sha256 } from './db.js';
 
 export const syncAvailable = !!(firebaseConfig && firebaseConfig.apiKey);
@@ -23,9 +23,24 @@ let fbp = null;
 function load() {
   if (!fbp) {
     fbp = Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]).then(
-      ([appMod, authMod, fs]) => {
+      async ([appMod, authMod, fs]) => {
         const app = appMod.initializeApp(firebaseConfig);
-        return { auth: authMod.getAuth(app), authMod, db: fs.getFirestore(app), fs };
+        // App Check (reCAPTCHA v3) : le serveur peut alors refuser les requêtes qui ne viennent pas
+        // de l'appli (scripts lancés avec la clé publique). Actif seulement si une clé est configurée.
+        if (appCheckSiteKey) {
+          try {
+            const ac = await import('firebase/app-check');
+            ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
+          } catch (e) { console.warn('App Check', e); }
+        }
+        const auth = authMod.getAuth(app), db = fs.getFirestore(app);
+        // tests seulement (serveur de développement) : émulateurs Firebase locaux
+        if (import.meta.env.DEV && localStorage.getItem('braise-emulator')) {
+          fs.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+          authMod.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+          window.__emuSignIn = (sub) => authMod.signInWithCredential(auth, authMod.GoogleAuthProvider.credential(JSON.stringify({ sub, email: `${sub}@test.fr`, email_verified: true, name: sub })));
+        }
+        return { auth, authMod, db, fs };
       },
     );
   }
@@ -123,20 +138,42 @@ export async function signOut() {
 }
 
 /** Envoie un PDF dans files/{empreinte} s'il n'y est pas déjà (un autre élève a pu l'envoyer). */
+// Nouvelles règles : la fiche du fichier est créée d'abord (done: false, avec son jeton et sa taille
+// comptée dans le plafond du jour), puis les morceaux (seulement par celui qui l'a créée, jamais
+// réécrits), puis done: true. Anciennes règles : morceaux d'abord, fiche à la fin.
+// @returns true si le fichier est complet sur le serveur
 async function uploadFile(sha, buffer, uid) {
   const { db, fs } = await load();
   const ref = fs.doc(db, 'files', sha);
   const snap = await fs.getDoc(ref);
-  if (snap.exists()) return;
   const parts = toChunks(buffer);
-  for (let i = 0; i < parts.length; i++) {
-    const cref = fs.doc(db, 'files', sha, 'chunks', String(i));
-    // reprise après une coupure : les morceaux déjà envoyés ne peuvent pas être réécrits
-    if ((await fs.getDoc(cref)).exists()) continue;
-    await fs.setDoc(cref, { data: fs.Bytes.fromUint8Array(parts[i]) });
+  const sendChunks = async () => {
+    for (let i = 0; i < parts.length; i++) {
+      const cref = fs.doc(db, 'files', sha, 'chunks', String(i));
+      // reprise après une coupure : les morceaux déjà envoyés ne peuvent pas être réécrits
+      if ((await fs.getDoc(cref)).exists()) continue;
+      await fs.setDoc(cref, { data: fs.Bytes.fromUint8Array(parts[i]) });
+    }
+  };
+  if (snap.exists()) {
+    const d = snap.data();
+    if (d.done !== false) return true; // complet
+    if (d.by !== uid) return false; // un autre élève est en train de l'envoyer
+    await sendChunks();
+    await fs.updateDoc(ref, { done: true });
+    return true;
   }
-  // le document principal est écrit en dernier : il signale un fichier complet
-  await fs.setDoc(ref, { size: buffer.byteLength, chunks: parts.length, by: uid, at: fs.serverTimestamp() });
+  if ((await tokenRules()) === 'off') {
+    await sendChunks();
+    // le document principal est écrit en dernier : il signale un fichier complet
+    await fs.setDoc(ref, { size: buffer.byteLength, chunks: parts.length, by: uid, at: fs.serverTimestamp() });
+    return true;
+  }
+  await guarded(ref, (b) => b.set(ref, { size: buffer.byteLength, chunks: parts.length, by: uid, at: fs.serverTimestamp(), done: false }),
+    { mb: Math.max(1, Math.ceil(buffer.byteLength / 1048576)) });
+  await sendChunks();
+  await fs.updateDoc(ref, { done: true });
+  return true;
 }
 
 /** Télécharge un PDF et vérifie qu'il correspond bien à son empreinte. */
@@ -144,7 +181,8 @@ export async function downloadFile(sha) {
   const { db, fs } = await load();
   const snap = await fs.getDoc(fs.doc(db, 'files', sha));
   if (!snap.exists()) throw new Error('fichier absent du cloud');
-  const { chunks, size } = snap.data();
+  const { chunks, size, done } = snap.data();
+  if (done === false) throw new Error('fichier pas encore entièrement envoyé');
   const buf = new Uint8Array(size);
   let off = 0;
   for (let i = 0; i < chunks; i++) {
@@ -162,10 +200,97 @@ async function shareDoc(code, doc, uid) {
   const ref = fs.doc(db, 'classes', code, 'docs', doc.id);
   if ((await fs.getDoc(ref)).exists()) return;
   const p = doc.parsed || {};
-  await fs.setDoc(ref, {
-    name: doc.name, kind: doc.kind, subjectId: doc.subjectId, size: doc.size, addedAt: doc.addedAt || Date.now(),
+  await guarded(ref, (b) => b.set(ref, {
+    name: String(doc.name || '').slice(0, 300), kind: doc.kind, subjectId: doc.subjectId, size: doc.size, addedAt: doc.addedAt || Date.now(),
     chapter: p.chapter || null, chapterTitle: p.chapterTitle || null, by: uid,
-  });
+  }));
+}
+
+
+// ------------------------------------------------------------ jetons d'écriture (anti-surcharge)
+// Pour qu'une seule personne ne puisse pas épuiser le quota gratuit de toute l'appli, chaque
+// écriture partagée est accompagnée, dans le même envoi groupé, d'un « jeton » : le compteur
+// limits/{uid} avance de 1, avec la date du serveur et l'adresse du document écrit. Les règles
+// Firestore refusent toute écriture sans son jeton, et plafonnent les jetons par jour et par compte.
+// Tant que les nouvelles règles ne sont pas publiées, on écrit comme avant (détection automatique).
+export const TOKENS_PER_DAY = 1500;
+export const MB_PER_DAY = 500;
+export class LimitError extends Error {
+  constructor(msg) { super(msg); this.code = 'limit'; this.limit = true; }
+}
+const utcDay = (ms = Date.now()) => Math.floor(ms / 86400000);
+let rulesProbe = null;
+/** 'on' si les règles avec jetons sont en place, 'off' sinon (null : on ne sait pas encore). */
+async function tokenRules() {
+  const { auth, db, fs } = await load();
+  const uid = auth.currentUser?.uid;
+  if (!uid) return null;
+  if (!rulesProbe) {
+    rulesProbe = withTimeout(fs.getDoc(fs.doc(db, 'limits', uid)), 12000, 'jetons')
+      .then(() => 'on', (e) => (e?.code === 'permission-denied' ? 'off' : (rulesProbe = null)));
+  }
+  return rulesProbe;
+}
+const burst = [];
+/**
+ * Écrit (write(lot) remplit un lot, ou une transaction si tx) en y joignant le jeton du jour.
+ * mb : mégaoctets comptés en plus (envoi de PDF). key : adresse liée au jeton (par défaut ref.path).
+ */
+async function guarded(ref, write, { mb = 0, tx = false, key = null } = {}) {
+  const { auth, db, fs } = await load();
+  const uid = auth.currentUser?.uid;
+  // garde-fou local : jamais plus de 120 écritures par minute depuis cet appareil (boucle, bug…)
+  const now = Date.now();
+  while (burst.length && now - burst[0] > 60_000) burst.shift();
+  if (burst.length >= 120) throw new LimitError('Trop d’envois d’un coup : patiente une minute.');
+  burst.push(now);
+  const run = async (stamp) => {
+    if (tx) return fs.runTransaction(db, async (t) => { const r = await write(t); stamp(t); return r; });
+    const b = fs.writeBatch(db);
+    const r = write(b);
+    stamp(b);
+    await b.commit();
+    return r;
+  };
+  let mode = uid ? await tokenRules() : 'off';
+  if (mode === 'off') {
+    try { return await run(() => {}); } catch (e) {
+      // les nouvelles règles viennent peut-être d'être publiées : on revérifie une fois
+      if (e?.code !== 'permission-denied' || !uid) throw e;
+      rulesProbe = null;
+      mode = await tokenRules();
+      if (mode !== 'on') throw e;
+    }
+  }
+  const lref = fs.doc(db, 'limits', uid);
+  const dayKey = `braise-tok:${uid}`;
+  const fresh = Number(localStorage.getItem(dayKey) || 0) !== utcDay();
+  // nouveau jour : le compteur repart de 1 (si un autre appareil l'a déjà fait, on incrémente)
+  const plans = mode === 'on' ? [fresh, !fresh] : [fresh, !fresh, null];
+  let err;
+  for (const reset of plans) {
+    try {
+      const out = await run((w) => {
+        if (reset === null) return;
+        w.set(lref, { n: reset ? 1 : fs.increment(1), mb: reset ? mb : fs.increment(mb), t: fs.serverTimestamp(), last: key || ref.path }, { merge: true });
+      });
+      if (reset !== null) { try { localStorage.setItem(dayKey, String(utcDay())); } catch { /* rien */ } }
+      return out;
+    } catch (e) {
+      err = e;
+      if (e?.code !== 'permission-denied') throw e;
+    }
+  }
+  // tout est refusé : est-ce le plafond du jour ?
+  try {
+    const d = (await fs.getDoc(lref)).data();
+    if (d?.t && utcDay(d.t.toMillis()) === utcDay() && (d.n >= TOKENS_PER_DAY || (mb && (d.mb || 0) + mb > MB_PER_DAY))) {
+      throw new LimitError(d.n >= TOKENS_PER_DAY
+        ? 'Limite d’envois du jour atteinte pour ton compte (protection du serveur). Ça repart demain.'
+        : 'Limite de PDF envoyés aujourd’hui atteinte (500 Mo). L’envoi reprendra demain.');
+    }
+  } catch (e) { if (e?.limit) throw e; }
+  throw err;
 }
 
 // ------------------------------------------------------------ classe
@@ -192,7 +317,8 @@ export async function enterClass(code, user, name) {
   if (!cls) {
     const data = { name: (name || 'Ma classe').slice(0, 60), owner: user.uid, admins: [user.uid], banned: [], createdAt: fs.serverTimestamp() };
     try {
-      await fs.setDoc(fs.doc(db, 'classes', code), data);
+      const cref = fs.doc(db, 'classes', code);
+      await guarded(cref, (b) => b.set(cref, data));
       cls = { code, ...data };
     } catch (e) {
       // quelqu'un l'a créée en même temps
@@ -203,16 +329,17 @@ export async function enterClass(code, user, name) {
   if ((cls.banned || []).includes(user.uid)) return { cls, status: 'banned' };
   const ref = fs.doc(db, 'classes', code, 'members', user.uid);
   const snap = await fs.getDoc(ref).catch(() => null);
-  await fs.setDoc(ref, memberData(user, fs, !snap?.exists()), { merge: true });
+  await guarded(ref, (b) => b.set(ref, memberData(user, fs, !snap?.exists()), { merge: true }));
   return { cls, status: 'ok' };
 }
 
 /** Publie son profil et ses statistiques pour la classe. */
 export async function publishMember(code, user, { profile, stats }) {
   const { db, fs } = await load();
-  await fs.setDoc(fs.doc(db, 'classes', code, 'members', user.uid), {
+  const ref = fs.doc(db, 'classes', code, 'members', user.uid);
+  await guarded(ref, (b) => b.set(ref, {
     name: user.name || 'Élève', photo: user.photo || null, profile, stats: stats ? { ...stats, at: fs.serverTimestamp() } : null,
-  }, { merge: true });
+  }, { merge: true }));
 }
 
 /** Membres de la classe (réservé aux membres). */
@@ -237,7 +364,8 @@ export async function updateClass(code, patch) {
   if (patch.owner) up.owner = patch.owner;
   if ('pinned' in patch) up.pinned = patch.pinned || fs.deleteField();
   if ('links' in patch) up.links = patch.links?.length ? patch.links : fs.deleteField();
-  await fs.updateDoc(fs.doc(db, 'classes', code), up);
+  const ref = fs.doc(db, 'classes', code);
+  await guarded(ref, (b) => b.update(ref, up));
 }
 
 // ------------------------------------------------------------ présence (en ligne / absent)
@@ -245,7 +373,8 @@ export async function updateClass(code, patch) {
 // Lu à la demande (pas d'écoute en direct) pour ménager le quota gratuit.
 export async function beatPresence(code, uid, s) {
   const { db, fs } = await load();
-  await fs.setDoc(fs.doc(db, 'classes', code, 'presence', 'all'), { [uid]: { s, t: fs.serverTimestamp() } }, { merge: true });
+  const ref = fs.doc(db, 'classes', code, 'presence', 'all');
+  await guarded(ref, (b) => b.set(ref, { [uid]: { s, t: fs.serverTimestamp() } }, { merge: true }));
 }
 export async function getPresence(code) {
   const { db, fs } = await load();
@@ -287,7 +416,8 @@ export async function olderMessages(code, beforeMs, n = 50) {
 export async function postMessage(code, msg) {
   const { db, fs } = await load();
   const clean = Object.fromEntries(Object.entries(msg).filter(([, v]) => v != null));
-  await fs.addDoc(fs.collection(db, 'classes', code, 'messages'), { ...clean, at: fs.serverTimestamp() });
+  const ref = fs.doc(fs.collection(db, 'classes', code, 'messages'));
+  await guarded(ref, (b) => b.set(ref, { ...clean, at: fs.serverTimestamp() }));
 }
 /** Modifier / supprimer un message (texte, deleted…) ou basculer une réaction. */
 export async function patchMessage(code, id, patch) {
@@ -296,18 +426,18 @@ export async function patchMessage(code, id, patch) {
   if (patch.votes) {
     const { uid, changes } = patch.votes;
     const args = changes.flatMap(([i, on]) => [new fs.FieldPath('votes', String(i)), on ? fs.arrayUnion(uid) : fs.arrayRemove(uid)]);
-    await fs.updateDoc(ref, ...args);
+    await guarded(ref, (b) => b.update(ref, ...args));
     return;
   }
   if (patch.react) {
     const { emoji, uid, on } = patch.react;
-    await fs.updateDoc(ref, new fs.FieldPath('reactions', emoji), on ? fs.arrayUnion(uid) : fs.arrayRemove(uid));
+    await guarded(ref, (b) => b.update(ref, new fs.FieldPath('reactions', emoji), on ? fs.arrayUnion(uid) : fs.arrayRemove(uid)));
     return;
   }
   const up = { ...patch };
   if (up.text != null && !up.deleted) up.editedAt = fs.serverTimestamp();
   if (up.deleted) { up.text = ''; up.replyTo = fs.deleteField(); up.doc = fs.deleteField(); up.poll = fs.deleteField(); }
-  await fs.updateDoc(ref, up);
+  await guarded(ref, (b) => b.update(ref, up));
 }
 
 // ------------------------------------------------------------ quiz en direct
@@ -325,11 +455,12 @@ export async function watchQuiz(code, id, cb, onErr) {
 }
 export async function watchPlayers(code, id, cb, onErr) {
   const { db, fs } = await load();
-  return fs.onSnapshot(fs.collection(db, 'classes', code, 'quiz', id, 'players'), (snap) => cb(snap.docs.map((d) => ({ ...d.data(), uid: d.id }))), onErr);
+  return fs.onSnapshot(fs.query(fs.collection(db, 'classes', code, 'quiz', id, 'players'), fs.limit(100)), (snap) => cb(snap.docs.map((d) => ({ ...d.data(), uid: d.id }))), onErr);
 }
 export async function createQuiz(code, data) {
   const { db, fs } = await load();
-  const ref = await fs.addDoc(fs.collection(db, 'classes', code, 'quiz'), { ...data, createdAt: fs.serverTimestamp() });
+  const ref = fs.doc(fs.collection(db, 'classes', code, 'quiz'));
+  await guarded(ref, (b) => b.set(ref, { ...data, createdAt: fs.serverTimestamp() }));
   return ref.id;
 }
 /** `qStart: 'now'` devient l'heure du serveur. */
@@ -337,15 +468,18 @@ export async function updateQuiz(code, id, patch) {
   const { db, fs } = await load();
   const up = { ...patch };
   if (up.qStart === 'now') up.qStart = fs.serverTimestamp();
-  await fs.updateDoc(fs.doc(db, 'classes', code, 'quiz', id), up);
+  const ref = fs.doc(db, 'classes', code, 'quiz', id);
+  await guarded(ref, (b) => b.update(ref, up));
 }
 export async function joinQuiz(code, id, uid, player) {
   const { db, fs } = await load();
-  await fs.setDoc(fs.doc(db, 'classes', code, 'quiz', id, 'players', uid), player, { merge: true });
+  const ref = fs.doc(db, 'classes', code, 'quiz', id, 'players', uid);
+  await guarded(ref, (b) => b.set(ref, player, { merge: true }));
 }
 export async function answerQuiz(code, id, uid, i, ans) {
   const { db, fs } = await load();
-  await fs.updateDoc(fs.doc(db, 'classes', code, 'quiz', id, 'players', uid), new fs.FieldPath('answers', String(i)), ans);
+  const ref = fs.doc(db, 'classes', code, 'quiz', id, 'players', uid);
+  await guarded(ref, (b) => b.update(ref, new fs.FieldPath('answers', String(i)), ans));
 }
 
 /** Fiches partagées par la classe. */
@@ -401,26 +535,50 @@ export async function syncNow(uid, local) {
   const problems = [];
 
   // 1. Envoyer les logs pas encore synchronisés
+  //    Règles avec jetons : en paquets (logpacks, jusqu'à 1 500 révisions par document : une écriture
+  //    au lieu d'une par révision). Anciennes règles : un document par révision, comme avant.
   const toPush = local.logs.filter((l) => !l.synced);
-  for (let i = 0; i < toPush.length; i += 400) {
-    const batch = fs.writeBatch(db);
-    for (const l of toPush.slice(i, i + 400)) {
-      const { synced, ...data } = l;
-      // aller-retour JSON : Firestore refuse les valeurs « undefined »
-      batch.set(fs.doc(logsCol, l.id), { ...JSON.parse(JSON.stringify(data)), syncedAt: fs.serverTimestamp() });
+  const packed = toPush.length && (await tokenRules()) !== 'off';
+  const strip = ({ synced, ...data }) => JSON.parse(JSON.stringify(data)); // Firestore refuse « undefined »
+  if (packed) {
+    const packs = fs.collection(base, 'logpacks');
+    for (let i = 0; i < toPush.length;) {
+      const part = [];
+      let size = 0;
+      while (i < toPush.length && part.length < 1500) {
+        const one = strip(toPush[i]);
+        const len = JSON.stringify(one).length;
+        if (part.length && size + len > 800_000) break;
+        part.push(one); size += len; i++;
+      }
+      const ref = fs.doc(packs);
+      await guarded(ref, (b) => b.set(ref, { logs: JSON.stringify(part), n: part.length, syncedAt: fs.serverTimestamp() }));
     }
-    await batch.commit();
+  } else {
+    for (let i = 0; i < toPush.length; i += 400) {
+      const batch = fs.writeBatch(db);
+      for (const l of toPush.slice(i, i + 400)) batch.set(fs.doc(logsCol, l.id), { ...strip(l), syncedAt: fs.serverTimestamp() });
+      await batch.commit();
+    }
   }
 
-  // 2. Récupérer les logs arrivés depuis la dernière fois
-  const q = fs.query(logsCol, fs.where('syncedAt', '>', fs.Timestamp.fromMillis(local.lastPull || 0)));
-  const snap = await fs.getDocs(q);
+  // 2. Récupérer les révisions arrivées depuis la dernière fois (paquets + anciens documents isolés)
+  const since = fs.Timestamp.fromMillis(local.lastPull || 0);
+  const [snap, psnap] = await Promise.all([
+    fs.getDocs(fs.query(logsCol, fs.where('syncedAt', '>', since))),
+    fs.getDocs(fs.query(fs.collection(base, 'logpacks'), fs.where('syncedAt', '>', since))).catch(() => null),
+  ]);
   let lastPull = local.lastPull || 0;
   const remoteLogs = [];
   snap.forEach((d) => {
     const { syncedAt, ...data } = d.data();
     if (syncedAt) lastPull = Math.max(lastPull, syncedAt.toMillis());
     remoteLogs.push({ ...data, synced: true });
+  });
+  psnap?.forEach((d) => {
+    const { syncedAt, logs } = d.data();
+    if (syncedAt) lastPull = Math.max(lastPull, syncedAt.toMillis());
+    try { for (const l of JSON.parse(logs || '[]')) if (l && l.id) remoteLogs.push({ ...l, synced: true }); } catch { problems.push('lecture d’un paquet de révisions'); }
   });
 
   // 3. État du compte : petit état + une liste par document
@@ -455,11 +613,14 @@ export async function syncNow(uid, local) {
     const json = canonJson(key, kv[key] ?? (key === 'cardEdits' ? {} : []));
     kvHash[key] = hashStr(json);
     if (remoteHash && remoteHash[key] === kvHash[key]) continue;
+    // liste vide qui n'a jamais existé sur le serveur : rien à écrire
+    if (!remoteHash?.[key] && (json === '[]' || json === '{}')) continue;
     try {
       const parts = Math.max(1, Math.ceil(json.length / PART));
       for (let i = parts - 1; i >= 0; i--) {
         const chunk = json.slice(i * PART, (i + 1) * PART);
-        await fs.setDoc(fs.doc(kvCol, i ? `${key}~${i}` : key), i ? { json: chunk } : { json: chunk, parts, hash: kvHash[key], at: fs.serverTimestamp() });
+        const ref = fs.doc(kvCol, i ? `${key}~${i}` : key);
+        await guarded(ref, (b) => b.set(ref, i ? { json: chunk } : { json: chunk, parts, hash: kvHash[key], at: fs.serverTimestamp() }));
       }
     } catch (e) { console.warn('synchro', key, e); problems.push(`envoi ${key}`); delete kvHash[key]; }
   }
@@ -468,7 +629,7 @@ export async function syncNow(uid, local) {
   const smallJson = JSON.stringify(small);
   const rh = raw.kvHash || {};
   const same = raw.v === 2 && raw.json === smallJson && Object.keys(rh).length === Object.keys(kvHash).length && LIST_KEYS.every((k) => rh[k] === kvHash[k]);
-  if (!same) await fs.setDoc(metaRef, { v: 2, json: smallJson, kvHash, updatedAt: fs.serverTimestamp() });
+  if (!same) await guarded(metaRef, (b) => b.set(metaRef, { v: 2, json: smallJson, kvHash, updatedAt: fs.serverTimestamp() }));
   localStorage.setItem(kvHashKey(uid), JSON.stringify(kvHash));
 
   // 5. Documents PDF : la liste voyage dans docsMeta, le contenu est rangé une seule fois
@@ -484,7 +645,7 @@ export async function syncNow(uid, local) {
     try {
       const buffer = await local.getBlob(doc.id);
       if (!buffer) continue;
-      await uploadFile(doc.id, buffer, uid);
+      if (!(await uploadFile(doc.id, buffer, uid))) continue;
       uploaded.add(doc.id);
       localStorage.setItem(upKey, JSON.stringify([...uploaded]));
     } catch (e) { console.warn('envoi du PDF', doc.name, e); problems.push(`envoi de « ${doc.name} »`); }
@@ -531,7 +692,15 @@ export async function claimPseudo(uid, name, prev) {
   const { db, fs } = await load();
   const key = pseudoKey(name);
   const old = prev ? pseudoKey(prev) : null;
-  await fs.runTransaction(db, async (tx) => {
+  // pas de nouveau pseudo : on libère seulement l'ancien (une suppression n'a pas besoin de jeton)
+  if (!key) {
+    if (!old) return;
+    const oref = fs.doc(db, 'pseudos', old);
+    await fs.runTransaction(db, async (tx) => { const o = await tx.get(oref); if (o.exists() && o.data().uid === uid) tx.delete(oref); });
+    return;
+  }
+  const pref = fs.doc(db, 'pseudos', key);
+  await guarded(pref, async (tx) => {
     // toutes les lectures avant les écritures
     const ref = key && fs.doc(db, 'pseudos', key);
     const oref = old && old !== key ? fs.doc(db, 'pseudos', old) : null;
@@ -540,7 +709,7 @@ export async function claimPseudo(uid, name, prev) {
     if (snap?.exists() && snap.data().uid !== uid) { const e = new Error('Ce pseudo est déjà pris.'); e.code = 'pseudo/taken'; throw e; }
     if (ref && (!snap.exists() || snap.data().name !== name)) tx.set(ref, { uid, name, at: fs.serverTimestamp() });
     if (osnap?.exists() && osnap.data().uid === uid) tx.delete(oref);
-  });
+  }, { tx: true });
 }
 
 /**
@@ -553,13 +722,14 @@ export async function renameMember(code, by, uid, name) {
   const key = pseudoKey(name);
   if (!key) throw new Error('Pseudo vide.');
   const ref = fs.doc(db, 'pseudos', key);
-  await fs.runTransaction(db, async (tx) => {
+  // un seul jeton pour les trois écritures, lié au couple classe + élève
+  await guarded(ref, async (tx) => {
     const snap = await tx.get(ref);
     if (snap.exists() && snap.data().uid !== uid) { const e = new Error('Ce pseudo est déjà pris.'); e.code = 'pseudo/taken'; throw e; }
     if (!snap.exists() || snap.data().name !== name) tx.set(ref, { uid, name, at: fs.serverTimestamp(), by, code });
     tx.update(fs.doc(db, 'classes', code, 'members', uid), { name });
     tx.set(fs.doc(db, 'classes', code, 'renames', uid), { name, by, at: fs.serverTimestamp() });
-  });
+  }, { tx: true, key: `rename/${code}/${uid}` });
 }
 /** Pseudo donné par le créateur de la classe, pas encore appliqué (null sinon). */
 export async function getRename(code, uid) {
@@ -586,15 +756,28 @@ export async function putClassAiCards(code, uid, docId, { cards, skip, model }) 
   const { db, fs } = await load();
   const json = JSON.stringify({ cards, skip: skip || [] });
   if (json.length > 800_000) return;
-  await fs.setDoc(fs.doc(db, 'classes', code, 'aicards', docId), { by: uid, at: fs.serverTimestamp(), model: String(model || '').slice(0, 60), n: cards.length, cards: json });
+  const ref = fs.doc(db, 'classes', code, 'aicards', docId);
+  await guarded(ref, (b) => b.set(ref, { by: uid, at: fs.serverTimestamp(), model: String(model || '').slice(0, 60), n: cards.length, cards: json }));
 }
 
 // ------------------------------------------------------------ avis et signalements
 // Collection « feedback » : tout le monde peut écrire (même sans compte), seul le créateur de
 // l'appli peut lire (son identifiant est dans « admins », rempli à la main dans la console Firebase).
 export async function sendFeedback(fb) {
-  const { db, fs } = await load();
-  await fs.addDoc(fs.collection(db, 'feedback'), { ...fb, status: 'new', createdAt: fs.serverTimestamp() });
+  const { auth, db, fs } = await load();
+  const data = { ...fb, status: 'new', createdAt: fs.serverTimestamp() };
+  if (auth.currentUser) {
+    const ref = fs.doc(fs.collection(db, 'feedback'));
+    await guarded(ref, (b) => b.set(ref, data));
+    return;
+  }
+  // sans compte : 100 places par jour pour toute l'appli (feedback/anon_{jour}_{n}), une place
+  // prise ne peut pas être réécrite. Un robot ne peut donc pas inonder la collection.
+  let err;
+  for (let k = 0; k < 4; k++) {
+    try { await fs.setDoc(fs.doc(db, 'feedback', `anon_${utcDay()}_${Math.floor(Math.random() * 100)}`), { ...data, uid: null }); return; } catch (e) { err = e; }
+  }
+  throw err;
 }
 export async function isAppAdmin(uid) {
   const { db, fs } = await load();

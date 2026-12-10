@@ -1,25 +1,85 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // ---------- Jetons d'écriture (anti-surcharge) ----------
+    // Chaque écriture est accompagnée, dans le même envoi groupé, d'un jeton : le compteur
+    // limits/{uid} avance de 1 et porte l'adresse du document écrit (« last »). Un jeton ne vaut
+    // donc que pour un document, et un compte n'en a que 1 500 par jour (et 500 Mo de PDF) :
+    // une seule personne ne peut plus épuiser le quota gratuit de toute l'appli.
+    function today() { return int(request.time.toMillis() / 86400000); }
+    function tokPath() { return /databases/$(database)/documents/limits/$(request.auth.uid); }
+    function token(key) {
+      return request.auth != null
+        && getAfter(tokPath()).data.t == request.time
+        && getAfter(tokPath()).data.last == key;
+    }
+    // le même envoi a compté la taille du PDF dans les Mo du jour
+    function mbSpent(size) {
+      let p = tokPath();
+      let before = (exists(p) && int(get(p).data.t.toMillis() / 86400000) == today()) ? get(p).data.mb : 0;
+      return getAfter(p).data.mb >= before + math.ceil(size / 1048576.0);
+    }
+    match /limits/{uid} {
+      function sameDay() { return resource != null && int(resource.data.t.toMillis() / 86400000) == today(); }
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['n', 'mb', 't', 'last'])
+        && request.resource.data.t == request.time
+        && request.resource.data.last is string && request.resource.data.last.size() <= 300
+        && request.resource.data.n == (sameDay() ? resource.data.n + 1 : 1)
+        && request.resource.data.n <= 1500
+        && request.resource.data.mb is int
+        && request.resource.data.mb >= (sameDay() ? resource.data.mb : 0)
+        && request.resource.data.mb <= 500;
+    }
+
     // Données personnelles (progression, réglages, colles…) : visibles seulement par soi.
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    // Écritures avec jeton ; les révisions partent en paquets (logpacks) : une écriture par envoi.
+    match /users/{uid} {
+      function me() { return request.auth != null && request.auth.uid == uid; }
+      match /{document=**} {
+        allow read: if me();
+      }
+      match /logs/{id} {
+        allow create, update: if me() && token('users/' + uid + '/logs/' + id);
+      }
+      match /logpacks/{id} {
+        allow create: if me() && token('users/' + uid + '/logpacks/' + id)
+          && request.resource.data.keys().hasOnly(['logs', 'n', 'syncedAt'])
+          && request.resource.data.logs is string && request.resource.data.logs.size() <= 900000
+          && request.resource.data.n is int && request.resource.data.syncedAt == request.time;
+      }
+      match /meta/{id} {
+        allow create, update: if me() && token('users/' + uid + '/meta/' + id);
+      }
+      match /kv/{id} {
+        allow create, update: if me() && token('users/' + uid + '/kv/' + id) && id.size() <= 40;
+      }
     }
     // PDF rangés une seule fois, sous leur empreinte. Lecture un par un seulement
     // (impossible de lister) : il faut déjà connaître l'empreinte du fichier.
-    // Sécurité : l'empreinte est bien une empreinte (32 à 64 caractères hexadécimaux), les morceaux sont
-    // des octets de 720 Ko au plus, et on ne peut plus en ajouter une fois le fichier complet.
+    // La fiche est créée d'abord (done: false, avec jeton, taille comptée dans les Mo du jour), puis
+    // seul son auteur ajoute les morceaux annoncés (720 Ko au plus, jamais réécrits), puis done: true.
+    // Les fichiers envoyés avant ce changement (sans « done ») sont complets.
     match /files/{sha} {
+      function f() { return get(/databases/$(database)/documents/files/$(sha)).data; }
       allow get: if request.auth != null;
       allow create: if request.auth != null && sha.matches('^[0-9a-f]{32,64}$')
         && request.resource.data.by == request.auth.uid
-        && request.resource.data.keys().hasOnly(['size', 'chunks', 'by', 'at'])
-        && request.resource.data.size is int && request.resource.data.size <= 150000000
-        && request.resource.data.chunks is int && request.resource.data.chunks <= 220;
+        && request.resource.data.keys().hasOnly(['size', 'chunks', 'by', 'at', 'done'])
+        && request.resource.data.done == false
+        && request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 150000000
+        && request.resource.data.chunks is int && request.resource.data.chunks >= 1 && request.resource.data.chunks <= 220
+        && request.resource.data.chunks == math.ceil(request.resource.data.size / 716800.0)
+        && token('files/' + sha) && mbSpent(request.resource.data.size);
+      allow update: if request.auth != null && resource.data.by == request.auth.uid
+        && resource.data.get('done', true) == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done'])
+        && request.resource.data.done == true;
       match /chunks/{i} {
         allow get: if request.auth != null;
-        allow create: if request.auth != null && sha.matches('^[0-9a-f]{32,64}$') && i.matches('^[0-9]{1,3}$')
-          && !exists(/databases/$(database)/documents/files/$(sha))
+        allow create: if request.auth != null && i.matches('^[0-9]{1,3}$')
+          && f().by == request.auth.uid && f().get('done', true) == false && int(i) < f().chunks
           && request.resource.data.keys().hasOnly(['data'])
           && request.resource.data.data is bytes && request.resource.data.data.size() <= 737280;
       }
@@ -33,8 +93,16 @@ service cloud.firestore {
     match /admins/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
     }
+    // Avec un compte : un jeton par avis. Sans compte : 100 places par jour pour toute l'appli
+    // (feedback/anon_{jour}_{0 à 99}), une place prise ne peut pas être réécrite.
     match /feedback/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['type', 'text', 'rating', 'version', 'device', 'uid', 'name', 'status', 'createdAt'])
+      function anonSlot() {
+        return id.matches('^anon_[0-9]{5,6}_[0-9]{1,2}$')
+          && int(id.split('_')[1]) >= today() - 1 && int(id.split('_')[1]) <= today()
+          && request.resource.data.uid == null;
+      }
+      allow create: if (anonSlot() || token('feedback/' + id))
+        && request.resource.data.keys().hasOnly(['type', 'text', 'rating', 'version', 'device', 'uid', 'name', 'status', 'createdAt'])
         && request.resource.data.type in ['bug', 'idee', 'avis']
         && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 3000
         && (request.resource.data.rating == null || (request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5))
@@ -64,9 +132,13 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/classes/$(d.code)/members/$(d.uid));
       }
       allow get: if request.auth != null;
-      allow create: if request.auth != null && key.size() <= 60 && nameOk()
+      function tokOk() {
+        return token('pseudos/' + key)
+          || ('code' in request.resource.data && token('rename/' + request.resource.data.code + '/' + request.resource.data.uid));
+      }
+      allow create: if request.auth != null && key.size() <= 60 && nameOk() && tokOk()
         && request.resource.data.at == request.time && (forSelf() || byCreator());
-      allow update: if request.auth != null && nameOk() && (
+      allow update: if request.auth != null && nameOk() && tokOk() && (
         (resource.data.uid == request.auth.uid && forSelf())
         || (byCreator() && request.resource.data.uid == resource.data.uid));
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
@@ -86,13 +158,13 @@ service cloud.firestore {
       }
 
       allow get: if signedIn() && code.size() >= 8;
-      allow create: if signedIn() && code.size() >= 8 && code.size() <= 40
+      allow create: if signedIn() && code.size() >= 8 && code.size() <= 40 && token('classes/' + code)
         && request.resource.data.keys().hasOnly(['name', 'owner', 'admins', 'banned', 'createdAt'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 60
         && request.resource.data.owner == request.auth.uid
         && request.resource.data.admins == [request.auth.uid]
         && request.resource.data.banned == [];
-      allow update: if isAdmin()
+      allow update: if isAdmin() && token('classes/' + code)
         && (request.resource.data.owner == resource.data.owner || isOwner())
         && request.resource.data.owner in request.resource.data.admins
         && !request.resource.data.banned.hasAny(request.resource.data.admins)
@@ -112,16 +184,19 @@ service cloud.firestore {
           return e.keys().hasOnly(['s', 't']) && e.s in ['on', 'away', 'focus', 'off'] && e.t == request.time;
         }
         allow get: if isMember();
-        allow create: if isMember() && id == 'all' && request.resource.data.keys().hasOnly([request.auth.uid]) && entryOk();
-        allow update: if isMember() && id == 'all'
+        allow create: if isMember() && id == 'all' && token('classes/' + code + '/presence/all')
+          && request.resource.data.keys().hasOnly([request.auth.uid]) && entryOk();
+        allow update: if isMember() && id == 'all' && token('classes/' + code + '/presence/all')
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([request.auth.uid]) && entryOk();
       }
 
       // Membres : visibles par les membres. Chacun s'inscrit lui-même (sauf s'il a été retiré)
       // et publie son profil (statistiques, bio, personnalisation) pour la classe.
       match /members/{uid} {
-        allow read: if isMember();
+        allow get: if isMember();
+        allow list: if isMember() && request.query.limit <= 300;
         allow create, update: if signedIn() && request.auth.uid == uid
+          && token('classes/' + code + '/members/' + uid)
           && !(uid in cls().banned)
           && request.resource.data.keys().hasOnly(['name', 'photo', 'joinedAt', 'lastSeen', 'stats', 'profile'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 100
@@ -131,16 +206,16 @@ service cloud.firestore {
           && (!('profile' in request.resource.data) || request.resource.data.profile == null
             || !('bio' in request.resource.data.profile) || request.resource.data.profile.bio.size() <= 200);
         // le créateur de la classe (ou de l'appli) peut changer le pseudo affiché d'un membre
-        allow update: if (isOwner() || isAppAdmin())
+        allow update: if (isOwner() || isAppAdmin()) && token('rename/' + code + '/' + uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
           && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 30;
-        allow delete: if signedIn() && request.auth.uid == uid;
+        allow delete: if signedIn() && request.auth.uid == uid && resource != null;
       }
 
       // Pseudo changé par le créateur : une note que l'élève applique puis efface.
       match /renames/{uid} {
         allow get: if signedIn() && (request.auth.uid == uid || isOwner() || isAppAdmin());
-        allow create, update: if (isOwner() || isAppAdmin())
+        allow create, update: if (isOwner() || isAppAdmin()) && token('rename/' + code + '/' + uid)
           && request.resource.data.keys().hasOnly(['name', 'by', 'at'])
           && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
           && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 30;
@@ -152,8 +227,9 @@ service cloud.firestore {
       // tout membre peut ajouter ou retirer une réaction. Rien n'est effacé pour de bon.
       match /messages/{id} {
         function textOk(d) { return d.text is string && d.text.size() <= 2000; }
-        allow read: if isMember();
-        allow create: if isMember()
+        allow get: if isMember();
+        allow list: if isMember() && request.query.limit <= 100;
+        allow create: if isMember() && token('classes/' + code + '/messages/' + id)
           && request.resource.data.by == request.auth.uid
           && request.resource.data.at == request.time
           && textOk(request.resource.data)
@@ -166,7 +242,7 @@ service cloud.firestore {
           && (!('replyTo' in request.resource.data) || request.resource.data.replyTo == null
             || (request.resource.data.replyTo.text is string && request.resource.data.replyTo.text.size() <= 300))
           && (!('poll' in request.resource.data) || (request.resource.data.poll.options.size() >= 2 && request.resource.data.poll.options.size() <= 6));
-        allow update: if isMember() && textOk(request.resource.data) && (
+        allow update: if isMember() && token('classes/' + code + '/messages/' + id) && textOk(request.resource.data) && (
           (resource.data.by == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt', 'deleted', 'replyTo', 'doc', 'mentions', 'poll', 'closed']))
           || (isAdmin()
@@ -182,18 +258,21 @@ service cloud.firestore {
       // Quiz en direct : réservés aux membres. L'animateur crée et fait avancer son quiz ;
       // chaque joueur n'écrit que sa propre fiche (nom, photo, réponses).
       match /quiz/{qid} {
-        allow read: if isMember();
-        allow create: if isMember()
+        allow get: if isMember();
+        allow list: if isMember() && request.query.limit <= 10;
+        allow create: if isMember() && token('classes/' + code + '/quiz/' + qid)
           && request.resource.data.host == request.auth.uid
           && request.resource.data.questions.size() <= 20
           && request.resource.data.title is string && request.resource.data.title.size() <= 100;
-        allow update: if isMember() && resource.data.host == request.auth.uid
+        allow update: if isMember() && token('classes/' + code + '/quiz/' + qid) && resource.data.host == request.auth.uid
           && request.resource.data.host == resource.data.host
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'idx', 'qStart', 'key']);
         allow delete: if signedIn() && (resource.data.host == request.auth.uid || isAdmin());
         match /players/{uid} {
-          allow read: if isMember();
+          allow get: if isMember();
+          allow list: if isMember() && request.query.limit <= 100;
           allow create, update: if isMember() && request.auth.uid == uid
+            && token('classes/' + code + '/quiz/' + qid + '/players/' + uid)
             && request.resource.data.keys().hasOnly(['name', 'photo', 'joinedAt', 'frame', 'answers']);
           allow delete: if signedIn() && request.auth.uid == uid;
         }
@@ -203,7 +282,8 @@ service cloud.firestore {
       // Un élève avec une clé Gemini les écrit, ses camarades qui ont le même cours les reprennent.
       match /aicards/{docId} {
         allow read: if isMember();
-        allow create, update: if isMember() && request.resource.data.by == request.auth.uid
+        allow create, update: if isMember() && token('classes/' + code + '/aicards/' + docId)
+          && request.resource.data.by == request.auth.uid
           && request.resource.data.keys().hasOnly(['by', 'at', 'model', 'n', 'cards'])
           && request.resource.data.at == request.time
           && request.resource.data.cards is string && request.resource.data.cards.size() <= 800000
@@ -213,8 +293,12 @@ service cloud.firestore {
 
       // Bibliothèque de la classe : réservée aux membres.
       match /docs/{sha} {
-        allow read: if isMember();
-        allow create: if isMember() && request.resource.data.by == request.auth.uid && sha.matches('^[0-9a-f]{32,64}$')
+        allow get: if isMember();
+        allow list: if isMember() && request.query.limit <= 800;
+        // une fiche ne se partage que si le PDF existe vraiment sur le serveur
+        allow create: if isMember() && token('classes/' + code + '/docs/' + sha)
+          && request.resource.data.by == request.auth.uid && sha.matches('^[0-9a-f]{32,64}$')
+          && exists(/databases/$(database)/documents/files/$(sha))
           && request.resource.data.keys().hasOnly(['name', 'kind', 'subjectId', 'size', 'addedAt', 'chapter', 'chapterTitle', 'by'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 300;
         allow delete: if signedIn() && (resource.data.by == request.auth.uid || isAdmin());

@@ -8,14 +8,14 @@ import { VitePWA } from 'vite-plugin-pwa';
 // le navigateur refuserait de l'exécuter.
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'wasm-unsafe-eval' https://apis.google.com https://www.gstatic.com",
+  "script-src 'self' 'wasm-unsafe-eval' https://apis.google.com https://www.gstatic.com https://www.google.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "media-src 'self' data: blob: https:",
   "connect-src 'self' data: blob: https: wss:",
   "worker-src 'self' blob:",
-  "frame-src https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
+  "frame-src https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://www.google.com https://recaptcha.google.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

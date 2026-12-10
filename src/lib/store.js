@@ -1773,6 +1773,11 @@ export async function syncNow() {
     if (state.sync.status !== 'error' || !state.sync.quota) set({ sync: { ...state.sync, status: 'error', quota: true, error: syncDownText(true) } });
     return;
   }
+  // plafond d'envois du jour atteint (protection du serveur) : on n'insiste pas avant demain
+  if (Date.now() < limitedUntil) {
+    if (state.sync.status !== 'error') set({ sync: { ...state.sync, status: 'error', quota: false, error: limitText } });
+    return;
+  }
   if (syncing) { againMs = Math.min(againMs, 2500); return; }
   syncing = true;
   againMs = Infinity;
@@ -1850,6 +1855,13 @@ export async function syncNow() {
     await fetchAccountDocs(res.toFetch);
   } catch (e) {
     console.error(e);
+    if (e?.limit) {
+      // le lendemain (minuit UTC), le compteur du serveur repart à zéro
+      limitedUntil = (Math.floor(Date.now() / 86400000) + 1) * 86400000 + 60_000;
+      limitText = `${e.message} Ta progression reste sur l’appareil.`;
+      set({ sync: { ...state.sync, status: 'error', quota: false, error: limitText } });
+      return;
+    }
     const server = /quota|exhausted|offline|unavailable|deadline/i.test(e.message || '');
     const quota = server && (await sync.quotaExceeded());
     set({ sync: { ...state.sync, status: 'error', quota, error: server ? syncDownText(quota) : e.message } });
@@ -1860,6 +1872,7 @@ export async function syncNow() {
   }
 }
 
+let limitedUntil = 0, limitText = '';
 const syncDownText = (quota) => (quota
   ? `Serveur saturé pour aujourd’hui (quota gratuit atteint) : ta progression reste sur l’appareil et partira vers ${sync.quotaResetTime()}.`
   : 'Le serveur ne répond pas : ta progression reste sur l’appareil, on réessaie tout seul.');

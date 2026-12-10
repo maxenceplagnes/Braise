@@ -1,5 +1,5 @@
 import { startPresence } from './lib/presence.js';
-import { Resources } from './screens/Resources.jsx';
+const Resources = lazyScreen(() => import('./screens/Resources.jsx'), 'Resources');
 import { useEffect, useState } from 'preact/hooks';
 import { useStore } from './lib/store.js';
 import { Icon } from './components/Icon.jsx';
@@ -11,41 +11,43 @@ import { Home } from './screens/Home.jsx';
 import { Session, Practice, Drill } from './screens/Session.jsx';
 import { Library } from './screens/Library.jsx';
 import { Chapter } from './screens/Chapter.jsx';
-import { Stats } from './screens/Stats.jsx';
+const Stats = lazyScreen(() => import('./screens/Stats.jsx'), 'Stats');
 import { Cards, Deck, Review } from './screens/Cards.jsx';
-import { Settings } from './screens/Settings.jsx';
-import { Feedback } from './screens/Feedback.jsx';
-import { Reader } from './screens/Reader.jsx';
-import { English } from './screens/English.jsx';
-import { Colle } from './screens/Colle.jsx';
-import { EnglishDeck } from './screens/EnglishDeck.jsx';
-import { Shop } from './screens/Shop.jsx';
-import { Colles, ProgrammePage } from './screens/Colles.jsx';
-import { FrenchText } from './screens/Francais.jsx';
-import { SciColle } from './screens/SciColle.jsx';
-import { SI } from './screens/SI.jsx';
-import { Exam } from './screens/Exam.jsx';
-import { Planning } from './screens/Planning.jsx';
+const Settings = lazyScreen(() => import('./screens/Settings.jsx'), 'Settings');
+const Feedback = lazyScreen(() => import('./screens/Feedback.jsx'), 'Feedback');
+const Reader = lazyScreen(() => import('./screens/Reader.jsx'), 'Reader');
+const English = lazyScreen(() => import('./screens/English.jsx'), 'English');
+const Colle = lazyScreen(() => import('./screens/Colle.jsx'), 'Colle');
+const EnglishDeck = lazyScreen(() => import('./screens/EnglishDeck.jsx'), 'EnglishDeck');
+const Shop = lazyScreen(() => import('./screens/Shop.jsx'), 'Shop');
+const Colles = lazyScreen(() => import('./screens/Colles.jsx'), 'Colles');
+const ProgrammePage = lazyScreen(() => import('./screens/Colles.jsx'), 'ProgrammePage');
+const FrenchText = lazyScreen(() => import('./screens/Francais.jsx'), 'FrenchText');
+const SciColle = lazyScreen(() => import('./screens/SciColle.jsx'), 'SciColle');
+const SI = lazyScreen(() => import('./screens/SI.jsx'), 'SI');
+const Exam = lazyScreen(() => import('./screens/Exam.jsx'), 'Exam');
+const Planning = lazyScreen(() => import('./screens/Planning.jsx'), 'Planning');
 import { Welcome, Join } from './screens/Account.jsx';
-import { MindMap } from './screens/MindMap.jsx';
-import { Download } from './screens/Download.jsx';
+const MindMap = lazyScreen(() => import('./screens/MindMap.jsx'), 'MindMap');
+const Download = lazyScreen(() => import('./screens/Download.jsx'), 'Download');
 import { Focus, FocusRunner, FocusNav, FocusPill } from './screens/Focus.jsx';
 import { SearchPalette, openSearch } from './components/Search.jsx';
 import { DropZone } from './components/DropZone.jsx';
 import { Tour } from './components/Tour.jsx';
-import { Classe } from './screens/Classe.jsx';
+const Classe = lazyScreen(() => import('./screens/Classe.jsx'), 'Classe');
 import { ProfileHost, openProfile } from './components/Profile.jsx';
 import { startSocial } from './lib/social.js';
 import { startChat, useChat, unreadCount } from './lib/chat.js';
-import { Gammes } from './screens/Gammes.jsx';
-import { Games } from './screens/Games.jsx';
-import { Qcm } from './screens/Qcm.jsx';
-import { Mistakes } from './screens/Mistakes.jsx';
-import { Timetable } from './screens/Timetable.jsx';
+const Gammes = lazyScreen(() => import('./screens/Gammes.jsx'), 'Gammes');
+const Games = lazyScreen(() => import('./screens/Games.jsx'), 'Games');
+const Qcm = lazyScreen(() => import('./screens/Qcm.jsx'), 'Qcm');
+const Mistakes = lazyScreen(() => import('./screens/Mistakes.jsx'), 'Mistakes');
+const Timetable = lazyScreen(() => import('./screens/Timetable.jsx'), 'Timetable');
 import { MascotHost } from './components/Mascot.jsx';
 import { Ambience } from './lib/ambience.js';
 import { safeImg } from './lib/safe.js';
 import { Guard } from './components/Guard.jsx';
+import { lazyScreen, preloadScreens } from './components/Lazy.jsx';
 
 /** Le stockage de l'appareil ne répond pas : on l'explique, avec de quoi s'en sortir. */
 function BootError({ message }) {
@@ -95,7 +97,7 @@ const TABS = [
 function ChatNav({ active }) {
   const s = useStore();
   const c = useChat();
-  useEffect(() => { startChat(); startSocial(); startPresence(); }, []);
+  useEffect(() => { startChat(); startSocial(); startPresence(); preloadScreens(); }, []);
   const { n, mentions } = active || !s.kv.settings.classCode ? { n: 0, mentions: 0 } : unreadCount(c);
   return (
     <a href="#/classe" class={`nav-chat ${active ? 'on' : ''}`} title={s.kv.settings.classCode ? 'Ta classe : discussion, classement, membres' : 'Rejoindre ta classe (code ou QR code)'}>
