@@ -7,6 +7,22 @@ import { getState } from '../lib/store.js';
 const today = () => new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 const Foot = () => <p class="pr-foot">Imprimé depuis Epsilon · {today()}</p>;
 
+/** Texte de colle de français : une page, lignes numérotées de 5 en 5 (mêmes numéros qu'à l'écran). */
+export function printFrText(text, lines) {
+  return printNode(
+    <div class="pr-doc pr-fr">
+      <p class="pr-kicker">Colle de français · préparation 30 min</p>
+      <h1>{text.title}</h1>
+      <p class="pr-sub">{text.fr ? text.author || '' : 'Texte d’entraînement Epsilon'}</p>
+      <div class="pr-frlines">
+        {lines.map((l) => <div class={`pr-frl ${l.first && l.p ? 'para' : ''}`}><span class="pr-frn">{l.n % 5 === 0 ? l.n : ''}</span>{l.text}</div>)}
+      </div>
+      <Foot />
+    </div>,
+    text.title,
+  );
+}
+
 export function printArticle(article, { fiche = null, title } = {}) {
   return printNode(
     <div class="pr-doc pr-article">

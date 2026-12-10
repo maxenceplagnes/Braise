@@ -21,6 +21,7 @@ import { Colle } from './screens/Colle.jsx';
 import { EnglishDeck } from './screens/EnglishDeck.jsx';
 import { Shop } from './screens/Shop.jsx';
 import { Colles, ProgrammePage } from './screens/Colles.jsx';
+import { FrenchText } from './screens/Francais.jsx';
 import { SciColle } from './screens/SciColle.jsx';
 import { Exam } from './screens/Exam.jsx';
 import { Planning } from './screens/Planning.jsx';
@@ -163,10 +164,11 @@ export function App() {
     case 'telecharger': screen = <Download />; wide = true; break;
     case 'planning': screen = <Planning query={query} key={query.get('d') || ''} />; wide = true; break;
     case 'colle': screen = <Colle articleId={arg} query={query} key={arg} />; narrow = true; break;
+    case 'fr': screen = <FrenchText textId={arg} query={query} key={arg} />; narrow = true; break;
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />; wide = true;
   }
-  const activeTab = ['chapter', 'read', 'mindmap'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'prog', 'sci', 'exam', 'english', 'gammes'].includes(top) ? 'colles' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
+  const activeTab = ['chapter', 'read', 'mindmap'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'fr', 'prog', 'sci', 'exam', 'english', 'gammes'].includes(top) ? 'colles' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
 
   return (
     <div class="app">

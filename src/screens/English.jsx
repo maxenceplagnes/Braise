@@ -15,6 +15,7 @@ import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { LineChart, DataTable } from '../components/Charts.jsx';
 import { MathText } from '../components/MathText.jsx';
+import { FR_SHEET } from '../lib/francais.js';
 
 /** Grille de colle avec les barèmes choisis par l'utilisateur. */
 export function colleSheet(settings) {
@@ -51,7 +52,7 @@ export function ColleHub() {
   const [moreHl, setMoreHl] = useState(false);
   const articles = s.news?.articles || [];
   const headlines = (s.news?.headlines || []).filter((h) => !theme || h.themes?.includes(theme));
-  const mine = s.kv.myArticles || [];
+  const mine = (s.kv.myArticles || []).filter((a) => !a.fr);
   const shown = articles.filter((a) => !theme || a.themes?.includes(theme));
   const themesHere = THEMES.filter((t) => articles.some((a) => a.themes?.includes(t.id)));
   const done = new Set((s.kv.colles || []).filter((c) => !c.deleted).map((c) => c.articleId));
@@ -347,7 +348,7 @@ export function BatchSheet({ onClose }) {
 
 // ---------------- Suivi des colles (toutes matières) ----------------
 export const colleSubject = (c) => c.subject || 'anglais';
-const SUBJ_LABEL = { anglais: '🇬🇧 Anglais', maths: '📐 Maths', physique: '⚛️ Physique', chimie: '🧪 Chimie', si: '⚙️ SI', info: '💻 Info' };
+const SUBJ_LABEL = { anglais: '🇬🇧 Anglais', francais: '📖 Français', maths: '📐 Maths', physique: '⚛️ Physique', chimie: '🧪 Chimie', si: '⚙️ SI', info: '💻 Info' };
 export const subjLabel = (id, s) => SUBJ_LABEL[id] || s?.kv.subjects.find((x) => x.id === id)?.short || id;
 const kindLabel = (c) => (c.kind === 'real' ? 'colle en classe' : c.kind === 'exam' ? 'épreuve chronométrée' : c.kind === 'demo' ? 'démo récitée' : 'entraînement');
 const kindIcon = (c) => (c.kind === 'real' ? 'camera' : c.kind === 'exam' ? 'clock' : c.kind === 'demo' ? 'key' : 'mic');
@@ -367,7 +368,7 @@ export function ColleHistory() {
   const avg = scored.length ? scored.reduce((a, c) => a + c.score20, 0) / scored.length : null;
   // moyenne par critère (entraînements)
   const sheet = colleSheet(s.kv.settings);
-  const perCrit = (subj && subj !== 'anglais' ? [] : sheet.criteria).map((cr) => {
+  const perCrit = (subj === 'francais' ? FR_SHEET.criteria : subj && subj !== 'anglais' ? [] : sheet.criteria).map((cr) => {
     const vals = colles.filter((c) => c.scores?.[cr.id] != null).map((c) => c.scores[cr.id] / (c.maxes?.[cr.id] || cr.max));
     return { ...cr, pct: vals.length ? Math.round((vals.reduce((a, v) => a + v, 0) / vals.length) * 100) : null };
   }).filter((c) => c.pct != null);
@@ -427,7 +428,7 @@ export function ColleHistory() {
               ))}
             </div>
           </div>
-        ) : <div class="card tint small muted">Aucune colle pour l’instant. Lance une simulation (maths, physique ou anglais), ou note ici tes colles passées en classe avec les recommandations du colleur.</div>}
+        ) : <div class="card tint small muted">Aucune colle pour l’instant. Lance une simulation (maths, physique, anglais ou français), ou note ici tes colles passées en classe avec les recommandations du colleur.</div>}
       </div>
       {open && <ColleSheet colle={open} onClose={() => setOpen(null)} />}
       {real && <RealColleSheet onClose={() => setReal(false)} />}
@@ -474,10 +475,10 @@ function ColleSheet({ colle, onClose }) {
         </div>
       )}
       {colle.durations?.total != null && <p class="small muted">Durée : {fmt(colle.durations.total)}</p>}
-      {colle.durations?.prep != null && <p class="small muted">Préparation {fmt(colle.durations.prep)} · présentation {fmt(colle.durations.talk)}{colle.durations.parts ? ` (${colle.durations.parts.map((p, i) => `${sheet.talk[i]?.label.split(' ')[0]} ${fmt(p)}`).join(', ')})` : ''}</p>}
-      {colle.scores && colleSubject(colle) === 'anglais' && (
+      {colle.durations?.prep != null && <p class="small muted">Préparation {fmt(colle.durations.prep)} · présentation {fmt(colle.durations.talk)}{colle.durations.parts ? ` (${colle.durations.parts.map((p, i) => `${(colle.frId ? ['Analyse', 'Développement', 'Entretien'][i] : sheet.talk[i]?.label.split(' ')[0]) || ''} ${fmt(p)}`).join(', ')})` : ''}</p>}
+      {colle.scores && ['anglais', 'francais'].includes(colleSubject(colle)) && (
         <div class="list">
-          {sheet.criteria.filter((c) => colle.scores[c.id] != null).map((c) => (
+          {(colleSubject(colle) === 'francais' ? FR_SHEET : sheet).criteria.filter((c) => colle.scores[c.id] != null).map((c) => (
             <div class="list-item"><span class="grow small">{c.label}</span><b class="small">{colle.scores[c.id]}/{colle.maxes?.[c.id] ?? c.max}</b></div>
           ))}
         </div>
@@ -499,6 +500,7 @@ function ColleSheet({ colle, onClose }) {
       <div class="row" style={{ marginTop: 16, gap: 8 }}>
         <button class="btn outline danger" onClick={() => { if (confirm('Supprimer cette colle ?')) { deleteColle(colle.id); db.del('blobs', `photo:${colle.id}`); onClose(); } }}><Icon name="trash" size={16} /></button>
         {colle.articleId && <a class="btn outline grow" href={`#/colle/${encodeURIComponent(colle.articleId)}`}>Revoir l’article</a>}
+        {colle.frId && <a class="btn outline grow" href={`#/fr/${encodeURIComponent(colle.frId)}`}>Revoir le texte</a>}
         <button class="btn primary grow" onClick={onClose}>Fermer</button>
       </div>
     </Sheet>
@@ -538,7 +540,7 @@ function RealColleSheet({ onClose }) {
       <p class="small muted" style={{ marginTop: 4 }}>Le débrief compte : garde une trace de l’appréciation et des recommandations du colleur.</p>
       <label class="field"><span>Matière</span>
         <select value={subject} onChange={(e) => setSubject(e.target.value)}>
-          {[...new Set(['anglais', 'maths', 'physique', ...s.kv.subjects.map((x) => x.id)])].map((id) => <option value={id}>{subjLabel(id, s)}</option>)}
+          {[...new Set(['anglais', 'francais', 'maths', 'physique', ...s.kv.subjects.map((x) => x.id)])].map((id) => <option value={id}>{subjLabel(id, s)}</option>)}
         </select>
       </label>
       <div class="row" style={{ gap: 10 }}>

@@ -1,5 +1,5 @@
 // Onglet « Colle » : maths (programme de la semaine, démonstrations, exercices),
-// physique (chapitres au choix), anglais (articles d'actualité) et suivi.
+// physique (chapitres au choix), anglais (articles d'actualité), français (textes de réflexion) et suivi.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   useStore, programmes, programmeById, programmeChapters, setProgrammeChapters, importProgrammePdf,
@@ -15,6 +15,7 @@ import { Crop } from '../components/Crop.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { ColleHub, ColleHistory, subjLabel } from './English.jsx';
 import { printProgramme } from '../components/PrintDocs.jsx';
+import { FrenchHub } from './Francais.jsx';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const short = (d) => { if (!d) return ''; const [, m, j] = d.split('-').map(Number); return `${j} ${MONTHS[m - 1]}`; };
@@ -49,6 +50,12 @@ export function Colles({ query }) {
   const [tab, setTab] = useState(() => query.get('s') || localStorage.getItem('braise-colle-tab') || 'maths');
   useEffect(() => { const q = query.get('s'); if (q && q !== tab) setTab(q); }, [query.get('s')]);
   const go = (t) => { setTab(t); localStorage.setItem('braise-colle-tab', t); history.replaceState(null, '', `#/colles?s=${t}`); };
+  // onglets plus larges que l'écran du téléphone : on garde l'onglet actif visible
+  const bar = useRef(null);
+  useEffect(() => {
+    const el = bar.current, on = el?.querySelector('button.on');
+    if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  }, [tab]);
   return (
     <div>
       <div class="page-head">
@@ -57,13 +64,14 @@ export function Colles({ query }) {
           <h1>{tab === 'suivi' ? 'Mon suivi' : 'Prépare tes colles'}</h1>
         </div>
       </div>
-      <div class="subtabs colle-tabs">
+      <div class="subtabs colle-tabs" ref={bar}>
         <button class={tab === 'maths' ? 'on' : ''} onClick={() => go('maths')}>📐 Maths</button>
         <button class={tab === 'physique' ? 'on' : ''} onClick={() => go('physique')}>⚛️ Physique</button>
         <button class={tab === 'anglais' ? 'on' : ''} onClick={() => go('anglais')}>🇬🇧 Anglais</button>
+        <button class={tab === 'francais' ? 'on' : ''} onClick={() => go('francais')}>📖 Français</button>
         <button class={tab === 'suivi' ? 'on' : ''} onClick={() => go('suivi')}><Icon name="history" size={16} /> Suivi</button>
       </div>
-      {tab === 'maths' ? <MathsSection /> : tab === 'physique' ? <PhysicsSection /> : tab === 'anglais' ? <ColleHub /> : <ColleHistory />}
+      {tab === 'maths' ? <MathsSection /> : tab === 'physique' ? <PhysicsSection /> : tab === 'anglais' ? <ColleHub /> : tab === 'francais' ? <FrenchHub /> : <ColleHistory />}
     </div>
   );
 }

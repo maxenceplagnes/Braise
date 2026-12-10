@@ -705,7 +705,9 @@ a.stat { text-decoration: none; color: inherit; }
 [data-card='slate'] .flash .speak, [data-card='neon'] .flash .speak, [data-card='kraft'] .flash .speak { color: inherit; }
 
 /* ---------- v0.5 : onglet Colle ---------- */
-.colle-tabs button { font-size: calc(13px * var(--ts, 1)); padding: 9px 4px; }
+.colle-tabs { overflow-x: auto; scrollbar-width: none; }
+.colle-tabs::-webkit-scrollbar { display: none; }
+.colle-tabs button { flex: 1 0 auto; font-size: calc(13px * var(--ts, 1)); padding: 9px 9px; }
 .audio-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 10px; margin: 6px 0 12px; border-radius: 16px; background: var(--surface-2); position: sticky; top: 8px; z-index: 3; }
 .article p.reading, .article h4.reading { background: color-mix(in srgb, var(--primary-2) 12%, transparent); border-radius: 10px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary-2) 12%, transparent); transition: background .3s; }
 .prog-num { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); font-family: var(--serif); font-weight: 700; flex-shrink: 0; }
@@ -1924,6 +1926,10 @@ button.lc:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.1
 .pr-lic { font-size: 8pt; color: #777; margin-top: 4mm; }
 .pr-break { break-before: page; }
 .pr-foot { font-size: 8pt; color: #999; text-align: right; margin-top: 8mm; }
+.pr-fr .pr-frlines { font-family: var(--serif); font-size: 12pt; line-height: 1.55; margin-top: 4mm; }
+.pr-frl { position: relative; padding-left: 10mm; white-space: nowrap; }
+.pr-frl.para { text-indent: 6mm; }
+.pr-frn { position: absolute; left: 0; text-indent: 0; font-family: var(--font); font-size: 8pt; color: #777; font-weight: 800; top: 2pt; }
 .pr-demos { padding-left: 6mm; }
 .pr-demos li { margin-bottom: 2.5mm; break-inside: avoid; }
 .pr-demo-t { font-weight: 700; display: block; }
@@ -2691,3 +2697,19 @@ button.m-stage { font: inherit; color: inherit; background: none; border: 2px so
 .ai-box summary { cursor: pointer; font-weight: 700; font-size: calc(13.5px * var(--ts, 1)); color: var(--ink-2); padding: 2px 0; }
 .ai-box[open] summary { margin-bottom: 8px; }
 .ai-by { text-align: center; }
+
+/* colle de français : texte aux lignes numérotées (56 caractères par ligne, comme sur la feuille) */
+.fr-wrap { container-type: inline-size; }
+.fr-text { font-family: var(--serif); font-size: clamp(10px, 3.1cqi, 17px); line-height: 1.6; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px 10px 14px 2px; }
+.fr-line { display: flex; gap: 6px; align-items: baseline; border-radius: 6px; }
+.fr-line.para { margin-top: .35em; }
+.fr-line.para .fr-t { text-indent: 1.4em; }
+.fr-line.mark { background: color-mix(in srgb, var(--accent, #f5a524) 22%, transparent); }
+.fr-n { flex: none; width: 1.9em; text-align: right; font-family: var(--font); font-size: .68em; font-weight: 800; color: var(--ink-3); }
+.fr-t { flex: 1; min-width: 0; }
+.fr-ref { border: 0; background: color-mix(in srgb, var(--ink-3) 16%, transparent); color: inherit; font: inherit; font-size: .8em; font-weight: 800; border-radius: 6px; padding: 0 5px; cursor: pointer; white-space: nowrap; }
+.fr-plan, .fr-args, .fr-ex { padding-left: 18px; margin: 4px 0 10px; font-size: calc(14px * var(--ts, 1)); }
+.fr-plan li, .fr-args li, .fr-ex li { margin-bottom: 5px; }
+.fr-args .chip { margin-right: 4px; }
+.fr-q { font-family: var(--serif); font-size: calc(18px * var(--ts, 1)); font-weight: 600; margin: 8px 0; }
+.fr-sujet + .fr-sujet { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
