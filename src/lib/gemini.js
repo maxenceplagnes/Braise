@@ -601,3 +601,97 @@ export async function generateCards({ pdf, text, title, subjectName, boxes, sign
   if (!out.cards.length) throw new Error('Gemini n’a écrit aucune carte utilisable.');
   return { ...out, model: model.replace(/^models\//, '') };
 }
+
+// ------------------------------------------------------------------
+// Thème anglais (français → anglais) corrigé comme au concours : fautes classées par type
+// (omission, contresens, faux-sens, grammaire…), version corrigée au plus près de l'élève.
+
+const THEME_TYPES = ['omission', 'nonsens', 'contresens', 'fauxsens', 'grammaire', 'barbarisme', 'calque', 'maldit', 'orthographe'];
+const THEME_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    fautes: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          phrase: { type: 'INTEGER', description: 'numéro de la phrase française concernée (1, 2, 3…), 0 si la faute porte sur tout le texte' },
+          extrait: { type: 'STRING', description: 'le passage fautif recopié tel quel de la traduction de l’élève (vide pour une omission)' },
+          type: { type: 'STRING', enum: THEME_TYPES },
+          correction: { type: 'STRING', description: 'la bonne traduction de ce passage, en anglais' },
+          explication: { type: 'STRING', description: 'la règle ou la raison, en français, en une phrase courte' },
+        },
+        required: ['phrase', 'extrait', 'type', 'correction', 'explication'],
+      },
+    },
+    trouvailles: { type: 'ARRAY', items: { type: 'STRING' }, description: 'tournures de l’élève particulièrement idiomatiques (3 au plus), recopiées' },
+    versionCorrigee: { type: 'STRING', description: 'la traduction de l’élève corrigée, en gardant ses choix quand ils sont justes' },
+    conseils: { type: 'ARRAY', items: { type: 'STRING' }, description: '2 ou 3 conseils de méthode en français, adaptés aux fautes relevées' },
+  },
+  required: ['fautes', 'trouvailles', 'versionCorrigee', 'conseils'],
+};
+
+export function themePrompt({ fr, student, reference }) {
+  return [
+    'Tu corriges un thème anglais (traduction du français vers l’anglais) d’un élève de prépa scientifique, comme un correcteur du concours Mines-Ponts.',
+    'Le jury attend une traduction fidèle (rien d’omis, rien d’ajouté), grammaticalement correcte (temps et concordance, accords, articles, prépositions), dans un anglais idiomatique et du même registre que le texte, sans calques du français.',
+    '',
+    'Relève TOUTES les fautes de la traduction, chacune avec un type :',
+    '- omission : un mot, un groupe ou une phrase du texte n’est pas traduit (la faute la plus grave)',
+    '- nonsens : la phrase anglaise ne veut rien dire',
+    '- contresens : le sens est faux ou opposé',
+    '- fauxsens : un mot mal choisi, un faux ami, une nuance perdue',
+    '- grammaire : temps, aspect, accord, article, préposition, ordre des mots, structure',
+    '- barbarisme : un mot ou une forme qui n’existe pas (teached, informations)',
+    '- calque : une tournure française traduite mot à mot, compréhensible mais pas anglaise',
+    '- maldit : maladresse, inexactitude légère, registre',
+    '- orthographe : orthographe, majuscule',
+    'Ne compte pas comme faute une traduction différente de la référence si elle est juste. Ne relève pas deux fois la même erreur. Sois exigeant mais juste : une copie sans faute n’a aucune faute.',
+    '',
+    'Texte français (phrases numérotées) :',
+    ...fr.map((s, i) => `${i + 1}. ${s}`),
+    '',
+    ...(reference ? ['Une traduction de référence (une parmi d’autres) :', reference, ''] : []),
+    'Traduction de l’élève :',
+    student,
+  ].join('\n');
+}
+
+/**
+ * Correction d'un thème : { fautes: [{ phrase, extrait, kind, correction, explication }], trouvailles, versionCorrigee, conseils }.
+ * fr : phrases françaises ; reference : traduction de référence (facultative).
+ */
+export async function correctTheme({ fr, student, reference = '', signal }) {
+  const key = getGeminiKey();
+  if (!key) throw new Error('Pas de clé Gemini.');
+  const model = await pickModel(key);
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: themePrompt({ fr, student, reference }) }] }],
+    generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: THEME_SCHEMA },
+  };
+  const r = await fetch(`${API}/${model}:generateContent`, {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw await apiError(r);
+  const j = await r.json();
+  const raw = (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+  let o;
+  try { o = JSON.parse(raw); } catch { const m = raw.match(/\{[\s\S]*\}/); if (!m) throw new Error('Réponse de Gemini illisible, réessaie.'); o = JSON.parse(m[0]); }
+  const str = (v, n) => String(v ?? '').trim().slice(0, n);
+  const fautes = (Array.isArray(o?.fautes) ? o.fautes : []).slice(0, 80).map((f) => ({
+    phrase: Math.max(0, Math.min(fr.length, Math.round(Number(f?.phrase)) || 0)),
+    extrait: str(f?.extrait, 300),
+    kind: THEME_TYPES.includes(f?.type) ? f.type : 'maldit',
+    correction: str(f?.correction, 400),
+    explication: str(f?.explication, 400),
+  })).filter((f) => f.extrait || f.correction || f.kind === 'omission');
+  return {
+    fautes,
+    trouvailles: (Array.isArray(o?.trouvailles) ? o.trouvailles : []).map((t) => str(t, 200)).filter(Boolean).slice(0, 3),
+    versionCorrigee: str(o?.versionCorrigee, 6000),
+    conseils: (Array.isArray(o?.conseils) ? o.conseils : []).map((t) => str(t, 400)).filter(Boolean).slice(0, 4),
+    model: model.replace(/^models\//, ''),
+  };
+}

@@ -2788,3 +2788,37 @@ button.m-stage { font: inherit; color: inherit; background: none; border: 2px so
 @keyframes ios-bounce-up { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { .ios-arrow { animation: none; } }
 .lazy-wait { display: grid; place-items: center; min-height: 40vh; }
+
+/* ---------- Thème anglais ---------- */
+.th-entry { display: block; text-decoration: none; color: inherit; }
+.th-tile { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; min-width: 220px; flex-basis: 0; }
+.th-mode { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.th-mode.on { border-color: var(--primary); background: var(--primary-soft); }
+.th-fr { margin: 0; line-height: 1.6; font-size: calc(15.5px * var(--ts, 1)); }
+.th-cur { background: color-mix(in srgb, var(--primary) 18%, transparent); border-radius: 4px; }
+.th-hint { background: var(--due-soft); }
+.th-ref { background: var(--sky-soft); box-shadow: none; }
+.th-ok { background: var(--mint-soft); box-shadow: none; }
+.th-en { color: var(--ink); }
+.th-me { color: var(--ink-2); }
+.th-num { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 999px; background: var(--surface-2); font-size: calc(11px * var(--ts, 1)); font-weight: 800; margin-right: 4px; }
+.th-score { background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 10%, var(--surface)), var(--surface)); }
+.th-note { display: flex; align-items: baseline; gap: 2px; }
+.th-note b { font-size: calc(40px * var(--ts, 1)); line-height: 1; font-variant-numeric: tabular-nums; }
+.th-note span { font-weight: 800; color: var(--ink-3); }
+.th-student { white-space: pre-wrap; margin: 0; line-height: 1.6; }
+mark.th-mark { background: none; color: inherit; text-decoration: underline wavy; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+mark.th-mark.err { text-decoration-color: #e5484d; }
+mark.th-mark.warn { text-decoration-color: #f5a524; }
+.th-faults { display: flex; flex-direction: column; gap: 6px; }
+.th-fault { display: flex; align-items: flex-start; gap: 8px; padding: 6px 4px 6px 10px; border-radius: 12px; background: var(--due-soft); font-size: calc(13px * var(--ts, 1)); }
+.th-fault.good { background: var(--mint-soft); }
+.th-fault b { white-space: nowrap; }
+.th-fault .btn.icon { padding: 4px; }
+.th-add { align-self: flex-start; }
+.th-faults select, .th-faults input { border: 1.5px solid var(--line); border-radius: 12px; padding: 7px 10px; font: inherit; font-size: calc(13.5px * var(--ts, 1)); background: var(--surface); color: var(--ink); min-width: 0; }
+.th-input { width: 100%; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; font: inherit; background: var(--surface); color: var(--ink); resize: vertical; }
+.th-progress { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.th-progress span { display: block; height: 100%; background: var(--primary); transition: width .3s; }
+.chip-btn.on { background: var(--primary); color: #fff; }
+.btn.th-wrap { white-space: normal; text-align: center; justify-content: center; }

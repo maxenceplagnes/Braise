@@ -81,6 +81,17 @@ export function ColleHub() {
         </div>
       </div>
 
+      <a class="card hero-en th-entry" href="#/theme">
+        <div class="row" style={{ alignItems: 'flex-start', gap: 14 }}>
+          <span class="deck-ic big-ic"><Icon name="note" size={24} /></span>
+          <div class="grow">
+            <h3>Thème (traduction français → anglais)</h3>
+            <p class="small muted" style={{ marginTop: 4 }}>L’exercice de l’écrit de Mines-Ponts : un texte à traduire, chronométré ou phrase par phrase, puis la correction (référence, pièges, relecture, note sur 20 et sur 8). Aussi : thème grammatical et tes propres textes.</p>
+          </div>
+          <Icon name="chevron" size={18} />
+        </div>
+      </a>
+
       {mine.length > 0 && (
         <div>
           <div class="section-title"><h2>Mes articles</h2><span class="tiny faint">{mine.length}</span></div>

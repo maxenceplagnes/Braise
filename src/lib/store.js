@@ -34,7 +34,7 @@ let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, settingsStamps: {}, docsMeta: [], userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [], mistakes: [], qcmAi: [], cardsAi: [] },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, settingsStamps: {}, docsMeta: [], userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [], mistakes: [], qcmAi: [], cardsAi: [], themes: [] },
   challenges: null,
   hx: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
@@ -244,7 +244,7 @@ export async function init() {
   } finally { clearTimeout(timer); }
 }
 async function initInner() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv, settingsStamps, docsMetaKv, qcmAiKv, cardsAiKv] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv, settingsStamps, docsMetaKv, qcmAiKv, cardsAiKv, themesKv] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -274,6 +274,7 @@ async function initInner() {
     db.get('kv', 'docsMeta'),
     db.get('kv', 'qcmAi'),
     db.get('kv', 'cardsAi'),
+    db.get('kv', 'themes'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -303,6 +304,7 @@ async function initInner() {
     mistakes: mistakesKv || [],
     qcmAi: qcmAiKv || [],
     cardsAi: cardsAiKv || [],
+    themes: themesKv || [],
   };
   // le paquet d'anglais (vocabulaire + grammaire) est toujours là
   if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
@@ -1292,6 +1294,15 @@ export function updateMistake(id, patch) {
   saveKv({ mistakes: (state.kv.mistakes || []).map((x) => (x.id === id ? { ...x, ...patch, updatedAt: Date.now() } : x)) });
 }
 export const deleteMistake = (id) => updateMistake(id, { deleted: true });
+
+/** Thème anglais : une tentative corrigée (texte, phrases, texte libre), 80 gardées. */
+export function saveThemeAttempt(a) {
+  const item = { ts: Date.now(), ...a, id: a.id || `th:${uid()}`, text: String(a.text || '').slice(0, 3000), updatedAt: Date.now() };
+  const list = [...(state.kv.themes || []).filter((x) => x.id !== item.id), item].sort((p, q) => (p.ts || 0) - (q.ts || 0));
+  saveKv({ themes: list.filter((x) => !x.deleted).slice(-80).concat(list.filter((x) => x.deleted).slice(-40)) });
+  return item;
+}
+export const deleteThemeAttempt = (id) => saveKv({ themes: (state.kv.themes || []).map((x) => (x.id === id ? { id: x.id, ts: x.ts, deleted: true, updatedAt: Date.now() } : x)) });
 
 /** Emploi du temps : créneaux hebdomadaires. */
 export function saveSlot(sl) {
