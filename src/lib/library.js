@@ -32,6 +32,16 @@ export function chapterLabel(num, short = false) {
   return String(num);
 }
 
+/** Pastille courte d'un chapitre nommé : « Cinématique du solide » → « CS », « DS 1 » → « DS1 ». */
+export function chapterBadge(num) {
+  const t = String(num ?? '?').trim();
+  if (t.length <= 4) return t.replace(/\s+/g, '');
+  const words = t.split(/[\s'’-]+/).filter((w) => w && !/^(du|de|des|la|le|les|et|d|l|à|au|aux|en)$/i.test(w));
+  const digits = (t.match(/\d+/) || [''])[0];
+  if (words.length === 1) return words[0].slice(0, 2) + digits;
+  return (words.filter((w) => !/^\d+$/.test(w)).slice(0, 3).map((w) => w[0].toUpperCase()).join('') + digits).slice(0, 4);
+}
+
 /** Tri naturel des chapitres : 1 < 2 < 10, E1 < E2 < E10 < O1. */
 export function cmpChapter(a, b) {
   const sa = String(a), sb = String(b);
@@ -39,6 +49,9 @@ export function cmpChapter(a, b) {
   if (na !== nb) return na ? -1 : 1;
   return sa.localeCompare(sb, 'fr', { numeric: true });
 }
+
+/** Nom d'un exercice : « Exercice 3.17 », ou pour un sujet de SI « Manège Magic Arms · Q4 ». */
+export const exName = (ex, { short = false } = {}) => (ex?.label ? (short || !ex.section ? ex.label : `${ex.section} · ${ex.label}`) : `Exercice ${ex?.num}`);
 
 export const cardId = (subjectId, chapter, num) => `card:${subjectId}:${chapter}:${num}`;
 
@@ -79,6 +92,7 @@ export function buildLibrary(docs) {
         const card = {
           id, auto: true, subjectId: doc.subjectId, chapterKey: chapterKey(doc.subjectId, chNum), chapter: chNum,
           label: it.label, title: it.title, context: it.context, snippet: it.snippet || null, lines: it.lines || null, at: it.at ?? null, part: { docId: doc.id, segments: it.segments }, order: it.order,
+          ...(it.siQ ? { siQ: it.siQ, siEyebrow: it.siEyebrow || null } : {}),
         };
         cards.set(id, card);
         getChapter(doc.subjectId, chNum).cards.push(card);
@@ -93,6 +107,11 @@ export function buildLibrary(docs) {
         getChapter(doc.subjectId, chNum).exercises.push(ex);
       }
       const part = { docId: doc.id, segments: it.segments };
+      // sujet long de SI : « Q4 » plutôt que « Exercice 3.1.4 », mise en situation à portée de main
+      if (it.label) ex.label = it.label;
+      if (it.role === 'statement' && it.ctx != null && doc.parsed.si?.parts?.[it.ctx]?.context?.length) ex.context = { docId: doc.id, segments: doc.parsed.si.parts[it.ctx].context };
+      if (it.role === 'statement' && doc.si) ex.siDoc = doc.id;
+      if (it.role === 'correction' && doc.si) ex.siCorr = doc.id;
       if (it.role === 'statement') {
         ex.statement = part;
         ex.stars = it.stars ?? ex.stars;
@@ -113,6 +132,13 @@ export function buildLibrary(docs) {
     ch.cards.sort((a, b) => a.order - b.order);
     ch.label = chapterLabel(ch.num);
     ch.short = chapterLabel(ch.num, true);
+    // chapitre du dossier de SI : il porte le nom du dossier (« Cinématique du solide »)
+    if (ch.docs.some((d) => d.si)) {
+      ch.si = true;
+      ch.title = ch.title || String(ch.num);
+      ch.label = 'SI';
+      ch.short = chapterBadge(ch.num);
+    }
   }
   const list = [...chapters.values()].sort((a, b) => a.subjectId.localeCompare(b.subjectId) || cmpChapter(a.num, b.num));
   return { chapters: list, chapterMap: chapters, exercises, cards };

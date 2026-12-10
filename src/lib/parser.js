@@ -34,7 +34,7 @@ function itemSize(it) {
   return Math.hypot(a, b) || it.height || 10;
 }
 
-function normalize(items) {
+export function normalize(items) {
   return items
     .filter((it) => it.str && it.str.trim())
     .map((it) => ({
@@ -48,7 +48,7 @@ function normalize(items) {
 }
 
 /** Regroupe les morceaux de texte (normalisés) en lignes (même ligne de base). */
-function toLines(items) {
+export function toLines(items) {
   const sorted = [...items].sort((p, q) => q.y - p.y || p.x - q.x);
   const lines = [];
   for (const it of sorted) {
@@ -74,7 +74,7 @@ function toLines(items) {
 }
 
 /** Taille de police dominante (pondérée par la longueur du texte). */
-function bodySize(lines) {
+export function bodySize(lines) {
   const count = new Map();
   for (const l of lines)
     for (const it of l.items) {

@@ -1,6 +1,7 @@
 // Épreuve chronométrée : exercices tirés au hasard dans les chapitres choisis,
 // temps limité, ni indication ni corrigé avant d'avoir rendu sa copie.
 import { useEffect, useState } from 'preact/hooks';
+import { exName } from '../lib/library.js';
 import { useStore, getState, logReview, saveColle } from '../lib/store.js';
 import { pickExercises } from '../lib/sciColle.js';
 import { RATINGS } from '../lib/srs.js';
@@ -157,7 +158,7 @@ export function Exam({ query }) {
         return (
           <section class="card sci-block">
             <div class="eyebrow">Exercice {i + 1} / {exs.length} · {ch?.label}{ch?.title ? ` · ${ch.title}` : ''}</div>
-            <div class="row" style={{ gap: 10, margin: '4px 0 8px' }}><b>Exercice {ex.num}</b><Stars n={ex.stars} scale={ex.scale} /></div>
+            <div class="row" style={{ gap: 10, margin: '4px 0 8px' }}><b>{exName(ex)}</b><Stars n={ex.stars} scale={ex.scale} /></div>
             <Crop part={ex.statement} />
             {step === 'corr' && (
               <>

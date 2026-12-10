@@ -1,6 +1,7 @@
 // Simulation d'une colle de sciences : question de cours (démonstration ou
 // encadré du cours) puis exercices, chronométrée, et auto-évaluation à la fin.
 import { useEffect, useState } from 'preact/hooks';
+import { exName } from '../lib/library.js';
 import { useStore, getState, programmeById, programmeChapters, programmes, saveColle, saveColleAudio, logReview, logCard } from '../lib/store.js';
 import { pickDemo, pickExercises, pickBank, pickCourseCard, demoHistory } from '../lib/sciColle.js';
 import { RATINGS } from '../lib/srs.js';
@@ -88,7 +89,7 @@ function ExBlock({ ex, n, onHint, onCorr, used, onReroll, locked }) {
         <div class="eyebrow">Exercice {n} · {chapter?.label}{chapter?.title ? ` · ${chapter.title}` : ''}</div>
         {onReroll && !locked && <button class="btn ghost small" onClick={onReroll} title="Un autre exercice"><Icon name="shuffle" size={15} /></button>}
       </div>
-      <div class="row" style={{ gap: 10, margin: '4px 0 8px' }}><b>Exercice {ex.num}</b><Stars n={ex.stars} scale={ex.scale} /></div>
+      <div class="row" style={{ gap: 10, margin: '4px 0 8px' }}><b>{exName(ex)}</b><Stars n={ex.stars} scale={ex.scale} /></div>
       {ex.statement ? <Crop part={ex.statement} /> : null}
       <div class="reveal-row">
         <button class={`btn ${used.hint ? 'toggled' : ''}`} disabled={!ex.hint} onClick={onHint}><Icon name="bulb" size={17} /> {ex.hint ? 'Indication' : 'Pas d’indication'}</button>

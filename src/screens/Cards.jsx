@@ -10,6 +10,7 @@ import { Icon } from '../components/Icon.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { MathText } from '../components/MathText.jsx';
 import { courseQuestion, courseEyebrow } from '../lib/courseQuestion.js';
+import { SI_TOPIC } from '../data/si-formules.js';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { MascotSpeech } from '../components/Mascot.jsx';
 import { Flame } from '../components/Flame.jsx';
@@ -171,6 +172,7 @@ function CardFront({ card, shown = false }) {
     return (
       <div class="flash-front">
         {card.auto && <div class="eyebrow">{card.label}</div>}
+        {card.siFormula && <div class="eyebrow">Formulaire de SI · {SI_TOPIC[card.topic]?.name}</div>}
         <MathText text={card.front || ''} class="big" />
       </div>
     );
@@ -667,7 +669,7 @@ export function Review({ subjectId, query }) {
         <span class="tiny faint" style={{ minWidth: 44, textAlign: 'right' }}>{done + 1}/{total}</span>
       </div>
       <div class="row between small muted" style={{ margin: '6px 2px 10px' }}>
-        <span><span class="sw" style={{ background: subj.color }} /> {subj.short || subj.name}{ch ? ` · ${ch.label}` : ''}{sub === 'grammar' ? ' · grammaire' : sub === 'vocab' ? ' · vocabulaire' : ''}{listId ? ` · ${THEME_BY_ID[listId]?.name || GRAMMAR_BY_ID[listId]?.name || ''}` : ''}</span>
+        <span><span class="sw" style={{ background: subj.color }} /> {subj.short || subj.name}{ch ? ` · ${ch.si ? ch.title : ch.label}` : ''}{sub === 'grammar' ? ' · grammaire' : sub === 'vocab' ? ' · vocabulaire' : sub === 'formules' ? ' · formulaire' : ''}{listId ? ` · ${THEME_BY_ID[listId]?.name || GRAMMAR_BY_ID[listId]?.name || ''}` : ''}</span>
         {!s.cardSrs.has(card.id) && <span class="chip new">Nouvelle</span>}
       </div>
       <div class="flash rise" key={card.id + ':' + queue.length}>

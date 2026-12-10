@@ -25,6 +25,9 @@ function DocSheet({ doc, onClose }) {
     <Sheet onClose={onClose}>
       <h2 style={{ wordBreak: 'break-word' }}>{doc.name}</h2>
       <p class="small muted">{doc.parsed?.pages} pages · {(doc.size / 1024).toFixed(0)} Ko · {[counts.statement && `${counts.statement} énoncés`, counts.hint && `${counts.hint} indications`, counts.correction && `${counts.correction} corrections`, counts.card && `${counts.card} cartes`].filter(Boolean).join(', ') || 'rien de détecté'}</p>
+      {doc.si ? (
+        <p class="small muted">⚙️ Synchronisé depuis le dossier de SI de la classe ({doc.si.chapter}). Il se met à jour tout seul quand le professeur le modifie.</p>
+      ) : <>
       <div class="set-row">
         <span>Type de document</span>
         <div class="seg">
@@ -46,6 +49,7 @@ function DocSheet({ doc, onClose }) {
           </>
         )}
       </div>
+      </>}
       <div class="stack" style={{ marginTop: 16 }}>
         <a class="btn outline" href={`#/read/${doc.id}`}><Icon name="read" size={18} /> Ouvrir le PDF</a>
         <button class="btn danger outline" onClick={() => { if (confirm('Supprimer ce document ? Ton historique est conservé.')) { deleteDoc(doc.id); onClose(); } }}>
@@ -126,7 +130,7 @@ export function Chapter({ chapterKey }) {
                 const [cls, label] = STATUS[statusOf(st, s.today)];
                 return (
                   <a class="list-item" href={ex.statement && !edit ? `#/ex/${encodeURIComponent(ex.id)}` : undefined}>
-                    <span class="ex-num">{ex.num}</span>
+                    <span class={`ex-num ${ex.label ? 'si' : ''}`}>{ex.label ? ex.label.replace(/^Partie (\d+) · /, '$1·') : ex.num}</span>
                     <div class="grow">
                       <div class="small" style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ex.title || (ex.statement ? '' : 'Énoncé manquant')}</div>
                       {edit ? (

@@ -309,6 +309,7 @@ export function retainFromText(snippet) {
 /** Petit titre de la carte, sans numéro (« Définition · Groupes ») : personne ne connaît les numéros par cœur. */
 export function courseEyebrow(card) {
   if (card.ai) return card.aiNotion || card.label || 'À retenir';
+  if (card.siEyebrow && !card.aiNotion) return card.siEyebrow;
   if (card.aiNotion) {
     const kind = String(card.label || '').replace(/\s*\d+(?:[.,]\d+)*\s*$/, '').trim();
     return kind && !/retiendra|retenir/i.test(kind) ? `${kind} · ${card.aiNotion}` : card.aiNotion;
@@ -327,6 +328,7 @@ export function courseEyebrow(card) {
  */
 export function courseQuestion(card) {
   if (!card.auto || card.front) return { q: card.front || '', hint: null, generic: false, math: true };
+  if (card.siQ && !card.aiQ) return { q: card.siQ, hint: null, generic: false };
   if (card.aiQ) return { q: card.aiQ, hint: null, generic: false, math: true, ai: true };
   const label = String(card.label || '').trim();
   const l = norm(label);

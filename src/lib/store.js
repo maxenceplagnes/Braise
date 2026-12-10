@@ -5,6 +5,8 @@ import { applyAiCards, boxesOf } from './aiCards.js';
 import { applyRefCards } from './refCards.js';
 import { loadPdfFromBuffer, makeTrimmer, forgetPdf, OPS } from './pdf.js';
 import { parsePdf, PARSER_VERSION } from './parser.js';
+import { parseSiPdf, SI_PARSER_VERSION } from './siParser.js';
+import { SI_LINK_CODE, listSiFolder, downloadSiFile, groupSiFiles } from './siSource.js';
 import { buildLibrary, DEFAULT_SUBJECTS, SUBJECT_PRESETS, exerciseId, diff5, chapterKey } from './library.js';
 import { replay, nextInterval, statusOf, CARD_PARAMS } from './srs.js';
 import { fairPlay } from './fair.js';
@@ -13,6 +15,7 @@ import { dayKey, addDays } from './dates.js';
 import * as sync from './sync.js';
 import { THEMES } from '../data/vocab.js';
 import { GRAMMAR } from '../data/grammar.js';
+import { SI_TOPICS, siFormulaCards } from '../data/si-formules.js';
 import { hxState, ITEM_BY_ID, equipped, boughtFreezeDays } from './shop.js';
 import { challengeState } from './challenges.js';
 import { MATHS_PROGRAMMES } from '../data/colles-maths.js';
@@ -148,6 +151,15 @@ function derive(partial = {}) {
       });
     });
   }
+  // SI : formulaire intégré, thème par thème (ceux des chapitres déjà au dossier, ou choisis à la main)
+  if (s.kv.subjects.some((x) => x.id === 'si')) {
+    for (const t of siTopicsOn(s, library)) {
+      for (const c of siFormulaCards(t.topic)) {
+        if (edits[c.id]?.off) continue;
+        cards.set(c.id, { ...c, builtin: true, auto: false, siFormula: true, sub: 'formules', subjectId: 'si', chapterKey: t.chKey, set: t.chKey ? undefined : `Formulaire · ${t.topic.name}`, order: 5e6 + SI_TOPICS.indexOf(t.topic) * 100 + c.order });
+      }
+    }
+  }
   const cardSrs = new Map();
   for (const [id, ls] of byCard) cardSrs.set(id, replay(ls, 3, id, CARD_PARAMS));
   const frozen = new Set(s.kv.frozenDays);
@@ -159,6 +171,19 @@ function derive(partial = {}) {
   const challenges = challengeState(fair.blocked.size ? logs.filter((l) => fair.blocked.get(l.id) !== 'fast') : logs, s.kv.colles, today);
   const hx = hxState({ logs, game, badges, kv: s.kv, challenges, fair });
   return { ...partial, logs, library, cards, srs, cardSrs, game, badges, today, hx, challenges, fair };
+}
+
+/** Thèmes du formulaire de SI en service : réglage de l'élève, sinon ceux qu'un chapitre du dossier évoque. */
+export function siTopicsOn(s = state, library = s.library) {
+  const chapters = library.chapters.filter((c) => c.subjectId === 'si');
+  const pref = s.kv.settings.siFormulas || {};
+  const out = [];
+  for (const topic of SI_TOPICS) {
+    const ch = chapters.find((c) => topic.kw.test(`${c.num} ${c.title || ''}`));
+    const on = pref[topic.id] ?? !!ch;
+    if (on) out.push({ topic, chKey: ch?.key || null });
+  }
+  return out;
 }
 
 let fastToastAt = 0;
@@ -273,6 +298,7 @@ export async function init() {
   flushFeedback();
   window.addEventListener('online', flushFeedback);
   upgradeDocs();
+  scheduleSiSync();
   scheduleAiCards(8000); // cours déjà importés sans cartes rédigées
   applyFreezes();
   applyTheme();
@@ -538,9 +564,11 @@ export function setStarsOverride(exId, stars) {
 }
 
 // ---------------- Import de PDF ----------------
-async function parseBuffer(buffer, { name, kindHint, onProgress, aiPlan = null }) {
+async function parseBuffer(buffer, { name, kindHint, onProgress, aiPlan = null, si = null }) {
   const pdf = await loadPdfFromBuffer(buffer);
   try {
+    // PDF du dossier de SI : découpage dédié (questions des sujets longs, parties du cours)
+    if (si) return await parseSiPdf(pdf, { ...si, trimSegment: makeTrimmer(pdf) });
     return await parsePdf(pdf, { fileName: name, kindHint, trimSegment: makeTrimmer(pdf), onProgress, OPS, aiPlan });
   } finally {
     pdf.close();
@@ -792,7 +820,7 @@ export async function importFiles(files, { subjectId = 'maths', kindHint = null,
 
 /** Les fiches importées avec une ancienne version du découpage sont relues (en arrière-plan). */
 async function upgradeDocs() {
-  const old = state.docs.filter((d) => (d.parsed?.version || 1) < PARSER_VERSION);
+  const old = state.docs.filter((d) => (d.si ? (d.parsed?.siVersion || 0) < SI_PARSER_VERSION : (d.parsed?.version || 1) < PARSER_VERSION));
   for (const d of old) {
     try { await reparseDoc(d.id, d.kind); } catch (e) { console.warn('Relecture impossible', d.name, e); }
   }
@@ -802,6 +830,14 @@ export async function reparseDoc(docId, kindHint) {
   const doc = state.docs.find((d) => d.id === docId);
   const buffer = await db.get('blobs', docId);
   if (!buffer) return;
+  if (doc.si) {
+    const parsed = await parseBuffer(buffer, { name: doc.name, si: doc.si });
+    const updated = { ...doc, kind: parsed.kind, parsed };
+    await db.put('docs', updated);
+    recompute({ docs: state.docs.map((d) => (d.id === docId ? updated : d)) });
+    ensurePlan(true);
+    return;
+  }
   // un document découpé par Gemini garde son plan, sauf si on change son type à la main
   const keepAi = doc.aiPlan && (!kindHint || kindHint === doc.kind);
   const parsed = await parseBuffer(buffer, { name: doc.name, kindHint: keepAi ? null : kindHint, aiPlan: keepAi ? doc.aiPlan : null });
@@ -818,6 +854,123 @@ export async function deleteDoc(docId) {
   recompute({ docs: state.docs.filter((d) => d.id !== docId) });
   await saveKv({ deletedDocs: [...new Set([...state.kv.deletedDocs, docId])] });
   ensurePlan(true);
+}
+
+// ---------------- Dossier de SI de la classe (pCloud), synchronisé tout seul ----------------
+const SI_KEY = 'braise-si-sync';
+const siMem = () => { try { return JSON.parse(localStorage.getItem(SI_KEY) || '{}'); } catch { return {}; } };
+const saveSiMem = (m) => localStorage.setItem(SI_KEY, JSON.stringify(m));
+/** Pas de téléchargement automatique sous un navigateur piloté (tests), sauf demande explicite. */
+const siAutoAllowed = () => !navigator.webdriver || localStorage.getItem('braise-si-test') === '1';
+export const siLinkCode = () => state.kv?.settings?.siLink || SI_LINK_CODE;
+function setSi(patch) { set({ siSync: { ...(state.siSync || {}), ...patch } }); }
+export const siLastSync = () => siMem().lastOk || 0;
+
+let siRunning = null;
+/** Met l'appli à jour avec le dossier de SI : nouveaux PDF, PDF modifiés, corrigés arrivés. */
+export function syncSi({ manual = false } = {}) {
+  if (!siRunning) siRunning = runSiSync({ manual }).catch((e) => { console.warn('SI', e); setSi({ status: 'error', error: e.message || String(e) }); }).finally(() => { siRunning = null; });
+  return siRunning;
+}
+
+async function putSiDoc(buffer, job, mem) {
+  const { f, g, role, hasSujet } = job;
+  const id = await sha256(buffer);
+  if (state.kv.deletedDocs.includes(id) && !job.force) return { id, skipped: true };
+  const si = { fileid: f.fileid, hash: f.hash, chapter: g.chapter, key: g.key, k: g.k, role, hasSujet: !!hasSujet, title: g.title, path: f.path };
+  const existing = state.docs.find((d) => d.id === id);
+  if (existing && existing.subjectId !== 'si') return { id, skipped: true }; // déjà rangé ailleurs à la main
+  const parsed = await parseBuffer(buffer, { name: f.name, si });
+  const doc = { id, name: f.name, subjectId: 'si', kind: parsed.kind, size: buffer.byteLength, addedAt: existing?.addedAt || Date.now(), parsed, si };
+  await db.put('blobs', buffer, id);
+  await db.put('docs', doc);
+  // nouvelle version d'un fichier déjà synchronisé : l'ancienne disparaît (l'historique reste, les numéros aussi)
+  const prev = mem.files?.[f.fileid]?.docId;
+  if (prev && prev !== id && state.docs.some((d) => d.id === prev && d.si)) {
+    await db.del('docs', prev);
+    await db.del('blobs', prev);
+    forgetPdf(prev);
+  }
+  recompute({ docs: [...state.docs.filter((d) => d.id !== id && !(prev && prev !== id && d.id === prev && d.si)), doc] });
+  return { id, doc };
+}
+
+async function runSiSync({ manual }) {
+  const st = state.kv.settings;
+  if (st.siAuto === false && !manual) return;
+  if (!manual && !siAutoAllowed()) return;
+  if (!navigator.onLine) { setSi({ status: 'offline' }); return; }
+  const code = siLinkCode();
+  setSi({ status: 'checking', error: null });
+  const mem = siMem();
+  if (mem.code !== code) { mem.code = code; mem.numbers = {}; mem.files = {}; }
+  mem.files = mem.files || {};
+  const listing = await listSiFolder(code);
+  const { groups, numbers } = groupSiFiles(listing.files, mem.numbers || {});
+  mem.numbers = numbers;
+  mem.folder = listing.name;
+  if (groups.length && !state.kv.subjects.some((x) => x.id === 'si')) addSubject(SUBJECT_PRESETS.find((p) => p.id === 'si'));
+  const jobs = [];
+  for (const g of groups) {
+    for (const f of g.sujets) jobs.push({ f, g, role: g.corriges.length ? 'sujet' : 'auto' });
+    for (const f of g.corriges) jobs.push({ f, g, role: 'corrige', hasSujet: g.sujets.length > 0 });
+  }
+  const docOf = (j) => { const m = mem.files[j.f.fileid]; return m && state.docs.find((d) => d.id === m.docId); };
+  const fresh = (j) => { const m = mem.files[j.f.fileid]; return m && m.hash === j.f.hash && (m.skipped || docOf(j) || state.kv.deletedDocs.includes(m.docId)); };
+  const todo = jobs.filter((j) => !fresh(j));
+  // un corrigé arrivé, un sujet renommé… : on redécoupe ce qu'on a déjà, sans le retélécharger
+  const restale = jobs.filter((j) => fresh(j) && docOf(j)?.si && (() => { const s = docOf(j).si; return s.role !== j.role || s.k !== j.g.k || s.hasSujet !== !!j.hasSujet || s.chapter !== j.g.chapter || s.title !== j.g.title; })());
+  const saveData = !manual && navigator.connection?.saveData;
+  if (saveData && todo.length) { saveSiMem(mem); setSi({ status: 'pending', pending: todo.length, lastOk: mem.lastOk || 0 }); return; }
+  const first = !mem.lastOk;
+  const added = [];
+  let failed = 0;
+  setSi({ status: todo.length ? 'downloading' : 'checking', done: 0, total: todo.length });
+  for (const [i, j] of todo.entries()) {
+    setSi({ current: j.f.name, done: i });
+    try {
+      const buffer = await downloadSiFile(code, j.f.fileid);
+      const r = await putSiDoc(buffer, j, mem);
+      mem.files[j.f.fileid] = { hash: j.f.hash, docId: r.id, ...(r.skipped ? { skipped: true } : {}) };
+      saveSiMem(mem);
+      if (r.doc) added.push(r.doc);
+    } catch (e) {
+      console.warn('SI : téléchargement impossible', j.f.name, e);
+      failed++;
+    }
+  }
+  for (const j of restale) {
+    const d = docOf(j);
+    const si = { ...d.si, role: j.role, k: j.g.k, hasSujet: !!j.hasSujet, chapter: j.g.chapter, title: j.g.title, key: j.g.key };
+    const updated = { ...d, si };
+    await db.put('docs', updated);
+    recompute({ docs: state.docs.map((x) => (x.id === d.id ? updated : x)) });
+    try { await reparseDoc(d.id); } catch (e) { console.warn('SI : relecture', d.name, e); }
+  }
+  mem.lastOk = Date.now();
+  saveSiMem(mem);
+  if (added.length || restale.length) ensurePlan(true);
+  const total = state.docs.filter((d) => d.si).length;
+  setSi({ status: failed ? 'partial' : 'idle', current: null, done: todo.length, total: todo.length, lastOk: mem.lastOk, failed, docs: total });
+  if (added.length) {
+    const qs = added.reduce((a, d) => a + (d.parsed?.items || []).filter((it) => it.role === 'statement').length, 0);
+    const names = added.map((d) => d.si?.title || d.name).filter((x, i, a) => a.indexOf(x) === i);
+    toast(first
+      ? { icon: '⚙️', title: 'Sciences de l’ingénieur : dossier récupéré', text: `${added.length} documents de la classe (cours, sujets, corrigés)${qs ? `, ${qs} questions de sujets à travailler` : ''}. Ils se mettent à jour tout seuls.`, duration: 7000 }
+      : { icon: '⚙️', title: `SI : ${added.length} nouveau${added.length > 1 ? 'x' : ''} document${added.length > 1 ? 's' : ''}`, text: names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : ''), duration: 6000 });
+  } else if (manual) {
+    toast({ icon: '✅', title: 'Dossier de SI à jour', text: failed ? `${failed} fichier${failed > 1 ? 's' : ''} n’a pas pu être téléchargé : on réessaiera.` : 'Rien de nouveau pour l’instant.' });
+  }
+}
+
+/** Vérifie le dossier de SI au lancement, puis toutes les 3 h tant que l'appli est ouverte. */
+function scheduleSiSync() {
+  const stale = (h) => Date.now() - (siMem().lastOk || 0) > h * 3600_000;
+  setSi({ status: 'idle', lastOk: siMem().lastOk || 0, docs: state.docs.filter((d) => d.si).length });
+  setTimeout(() => { if (stale(0.25)) syncSi(); }, 4000);
+  setInterval(() => { if (stale(3)) syncSi(); }, 20 * 60_000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && stale(1)) syncSi(); });
+  window.addEventListener('online', () => { if (stale(1)) syncSi(); });
 }
 
 // ---------------- Planning du jour ----------------

@@ -203,6 +203,13 @@ export function Library({ query }) {
         <Icon name="chevron" size={17} />
       </a>
 
+      {subj.id === 'si' && (
+        <a class="res-entry si-entry" href="#/si">
+          <span class="res-entry-ico">⚙️</span>
+          <span class="grow" style={{ minWidth: 0 }}><b>Espace SI</b><span class="tiny faint ellipsis">Sujets question par question, cours, formulaire · dossier de la classe synchronisé</span></span>
+          <Icon name="chevron" size={17} />
+        </a>
+      )}
       <ClassShelf subjectId={subj.id} onSubject={setSubject} />
 
       {chapters.length === 0 ? (

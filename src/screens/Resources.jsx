@@ -8,6 +8,9 @@ import { syncAvailable } from '../lib/sync.js';
 import { chapterLabel } from '../lib/library.js';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
+import { siLinkCode } from '../lib/store.js';
+import { siLinkUrl } from '../lib/siSource.js';
+import { SiSyncCard } from './SI.jsx';
 
 export const KINDS = [
   ['cours', 'Cours', '📘'],
@@ -41,6 +44,7 @@ const TOOLS = [
   ['#/erreurs', '📒', 'Carnet d’erreurs', 'À relire avant un DS'],
   ['#/gammes?tab=physique', '⚛️', 'Physique express', 'Unités, constantes, ordres de grandeur'],
   ['#/gammes', '⚡', 'Gammes de calcul', 'Dérivées, primitives, DL…'],
+  ['#/si?tab=formules', '⚙️', 'Formulaire de SI', 'Cinématique, liaisons, automatique…'],
   ['#/deck/anglais', '🇬🇧', 'Anglais', 'Vocabulaire, grammaire, verbes'],
 ];
 
@@ -171,9 +175,11 @@ export function Resources({ query }) {
         <h2 class="res-h">Liens</h2>
         <div class="list res-links">
           {!classLinks.some((l) => host(l.u) === host(CLASS_SITE.u)) && <LinkRow l={CLASS_SITE} tag="site" />}
+          <LinkRow l={{ t: 'Dossier de SI (cours, sujets, corrigés)', u: siLinkUrl(siLinkCode()), sub: 'repris tout seul dans l’appli' }} tag="site" />
           {classLinks.map((l) => <LinkRow l={l} tag="class" onDelete={isAdmin ? () => delClass(l) : null} />)}
           {myLinks.map((l) => <LinkRow l={l} onDelete={() => delMine(l)} />)}
         </div>
+        <a class="si-res" href="#/si"><SiSyncCard compact /></a>
         {!myLinks.length && !classLinks.length && (
           <button class="res-add" onClick={() => setAdding(isAdmin ? 'class' : 'me')}>
             <Icon name="plus" size={17} />

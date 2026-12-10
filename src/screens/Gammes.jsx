@@ -6,6 +6,7 @@ import { elementStream, modeName } from '../lib/elements.js';
 import { Elements, PlaceQuiz } from './Elements.jsx';
 import { GAMMES, GAMME_MIX, gammeStream, bankStream } from '../lib/gammes.js';
 import { PHYS_QUIZZES, PHYS_BANKS, CONSTANTS, CONST_CATS } from '../data/physique-express.js';
+import { SI_BANKS, SI_TOPIC } from '../data/si-formules.js';
 import { gammesHx } from '../lib/shop.js';
 import { mathToHtml } from '../components/MathText.jsx';
 import { Icon } from '../components/Icon.jsx';
@@ -20,7 +21,7 @@ const M = ({ t, d, class: c = '' }) => <span class={`mt ${c}`} dangerouslySetInn
 const DURS = [[120, '2 min'], [300, '5 min'], [600, '10 min']];
 const COUNTS = [10, 20];
 
-export const sourceName = (src) => (src.startsWith('e:') ? `Tableau périodique · ${modeName(src.split(':')[1])}` : src.startsWith('p:') ? PHYS_QUIZZES.find((p) => p.id === src.slice(2))?.name : [...GAMMES, GAMME_MIX].find((g) => g.id === src.slice(2))?.name) || 'Quiz';
+export const sourceName = (src) => (src.startsWith('s:') ? `Formules de SI · ${src === 's:mix' ? 'mélange' : SI_TOPIC[src.slice(2)]?.name || ''}` : src.startsWith('e:') ? `Tableau périodique · ${modeName(src.split(':')[1])}` : src.startsWith('p:') ? PHYS_QUIZZES.find((p) => p.id === src.slice(2))?.name : [...GAMMES, GAMME_MIX].find((g) => g.id === src.slice(2))?.name) || 'Quiz';
 
 /** Meilleur score (bonnes réponses) pour une source et un format donnés. */
 function best(list, src, mode) {
@@ -126,7 +127,7 @@ function Runner({ query }) {
   const dur = Number(query.get('d')) || 0;
   const n = Number(query.get('n')) || 0;
   const mode = dur ? `t${dur}` : `n${n || 10}`;
-  const next = useMemo(() => (src.startsWith('e:') ? elementStream(src.split(':')[1], src.split(':')[2], getState().kv.elements || {}) : src.startsWith('p:') ? bankStream(PHYS_BANKS[src.slice(2)] || []) : gammeStream(src.slice(2))), [src]);
+  const next = useMemo(() => (src.startsWith('e:') ? elementStream(src.split(':')[1], src.split(':')[2], getState().kv.elements || {}) : src.startsWith('p:') ? bankStream(PHYS_BANKS[src.slice(2)] || []) : src.startsWith('s:') ? bankStream(SI_BANKS[src.slice(2)] || []) : gammeStream(src.slice(2))), [src]);
   const [q, setQ] = useState(() => next());
   const [picked, setPicked] = useState(null);
   const [stats, setStats] = useState({ ok: 0, total: 0, mistakes: [] });
@@ -135,7 +136,7 @@ function Runner({ query }) {
   const start = useRef(Date.now());
   const prevBest = useMemo(() => best(getState().kv.gammes, src, mode), []);
   const left = dur ? Math.max(0, dur - Math.floor((now - start.current) / 1000)) : null;
-  const back = src.startsWith('e:') ? '#/gammes/elements' : `#/gammes?tab=${src.startsWith('p:') ? 'physique' : 'maths'}`;
+  const back = src.startsWith('e:') ? '#/gammes/elements' : src.startsWith('s:') ? (src === 's:mix' ? '#/si?tab=formules' : `#/si/fiche/${src.slice(2)}`) : `#/gammes?tab=${src.startsWith('p:') ? 'physique' : 'maths'}`;
 
   useEffect(() => {
     document.body.classList.add('session-mode');

@@ -23,6 +23,7 @@ import { Shop } from './screens/Shop.jsx';
 import { Colles, ProgrammePage } from './screens/Colles.jsx';
 import { FrenchText } from './screens/Francais.jsx';
 import { SciColle } from './screens/SciColle.jsx';
+import { SI } from './screens/SI.jsx';
 import { Exam } from './screens/Exam.jsx';
 import { Planning } from './screens/Planning.jsx';
 import { Welcome, Join } from './screens/Account.jsx';
@@ -112,7 +113,7 @@ export function App() {
   const streak = useStore((s) => s.game?.streak ?? 0);
   const sober = useStore((s) => !!s.kv.settings.sober);
   const { parts, query } = useRoute();
-  const [top, arg] = parts;
+  const [top, arg, sub] = parts;
 
   // ordinateur : Alt+1…7 pour changer d'onglet
   useEffect(() => {
@@ -149,6 +150,7 @@ export function App() {
     case 'english': screen = <English query={query} />; narrow = true; break;
     case 'colles': screen = <Colles query={query} />; break;
     case 'prog': screen = <ProgrammePage id={arg} key={arg} />; narrow = true; break;
+    case 'si': screen = <SI arg={arg} sub={sub} query={query} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'sci': screen = <SciColle query={query} key={location.hash} />; narrow = true; break;
     case 'exam': screen = <Exam query={query} />; narrow = true; break;
     case 'mindmap': screen = <MindMap chapterKey={arg} key={arg} />; wide = true; break;
@@ -168,7 +170,7 @@ export function App() {
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />; wide = true;
   }
-  const activeTab = ['chapter', 'read', 'mindmap'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'fr', 'prog', 'sci', 'exam', 'english', 'gammes'].includes(top) ? 'colles' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
+  const activeTab = ['chapter', 'read', 'mindmap', 'si'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'fr', 'prog', 'sci', 'exam', 'english', 'gammes'].includes(top) ? 'colles' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
 
   return (
     <div class="app">

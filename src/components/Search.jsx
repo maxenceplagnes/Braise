@@ -1,6 +1,7 @@
 // Recherche globale (Ctrl+K, « / » ou la loupe) : pages, chapitres, exercices,
 // encadrés du cours, cartes perso, programmes de colle, vocabulaire, planning.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { exName } from '../lib/library.js';
 import { useStore, getState, programmes } from '../lib/store.js';
 import { planningEvents } from '../lib/planning.js';
 import { THEMATIC_LISTS } from '../data/vocab.js';
@@ -35,6 +36,8 @@ const PAGES = [
   ['QCM de cours (façon DS)', '#/qcm', 'check', 'qcm questions de cours physique chimie chapitres importes gemini bareme note sur 20 corrige chapitre logique trigonometrie complexes fonctions integrales equations differentielles'],
   ['Gammes de calcul', '#/gammes', 'bolt', 'calcul derivees primitives limites dl complexes matrices trigo sommes entrainement rapide'],
   ['Physique express : unités, ordres de grandeur', '#/gammes?tab=physique', 'bolt', 'physique unites si homogeneite dimension ordres de grandeur'],
+  ['Sciences de l’ingénieur : sujets, cours, dossier de la classe', '#/si', 'gear', 'si sciences ingenieur sujets corriges cours cinematique automatique pcloud dossier'],
+  ['Formulaire de SI : formules à apprendre', '#/si?tab=formules', 'bolt', 'formules si laplace torseur liaison varignon engrenage bode ordre second premier statique'],
   ['Constantes à connaître', '#/gammes/constantes', 'bolt', 'constantes physiques avogadro planck boltzmann c g e valeurs par coeur'],
   ['Ressources : tous les documents et liens', '#/ressources', 'folder', 'ressources documents pdf cours td corriges lire consulter liens site'],
   ['Site de la classe (mpsi2joffre.ovh)', '#/ressources', 'link', 'site web classe lien mpsi 2 joffre ovh cahier de textes'],
@@ -104,7 +107,7 @@ function buildIndex(s) {
     if (!ex.statement) continue;
     const ch = s.library.chapterMap.get(ex.chapterKey);
     out.push({
-      type: 'ex', num: String(ex.num), title: `Exercice ${ex.num}${ex.title ? ` · ${ex.title}` : ''}`,
+      type: 'ex', num: String(ex.num), title: ex.label ? exName(ex) : `Exercice ${ex.num}${ex.title ? ` · ${ex.title}` : ''}`,
       sub: [subjName(ex.subjectId), ch?.label, ex.section, ex.correction ? 'corrigé' : 'sans corrigé'].filter(Boolean).join(' · '),
       href: `#/ex/${encodeURIComponent(ex.id)}`, text: `${ch?.title || ''} ${ex.section || ''}`,
     });

@@ -12,6 +12,7 @@ import { inDays, prettyDay } from '../lib/dates.js';
 import { mascotSay, MascotSpeech } from '../components/Mascot.jsx';
 import { CopyPhotos } from '../components/CopyPhotos.jsx';
 import { MistakePrompt } from './Mistakes.jsx';
+import { exName } from '../lib/library.js';
 
 function useTimer(key) {
   const [t, setT] = useState(0);
@@ -28,8 +29,9 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 export const MIN_SUCCESS_SEC = 5;
 
 /** Écran d'un exercice : énoncé, indication, correction, puis auto-évaluation. */
-function ExercisePlayer({ ex, onRated, position }) {
+export function ExercisePlayer({ ex, onRated, position }) {
   const [hint, setHint] = useState(false);
+  const [ctx, setCtx] = useState(false);
   const [corr, setCorr] = useState(false);
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState(null); // exercice raté : on propose de noter l'erreur
@@ -39,6 +41,7 @@ function ExercisePlayer({ ex, onRated, position }) {
   const ivs = useMemo(() => previewIntervals(ex.id), [ex.id, srsState]);
 
   useEffect(() => { setHint(false); setCorr(false); window.scrollTo({ top: 0 }); }, [ex.id]);
+  useEffect(() => { setCtx(false); }, [ex.siDoc]);
 
   const lockLeft = Math.max(0, MIN_SUCCESS_SEC - elapsed);
   const rate = async (rating) => {
@@ -69,7 +72,7 @@ function ExercisePlayer({ ex, onRated, position }) {
           <span class="timer"><Icon name="clock" size={14} /> {fmt(elapsed)}</span>
         </div>
         <div class="row" style={{ marginTop: 6, gap: 12 }}>
-          <h1>Exercice {ex.num}</h1>
+          <h1>{ex.label ? ex.label.replace(/Q(\d+)$/, 'Question $1') : exName(ex)}</h1>
           <Stars n={ex.stars} scale={ex.scale} size={17} />
         </div>
         <div class="row wrap small muted" style={{ marginTop: 6 }}>
@@ -81,7 +84,7 @@ function ExercisePlayer({ ex, onRated, position }) {
               ? <span class="chip rescue prep" title={`Au programme du ${b.prep.ev.title || 'DS'}`}>📝 Révision DS</span>
               : <span class="chip rescue" title="Ce chapitre était dans un DS raté : il revient en priorité">🔁 Rattrapage DS</span>;
           })()}
-          {(ex.title || ex.section) && <span>{ex.title || ex.section}</span>}
+          {ex.label ? ex.section && <b>{ex.section}</b> : (ex.title || ex.section) && <span>{ex.title || ex.section}</span>}
           {position && <span class="faint">· {position}</span>}
         </div>
       </div>
@@ -90,6 +93,13 @@ function ExercisePlayer({ ex, onRated, position }) {
         onNever={() => { updateSettings({ mistakePrompt: false }); toast({ icon: '📓', title: 'C’est noté', text: 'Tu peux toujours ajouter une erreur depuis le carnet (Stats → Points faibles).', duration: 4000 }); const r = asked.res; setAsked(null); onRated(r); }} />}
       <div class="player-cols">
       <div class="player-main">
+      {(ex.context || ex.siDoc) && (
+        <div class="si-ctx">
+          {ex.context && <button class={`btn small ${ctx ? 'toggled' : 'outline'}`} onClick={() => setCtx(!ctx)} aria-pressed={ctx}><Icon name="doc" size={16} /> Mise en situation</button>}
+          {ex.siDoc && <a class="btn small ghost" href={`#/read/${ex.siDoc}`}><Icon name="read" size={16} /> Sujet complet</a>}
+        </div>
+      )}
+      {ctx && ex.context && <div class="rise si-ctx-crop"><Crop part={ex.context} /></div>}
       {ex.statement ? <Crop part={ex.statement} /> : <div class="card muted">Énoncé introuvable : importe la fiche de TD de ce chapitre.</div>}
       <CopyPhotos ex={ex} hasCorrection={!!ex.correction} onShowCorrection={() => setCorr(true)} />
       </div>
@@ -113,7 +123,7 @@ function ExercisePlayer({ ex, onRated, position }) {
       )}
       {corr && ex.correction && (
         <div class="rise">
-          <div class="part-label"><span class="tag" style={{ background: 'var(--mint-soft)', color: 'var(--mint)' }}><Icon name="key" size={16} /></span> Correction{ex.title ? ` — ${ex.title}` : ''}</div>
+          <div class="part-label"><span class="tag" style={{ background: 'var(--mint-soft)', color: 'var(--mint)' }}><Icon name="key" size={16} /></span> Correction{ex.label ? ` — ${ex.label}` : ex.title ? ` — ${ex.title}` : ''}</div>
           <Crop part={ex.correction} variant="corr" />
         </div>
       )}

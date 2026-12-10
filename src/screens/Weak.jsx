@@ -1,6 +1,7 @@
 // Carte des points faibles : les 5 notions à retravailler en priorité (avec de
 // quoi s'y mettre tout de suite) et la carte de tous les chapitres.
 import { useMemo, useState } from 'preact/hooks';
+import { exName } from '../lib/library.js';
 import { useStore, getState, programmes, programmeChapters } from '../lib/store.js';
 import { weakPoints, summary, cardLabel } from '../lib/weak.js';
 import { MathText } from '../components/MathText.jsx';
@@ -55,7 +56,7 @@ function WeakRow({ r, rank, subj }) {
         <div class="wk-body">
           <ul class="wk-items">
             {r.demos.slice(0, 4).map((d) => <li><span class="wk-ic">🎤</span><span class="grow"><MathText text={d.demo.title || ''} /></span><em>{d.why}</em></li>)}
-            {r.ex.slice(0, 4).map((x) => <li><span class="wk-ic">📝</span><a class="grow" href={`#/ex/${encodeURIComponent(x.ex.id)}`}>Exercice {x.ex.num}{x.ex.title ? ` · ${x.ex.title}` : ''}</a><em>{x.why}</em></li>)}
+            {r.ex.slice(0, 4).map((x) => <li><span class="wk-ic">📝</span><a class="grow" href={`#/ex/${encodeURIComponent(x.ex.id)}`}>{x.ex.label ? exName(x.ex) : `Exercice ${x.ex.num}${x.ex.title ? ` · ${x.ex.title}` : ''}`}</a><em>{x.why}</em></li>)}
             {r.cards.slice(0, 4).map((x) => <li><span class="wk-ic">🃏</span><span class="grow"><MathText text={cardLabel(x.card)} /></span><em>{x.why}</em></li>)}
           </ul>
           {(r.ex.length > 4 || r.cards.length > 4 || r.demos.length > 4) && <div class="tiny faint">… et {Math.max(0, r.ex.length - 4) + Math.max(0, r.cards.length - 4) + Math.max(0, r.demos.length - 4)} autre(s)</div>}

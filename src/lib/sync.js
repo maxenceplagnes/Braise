@@ -387,7 +387,8 @@ export async function syncNow(uid, local) {
       remote[key] = key === 'cardEdits' ? mergeMap(remote[key], list) : mergeById(remote[key], list);
     } catch (e) { console.warn('synchro', key, e); problems.push(`lecture ${key}`); }
   }
-  const docsMeta = local.docs.map((d) => ({ id: d.id, name: d.name, kind: d.kind, subjectId: d.subjectId, size: d.size, addedAt: d.addedAt, updatedAt: Math.max(d.addedAt || 0, d.aiAt || 0), ...(d.aiAt ? { aiAt: d.aiAt, aiPlan: d.aiPlan || null } : {}) }));
+  // les PDF du dossier de SI ne voyagent pas : chaque appareil les reprend directement sur pCloud
+  const docsMeta = local.docs.filter((d) => !d.si).map((d) => ({ id: d.id, name: d.name, kind: d.kind, subjectId: d.subjectId, size: d.size, addedAt: d.addedAt, updatedAt: Math.max(d.addedAt || 0, d.aiAt || 0), ...(d.aiAt ? { aiAt: d.aiAt, aiPlan: d.aiPlan || null } : {}) }));
   const kv = mergeKv({ ...local.kv, docsMeta }, remote, { preferB: local.fresh });
 
   // 4. Écrire ce qui a changé : d'abord les listes, puis l'état (qui porte leurs empreintes)
@@ -417,7 +418,7 @@ export async function syncNow(uid, local) {
   const upKey = `braise-uploaded:${uid}`;
   const uploaded = new Set(JSON.parse(localStorage.getItem(upKey) || '[]'));
   for (const doc of local.docs) {
-    if (uploaded.has(doc.id) || deleted.has(doc.id)) continue;
+    if (doc.si || uploaded.has(doc.id) || deleted.has(doc.id)) continue;
     try {
       const buffer = await local.getBlob(doc.id);
       if (!buffer) continue;
@@ -432,7 +433,7 @@ export async function syncNow(uid, local) {
     const shKey = `braise-shared:${code}`;
     const shared = new Set(JSON.parse(localStorage.getItem(shKey) || '[]'));
     for (const doc of local.docs) {
-      if (shared.has(doc.id) || deleted.has(doc.id) || !uploaded.has(doc.id)) continue;
+      if (doc.si || shared.has(doc.id) || deleted.has(doc.id) || !uploaded.has(doc.id)) continue;
       const ok = await shareDoc(code, doc, uid).then(() => true, (e) => { console.warn('partage', e); return false; });
       if (!ok) break; // pas (encore) membre : on réessaiera à la prochaine synchro
       shared.add(doc.id);
