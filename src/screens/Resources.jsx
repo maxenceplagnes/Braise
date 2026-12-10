@@ -11,6 +11,7 @@ import { Sheet } from '../components/Toasts.jsx';
 import { siLinkCode } from '../lib/store.js';
 import { siLinkUrl } from '../lib/siSource.js';
 import { SiSyncCard } from './SI.jsx';
+import { safeHref } from '../lib/safe.js';
 
 export const KINDS = [
   ['cours', 'Cours', '📘'],
@@ -51,7 +52,7 @@ const TOOLS = [
 function LinkRow({ l, onDelete, tag }) {
   return (
     <div class={`res-link ${tag === 'site' ? 'res-site' : ''}`}>
-      <a class="res-link-a" href={l.u} target="_blank" rel="noopener noreferrer">
+      <a class="res-link-a" href={safeHref(l.u, '#/resources')} target="_blank" rel="noopener noreferrer">
         <span class={`res-link-ico ${tag === 'site' ? 'site' : ''}`}>{tag === 'site' ? '🏫' : tag === 'class' ? '🎒' : '🌐'}</span>
         <span class="grow" style={{ minWidth: 0 }}>
           <b class="ellipsis">{l.t || host(l.u)}</b>

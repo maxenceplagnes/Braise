@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, sha256, uid } from './db.js';
 import { applyAiCards, boxesOf } from './aiCards.js';
 import { applyRefCards } from './refCards.js';
-import { loadPdfFromBuffer, makeTrimmer, forgetPdf, OPS } from './pdf.js';
+import { loadPdfFromBuffer, makeTrimmer, forgetPdf, pdfOps } from './pdf.js';
+import { recentErrors, onStorageFull, noteError } from './errors.js';
 import { parsePdf, PARSER_VERSION } from './parser.js';
 import { parseSiPdf, SI_PARSER_VERSION } from './siParser.js';
 import { SI_LINK_CODE, listSiFolder, downloadSiFile, groupSiFiles } from './siSource.js';
@@ -228,7 +229,21 @@ function scheduleBadge() {
 const reminderDone = () => (state.game?.doneToday || 0) > 0;
 
 // ---------------- Initialisation ----------------
+/**
+ * Démarrage. Si le stockage de l'appareil ne répond pas (navigation privée, disque plein,
+ * autre onglet qui bloque une mise à jour…), on le dit au lieu de rester sur l'écran d'accueil.
+ */
 export async function init() {
+  onStorageFull((what) => toast({ icon: '💾', title: 'Mémoire de l’appareil presque pleine', text: what === 'db' ? 'Une donnée n’a pas pu être enregistrée. Libère un peu de place (photos, applis) puis relance Epsilon.' : 'De la place a été faite dans les caches ; si ça revient, libère de la place sur l’appareil.', duration: 9000 }));
+  let timer;
+  try {
+    await Promise.race([initInner(), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('le stockage de l’appareil ne répond pas')), 20_000); })]);
+  } catch (e) {
+    noteError(e, 'démarrage');
+    if (!state.ready) set({ bootError: e.message || String(e) });
+  } finally { clearTimeout(timer); }
+}
+async function initInner() {
   const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv, settingsStamps, docsMetaKv, qcmAiKv, cardsAiKv] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
@@ -320,6 +335,12 @@ export async function init() {
     window.addEventListener('focus', back);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSync(); else back(); });
     window.addEventListener('pagehide', flushSync);
+    // fin de la pause du serveur : on renvoie ce qui attend et on recharge la classe
+    sync.onServerPause((paused) => {
+      if (paused || !state.user) return;
+      syncNow();
+      if (state.classroom?.error) loadClassroom({ force: true });
+    });
   }
 }
 
@@ -482,7 +503,7 @@ export async function renameMember(m, name) {
 let renaming = null, renameAt = 0;
 export function applyRename() {
   const code = state.kv.settings.classCode, u = state.user;
-  if (!code || !u || !sync.syncAvailable) return Promise.resolve();
+  if (!code || !u || !sync.syncAvailable || sync.serverPaused()) return Promise.resolve();
   if (renaming) return renaming;
   if (Date.now() - renameAt < 45_000) return Promise.resolve(); // une lecture au plus toutes les 45 s
   renameAt = Date.now();
@@ -573,7 +594,7 @@ async function parseBuffer(buffer, { name, kindHint, onProgress, aiPlan = null, 
   try {
     // PDF du dossier de SI : découpage dédié (questions des sujets longs, parties du cours)
     if (si) return await parseSiPdf(pdf, { ...si, trimSegment: makeTrimmer(pdf) });
-    return await parsePdf(pdf, { fileName: name, kindHint, trimSegment: makeTrimmer(pdf), onProgress, OPS, aiPlan });
+    return await parsePdf(pdf, { fileName: name, kindHint, trimSegment: makeTrimmer(pdf), onProgress, OPS: await pdfOps(), aiPlan });
   } finally {
     pdf.close();
   }
@@ -721,7 +742,7 @@ export async function runAiCards({ force = false, only = null } = {}) {
     const code = state.kv.settings.classCode;
     for (const doc of todo) {
       // 1. un camarade de la classe a déjà les cartes de ce PDF
-      if (!force && code && state.user && sync.syncAvailable && !classChecked.has(doc.id)) {
+      if (!force && code && state.user && sync.syncAvailable && !sync.serverPaused() && !classChecked.has(doc.id)) {
         classChecked.add(doc.id);
         const shared = await sync.getClassAiCards(code, doc.id).catch(() => null);
         if (shared?.cards?.length) { await saveAiCards(doc, shared, 'classe'); done++; continue; }
@@ -1747,6 +1768,11 @@ let syncing = false;
 const lastPullKey = (uid) => `lastPull:${uid}`;
 export async function syncNow() {
   if (!state.user) return;
+  // serveur en pause (quota du jour épuisé) : rien n'est perdu, tout part à la reprise
+  if (sync.serverPaused()) {
+    if (state.sync.status !== 'error' || !state.sync.quota) set({ sync: { ...state.sync, status: 'error', quota: true, error: syncDownText(true) } });
+    return;
+  }
   if (syncing) { againMs = Math.min(againMs, 2500); return; }
   syncing = true;
   againMs = Infinity;
@@ -1917,6 +1943,7 @@ export function enterClassNow(force = false) {
   const user = state.user;
   if (!code || !user || !sync.syncAvailable) return Promise.resolve(null);
   if (!force && entered && entered.code === code && entered.uid === user.uid && Date.now() - entered.at < 6 * 3600_000) return entered.p;
+  if (sync.serverPaused()) { hydrateClassroom(); set({ classroom: { ...(state.classroom?.code === code ? state.classroom : {}), code, error: 'quota' } }); return Promise.resolve(null); }
   // pseudo changé par le créateur : appliqué d'abord, pour s'inscrire sous le bon nom
   const p = sync.withTimeout(applyRename().then(() => sync.enterClass(code, state.user || user, state.kv.settings.className)), 15_000, 'classe').then((r) => {
     if (state.kv.settings.classCode !== code) return r;
@@ -2054,6 +2081,7 @@ export async function classDocs(force = false) {
   const code = state.kv.settings.classCode;
   if (!code || !state.user) return [];
   if (!force && classCache && classCache.code === code && Date.now() - classCache.at < 5 * 60_000) return classCache.list;
+  if (sync.serverPaused()) return classCache?.code === code ? classCache.list : []; // serveur saturé : ce qu'on a déjà
   await enterClassNow(); // la bibliothèque est réservée aux membres
   if (state.kv.settings.classCode !== code) return [];
   let list;
@@ -2094,8 +2122,14 @@ function deviceLabel() {
 /** Envoie un avis. 'sent', ou 'queued' (pas de connexion : il partira tout seul plus tard). */
 export async function sendFeedback({ type, text, rating = null, withName = false }) {
   const u = state.user;
+  // signalement de bug : on joint les dernières erreurs notées sur l'appareil (sans données perso)
+  let body = String(text).trim();
+  if (type === 'bug') {
+    const errs = recentErrors().slice(-5).map((x) => `${new Date(x.t).toISOString().slice(5, 16)} ${x.where}: ${x.msg}`).join('\n');
+    if (errs) body = `${body.slice(0, 2400)}\n\n— erreurs récentes —\n${errs}`;
+  }
   const fb = {
-    type, text: String(text).trim().slice(0, 3000), rating: type === 'avis' && rating ? rating : null,
+    type, text: body.slice(0, 3000), rating: type === 'avis' && rating ? rating : null,
     version: APP_VERSION, device: deviceLabel(),
     uid: withName && u ? u.uid : null, name: withName && u ? (u.name || '').slice(0, 80) || null : null,
   };
@@ -2112,7 +2146,7 @@ export async function sendFeedback({ type, text, rating = null, withName = false
 let flushing = false;
 export async function flushFeedback() {
   const q = readQueue();
-  if (!q.length || flushing || !sync.syncAvailable || !navigator.onLine) return;
+  if (!q.length || flushing || !sync.syncAvailable || !navigator.onLine || sync.serverPaused()) return;
   flushing = true;
   const rest = [];
   for (const fb of q) {

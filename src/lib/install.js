@@ -44,6 +44,21 @@ export function browserInfo(ua = navigator.userAgent) {
   return { os, browser, inApp };
 }
 
+/**
+ * Version d'iOS (0 si ce n'est pas un iPhone/iPad). Safari depuis iOS 26 annonce une version
+ * d'iOS figée (18.6) : on lit alors « Version/26 ».
+ */
+export function iosVersion(ua = navigator.userAgent) {
+  if (browserInfo(ua).os !== 'ios') return 0;
+  const m = ua.match(/OS (\d+)[_.](\d+)/);
+  let v = m ? Number(m[1]) + Number(m[2]) / 100 : 0;
+  const sv = ua.match(/Version\/(\d+)(?:\.(\d+))?/);
+  if (sv && /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua) && Number(sv[1]) >= 26) v = Math.max(v, Number(sv[1]) + Number(sv[2] || 0) / 100);
+  return v;
+}
+/** Depuis iOS 17, ce lien ouvre la page dans Safari depuis n'importe quel navigateur. */
+export const safariLink = () => `x-safari-${location.origin}${location.pathname}`;
+
 export const BROWSER_NAME = { chrome: 'Chrome', samsung: 'Samsung Internet', miui: 'Mi Browser', edge: 'Edge', opera: 'Opera', firefox: 'Firefox', yandex: 'Yandex', brave: 'Brave', safari: 'Safari', other: 'ton navigateur' };
 
 const appUrl = () => location.origin + location.pathname;

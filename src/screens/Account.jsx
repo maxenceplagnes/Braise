@@ -12,6 +12,7 @@ import { QrScanSheet } from '../components/QrScan.jsx';
 import { FramedAvatar, Name, openProfile } from '../components/Profile.jsx';
 import { usePresence, presenceText } from '../lib/presence.js';
 import { CLASS_SITE } from './Resources.jsx';
+import { safeImg } from '../lib/safe.js';
 
 const KIND_LABEL = { td: 'TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
 
@@ -296,8 +297,8 @@ const hue = (t) => [...String(t || '')].reduce((h, c) => (h * 31 + c.charCodeAt(
 
 export function Avatar({ m, size = 36 }) {
   const st = { width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.42)}px` };
-  return m.photo
-    ? <img class="avatar" style={st} src={m.photo} alt="" referrerpolicy="no-referrer" loading="lazy" />
+  return safeImg(m.photo)
+    ? <img class="avatar" style={st} src={safeImg(m.photo)} alt="" referrerpolicy="no-referrer" loading="lazy" />
     : <span class="avatar initial" style={{ ...st, '--av': `hsl(${hue(m.uid || m.name)} 55% 52%)` }}>{(m.name || '?')[0].toUpperCase()}</span>;
 }
 

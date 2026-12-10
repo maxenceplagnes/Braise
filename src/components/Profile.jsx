@@ -10,6 +10,7 @@ import { Flame } from './Flame.jsx';
 import { Sheet } from './Toasts.jsx';
 import { Icon } from './Icon.jsx';
 import { PRESENCE, usePresence, presenceText } from '../lib/presence.js';
+import { safeImg } from '../lib/safe.js';
 
 const hue = (t) => [...String(t || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 const item = (cat, id) => ITEM_BY_ID[id] || ITEM_BY_ID[DEFAULT_EQUIP[cat]];
@@ -44,8 +45,9 @@ export function PresenceDot({ st, size = 36 }) {
 export function FramedAvatar({ m, size = 36, onClick, status }) {
   const frame = cos(m, 'frame')?.id?.split(':')[1] || 'none';
   const st = { width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.42)}px` };
-  const inner = m?.photo
-    ? <img class="avatar" style={st} src={m.photo} alt="" referrerpolicy="no-referrer" loading="lazy" />
+  const photo = safeImg(m?.photo);
+  const inner = photo
+    ? <img class="avatar" style={st} src={photo} alt="" referrerpolicy="no-referrer" loading="lazy" />
     : <span class="avatar initial" style={{ ...st, '--av': `hsl(${hue(m?.uid || m?.name)} 55% 52%)` }}>{(m?.name || '?')[0].toUpperCase()}</span>;
   const Tag = onClick ? 'button' : 'span';
   return (

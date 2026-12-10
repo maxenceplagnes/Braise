@@ -42,15 +42,46 @@ export function withTimeout(p, ms, what = 'serveur') {
   let t;
   return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Slow(what)), ms); })]).finally(() => clearTimeout(t));
 }
+// Disjoncteur : une fois le quota épuisé constaté, toute l'appli laisse le serveur tranquille
+// (synchro, présence, profil, chat) pendant 30 min, puis revérifie d'une seule petite requête.
+// Gardé sur l'appareil : recharger l'appli ne relance pas une salve de requêtes vaines.
+const PAUSE_KEY = 'braise-server-pause';
+const PAUSE = 30 * 60_000;
+let pausedUntil = 0;
+try { pausedUntil = Number(localStorage.getItem(PAUSE_KEY) || 0); if (pausedUntil > Date.now() + PAUSE) pausedUntil = 0; } catch { /* rien */ }
+const pauseSubs = new Set();
+/** Le serveur est-il en pause (quota épuisé constaté il y a moins de 30 min) ? */
+export const serverPaused = () => Date.now() < pausedUntil;
+export const serverPausedUntil = () => pausedUntil;
+/** Prévenu quand la pause commence ou se termine. */
+export function onServerPause(cb) { pauseSubs.add(cb); return () => pauseSubs.delete(cb); }
+function setPause(until) {
+  const was = serverPaused();
+  pausedUntil = until;
+  try { if (until) localStorage.setItem(PAUSE_KEY, String(until)); else localStorage.removeItem(PAUSE_KEY); } catch { /* rien */ }
+  if (was !== serverPaused()) pauseSubs.forEach((cb) => { try { cb(serverPaused()); } catch { /* rien */ } });
+  if (until) setTimeout(() => { if (Date.now() >= pausedUntil) pauseSubs.forEach((cb) => { try { cb(false); } catch { /* rien */ } }); }, until - Date.now() + 500);
+}
+
 let quotaAt = 0, quotaP = null;
 /** true si le quota gratuit du jour est épuisé (petite requête directe, sans le SDK). */
-export function quotaExceeded() {
+export function quotaExceeded({ fresh = false } = {}) {
   if (!syncAvailable) return Promise.resolve(false);
-  if (Date.now() - quotaAt < 120_000 && quotaP) return quotaP;
+  if (!fresh && Date.now() - quotaAt < 120_000 && quotaP) return quotaP;
   quotaAt = Date.now();
   const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/quota/probe?key=${firebaseConfig.apiKey}`;
-  quotaP = fetch(url, { cache: 'no-store' }).then((r) => r.status === 429, () => false);
+  quotaP = fetch(url, { cache: 'no-store' }).then((r) => {
+    const over = r.status === 429;
+    if (over) setPause(Date.now() + Math.min(PAUSE, msUntilReset() + 60_000));
+    else if (pausedUntil) setPause(0);
+    return over;
+  }, () => false);
   return quotaP;
+}
+/** Millisecondes avant minuit, heure du Pacifique (remise à zéro des quotas Firebase). */
+function msUntilReset(now = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(now).map((p) => [p.type, p.value]));
+  return (1440 - ((Number(parts.hour) % 24) * 60 + Number(parts.minute))) * 60_000;
 }
 /** Heure locale de remise à zéro du quota (minuit, heure du Pacifique), ex. « 09:00 ». */
 export function quotaResetTime(now = new Date()) {

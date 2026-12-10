@@ -44,6 +44,26 @@ import { Mistakes } from './screens/Mistakes.jsx';
 import { Timetable } from './screens/Timetable.jsx';
 import { MascotHost } from './components/Mascot.jsx';
 import { Ambience } from './lib/ambience.js';
+import { safeImg } from './lib/safe.js';
+import { Guard } from './components/Guard.jsx';
+
+/** Le stockage de l'appareil ne répond pas : on l'explique, avec de quoi s'en sortir. */
+function BootError({ message }) {
+  return (
+    <div class="boot-error">
+      <img src="./logo-mark.png" alt="Epsilon" width="72" height="72" />
+      <h1>Epsilon n’arrive pas à ouvrir tes données</h1>
+      <p class="muted">Raison : {message}.</p>
+      <ul class="small muted">
+        <li>Ferme les autres onglets ou fenêtres d’Epsilon, puis recharge.</li>
+        <li>En navigation privée, certains navigateurs bloquent le stockage : ouvre Epsilon normalement.</li>
+        <li>Si l’appareil est plein, libère un peu de place.</li>
+      </ul>
+      <p class="small muted">Rien n’est effacé : tes révisions sont toujours là (et sur ton compte si tu es connecté).</p>
+      <button class="btn primary" onClick={() => location.reload()}>Recharger</button>
+    </div>
+  );
+}
 
 function useRoute() {
   const read = () => {
@@ -96,7 +116,7 @@ function NavFoot() {
   return (
     <div class="nav-foot">
       <a class="nav-me" href="#/stats?tab=trophies" title={user ? 'Mon profil' : 'Ta progression'} onClick={user ? (e) => { e.preventDefault(); openProfile(user.uid); } : undefined}>
-        {user?.photo ? <img src={user.photo} alt="" width="38" height="38" referrerpolicy="no-referrer" /> : <span class="nav-av">{sober ? (user?.name || 'T')[0].toUpperCase() : <Flame streak={Math.max(1, game?.streak || 0)} size={24} animate={false} />}</span>}
+        {safeImg(user?.photo) ? <img src={safeImg(user.photo)} alt="" width="38" height="38" referrerpolicy="no-referrer" /> : <span class="nav-av">{sober ? (user?.name || 'T')[0].toUpperCase() : <Flame streak={Math.max(1, game?.streak || 0)} size={24} animate={false} />}</span>}
         <span class="grow" style={{ minWidth: 0 }}>
           <b>{user?.name?.split(' ')[0] || 'Toi'}</b>
           <small>{sober ? 'Ma progression' : <>Niveau {lv.level} · {game?.streak || 0} j 🔥 · {hx} HX</>}</small>
@@ -110,6 +130,7 @@ function NavFoot() {
 
 export function App() {
   const ready = useStore((s) => s.ready);
+  const bootError = useStore((s) => s.bootError);
   const streak = useStore((s) => s.game?.streak ?? 0);
   const sober = useStore((s) => !!s.kv.settings.sober);
   const { parts, query } = useRoute();
@@ -126,6 +147,7 @@ export function App() {
     return () => window.removeEventListener('keydown', on);
   }, []);
 
+  if (!ready && bootError) return <BootError message={bootError} />;
   if (!ready) {
     return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh' }}><img class="splash-logo" src="./logo-mark.png" alt="Epsilon" width="88" height="88" /></div>;
   }
@@ -190,17 +212,16 @@ export function App() {
         <FocusNav active={top === 'focus'} />
         <NavFoot />
       </nav>
-      <main class={`main ${wide ? 'wide' : ''} ${narrow ? 'narrow' : ''} page-${top || 'home'}`}>{screen}</main>
-      <FocusRunner />
-      <FocusPill hidden={top === 'focus'} />
-      <SearchPalette />
-      <DropZone />
-      <Tour />
-      <ProfileHost />
-      <MascotHost />
-      <Ambience />
+      <main class={`main ${wide ? 'wide' : ''} ${narrow ? 'narrow' : ''} page-${top || 'home'}`}><Guard name={top || 'accueil'} key={top || 'home'} reset={location.hash}>{screen}</Guard></main>
+      <Guard quiet name="concentration"><FocusRunner /><FocusPill hidden={top === 'focus'} /></Guard>
+      <Guard quiet name="recherche"><SearchPalette /></Guard>
+      <Guard quiet name="dépôt"><DropZone /></Guard>
+      <Guard quiet name="visite"><Tour /></Guard>
+      <Guard quiet name="profil"><ProfileHost /></Guard>
+      <Guard quiet name="mascotte"><MascotHost /></Guard>
+      <Guard quiet name="ambiance"><Ambience /></Guard>
       <Toasts />
-      {!['telecharger', 'install', 'download'].includes(top) && <Welcome route={top} />}
+      {!['telecharger', 'install', 'download'].includes(top) && <Guard quiet name="accueil-compte"><Welcome route={top} /></Guard>}
     </div>
   );
 }

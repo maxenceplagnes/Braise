@@ -2,11 +2,36 @@ import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// Politique de sécurité du contenu, ajoutée seulement à la version publiée (le serveur de
+// développement injecte ses propres scripts). Aucun script en ligne ni venu d'ailleurs, sauf
+// ceux de la connexion Google : même si du texte piégé arrivait dans la page (chat, fiche…),
+// le navigateur refuserait de l'exécuter.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval' https://apis.google.com https://www.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  "media-src 'self' data: blob: https:",
+  "connect-src 'self' data: blob: https: wss:",
+  "worker-src 'self' blob:",
+  "frame-src https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
+const securityHeaders = {
+  name: 'epsilon-csp',
+  apply: 'build',
+  transformIndexHtml: (html) => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />\n    <meta name="referrer" content="strict-origin-when-cross-origin" />`),
+};
+
 export default defineConfig({
   // chemins relatifs : l'appli peut être hébergée dans un sous-dossier (GitHub Pages…)
   base: './',
   plugins: [
     preact(),
+    securityHeaders,
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon-64.png', 'braise-apple-touch-icon.png', 'logo-mark.png'],

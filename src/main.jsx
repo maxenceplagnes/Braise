@@ -1,4 +1,5 @@
 import { render } from 'preact';
+import { installErrorNet } from './lib/errors.js';
 import './lib/px.js';
 import '@fontsource/nunito/400.css';
 import '@fontsource/nunito/600.css';
@@ -14,6 +15,7 @@ import { askPersistentStorage } from './lib/install.js';
 
 // taille du texte appliquée avant le premier affichage (pas de saut à l'ouverture)
 try { const ts = Number(localStorage.getItem('braise-ts')); if (ts > 0.5 && ts < 2) document.documentElement.style.setProperty('--ts', String(ts)); } catch { /* rien */ }
+installErrorNet();
 init();
 askPersistentStorage();
 render(<App />, document.getElementById('root'));

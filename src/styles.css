@@ -2756,3 +2756,34 @@ button.m-stage { font: inherit; color: inherit; background: none; border: 2px so
 .pr-si-q { font-size: 9.5pt; color: #444; }
 .pr-si-f { font-size: 11pt; margin: 3pt 0; }
 .pr-si-n { font-size: 8.5pt; color: #555; }
+
+/* ---- filet de sécurité (v1.41) ---- */
+.guard-card { text-align: center; margin: 24px auto; max-width: 460px; display: grid; gap: 8px; justify-items: center; }
+.guard-card h2 { margin: 0; font-size: 1.15rem; }
+.guard-card details { text-align: left; max-width: 100%; overflow-wrap: anywhere; }
+.boot-error { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; max-width: 520px; margin: 0 auto; }
+.boot-error h1 { font-size: 1.3rem; margin: 6px 0 0; }
+.boot-error ul { text-align: left; margin: 0; padding-left: 20px; }
+
+/* ---------- Guide d'installation iPhone / iPad ---------- */
+.ios-steps { margin: 6px 0 12px; padding-left: 22px; display: grid; gap: 12px; font-size: 14px; line-height: 1.45; }
+.ios-steps li::marker { font-weight: 800; color: var(--primary); }
+.ios-mock, .ios-mock-sheet, .ios-mock-add { margin-top: 7px; border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 12px; background: var(--card2, rgba(127,127,127,.08)); font-size: 12px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; }
+.ios-mock-url { flex: 1; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(127,127,127,.14); border-radius: 8px; padding: 4px 8px; }
+.ios-mock-bottom { flex-direction: column; }
+.ios-mock-bottom .ios-mock-url { width: 100%; }
+.ios-mock-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; border-radius: 9px; font-weight: 800; background: var(--primary); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent); }
+.ios-mock-sheet { flex-direction: column; align-items: stretch; gap: 4px; }
+.ios-mock-sheet span { padding: 5px 8px; border-radius: 8px; opacity: .6; }
+.ios-mock-add { justify-content: space-between; }
+.ios-mock .hl, .ios-mock-sheet .hl, .ios-mock-add .hl { opacity: 1; font-weight: 800; color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); border-radius: 8px; padding: 5px 8px; }
+.ios-arrow { position: fixed; z-index: 9999; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; color: var(--primary); font: inherit; cursor: pointer; animation: ios-bounce 1s ease-in-out infinite; }
+.ios-arrow-label { background: var(--primary); color: #fff; font-weight: 800; font-size: 14px; padding: 7px 12px; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.25); white-space: nowrap; }
+.ios-arrow-ico { font-size: 34px; line-height: 1; filter: drop-shadow(0 2px 4px rgba(0,0,0,.3)); }
+.ios-arrow-bottom { bottom: calc(8px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; }
+.ios-arrow-bottom-right { bottom: calc(8px + env(safe-area-inset-bottom)); right: 10px; align-items: flex-end; }
+.ios-arrow-top-right { top: calc(8px + env(safe-area-inset-top)); right: 10px; align-items: flex-end; flex-direction: column-reverse; }
+@keyframes ios-bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
+.ios-arrow-top-right { animation-name: ios-bounce-up; }
+@keyframes ios-bounce-up { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .ios-arrow { animation: none; } }

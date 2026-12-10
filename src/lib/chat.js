@@ -36,6 +36,7 @@ async function ensure() {
   if (!code) return;
   const old = cachedMsgs(code);
   if (old.length) { seen = new Set(old.map((m) => m.id)); emit({ live: old, ready: true, cached: true, hasMore: false }); }
+  if (sync.serverPaused()) { emit({ error: 'quota', ready: true }); return; } // reprise : voir startChat
   // pas de réponse du serveur au bout de 12 s : on explique au lieu de charger sans fin
   let got = false;
   const slow = setTimeout(async () => {
@@ -197,5 +198,7 @@ export function startChat() {
   if (started) return;
   started = true;
   onStore(() => ensure());
+  // fin de la pause du serveur : on rebranche l'écoute du chat
+  sync.onServerPause((paused) => { if (!paused && ch.error === 'quota') { watching = null; ensure(); } });
   ensure();
 }

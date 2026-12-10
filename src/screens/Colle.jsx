@@ -9,6 +9,7 @@ import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { SpeakBtn, WordEditor, colleSheet, fmt } from './English.jsx';
 import { readAloud, canSpeak } from '../lib/speech.js';
 import { printArticle } from '../components/PrintDocs.jsx';
+import { safeHref } from '../lib/safe.js';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const keyOf = (en) => en.toLowerCase().replace(/^(a|an|the|to)\s+/, '').replace(/\s*\(.*?\)\s*/g, ' ').split(/\s*\/\s*/)[0].replace(/…/g, '').trim();
@@ -143,7 +144,7 @@ export function Colle({ articleId, query }) {
       <div class="small muted">{article.authors?.length ? article.authors.join(' ; ') + ' · ' : ''}{built.analysis.words} mots · {built.analysis.readingMin} min de lecture</div>
       <div class="row wrap" style={{ gap: 8, margin: '14px 0' }}>
         <button class="btn primary" onClick={() => setTab('run')}><Icon name="mic" size={17} /> Simuler la colle</button>
-        {article.url && <a class="btn outline" href={article.url} target="_blank" rel="noopener"><Icon name="link" size={16} /> Article original</a>}
+        {article.url && <a class="btn outline" href={safeHref(article.url)} target="_blank" rel="noopener"><Icon name="link" size={16} /> Article original</a>}
         <button class="btn ghost" onClick={() => setPrinting(true)}><Icon name="print" size={16} /> Imprimer</button>
       </div>
       {printing && (
@@ -166,7 +167,7 @@ export function Colle({ articleId, query }) {
           <p class="tiny faint"><mark class="lx">surligné</mark> : vocabulaire de prépa (touche pour la traduction) · <mark class="hd">souligné</mark> : mot plus rare à chercher.</p>
           <ArticleAudio article={article} reading={reading} setReading={setReading} />
           <ArticleText article={article} built={built} onWord={setWord} reading={reading} />
-          {article.licence && <p class="tiny faint" style={{ marginTop: 14 }}>© {article.authors?.join(', ') || article.source}. Publié par {article.source} sous licence {article.licence}{article.excerpt ? ', extrait non modifié' : ''}{article.url ? <> — <a href={article.url} target="_blank" rel="noopener">texte original</a></> : null}.</p>}
+          {article.licence && <p class="tiny faint" style={{ marginTop: 14 }}>© {article.authors?.join(', ') || article.source}. Publié par {article.source} sous licence {article.licence}{article.excerpt ? ', extrait non modifié' : ''}{article.url ? <> — <a href={safeHref(article.url)} target="_blank" rel="noopener">texte original</a></> : null}.</p>}
         </>
       ) : <ColleFiche article={article} built={built} onReroll={() => setSeed((x) => x + 1)} />}
       {word && <WordPop hit={word} article={article} onClose={() => setWord(null)} />}
@@ -532,7 +533,7 @@ function Eval({ article, built, sheet, rec, notes, durations, saved, onSaved, on
           <div class="big-score">{String(saved.score20).replace('.', ',')}<span>/20</span></div>
           <p class="muted small">Préparation {fmt(durations.prep)} · présentation {fmt(durations.talk)}</p>
           {rec.url && <audio controls src={rec.url} style={{ width: '100%', marginTop: 10 }} />}
-          {rec.url && <a class="btn small ghost" href={rec.url} download={`colle-${dayKey()}.${(rec.type || '').includes('mp4') ? 'm4a' : 'webm'}`}><Icon name="download" size={15} /> Télécharger l’enregistrement</a>}
+          {rec.url && <a class="btn small ghost" href={safeHref(rec.url)} download={`colle-${dayKey()}.${(rec.type || '').includes('mp4') ? 'm4a' : 'webm'}`}><Icon name="download" size={15} /> Télécharger l’enregistrement</a>}
         </div>
         <h2 style={{ margin: '18px 2px 10px' }}>Fiche de corrigé</h2>
         <ColleFiche article={article} built={built} compact />

@@ -67,6 +67,8 @@ export async function downloadSiFile(code, fileid, opts) {
 
 // ------------------------------------------------------------ zip (lecture seule, sans bibliothèque)
 /** Entrées d'une archive zip : [{ name, data: ArrayBuffer }]. Méthodes « stockée » et « deflate ». */
+/** Taille maximale d'un fichier décompressé (les PDF de cours font quelques Mo). */
+const MAX_UNZIPPED = 150 * 1024 * 1024;
 export async function unzip(buffer) {
   const v = new DataView(buffer);
   const u8 = new Uint8Array(buffer);
@@ -84,9 +86,22 @@ export async function unzip(buffer) {
     const raw = buffer.slice(start, start + compSize);
     if (method === 0) return { name, data: raw };
     if (method === 8) {
-      const ds = new DecompressionStream('deflate-raw');
-      const data = await new Response(new Blob([raw]).stream().pipeThrough(ds)).arrayBuffer();
-      return { name, data };
+      // lu morceau par morceau, avec un plafond : une archive piégée (« bombe zip ») ne doit pas
+      // remplir la mémoire du téléphone
+      const reader = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+      const parts = [];
+      let size = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > MAX_UNZIPPED) { reader.cancel().catch(() => {}); throw new Error('fichier trop gros une fois décompressé'); }
+        parts.push(value);
+      }
+      const data = new Uint8Array(size);
+      let off = 0;
+      for (const part of parts) { data.set(part, off); off += part.byteLength; }
+      return { name, data: data.buffer };
     }
     throw new Error(`compression ${method} non gérée`);
   };

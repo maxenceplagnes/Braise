@@ -14,6 +14,7 @@ import { GeminiKeyForm } from '../components/Gemini.jsx';
 import { VoiceSettings } from '../components/VoiceHelp.jsx';
 import { getGeminiKey } from '../lib/gemini.js';
 import { reminderSupport, askPermission } from '../lib/reminder.js';
+import { safeImg } from '../lib/safe.js';
 
 // Réglages : une page d'accueil (catégories) et une sous-page par catégorie (#/settings?p=…).
 const PAGES = [
@@ -95,7 +96,7 @@ export function Settings({ query }) {
           <>
             <div class="row">
               <button class="set-av" onClick={() => setIdEdit(true)} aria-label="Changer ma photo de profil">
-                {s.user.photo ? <img class="avatar" src={s.user.photo} alt="" referrerpolicy="no-referrer" /> : <span class="avatar">{(s.user.name || '?')[0].toUpperCase()}</span>}
+                {safeImg(s.user.photo) ? <img class="avatar" src={safeImg(s.user.photo)} alt="" referrerpolicy="no-referrer" /> : <span class="avatar">{(s.user.name || '?')[0].toUpperCase()}</span>}
                 <span class="id-cam"><Icon name="edit" size={11} /></span>
               </button>
               <div class="grow" style={{ minWidth: 0 }}>

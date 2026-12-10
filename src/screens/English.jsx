@@ -16,6 +16,7 @@ import { Sheet } from '../components/Toasts.jsx';
 import { LineChart, DataTable } from '../components/Charts.jsx';
 import { MathText } from '../components/MathText.jsx';
 import { FR_SHEET } from '../lib/francais.js';
+import { safeHref } from '../lib/safe.js';
 
 /** Grille de colle avec les barèmes choisis par l'utilisateur. */
 export function colleSheet(settings) {
@@ -169,7 +170,7 @@ function HeadlineSheet({ h, onClose, onPrepare }) {
       <h2 class="hl-title">{h.title}</h2>
       <p class="hl-sum">{h.summary}</p>
       <div class="stack" style={{ gap: 10, marginTop: 14 }}>
-        <a class="btn outline block" href={h.url} target="_blank" rel="noopener"><Icon name="external" size={16} /> Lire l’article sur le site</a>
+        <a class="btn outline block" href={safeHref(h.url)} target="_blank" rel="noopener"><Icon name="external" size={16} /> Lire l’article sur le site</a>
         <button class="btn primary block" onClick={onPrepare}><Icon name="mic" size={17} /> Préparer une colle sur cet article</button>
       </div>
       <ol class="hl-steps tiny muted">
@@ -490,7 +491,7 @@ function ColleSheet({ colle, onClose }) {
         <div class="card tint" style={{ marginTop: 12 }}>
           <div class="row between"><div class="eyebrow">🎧 Mon enregistrement</div>
             <span class="row" style={{ gap: 2 }}>
-              <a class="btn ghost small" href={audio.url} download={`colle-${colle.date}.${(audio.type || '').includes('mp4') ? 'm4a' : 'webm'}`} aria-label="Télécharger"><Icon name="download" size={15} /></a>
+              <a class="btn ghost small" href={safeHref(audio.url)} download={`colle-${colle.date}.${(audio.type || '').includes('mp4') ? 'm4a' : 'webm'}`} aria-label="Télécharger"><Icon name="download" size={15} /></a>
               <button class="btn ghost small" onClick={() => { if (confirm('Supprimer l’enregistrement ?')) { deleteColleAudio(colle.id); onClose(); } }} aria-label="Supprimer l’enregistrement"><Icon name="trash" size={15} /></button>
             </span>
           </div>

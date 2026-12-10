@@ -157,6 +157,7 @@ async function publish(force = false) {
   const s = getState();
   const code = s.kv.settings.classCode;
   if (!code || !s.user || !sync.syncAvailable) return;
+  if (sync.serverPaused()) { schedule(Math.max(60_000, sync.serverPausedUntil() - Date.now() + 5000)); return; } // serveur saturé : plus tard
   const pub = myPublic(s);
   const json = JSON.stringify(pub);
   const key = `${code}:${s.user.uid}:${s.user.name}:${s.user.photo}:${json}`;

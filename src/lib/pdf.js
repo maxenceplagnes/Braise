@@ -1,14 +1,23 @@
 // Ouverture et rendu des PDF avec pdf.js (entièrement local).
-import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+// pdf.js (≈ 500 Ko) n'est chargé qu'au premier PDF ouvert : l'appli démarre plus vite.
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { db } from './db.js';
 
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-export const OPS = pdfjs.OPS;
+let libP = null;
+function pdfLib() {
+  libP ||= import('pdfjs-dist/legacy/build/pdf.mjs').then((pdfjs) => {
+    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+    return pdfjs;
+  }).catch((e) => { libP = null; throw e; }); // réessayer plus tard (réseau coupé pendant une mise à jour…)
+  return libP;
+}
+/** Codes des opérations de dessin de pdf.js (repérage des encadrés). */
+export const pdfOps = () => pdfLib().then((p) => p.OPS);
 
 const cache = new Map();
 
 export async function loadPdfFromBuffer(buffer) {
+  const pdfjs = await pdfLib();
   // pdf.js « consomme » le buffer : on lui donne une copie
   // fontExtraProperties : noms des polices, pour repérer le gras (mots définis)
   const task = pdfjs.getDocument({ data: new Uint8Array(buffer.slice(0)), isEvalSupported: false, fontExtraProperties: true });

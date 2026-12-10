@@ -6,7 +6,7 @@ import { useState } from 'preact/hooks';
 import { useInstall, promptInstall, browserInfo, BROWSER_NAME } from '../lib/install.js';
 import { toast } from '../lib/store.js';
 import { Icon } from '../components/Icon.jsx';
-import { Steps, InstallIco, ShareIco, HereSteps } from '../components/Install.jsx';
+import { Steps, InstallIco, ShareIco, HereSteps, IosInstallButton } from '../components/Install.jsx';
 
 const APP_URL = 'https://maxenceplagnes.github.io/Braise/';
 
@@ -93,7 +93,7 @@ function Guide({ id }) {
     <div class="stack" style={{ gap: 12 }}>
       <Steps items={[
         <>Ouvre <b>maxenceplagnes.github.io/Epsilon</b> dans <b>Safari</b> (ou Chrome, Edge, Firefox depuis iOS 16.4).</>,
-        <>Touche le bouton <b>Partager</b> <ShareIco /> (en bas sur iPhone, en haut sur iPad).</>,
+        <>Touche le bouton <b>Partager</b> <ShareIco /> (en bas sur iPhone, en haut sur iPad). Depuis iOS 26 : bouton <b>⋯</b> en bas à droite, puis <b>Partager</b>.</>,
         <>Fais défiler et choisis <b>« Sur l’écran d’accueil »</b>, puis <b>Ajouter</b>.</>,
       ]} />
       <p class="tiny faint">Ouvre ensuite Epsilon <b>depuis l’icône</b> et connecte-toi avec Google : sur iPhone, Safari et l’appli installée ne partagent pas leurs données.</p>
@@ -146,6 +146,9 @@ export function Download() {
         </div>
         {here && state === 'prompt' && !info.inApp && (
           <button class="btn primary big block" style={{ marginBottom: 14 }} onClick={promptInstall}><Icon name="download" size={19} /> Installer Epsilon</button>
+        )}
+        {here && state !== 'installed' && state !== 'prompt' && info.os === 'ios' && !info.inApp && (
+          <div style={{ marginBottom: 14 }}><IosInstallButton /><div class="tiny faint" style={{ marginTop: 6 }}>Sur iPhone, l’installation passe par le bouton Partager : le guide te montre où toucher. Ou à la main :</div></div>
         )}
         {here && state === 'installed' ? (
           <a class="btn primary block" href="#/">Ouvrir Epsilon</a>

@@ -24,6 +24,7 @@ import { onVoiceProgress } from '../lib/builtinVoice.js';
 import { cardSpeech } from '../lib/cardSpeech.js';
 import { THEME_BY_ID } from '../data/vocab.js';
 import { GRAMMAR_BY_ID } from '../data/grammar.js';
+import { safeBack } from '../lib/safe.js';
 
 /** Compare une réponse écrite à la solution (plusieurs solutions séparées par / ou ;). */
 const simplify = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, "'").replace(/\(.*?\)/g, '').replace(/[^a-z0-9' ]+/g, ' ').replace(/\b(to|a|an|the)\b/g, ' ').replace(/\s+/g, ' ').trim();
@@ -551,7 +552,7 @@ export function Review({ subjectId, query }) {
   const card = queue[0] && s.cards.get(queue[0]);
   const elapsed = useElapsed(queue[0] + ':' + queue.length);
   const ivs = useMemo(() => (card ? previewCardIntervals(card.id) : []), [card?.id, s.cardSrs.get(card?.id)]);
-  const back = query.get('back') || (chKey ? `#/chapter/${encodeURIComponent(chKey)}` : subjectId === 'anglais' ? `#/deck/anglais${sub === 'grammar' ? '?tab=grammar' : ''}` : '#/cards');
+  const back = safeBack(query.get('back'), null) || (chKey ? `#/chapter/${encodeURIComponent(chKey)}` : subjectId === 'anglais' ? `#/deck/anglais${sub === 'grammar' ? '?tab=grammar' : ''}` : '#/cards');
 
   useEffect(() => {
     document.body.classList.add('session-mode');

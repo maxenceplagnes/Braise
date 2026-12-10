@@ -13,6 +13,7 @@ import { mascotSay, MascotSpeech } from '../components/Mascot.jsx';
 import { CopyPhotos } from '../components/CopyPhotos.jsx';
 import { MistakePrompt } from './Mistakes.jsx';
 import { exName } from '../lib/library.js';
+import { safeBack } from '../lib/safe.js';
 
 function useTimer(key) {
   const [t, setT] = useState(0);
@@ -275,7 +276,7 @@ export function Practice({ id }) {
 export function Drill({ query }) {
   const ids = (query.get('ids') || '').split(',').filter(Boolean);
   const title = query.get('t') || 'Séance ciblée';
-  const back = query.get('back') || '#/stats?tab=weak';
+  const back = safeBack(query.get('back'), '#/stats?tab=weak');
   const exercises = useStore((s) => s.library.exercises);
   const game = useStore((s) => s.game);
   const [queue, setQueue] = useState(() => ids.filter((id) => exercises.has(id)));

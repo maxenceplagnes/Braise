@@ -4,7 +4,23 @@ import 'katex/dist/katex.min.css';
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// Formules venues d'autres élèves (chat, quiz) : pas de liens ni de HTML (trust), taille et
+// macros bornées (un \rule géant ou une macro qui boucle ne doit pas bloquer l'écran).
+const KATEX = { throwOnError: false, strict: 'ignore', output: 'html', trust: false, maxSize: 25, maxExpand: 400 };
+// Les mêmes textes sont rendus des dizaines de fois (cartes, chat, listes) : on garde les derniers.
+const memo = new Map();
+const MEMO_MAX = 600;
 export function mathToHtml(text = '') {
+  text = String(text ?? '');
+  if (text.length > 60_000) text = `${text.slice(0, 60_000)}…`;
+  const hit = memo.get(text);
+  if (hit !== undefined) { memo.delete(text); memo.set(text, hit); return hit; }
+  const out = renderMath(text);
+  memo.set(text, out);
+  if (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value);
+  return out;
+}
+function renderMath(text) {
   let html = '';
   const re = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g;
   let last = 0, m;
@@ -12,7 +28,7 @@ export function mathToHtml(text = '') {
     html += esc(text.slice(last, m.index)).replace(/\n/g, '<br>');
     const display = m[1] != null;
     try {
-      html += katex.renderToString(display ? m[1] : m[2], { displayMode: display, throwOnError: false, strict: 'ignore', output: 'html' });
+      html += katex.renderToString(display ? m[1] : m[2], { ...KATEX, displayMode: display });
     } catch {
       html += esc(m[0]);
     }

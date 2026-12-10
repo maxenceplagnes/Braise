@@ -28,7 +28,7 @@ const mine = () => (document.visibilityState === 'hidden' ? 'away' : focusState(
 
 async function beat(s, force = false) {
   const c = ctx();
-  if (!c || denied) return;
+  if (!c || denied || sync.serverPaused()) return;
   if (!showOnline() && s !== 'off') return;
   const key = `${c.code}|${c.uid}|${s}`;
   if (!force && last && last.key === key && Date.now() - last.at < BEAT - 5000) return;
@@ -69,7 +69,7 @@ const emit = () => subs.forEach((f) => f());
 
 async function refresh(force = false) {
   const c = ctx();
-  if (!c) return;
+  if (!c || sync.serverPaused()) return;
   if (!force && fetchCode === c.code && Date.now() - fetchedAt < POLL - 2000) return;
   if (inflight) return inflight;
   inflight = sync.getPresence(c.code).then((m) => {
