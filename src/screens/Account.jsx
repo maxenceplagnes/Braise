@@ -1,7 +1,7 @@
 // Compte et classe : écran de bienvenue (connexion Google), invitation dans une
 // classe, et bibliothèque partagée (les fiches importées par les camarades).
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { useStore, getState, signIn, createClass, joinClass, leaveClass, inviteLink, prettyCode, normCode, classDocs, addClassDoc, updateSettings, ensureSubject, toast, loadClassroom, makeAdmin, removeAdmin, removeMember, readmitMember, renameClass, transferOwner, unshareClassDoc, renameMember, PSEUDO_MAX } from '../lib/store.js';
+import { useStore, getState, signIn, createClass, joinClass, leaveClass, inviteLink, prettyCode, normCode, classDocs, addClassDoc, updateSettings, ensureSubject, toast, loadClassroom, classErrorText, makeAdmin, removeAdmin, removeMember, readmitMember, renameClass, transferOwner, unshareClassDoc, renameMember, PSEUDO_MAX } from '../lib/store.js';
 import { syncAvailable, isAppAdmin } from '../lib/sync.js';
 import { Icon } from '../components/Icon.jsx';
 import { InstallWelcome, copyAppLink } from '../components/Install.jsx';
@@ -410,7 +410,9 @@ export function MembersPanel() {
           : isAdmin ? 'Tu es admin : tu peux nommer d’autres admins et retirer des élèves.'
           : 'Les admins peuvent retirer des élèves et nommer d’autres admins.'}
       </p>
-      {c.error && !all && <div class="card tint small">Liste des membres indisponible ({c.error}).</div>}
+      {c.error && (c.error === 'quota' || c.error === 'lent'
+        ? <div class="card tint small class-down">⏳ {classErrorText(c.error)}{all && ' Liste enregistrée sur ton appareil :'}</div>
+        : !all && <div class="card tint small">Liste des membres indisponible ({c.error}).</div>)}
       {!all && !c.error && <p class="small muted">Chargement…</p>}
       {all && (
         <div class="list members-list">

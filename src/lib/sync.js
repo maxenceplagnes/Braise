@@ -32,6 +32,33 @@ function load() {
   return fbp;
 }
 
+// ------------------------------------------------------------ serveur saturé
+// Sur l'offre gratuite de Firebase, une fois le quota du jour épuisé, Firestore répond
+// « RESOURCE_EXHAUSTED » et le SDK réessaie sans fin (les lectures ne finissent jamais).
+// On borne donc les attentes, et on vérifie à part si c'est le quota.
+export class Slow extends Error { constructor(what) { super(`${what} : le serveur ne répond pas`); this.slow = true; } }
+/** La promesse, ou une erreur Slow au bout de `ms` (l'opération continue en arrière-plan). */
+export function withTimeout(p, ms, what = 'serveur') {
+  let t;
+  return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Slow(what)), ms); })]).finally(() => clearTimeout(t));
+}
+let quotaAt = 0, quotaP = null;
+/** true si le quota gratuit du jour est épuisé (petite requête directe, sans le SDK). */
+export function quotaExceeded() {
+  if (!syncAvailable) return Promise.resolve(false);
+  if (Date.now() - quotaAt < 120_000 && quotaP) return quotaP;
+  quotaAt = Date.now();
+  const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/quota/probe?key=${firebaseConfig.apiKey}`;
+  quotaP = fetch(url, { cache: 'no-store' }).then((r) => r.status === 429, () => false);
+  return quotaP;
+}
+/** Heure locale de remise à zéro du quota (minuit, heure du Pacifique), ex. « 09:00 ». */
+export function quotaResetTime(now = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(now).map((p) => [p.type, p.value]));
+  const left = 1440 - ((Number(parts.hour) % 24) * 60 + Number(parts.minute));
+  return new Date(now.getTime() + left * 60_000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
 // précharge Firebase : au clic sur « Continuer avec Google », la fenêtre s'ouvre tout de suite
 // (sinon certains navigateurs la bloquent, faute de geste de l'utilisateur assez récent)
 export async function watchAuth(cb) {
@@ -406,7 +433,11 @@ export async function syncNow(uid, local) {
     } catch (e) { console.warn('synchro', key, e); problems.push(`envoi ${key}`); delete kvHash[key]; }
   }
   const small = Object.fromEntries(SMALL_KEYS.map((k) => [k, kv[k] ?? null]));
-  await fs.setDoc(metaRef, { v: 2, json: JSON.stringify(small), kvHash, updatedAt: fs.serverTimestamp() });
+  // rien de neuf par rapport au serveur : pas d'écriture (le quota gratuit est compté)
+  const smallJson = JSON.stringify(small);
+  const rh = raw.kvHash || {};
+  const same = raw.v === 2 && raw.json === smallJson && Object.keys(rh).length === Object.keys(kvHash).length && LIST_KEYS.every((k) => rh[k] === kvHash[k]);
+  if (!same) await fs.setDoc(metaRef, { v: 2, json: smallJson, kvHash, updatedAt: fs.serverTimestamp() });
   localStorage.setItem(kvHashKey(uid), JSON.stringify(kvHash));
 
   // 5. Documents PDF : la liste voyage dans docsMeta, le contenu est rangé une seule fois

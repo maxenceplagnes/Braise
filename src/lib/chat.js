@@ -4,12 +4,22 @@ import { useEffect, useState } from 'preact/hooks';
 import * as sync from './sync.js';
 import { getState, onStore, enterClassNow, toast, scheduleSyncSoon, loadClassroom } from './store.js';
 
-const LIVE = 60; // messages écoutés en direct
+const LIVE = 30; // messages écoutés en direct (chacun coûte une lecture à chaque ouverture)
 const READ = (code) => `braise-chat-read:${code}`;
 export const REACTIONS = ['👍', '❤️', '😂', '😮', '🎉', '🙏'];
 
 let ch = blank(null);
-function blank(code) { return { code, live: [], older: [], ready: false, error: null, hasMore: true, loadingOlder: false, lastRead: code ? Number(localStorage.getItem(READ(code)) || 0) : 0 }; }
+function blank(code) { return { code, live: [], older: [], ready: false, error: null, cached: false, hasMore: true, loadingOlder: false, lastRead: code ? Number(localStorage.getItem(READ(code)) || 0) : 0 }; }
+// derniers messages gardés sur l'appareil : affichés tout de suite, et si le serveur ne répond pas
+const CACHE = (code) => `braise-chat-cache:${code}`;
+function cachedMsgs(code) { try { return JSON.parse(localStorage.getItem(CACHE(code)) || '[]'); } catch { return []; } }
+let cacheTimer = null;
+function saveCache(code, msgs) {
+  clearTimeout(cacheTimer);
+  cacheTimer = setTimeout(() => {
+    try { localStorage.setItem(CACHE(code), JSON.stringify(msgs.filter((m) => !m.pending).slice(0, LIVE))); } catch { /* stockage plein */ }
+  }, 1500);
+}
 const subs = new Set();
 const emit = (patch) => { ch = { ...ch, ...patch }; subs.forEach((f) => f()); };
 let stop = null, watching = null, seen = null;
@@ -24,17 +34,31 @@ async function ensure() {
   stop?.(); stop = null; seen = null;
   emit(blank(code));
   if (!code) return;
+  const old = cachedMsgs(code);
+  if (old.length) { seen = new Set(old.map((m) => m.id)); emit({ live: old, ready: true, cached: true, hasMore: false }); }
+  // pas de réponse du serveur au bout de 12 s : on explique au lieu de charger sans fin
+  let got = false;
+  const slow = setTimeout(async () => {
+    if (got || watching !== key) return;
+    const quota = await sync.quotaExceeded();
+    if (!got && watching === key) emit({ error: quota ? 'quota' : 'lent', ready: true });
+  }, 12_000);
   const r = await enterClassNow(); // il faut être membre pour lire le chat
-  if (watching !== key) return;
-  if (!r || r.status !== 'ok') { if (r === null) emit({ error: 'indisponible', ready: true }); return; }
+  if (watching !== key) { clearTimeout(slow); return; }
+  if (!r || r.status !== 'ok') {
+    if (r === null) { clearTimeout(slow); const e = getState().classroom?.error; emit({ error: e === 'quota' || e === 'lent' ? e : 'indisponible', ready: true }); }
+    return;
+  }
   try {
     const unsub = await sync.watchMessages(code, LIVE, (msgs) => {
       if (watching !== key) return;
+      got = true; clearTimeout(slow);
       notifyNew(msgs);
-      emit({ live: msgs, ready: true, error: null, hasMore: ch.older.length ? ch.hasMore : msgs.length >= LIVE });
-    }, (e) => { console.warn('chat', e); emit({ error: e.message, ready: true }); });
+      saveCache(code, msgs);
+      emit({ live: msgs, ready: true, error: null, cached: false, hasMore: ch.older.length ? ch.hasMore : msgs.length >= LIVE });
+    }, (e) => { console.warn('chat', e); clearTimeout(slow); emit({ error: e.message, ready: true }); });
     if (watching !== key) unsub(); else stop = unsub;
-  } catch (e) { emit({ error: e.message, ready: true }); }
+  } catch (e) { clearTimeout(slow); emit({ error: e.message, ready: true }); }
 }
 
 /** Nouveaux messages des autres : petite notification si on n'est pas sur le chat. */
@@ -156,7 +180,7 @@ export async function pinMessage(m) {
     await sync.updateClass(ch.code, { pinned: m ? { id: m.id, name: m.name, text: (m.text || (m.doc ? `📎 ${m.doc.name}` : '')).slice(0, 200), by: getState().user.uid } : null });
     toast({ icon: '📌', title: m ? 'Message épinglé' : 'Message désépinglé' });
   } catch (e) { fail(e); }
-  await loadClassroom();
+  await loadClassroom({ force: true });
 }
 
 export const firstName = (name) => String(name || '').trim().split(/\s+/)[0];

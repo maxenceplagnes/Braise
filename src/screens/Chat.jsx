@@ -1,7 +1,7 @@
 // Chat de la classe : messages en temps réel, réponses, réactions, mentions @prénom,
 // formules $…$, liens, fiches partagées, message épinglé, modération par les admins.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { useStore, loadClassroom, addClassDoc, updateSettings, toast } from '../lib/store.js';
+import { useStore, loadClassroom, addClassDoc, updateSettings, toast, classErrorText } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
 import { allMessages, markRead, loadOlder, sendMessage, editMessage, deleteMessage, react, pinMessage, vote, closePoll, REACTIONS, firstName, mentionsMe } from '../lib/chat.js';
 import { mathToHtml } from '../components/MathText.jsx';
@@ -135,7 +135,9 @@ export function ChatRoom({ c }) {
       )}
       <div class="chat-scroll" ref={box} onScroll={onScroll}>
         {!c.ready && <p class="small muted center" style={{ marginTop: 30 }}>Chargement…</p>}
-        {c.error && <div class="card tint small" style={{ margin: '20px 0' }}>Chat indisponible pour le moment ({c.error}). Si ça dure, demande au créateur de l’appli de mettre à jour les règles Firebase.</div>}
+        {c.error && (c.error === 'quota' || c.error === 'lent'
+          ? <div class="card tint small class-down" style={{ margin: '12px 0' }}>⏳ {classErrorText(c.error)}{msgs.length > 0 && ' En attendant, voici les derniers messages enregistrés sur ton appareil.'}</div>
+          : <div class="card tint small" style={{ margin: '20px 0' }}>Chat indisponible pour le moment ({c.error}). Si ça dure, demande au créateur de l’appli de mettre à jour les règles Firebase.</div>)}
         {c.ready && !c.error && c.hasMore && msgs.length >= 20 && <div class="center"><button class="btn ghost small" onClick={older} disabled={c.loadingOlder}>{c.loadingOlder ? 'Chargement…' : 'Messages plus anciens'}</button></div>}
         {c.ready && !c.error && !msgs.length && (
           <div class="chat-hello">

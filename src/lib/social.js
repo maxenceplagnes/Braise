@@ -151,6 +151,7 @@ export function seasonResult(s = getState()) {
 
 // ------------------------------------------------------------ publication
 let timer = null, lastSent = '', lastAt = 0;
+const PUB_GAP = 10 * 60_000;
 async function publish(force = false) {
   if (getState().kv.settings.classCode) await applyRename(); // pseudo changé par le créateur de la classe
   const s = getState();
@@ -160,7 +161,8 @@ async function publish(force = false) {
   const json = JSON.stringify(pub);
   const key = `${code}:${s.user.uid}:${s.user.name}:${s.user.photo}:${json}`;
   if (!force && key === lastSent) return;
-  if (!force && Date.now() - lastAt < 60_000) { schedule(60_000 - (Date.now() - lastAt)); return; }
+  // le classement n'a pas besoin d'être à la minute : au plus une publication toutes les 10 min
+  if (!force && Date.now() - lastAt < PUB_GAP) { schedule(PUB_GAP - (Date.now() - lastAt)); return; }
   const r = await enterClassNow();
   if (!r || r.status !== 'ok') return;
   try {

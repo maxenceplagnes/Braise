@@ -315,7 +315,11 @@ export async function init() {
       set({ user: withProfile(user), sync: { ...state.sync, status: user ? 'idle' : 'signedout' } });
       if (user) syncNow();
     });
-    window.addEventListener('focus', () => state.user && syncNow());
+    // retour dans l'appli : on regarde ce qui a changé ailleurs, mais pas à chaque clic de fenêtre
+    const back = () => { if (state.user && Date.now() - lastSyncAt > 5 * 60_000) syncNow(); };
+    window.addEventListener('focus', back);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSync(); else back(); });
+    window.addEventListener('pagehide', flushSync);
   }
 }
 
@@ -340,7 +344,7 @@ async function saveKv(patch) {
   const kv = { ...state.kv, ...patch };
   recompute({ kv });
   await Promise.all(Object.entries(patch).map(([k, v]) => db.put('kv', v, k)));
-  scheduleSync();
+  scheduleSync(8000);
 }
 
 export function updateSettings(patch) {
@@ -468,7 +472,7 @@ export async function renameMember(m, name) {
     return { ok: false };
   }
   toast({ icon: '✏️', title: `${m.name} s’appelle maintenant « ${next} »`, text: 'Le changement s’appliquera sur ses appareils à sa prochaine ouverture de l’appli.', duration: 5000 });
-  await loadClassroom();
+  await loadClassroom({ force: true });
   return { ok: true };
 }
 /**
@@ -1302,7 +1306,7 @@ export async function logReview({ exId, rating, usedHint, usedCorrection, durati
   };
   await db.put('logs', log);
   recompute({ logs: [...state.logs, log] });
-  scheduleSync();
+  scheduleSync(LOG_SYNC);
   fairNotice(log);
   const g = state.game;
   return {
@@ -1418,7 +1422,7 @@ export async function logCard({ cardId, rating, durationSec, via }) {
   const log = { id: uid(), kind: 'card', cardId, ts: Date.now(), rating, durationSec: Math.round((durationSec || 0) * 10) / 10, fp: 1, ...(via ? { via } : {}) };
   await db.put('logs', log);
   recompute({ logs: [...state.logs, log] });
-  scheduleSync();
+  scheduleSync(LOG_SYNC);
   fairNotice(log);
   const g = state.game;
   return {
@@ -1716,26 +1720,47 @@ export function toast(t) {
 }
 
 // ---------------- Synchronisation ----------------
-let syncTimer = null;
+let syncTimer = null, syncDue = 0, lastSyncAt = 0;
 export const scheduleSyncSoon = () => scheduleSync();
-let syncAgain = false;
-function scheduleSync() {
+let againMs = Infinity; // synchro à relancer à la fin de celle en cours (dans combien de temps)
+// Le quota gratuit de Firebase est limité (≈ 20 000 écritures et 50 000 lectures par jour pour
+// toute l'appli) : une révision n'est pas envoyée tout de suite, on les regroupe.
+const LOG_SYNC = 90_000;
+/** Prévoit une synchro dans `ms` (si une est déjà prévue plus tôt, on la garde). */
+function scheduleSync(ms = 2500) {
   if (!state.user) return;
-  if (syncing) { syncAgain = true; return; } // relancée à la fin de la synchro en cours
+  if (syncing) { againMs = Math.min(againMs, ms); return; } // relancée à la fin de la synchro en cours
+  const due = Date.now() + ms;
+  if (syncTimer && syncDue <= due) return;
   clearTimeout(syncTimer);
-  syncTimer = setTimeout(syncNow, 2500);
+  syncDue = due;
+  syncTimer = setTimeout(() => { syncTimer = null; syncNow(); }, ms);
+}
+/** En quittant l'appli : envoyer tout de suite ce qui attend. */
+function flushSync() {
+  if (!syncTimer || !state.user) return;
+  clearTimeout(syncTimer); syncTimer = null;
+  syncNow();
 }
 
 let syncing = false;
 const lastPullKey = (uid) => `lastPull:${uid}`;
 export async function syncNow() {
   if (!state.user) return;
-  if (syncing) { syncAgain = true; return; }
+  if (syncing) { againMs = Math.min(againMs, 2500); return; }
   syncing = true;
-  syncAgain = false;
+  againMs = Infinity;
+  clearTimeout(syncTimer); syncTimer = null;
+  lastSyncAt = Date.now();
   const version = kvVersion;
   const uid = state.user.uid;
   set({ sync: { ...state.sync, status: 'syncing', error: null } });
+  // serveur muet (quota gratuit épuisé…) : on le dit au lieu de tourner sans fin ; la synchro
+  // continue en arrière-plan et finira quand le serveur répondra de nouveau
+  const watchdog = setTimeout(async () => {
+    const quota = await sync.quotaExceeded();
+    if (syncing && state.sync.status === 'syncing') set({ sync: { ...state.sync, status: 'error', quota, error: syncDownText(quota) } });
+  }, 40_000);
   try {
     // dernier relevé de l'historique, par compte (changer de compte sur un appareil = tout relire) ;
     // l'ancien relevé commun vaut pour le compte qui l'a fait
@@ -1763,7 +1788,7 @@ export async function syncNow() {
     await db.put('kv', Date.now(), `synced:${uid}`);
     // kv : si on a modifié quelque chose pendant la synchro (rejoindre une classe, un achat…),
     // on refusionne avec l'état actuel au lieu de l'écraser par l'état du début de la synchro
-    if (kvVersion !== version) { res.kv = sync.mergeKv(state.kv, res.kv); syncAgain = true; }
+    if (kvVersion !== version) { res.kv = sync.mergeKv(state.kv, res.kv); againMs = Math.min(againMs, 2500); }
     for (const [k, v] of Object.entries(res.kv)) await db.put('kv', v, k);
     const classBefore = state.kv.settings.classCode;
     res.kv = { ...state.kv, ...res.kv }; // les clés non synchronisées (articles collés) restent
@@ -1799,12 +1824,19 @@ export async function syncNow() {
     await fetchAccountDocs(res.toFetch);
   } catch (e) {
     console.error(e);
-    set({ sync: { ...state.sync, status: 'error', error: e.message } });
+    const server = /quota|exhausted|offline|unavailable|deadline/i.test(e.message || '');
+    const quota = server && (await sync.quotaExceeded());
+    set({ sync: { ...state.sync, status: 'error', quota, error: server ? syncDownText(quota) : e.message } });
   } finally {
+    clearTimeout(watchdog);
     syncing = false;
-    if (syncAgain) { syncAgain = false; scheduleSync(); }
+    if (againMs < Infinity) { const ms = againMs; againMs = Infinity; scheduleSync(ms); }
   }
 }
+
+const syncDownText = (quota) => (quota
+  ? `Serveur saturé pour aujourd’hui (quota gratuit atteint) : ta progression reste sur l’appareil et partira vers ${sync.quotaResetTime()}.`
+  : 'Le serveur ne répond pas : ta progression reste sur l’appareil, on réessaie tout seul.');
 
 const missingKey = (uid) => `braise-missing:${uid}`;
 /** Télécharge et découpe les PDF du compte qui ne sont pas encore sur cet appareil. */
@@ -1875,7 +1907,7 @@ export function leaveClass() {
   updateSettings({ classCode: null, className: null, classAt: Date.now() });
   resetClass();
 }
-function resetClass() { classCache = null; entered = null; set({ classroom: null }); }
+function resetClass() { classCache = null; entered = null; membersAt = 0; set({ classroom: null }); }
 
 // --- membres et admins ---
 let entered = null; // { code, uid, at, p } : inscription comme membre (une fois par session et par jour)
@@ -1886,7 +1918,7 @@ export function enterClassNow(force = false) {
   if (!code || !user || !sync.syncAvailable) return Promise.resolve(null);
   if (!force && entered && entered.code === code && entered.uid === user.uid && Date.now() - entered.at < 6 * 3600_000) return entered.p;
   // pseudo changé par le créateur : appliqué d'abord, pour s'inscrire sous le bon nom
-  const p = applyRename().then(() => sync.enterClass(code, state.user || user, state.kv.settings.className)).then((r) => {
+  const p = sync.withTimeout(applyRename().then(() => sync.enterClass(code, state.user || user, state.kv.settings.className)), 15_000, 'classe').then((r) => {
     if (state.kv.settings.classCode !== code) return r;
     if (r.status === 'banned') {
       const name = r.cls.name || state.kv.settings.className || 'la classe';
@@ -1898,40 +1930,78 @@ export function enterClassNow(force = false) {
     if (r.cls.name && r.cls.name !== state.kv.settings.className) updateSettings({ className: r.cls.name });
     setClassroom(r.cls);
     return r;
-  }).catch((e) => {
+  }).catch(async (e) => {
     console.warn('classe', e);
     entered = null;
-    set({ classroom: { ...(state.classroom || {}), code, error: e.message } });
+    await classTrouble(code, e);
     return null;
   });
   entered = { code, uid: user.uid, at: Date.now(), p };
   return p;
 }
 
-function setClassroom(cls, members) {
-  const uid = state.user?.uid;
-  const prev = state.classroom?.code === cls.code ? state.classroom : null;
-  set({
-    classroom: {
-      ...(prev || {}), ...cls, error: null,
-      members: members || prev?.members || null,
-      me: { admin: (cls.admins || []).includes(uid), owner: cls.owner === uid },
-    },
-  });
+// Dernière classe connue (fiche + membres), gardée sur l'appareil : l'onglet Classe s'affiche
+// tout de suite, et reste utilisable si le serveur ne répond pas.
+const CLASS_CACHE = (code) => `braise-class-cache:${code}`;
+const toPlain = (v) => JSON.parse(JSON.stringify(v, (k, x) => (x && typeof x.toMillis === 'function' ? x.toMillis() : x)));
+function cachedClass(code) {
+  try { return JSON.parse(localStorage.getItem(CLASS_CACHE(code)) || 'null'); } catch { return null; }
+}
+/** Si la classe n'est pas encore chargée : on montre la dernière version connue. */
+export function hydrateClassroom() {
+  const code = state.kv.settings.classCode;
+  if (!code || state.classroom?.code === code) return;
+  const c = cachedClass(code);
+  if (c?.cls) setClassroom(c.cls, c.members, { cached: true });
+}
+/** Le serveur ne répond pas ou refuse : on garde ce qu'on a, avec la raison. */
+async function classTrouble(code, e) {
+  const msg = e?.message || '';
+  const server = e?.slow || /quota|exhausted|offline|unavailable|deadline/i.test(msg);
+  const quota = server ? await sync.quotaExceeded() : false;
+  hydrateClassroom();
+  const error = quota ? 'quota' : server ? 'lent' : msg || 'erreur';
+  set({ classroom: { ...(state.classroom?.code === code ? state.classroom : {}), code, error } });
+  // on réessaie tout seul de temps en temps (le serveur revient sans prévenir)
+  if (server) { clearTimeout(classRetry); classRetry = setTimeout(() => { if (state.kv.settings.classCode === code && state.classroom?.error) loadClassroom(); }, quota ? 15 * 60_000 : 2 * 60_000); }
+}
+let classRetry = null;
+/** Explication lisible d'une erreur de classe (« quota », « lent » ou message brut). */
+export function classErrorText(error) {
+  if (error === 'quota') return `Le serveur gratuit de la classe a atteint sa limite pour aujourd’hui : la discussion et la liste des membres reviennent toutes seules vers ${sync.quotaResetTime()}. Ta progression est gardée sur ton appareil et sera envoyée à ce moment-là.`;
+  if (error === 'lent') return navigator.onLine ? 'Le serveur de la classe ne répond pas pour le moment : on réessaie tout seul.' : 'Pas de connexion internet : la classe revient dès que tu es reconnecté.';
+  return error;
 }
 
-/** Recharge la classe et la liste des membres. */
-export async function loadClassroom() {
+function setClassroom(cls, members, { cached = false } = {}) {
+  const uid = state.user?.uid;
+  const prev = state.classroom?.code === cls.code ? state.classroom : null;
+  const next = {
+    ...(prev || {}), ...cls, error: null, cached,
+    members: members || prev?.members || null,
+    me: { admin: (cls.admins || []).includes(uid), owner: cls.owner === uid },
+  };
+  set({ classroom: next });
+  if (!cached) {
+    try { localStorage.setItem(CLASS_CACHE(cls.code), JSON.stringify(toPlain({ cls, members: next.members, at: Date.now() }))); } catch { /* stockage plein */ }
+  }
+}
+
+let membersAt = 0, membersCode = null;
+/** Recharge la classe et la liste des membres (au plus toutes les 5 min, sauf `force`). */
+export async function loadClassroom({ force = false } = {}) {
   const code = state.kv.settings.classCode;
   if (!code || !state.user) return;
+  hydrateClassroom();
+  if (!force && membersCode === code && Date.now() - membersAt < 5 * 60_000 && state.classroom?.members && !state.classroom.error) return;
   try {
     const r = await enterClassNow();
     if (!r || r.status !== 'ok') return;
-    const [cls, members] = await Promise.all([sync.getClass(code), sync.listMembers(code)]);
-    if (cls && state.kv.settings.classCode === code) setClassroom(cls, members);
+    const [cls, members] = await sync.withTimeout(Promise.all([sync.getClass(code), sync.listMembers(code)]), 15_000, 'membres');
+    if (cls && state.kv.settings.classCode === code) { setClassroom(cls, members); membersAt = Date.now(); membersCode = code; }
   } catch (e) {
     console.warn('membres', e);
-    set({ classroom: { ...(state.classroom || {}), code, error: e.message } });
+    await classTrouble(code, e);
   }
 }
 
@@ -1943,7 +2013,7 @@ async function classAction(patch, ok) {
   } catch (e) {
     toast({ icon: '⚠️', title: 'Action impossible', text: /permission/i.test(e.message) ? 'Tu n’as pas les droits pour ça.' : e.message });
   }
-  await loadClassroom();
+  await loadClassroom({ force: true });
 }
 export const makeAdmin = (m) => classAction({ addAdmin: m.uid }, { icon: '⭐', title: `${m.name} est maintenant admin` });
 export const removeAdmin = (m) => classAction({ removeAdmin: m.uid }, { icon: '👤', title: `${m.name} n’est plus admin` });

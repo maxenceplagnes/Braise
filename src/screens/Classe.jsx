@@ -92,7 +92,7 @@ function Ranking({ query }) {
   const progress = Math.min(1, Math.max(0, diffDays(dayKey(), start) + 1) / diffDays(end, start));
   const champ = visible.map((m) => ({ m, p: m.uid === me ? (month ? mine.stats?.prevMonth?.points : mine.stats?.prev?.points) || 0 : prevOf(m, period, key) })).sort((a, b) => b.p - a.p)[0];
   const last = month ? (s.kv.seasons || []).find((x) => x.id === `season:${shiftMonth(key, -1)}`) : null;
-  const refresh = async () => { setBusy(true); await loadClassroom(); setBusy(false); };
+  const refresh = async () => { setBusy(true); await loadClassroom({ force: true }); setBusy(false); };
   const val = (v) => `${Number(v).toLocaleString('fr-FR')} ${C.unit}`;
   const podium = ranked.slice(0, 3);
   const switchTo = (p) => { setPeriod(p); history.replaceState(null, '', p === 'month' ? '#/classe?tab=rank&p=month' : '#/classe?tab=rank'); };
