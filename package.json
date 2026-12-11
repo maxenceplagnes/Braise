@@ -17,7 +17,8 @@
     "katex": "^0.19.1",
     "onnxruntime-web": "1.22.0",
     "pdfjs-dist": "^6.5.438",
-    "preact": "^11.3.0"
+    "preact": "^11.3.0",
+    "pyodide": "314.0.8"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",

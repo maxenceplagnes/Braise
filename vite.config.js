@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { createReadStream, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 // Politique de sécurité du contenu, ajoutée seulement à la version publiée (le serveur de
 // développement injecte ses propres scripts). Aucun script en ligne ni venu d'ailleurs, sauf
@@ -26,12 +28,32 @@ const securityHeaders = {
   transformIndexHtml: (html) => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />\n    <meta name="referrer" content="strict-origin-when-cross-origin" />`),
 };
 
+// Python (Pyodide) pour l'informatique : servi par l'appli elle-même (dossier pyodide/), téléchargé
+// seulement quand on ouvre l'informatique, puis gardé en cache par le service worker (hors ligne).
+const PYO_DIR = fileURLToPath(new URL('./node_modules/pyodide/', import.meta.url));
+const PYO_FILES = { 'pyodide.mjs': 'text/javascript', 'pyodide.asm.mjs': 'text/javascript', 'pyodide.asm.wasm': 'application/wasm', 'python_stdlib.zip': 'application/zip', 'pyodide-lock.json': 'application/json' };
+const pyodideFiles = {
+  name: 'epsilon-pyodide',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const m = (req.url || '').split('?')[0].match(/\/pyodide\/([\w.-]+)$/);
+      if (!m || !PYO_FILES[m[1]]) return next();
+      res.setHeader('Content-Type', PYO_FILES[m[1]]);
+      createReadStream(PYO_DIR + m[1]).pipe(res);
+    });
+  },
+  generateBundle() {
+    for (const f of Object.keys(PYO_FILES)) this.emitFile({ type: 'asset', fileName: `pyodide/${f}`, source: readFileSync(PYO_DIR + f) });
+  },
+};
+
 export default defineConfig({
   // chemins relatifs : l'appli peut être hébergée dans un sous-dossier (GitHub Pages…)
   base: './',
   plugins: [
     preact(),
     securityHeaders,
+    pyodideFiles,
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon-64.png', 'braise-apple-touch-icon.png', 'logo-mark.png'],
@@ -64,6 +86,12 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        globIgnores: ['pyodide/**'],
+        runtimeCaching: [{
+          urlPattern: ({ url }) => url.pathname.includes('/pyodide/'),
+          handler: 'CacheFirst',
+          options: { cacheName: 'pyodide-314.0.8', expiration: { maxEntries: 10 } },
+        }],
         // rappel quotidien (synchronisation périodique en arrière-plan)
         importScripts: ['sw-reminder.js'],
       },

@@ -35,6 +35,8 @@ const PAGES = [
   ['Ambiance sonore (pluie, feu, bruit blanc…)', '#/focus', 'clock', 'son musique pluie orage feu vagues vent bruit blanc rose brun ambiance concentration'],
   ['QCM de cours (façon DS)', '#/qcm', 'check', 'qcm questions de cours physique chimie chapitres importes gemini bareme note sur 20 corrige chapitre logique trigonometrie complexes fonctions integrales equations differentielles'],
   ['Gammes de calcul', '#/gammes', 'bolt', 'calcul derivees primitives limites dl complexes matrices trigo sommes entrainement rapide'],
+  ['Informatique : Python & SQL (exercices corrigés)', '#/info', 'monitor', 'info informatique itc python sql algorithme tri recursivite graphe dijkstra programmation dynamique dictionnaire code'],
+  ['Bac à sable Python', '#/info/bac', 'edit', 'python console executer programme code bac a sable'],
   ['Thème anglais (traduction français → anglais)', '#/theme', 'note', 'theme version traduction traduire anglais english mines ponts ecrit faux amis grammaire'],
   ['Physique express : unités, ordres de grandeur', '#/gammes?tab=physique', 'bolt', 'physique unites si homogeneite dimension ordres de grandeur'],
   ['Sciences de l’ingénieur : sujets, cours, dossier de la classe', '#/si', 'gear', 'si sciences ingenieur sujets corriges cours cinematique automatique pcloud dossier'],

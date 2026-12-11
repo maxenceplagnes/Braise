@@ -69,9 +69,35 @@ export function Colles({ query }) {
         <button class={tab === 'physique' ? 'on' : ''} onClick={() => go('physique')}>⚛️ Physique</button>
         <button class={tab === 'anglais' ? 'on' : ''} onClick={() => go('anglais')}>🇬🇧 Anglais</button>
         <button class={tab === 'francais' ? 'on' : ''} onClick={() => go('francais')}>📖 Français</button>
+        <button class={tab === 'info' ? 'on' : ''} onClick={() => go('info')}>💻 Info</button>
         <button class={tab === 'suivi' ? 'on' : ''} onClick={() => go('suivi')}><Icon name="history" size={16} /> Suivi</button>
       </div>
-      {tab === 'maths' ? <MathsSection /> : tab === 'physique' ? <PhysicsSection /> : tab === 'anglais' ? <ColleHub /> : tab === 'francais' ? <FrenchHub /> : <ColleHistory />}
+      {tab === 'maths' ? <MathsSection /> : tab === 'physique' ? <PhysicsSection /> : tab === 'anglais' ? <ColleHub /> : tab === 'francais' ? <FrenchHub /> : tab === 'info' ? <InfoTab /> : <ColleHistory />}
+    </div>
+  );
+}
+
+// ---------------- Informatique (pas de colle : de l'entraînement Python et SQL) ----------------
+function InfoTab() {
+  const s = useStore();
+  const ok = (s.kv.itc || []).filter((x) => x.ok).length;
+  return (
+    <div class="stack">
+      <a class="card click itc-hero" href="#/info" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
+        <div class="row" style={{ alignItems: 'flex-start', gap: 14 }}>
+          <span class="deck-ic big-ic itc-big">🐍</span>
+          <div class="grow">
+            <h3>Informatique : Python & SQL</h3>
+            <p class="small muted" style={{ marginTop: 4 }}>Il n’y a pas de colle d’info, mais l’épreuve d’informatique compte aux concours. Fiches de cours et 65 exercices corrigés aussitôt par des tests (bases, listes, tris, récursivité, graphes, programmation dynamique, SQL…). Python tourne sur ton appareil, même hors ligne.</p>
+            {ok > 0 && <p class="tiny muted" style={{ margin: '6px 0 0' }}>{ok} exercice{ok > 1 ? 's' : ''} réussi{ok > 1 ? 's' : ''}</p>}
+          </div>
+          <Icon name="chevron" size={18} />
+        </div>
+      </a>
+      <div class="row wrap" style={{ gap: 8 }}>
+        <a class="btn outline" href="#/info/bac"><Icon name="edit" size={16} /> Bac à sable Python</a>
+        <a class="btn ghost" href="#/info/sql"><Icon name="doc" size={16} /> SQL</a>
+      </div>
     </div>
   );
 }
