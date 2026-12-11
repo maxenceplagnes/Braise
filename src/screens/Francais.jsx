@@ -62,6 +62,17 @@ export function FrenchHub() {
         </div>
       </div>
 
+      <a class="card hero-en ph-entry" href="#/philo">
+        <div class="row" style={{ alignItems: 'flex-start', gap: 14 }}>
+          <span class="deck-ic big-ic"><Icon name="book" size={24} /></span>
+          <div class="grow">
+            <h3>Écrit : la dissertation de français-philo</h3>
+            <p class="small muted" style={{ marginTop: 4 }}>Programme 2026-2027 (« Les arcanes de la création », « Expériences de la nature ») : fiches des six œuvres, notions, sujets avec problématique et plan, introduction et plan chronométrés, carnet de citations à réviser, correction par Gemini.</p>
+          </div>
+          <Icon name="chevron" size={18} />
+        </div>
+      </a>
+
       {mine.length > 0 && (
         <div>
           <div class="section-title"><h2>Mes textes</h2><span class="tiny faint">{mine.length}</span></div>

@@ -45,6 +45,7 @@ const Mistakes = lazyScreen(() => import('./screens/Mistakes.jsx'), 'Mistakes');
 const Timetable = lazyScreen(() => import('./screens/Timetable.jsx'), 'Timetable');
 const Theme = lazyScreen(() => import('./screens/Theme.jsx'), 'Theme');
 const Info = lazyScreen(() => import('./screens/Info.jsx'), 'Info');
+const Philo = lazyScreen(() => import('./screens/Philo.jsx'), 'Philo');
 import { MascotHost } from './components/Mascot.jsx';
 import { Ambience } from './lib/ambience.js';
 import { safeImg } from './lib/safe.js';
@@ -176,6 +177,7 @@ export function App() {
     case 'english': screen = <English query={query} />; narrow = true; break;
     case 'colles': screen = <Colles query={query} />; break;
     case 'theme': screen = <Theme arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
+    case 'philo': screen = <Philo arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'info': screen = <Info arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'prog': screen = <ProgrammePage id={arg} key={arg} />; narrow = true; break;
     case 'si': screen = <SI arg={arg} sub={sub} query={query} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
@@ -198,7 +200,7 @@ export function App() {
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />; wide = true;
   }
-  const activeTab = ['chapter', 'read', 'mindmap', 'si'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'fr', 'prog', 'sci', 'exam', 'english', 'gammes', 'theme', 'info'].includes(top) ? 'colles' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
+  const activeTab = ['chapter', 'read', 'mindmap', 'si'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'fr', 'prog', 'sci', 'exam', 'english', 'gammes', 'theme', 'info', 'philo', 'synthese'].includes(top) ? 'colles' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
 
   return (
     <div class="app">

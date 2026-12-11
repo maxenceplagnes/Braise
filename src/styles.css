@@ -2859,3 +2859,45 @@ div.itc-err { color: var(--rose); margin-top: 2px; font-family: ui-monospace, Me
 .itc-table th, .itc-table td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; white-space: nowrap; }
 .itc-table th { background: var(--surface-2); font-weight: 800; }
 .itc-tbtn { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; text-align: left; white-space: normal; height: auto; padding: 6px 8px; }
+
+/* ---------------- Français-philo (dissertation) ---------------- */
+.ph-entry { display: block; text-decoration: none; color: inherit; }
+.ph-p { margin: 0 0 10px; line-height: 1.6; }
+.ph-sujet p { margin: 0; font-family: var(--serif); font-size: calc(18px * var(--ts, 1)); line-height: 1.45; }
+.ph-h1 { font-size: calc(19px * var(--ts, 1)) !important; line-height: 1.35; font-family: var(--serif); }
+.ph-ta { width: 100%; min-height: 260px; font-size: calc(15px * var(--ts, 1)); line-height: 1.6; resize: vertical; }
+.ph-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: calc(14.5px * var(--ts, 1)); line-height: 1.6; margin: 0; padding: 12px; background: var(--surface-2); border-radius: 12px; }
+.ph-head { width: 100%; gap: 8px; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; }
+.ph-back { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; }
+.ph-check { padding: 4px 0; cursor: pointer; }
+.ph-check input { width: 18px; height: 18px; accent-color: var(--primary); flex: none; }
+.ph-model { background: var(--lilac-soft); }
+.ph-rem { padding: 8px 0; border-top: 1px solid var(--line); }
+.ph-rem:first-of-type { border-top: 0; }
+.ph-quote { font-family: var(--serif); font-size: calc(15.5px * var(--ts, 1)); line-height: 1.55; margin: 6px 0; }
+.ph-hole { display: inline-block; min-width: 3em; border-bottom: 2px solid var(--primary-2); color: transparent; letter-spacing: -1px; }
+.ph-found { color: var(--mint); }
+.ph-table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-bottom: 6px; }
+.ph-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ph-seg { display: flex; border-radius: 18px; }
+.ph-seg button { flex: 1; min-width: 0; line-height: 1.25; white-space: normal; }
+
+/* ---------------- Synthèse de documents (anglais) ---------------- */
+.syn-p { margin: 0 0 10px; line-height: 1.6; font-size: calc(15px * var(--ts, 1)); }
+.syn-cartoon { font-style: italic; background: var(--surface-2); padding: 12px; border-radius: 12px; margin: 0; line-height: 1.55; }
+.syn-chart { margin-top: 4px; }
+.syn-bar { display: grid; grid-template-columns: minmax(60px, 34%) 1fr 44px; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; }
+.syn-k { color: var(--ink-2); overflow-wrap: anywhere; }
+.syn-track { height: 14px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+.syn-track > span { display: block; height: 100%; background: var(--viz-1); border-radius: 6px; }
+.syn-v { font-weight: 800; text-align: right; }
+.syn-fmt { width: auto; max-width: 100%; padding: 6px 10px; font-size: 13px; }
+.syn-ta { width: 100%; min-height: 320px; font-size: calc(15px * var(--ts, 1)); line-height: 1.6; resize: vertical; }
+.syn-gauge { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.syn-gauge > span { display: block; height: 100%; background: var(--ink-3); transition: width .3s; }
+.syn-gauge > span.ok { background: var(--mint); }
+.syn-gauge > span.over { background: var(--st-due); }
+.syn-check { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; }
+.syn-check > span { width: 20px; height: 20px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #fff; }
+.syn-check.ok > span { background: var(--mint); }
+.syn-check.ko > span { background: var(--st-due); }

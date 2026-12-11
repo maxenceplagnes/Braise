@@ -35,6 +35,8 @@ const PAGES = [
   ['Ambiance sonore (pluie, feu, bruit blanc…)', '#/focus', 'clock', 'son musique pluie orage feu vagues vent bruit blanc rose brun ambiance concentration'],
   ['QCM de cours (façon DS)', '#/qcm', 'check', 'qcm questions de cours physique chimie chapitres importes gemini bareme note sur 20 corrige chapitre logique trigonometrie complexes fonctions integrales equations differentielles'],
   ['Gammes de calcul', '#/gammes', 'bolt', 'calcul derivees primitives limites dl complexes matrices trigo sommes entrainement rapide'],
+  ['Dissertation de français-philo (écrit)', '#/philo', 'book', 'dissertation francais philo philosophie ecrit arcanes creation platon zola woolf nature canguilhem verne haushofer citations problematique introduction plan'],
+  ['Carnet de citations (français-philo)', '#/philo/cit', 'note', 'citations carnet francais philo reviser'],
   ['Informatique : Python & SQL (exercices corrigés)', '#/info', 'monitor', 'info informatique itc python sql algorithme tri recursivite graphe dijkstra programmation dynamique dictionnaire code'],
   ['Bac à sable Python', '#/info/bac', 'edit', 'python console executer programme code bac a sable'],
   ['Thème anglais (traduction français → anglais)', '#/theme', 'note', 'theme version traduction traduire anglais english mines ponts ecrit faux amis grammaire'],

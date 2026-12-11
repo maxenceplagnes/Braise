@@ -34,7 +34,7 @@ let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, settingsStamps: {}, docsMeta: [], userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [], mistakes: [], qcmAi: [], cardsAi: [], themes: [], itc: [] },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, settingsStamps: {}, docsMeta: [], userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [], mistakes: [], qcmAi: [], cardsAi: [], themes: [], itc: [], philo: [], citations: [], syntheses: [] },
   challenges: null,
   hx: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
@@ -244,7 +244,7 @@ export async function init() {
   } finally { clearTimeout(timer); }
 }
 async function initInner() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv, settingsStamps, docsMetaKv, qcmAiKv, cardsAiKv, themesKv, itcKv] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv, settingsStamps, docsMetaKv, qcmAiKv, cardsAiKv, themesKv, itcKv, philoKv, citationsKv, synthesesKv] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -276,6 +276,9 @@ async function initInner() {
     db.get('kv', 'cardsAi'),
     db.get('kv', 'themes'),
     db.get('kv', 'itc'),
+    db.get('kv', 'philo'),
+    db.get('kv', 'citations'),
+    db.get('kv', 'syntheses'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -307,6 +310,9 @@ async function initInner() {
     cardsAi: cardsAiKv || [],
     themes: themesKv || [],
     itc: itcKv || [],
+    philo: philoKv || [],
+    citations: citationsKv || [],
+    syntheses: synthesesKv || [],
   };
   // le paquet d'anglais (vocabulaire + grammaire) est toujours là
   if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
@@ -1312,6 +1318,31 @@ export function saveItc(id, patch) {
   saveKv({ itc: [...(state.kv.itc || []).filter((x) => x.id !== id), item] });
   return item;
 }
+/** Français-philo : un essai (problématique, introduction, plan), 100 gardés. */
+export function savePhiloAttempt(a) {
+  const item = { ts: Date.now(), ...a, id: a.id || `ph:${uid()}`, text: String(a.text || '').slice(0, 8000), updatedAt: Date.now() };
+  const list = [...(state.kv.philo || []).filter((x) => x.id !== item.id), item].sort((p, q) => (p.ts || 0) - (q.ts || 0));
+  saveKv({ philo: list.filter((x) => !x.deleted).slice(-100).concat(list.filter((x) => x.deleted).slice(-40)) });
+  return item;
+}
+export const deletePhiloAttempt = (id) => saveKv({ philo: (state.kv.philo || []).map((x) => (x.id === id ? { id: x.id, ts: x.ts, deleted: true, updatedAt: Date.now() } : x)) });
+/** Carnet de citations (français-philo), avec révision espacée (due, ivl en jours). */
+export function saveCitation(c) {
+  const cur = (state.kv.citations || []).find((x) => x.id === c.id);
+  const clip = (v, n) => String(v || '').trim().slice(0, n);
+  const item = { due: Date.now(), ivl: 0, reps: 0, ts: Date.now(), ...cur, ...c, id: c.id || `ci:${uid()}`, text: clip(c.text, 600), passage: clip(c.passage, 120), page: clip(c.page, 12), comment: clip(c.comment, 400), updatedAt: Date.now() };
+  saveKv({ citations: [...(state.kv.citations || []).filter((x) => x.id !== item.id), item].slice(-600) });
+  return item;
+}
+export const deleteCitation = (id) => saveKv({ citations: (state.kv.citations || []).map((x) => (x.id === id ? { id: x.id, deleted: true, updatedAt: Date.now() } : x)) });
+/** Synthèse de documents en anglais : une copie et sa correction, 60 gardées. */
+export function saveSynthese(a) {
+  const item = { ts: Date.now(), ...a, id: a.id || `sy:${uid()}`, text: String(a.text || '').slice(0, 9000), updatedAt: Date.now() };
+  const list = [...(state.kv.syntheses || []).filter((x) => x.id !== item.id), item].sort((p, q) => (p.ts || 0) - (q.ts || 0));
+  saveKv({ syntheses: list.filter((x) => !x.deleted).slice(-60).concat(list.filter((x) => x.deleted).slice(-40)) });
+  return item;
+}
+export const deleteSynthese = (id) => saveKv({ syntheses: (state.kv.syntheses || []).map((x) => (x.id === id ? { id: x.id, ts: x.ts, deleted: true, updatedAt: Date.now() } : x)) });
 export const deleteThemeAttempt = (id) => saveKv({ themes: (state.kv.themes || []).map((x) => (x.id === id ? { id: x.id, ts: x.ts, deleted: true, updatedAt: Date.now() } : x)) });
 
 /** Emploi du temps : créneaux hebdomadaires. */
