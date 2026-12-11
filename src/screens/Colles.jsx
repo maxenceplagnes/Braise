@@ -97,6 +97,7 @@ function InfoTab() {
       <div class="row wrap" style={{ gap: 8 }}>
         <a class="btn outline" href="#/info/bac"><Icon name="edit" size={16} /> Bac à sable Python</a>
         <a class="btn ghost" href="#/info/sql"><Icon name="doc" size={16} /> SQL</a>
+        <a class="btn ghost" href="#/concours/e/info">🏁 Épreuve de concours blanc</a>
       </div>
     </div>
   );
@@ -190,6 +191,19 @@ function ExamCard({ subject }) {
   );
 }
 
+function ConcoursCard() {
+  return (
+    <a class="card click row exam-card cb-entry" href="#/concours" style={{ gap: 14 }}>
+      <span class="deck-ic big-ic">🏁</span>
+      <div class="grow">
+        <h3>Concours blanc</h3>
+        <div class="small muted">Une vraie épreuve de 1 h à 4 h par matière (maths, physique, info, français, anglais), barème sur 20, puis ta moyenne coefficientée.</div>
+      </div>
+      <Icon name="chevron" size={18} />
+    </a>
+  );
+}
+
 function MathsSection() {
   const s = useStore();
   const progs = programmes('maths');
@@ -218,6 +232,7 @@ function MathsSection() {
         <div class="card tint small">Aucun programme de colle. Importe le PDF de ton professeur pour commencer.</div>
       )}
       <ExamCard subject="maths" />
+      <ConcoursCard />
       <QcmCard />
       <GammesCard tab="maths" />
       <div>
@@ -496,6 +511,7 @@ function PhysicsSection() {
         </div>
       )}
       <ExamCard subject={subject} />
+      {subject === 'physique' && <ConcoursCard />}
       {subject === 'physique' && <GammesCard tab="physique" />}
       <div>
         <div class="section-title"><h2>Programmes de colle</h2><span class="tiny faint">facultatif</span></div>

@@ -266,7 +266,7 @@ export function CodeEditor({ value, onInput, onRun, lang = 'py', minRows = 8, la
   );
 }
 
-function Console({ text, err }) {
+export function Console({ text, err }) {
   if (!text && !err) return null;
   return (
     <div class="itc-console">

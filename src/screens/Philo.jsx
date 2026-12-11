@@ -293,7 +293,7 @@ function Subject({ s }) {
   );
 }
 
-function ModelAnswer({ s }) {
+export function ModelAnswer({ s }) {
   return (
     <div class="card ph-model">
       <div class="eyebrow" style={{ marginBottom: 6 }}>Les mots du sujet</div>

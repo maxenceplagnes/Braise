@@ -34,7 +34,7 @@ let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, settingsStamps: {}, docsMeta: [], userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [], mistakes: [], qcmAi: [], cardsAi: [], themes: [], itc: [], philo: [], citations: [], syntheses: [] },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, settingsStamps: {}, docsMeta: [], userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [], mistakes: [], qcmAi: [], cardsAi: [], themes: [], itc: [], philo: [], citations: [], syntheses: [], concours: [], declics: [] },
   challenges: null,
   hx: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
@@ -244,7 +244,7 @@ export async function init() {
   } finally { clearTimeout(timer); }
 }
 async function initInner() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv, settingsStamps, docsMetaKv, qcmAiKv, cardsAiKv, themesKv, itcKv, philoKv, citationsKv, synthesesKv] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv, settingsStamps, docsMetaKv, qcmAiKv, cardsAiKv, themesKv, itcKv, philoKv, citationsKv, synthesesKv, concoursKv, declicsKv] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -279,6 +279,8 @@ async function initInner() {
     db.get('kv', 'philo'),
     db.get('kv', 'citations'),
     db.get('kv', 'syntheses'),
+    db.get('kv', 'concours'),
+    db.get('kv', 'declics'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -313,6 +315,8 @@ async function initInner() {
     philo: philoKv || [],
     citations: citationsKv || [],
     syntheses: synthesesKv || [],
+    concours: concoursKv || [],
+    declics: declicsKv || [],
   };
   // le paquet d'anglais (vocabulaire + grammaire) est toujours là
   if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
@@ -1343,6 +1347,27 @@ export function saveSynthese(a) {
   return item;
 }
 export const deleteSynthese = (id) => saveKv({ syntheses: (state.kv.syntheses || []).map((x) => (x.id === id ? { id: x.id, ts: x.ts, deleted: true, updatedAt: Date.now() } : x)) });
+/** Concours blanc : sessions et épreuves (notes privées, jamais publiées). */
+export function saveConcours(c) {
+  const item = { ts: Date.now(), ...c, id: c.id || `cb:${uid()}`, updatedAt: Date.now() };
+  if (typeof item.title === 'string') item.title = item.title.slice(0, 120);
+  if (Array.isArray(item.items)) item.items = item.items.slice(0, 8);
+  const list = [...(state.kv.concours || []).filter((x) => x.id !== item.id), item];
+  saveKv({ concours: list.filter((x) => !x.deleted).slice(-120).concat(list.filter((x) => x.deleted).slice(-60)) });
+  return item;
+}
+export const deleteConcours = (id) => saveKv({ concours: (state.kv.concours || []).map((x) => (x.id === id ? { id: x.id, ts: x.ts, deleted: true, updatedAt: Date.now() } : x)) });
+/** Méthodes « déclic » suivies (banque : ref) ou notées par l'élève, en révision espacée. */
+export function saveDeclic(d) {
+  const cur = (state.kv.declics || []).find((x) => x.id === d.id);
+  const clip = (v, n) => (v == null ? v : String(v).trim().slice(0, n));
+  const item = { due: Date.now(), ivl: 0, reps: 0, ts: Date.now(), ...cur, ...d, id: d.id || `dc:${uid()}`, updatedAt: Date.now() };
+  item.quand = clip(item.quand, 300); item.declic = clip(item.declic, 400);
+  const list = [...(state.kv.declics || []).filter((x) => x.id !== item.id), item];
+  saveKv({ declics: list.filter((x) => !x.deleted).slice(-500).concat(list.filter((x) => x.deleted).slice(-100)) });
+  return item;
+}
+export const deleteDeclic = (id) => saveKv({ declics: (state.kv.declics || []).map((x) => (x.id === id ? { id: x.id, ts: x.ts, deleted: true, updatedAt: Date.now() } : x)) });
 export const deleteThemeAttempt = (id) => saveKv({ themes: (state.kv.themes || []).map((x) => (x.id === id ? { id: x.id, ts: x.ts, deleted: true, updatedAt: Date.now() } : x)) });
 
 /** Emploi du temps : créneaux hebdomadaires. */

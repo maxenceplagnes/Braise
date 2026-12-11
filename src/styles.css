@@ -2901,3 +2901,37 @@ div.itc-err { color: var(--rose); margin-top: 2px; font-family: ui-monospace, Me
 .syn-check > span { width: 20px; height: 20px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #fff; }
 .syn-check.ok > span { background: var(--mint); }
 .syn-check.ko > span { background: var(--st-due); }
+
+/* ---------- concours blanc ---------- */
+.cb-entry { text-decoration: none; color: inherit; }
+.cb-resume { text-decoration: none; color: inherit; border: 2px solid var(--primary); }
+.cb-ico { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); font-size: 18px; flex: none; }
+.cb-avg { display: inline-flex; align-items: baseline; gap: 2px; padding: 6px 12px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); flex: none; }
+.cb-avg b { font-size: calc(24px * var(--ts, 1)); font-family: var(--serif); }
+.cb-eps .list-item { gap: 12px; }
+.cb-details { margin-top: 10px; }
+.cb-details summary { cursor: pointer; font-weight: 800; }
+.cb-detail { padding: 10px 0; border-top: 1px solid var(--line); }
+.cb-bars { display: grid; gap: 4px; margin-top: 6px; }
+.cb-bar { display: grid; grid-template-columns: minmax(0, 1fr) 70px auto; gap: 8px; align-items: center; }
+.cb-bar > .tiny:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-track { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.cb-track span { display: block; height: 100%; background: var(--primary); border-radius: 99px; }
+.cb-tabs { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 4px 0; }
+.cb-pts { margin-top: 6px; }
+.cb-pts .btn.small { min-width: 44px; }
+.cb-pts-in { width: 74px; padding: 6px 8px; }
+.cb-mk { display: grid; gap: 8px; margin-top: 8px; padding: 10px; border-radius: 14px; background: var(--surface-2); }
+.cb-finish { border: 2px solid var(--primary-soft); }
+
+/* ---------- méthodes déclic ---------- */
+.dc-entry { text-decoration: none; color: inherit; }
+.dc-card { border: 1px solid var(--line); border-radius: 14px; margin-bottom: 6px; background: var(--surface); overflow: hidden; }
+.dc-q { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 10px 12px; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.dc-q > svg { flex: none; margin-top: 3px; transition: transform .15s; }
+.dc-card.open .dc-q > svg { transform: rotate(90deg); }
+.dc-when { flex: none; font-size: calc(11px * var(--ts, 1)); font-weight: 900; text-transform: uppercase; letter-spacing: .04em; color: var(--primary); margin-top: 2px; }
+.dc-a { padding: 0 12px 12px; }
+.dc-front { font-size: 1.06em; margin: 10px 0 14px; }
+.dc-form { display: grid; gap: 4px; }
+.dc-btn { margin-top: 8px; }
