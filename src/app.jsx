@@ -46,6 +46,7 @@ const Timetable = lazyScreen(() => import('./screens/Timetable.jsx'), 'Timetable
 const Theme = lazyScreen(() => import('./screens/Theme.jsx'), 'Theme');
 const Info = lazyScreen(() => import('./screens/Info.jsx'), 'Info');
 const Philo = lazyScreen(() => import('./screens/Philo.jsx'), 'Philo');
+const Synthese = lazyScreen(() => import('./screens/Synthese.jsx'), 'Synthese');
 import { MascotHost } from './components/Mascot.jsx';
 import { Ambience } from './lib/ambience.js';
 import { safeImg } from './lib/safe.js';
@@ -178,6 +179,7 @@ export function App() {
     case 'colles': screen = <Colles query={query} />; break;
     case 'theme': screen = <Theme arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'philo': screen = <Philo arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
+    case 'synthese': screen = <Synthese arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'info': screen = <Info arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'prog': screen = <ProgrammePage id={arg} key={arg} />; narrow = true; break;
     case 'si': screen = <SI arg={arg} sub={sub} query={query} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;

@@ -2861,7 +2861,7 @@ div.itc-err { color: var(--rose); margin-top: 2px; font-family: ui-monospace, Me
 .itc-tbtn { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; text-align: left; white-space: normal; height: auto; padding: 6px 8px; }
 
 /* ---------------- Français-philo (dissertation) ---------------- */
-.ph-entry { display: block; text-decoration: none; color: inherit; }
+.ph-entry, .syn-entry { display: block; text-decoration: none; color: inherit; }
 .ph-p { margin: 0 0 10px; line-height: 1.6; }
 .ph-sujet p { margin: 0; font-family: var(--serif); font-size: calc(18px * var(--ts, 1)); line-height: 1.45; }
 .ph-h1 { font-size: calc(19px * var(--ts, 1)) !important; line-height: 1.35; font-family: var(--serif); }

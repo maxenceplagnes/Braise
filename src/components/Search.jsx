@@ -39,6 +39,7 @@ const PAGES = [
   ['Carnet de citations (français-philo)', '#/philo/cit', 'note', 'citations carnet francais philo reviser'],
   ['Informatique : Python & SQL (exercices corrigés)', '#/info', 'monitor', 'info informatique itc python sql algorithme tri recursivite graphe dijkstra programmation dynamique dictionnaire code'],
   ['Bac à sable Python', '#/info/bac', 'edit', 'python console executer programme code bac a sable'],
+  ['Synthèse de documents (anglais, écrit)', '#/synthese', 'doc', 'synthese synthesis documents anglais english centrale ccinp x ens ecrit dossier'],
   ['Thème anglais (traduction français → anglais)', '#/theme', 'note', 'theme version traduction traduire anglais english mines ponts ecrit faux amis grammaire'],
   ['Physique express : unités, ordres de grandeur', '#/gammes?tab=physique', 'bolt', 'physique unites si homogeneite dimension ordres de grandeur'],
   ['Sciences de l’ingénieur : sujets, cours, dossier de la classe', '#/si', 'gear', 'si sciences ingenieur sujets corriges cours cinematique automatique pcloud dossier'],

@@ -92,6 +92,17 @@ export function ColleHub() {
         </div>
       </a>
 
+      <a class="card hero-en syn-entry" href="#/synthese">
+        <div class="row" style={{ alignItems: 'flex-start', gap: 14 }}>
+          <span class="deck-ic big-ic"><Icon name="doc" size={24} /></span>
+          <div class="grow">
+            <h3>Synthèse de documents</h3>
+            <p class="small muted" style={{ marginTop: 4 }}>L’écrit de Centrale, du CCINP et de X-ENS : un dossier (articles, graphique, dessin), ta synthèse au format du concours (400, 500 ou 650 mots, chrono), vérifications (longueur, titre, neutralité, recopiage, documents cités), grille, corrigé et correction par Gemini.</p>
+          </div>
+          <Icon name="chevron" size={18} />
+        </div>
+      </a>
+
       {mine.length > 0 && (
         <div>
           <div class="section-title"><h2>Mes articles</h2><span class="tiny faint">{mine.length}</span></div>
