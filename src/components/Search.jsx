@@ -39,6 +39,7 @@ const PAGES = [
   ['Carnet de citations (français-philo)', '#/philo/cit', 'note', 'citations carnet francais philo reviser'],
   ['Informatique : Python & SQL (exercices corrigés)', '#/info', 'monitor', 'info informatique itc python sql algorithme tri recursivite graphe dijkstra programmation dynamique dictionnaire code'],
   ['Bac à sable Python', '#/info/bac', 'edit', 'python console executer programme code bac a sable'],
+  ['Méthodes déclic (réflexes d’exercice)', '#/methodes', 'bulb', 'methodes methode declic reflexe astuce quand je vois exercice bloque maths physique chimie'],
   ['Concours blanc (épreuves de 1 h à 4 h, moyenne)', '#/concours', 'clock', 'concours blanc epreuve ds sujet bareme note moyenne coefficient maths physique info francais anglais'],
   ['Synthèse de documents (anglais, écrit)', '#/synthese', 'doc', 'synthese synthesis documents anglais english centrale ccinp x ens ecrit dossier'],
   ['Thème anglais (traduction français → anglais)', '#/theme', 'note', 'theme version traduction traduire anglais english mines ponts ecrit faux amis grammaire'],

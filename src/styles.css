@@ -2935,3 +2935,4 @@ div.itc-err { color: var(--rose); margin-top: 2px; font-family: ui-monospace, Me
 .dc-front { font-size: 1.06em; margin: 10px 0 14px; }
 .dc-form { display: grid; gap: 4px; }
 .dc-btn { margin-top: 8px; }
+.dc-suggest { max-height: 40vh; overflow: auto; margin-bottom: 6px; }

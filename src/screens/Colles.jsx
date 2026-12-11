@@ -191,6 +191,20 @@ function ExamCard({ subject }) {
   );
 }
 
+function MethodesCard({ subject }) {
+  const due = useStore((s) => (s.kv.declics || []).filter((d) => !d.deleted && (d.due || 0) <= Date.now()).length);
+  return (
+    <a class="card click row exam-card dc-entry" href={`#/methodes?s=${subject}`} style={{ gap: 14 }}>
+      <span class="deck-ic big-ic"><Icon name="bulb" size={22} /></span>
+      <div class="grow">
+        <h3>Méthodes déclic</h3>
+        <div class="small muted">« Quand je vois ça, je pense à ça » : les réflexes qui débloquent les exercices, reliés à tes chapitres et à tes exercices ratés.{due ? ` ${due} à réviser.` : ''}</div>
+      </div>
+      <Icon name="chevron" size={18} />
+    </a>
+  );
+}
+
 function ConcoursCard() {
   return (
     <a class="card click row exam-card cb-entry" href="#/concours" style={{ gap: 14 }}>
@@ -233,6 +247,7 @@ function MathsSection() {
       )}
       <ExamCard subject="maths" />
       <ConcoursCard />
+      <MethodesCard subject="maths" />
       <QcmCard />
       <GammesCard tab="maths" />
       <div>
@@ -512,6 +527,7 @@ function PhysicsSection() {
       )}
       <ExamCard subject={subject} />
       {subject === 'physique' && <ConcoursCard />}
+      {subject === 'physique' && <MethodesCard subject="physique" />}
       {subject === 'physique' && <GammesCard tab="physique" />}
       <div>
         <div class="section-title"><h2>Programmes de colle</h2><span class="tiny faint">facultatif</span></div>

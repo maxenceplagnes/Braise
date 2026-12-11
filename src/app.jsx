@@ -48,6 +48,7 @@ const Info = lazyScreen(() => import('./screens/Info.jsx'), 'Info');
 const Philo = lazyScreen(() => import('./screens/Philo.jsx'), 'Philo');
 const Synthese = lazyScreen(() => import('./screens/Synthese.jsx'), 'Synthese');
 const Concours = lazyScreen(() => import('./screens/Concours.jsx'), 'Concours');
+const Methodes = lazyScreen(() => import('./screens/Methodes.jsx'), 'Methodes');
 import { MascotHost } from './components/Mascot.jsx';
 import { Ambience } from './lib/ambience.js';
 import { safeImg } from './lib/safe.js';
@@ -181,6 +182,7 @@ export function App() {
     case 'theme': screen = <Theme arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'philo': screen = <Philo arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'synthese': screen = <Synthese arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
+    case 'methodes': screen = <Methodes arg={arg} query={query} key={`${arg || ''}/${query.get('s') || ''}`} />; narrow = true; break;
     case 'concours': screen = <Concours arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'info': screen = <Info arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'prog': screen = <ProgrammePage id={arg} key={arg} />; narrow = true; break;
@@ -204,7 +206,7 @@ export function App() {
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />; wide = true;
   }
-  const activeTab = ['chapter', 'read', 'mindmap', 'si'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'fr', 'prog', 'sci', 'exam', 'english', 'gammes', 'theme', 'info', 'philo', 'synthese', 'concours'].includes(top) ? 'colles' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
+  const activeTab = ['chapter', 'read', 'mindmap', 'si'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'fr', 'prog', 'sci', 'exam', 'english', 'gammes', 'theme', 'info', 'philo', 'synthese', 'concours', 'methodes'].includes(top) ? 'colles' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
 
   return (
     <div class="app">

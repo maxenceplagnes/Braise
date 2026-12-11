@@ -9,6 +9,7 @@ import { addDays, parseDay, diffDays } from '../lib/dates.js';
 import { printNode } from '../lib/print.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { Icon } from '../components/Icon.jsx';
+import { MethodSuggestLazy } from '../components/DeclicLazy.jsx';
 
 const SRC = { exercice: 'après l’exercice', gemini: 'relu par Gemini', manuel: '' };
 const shortDate = (ts) => new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
@@ -212,6 +213,7 @@ export function MistakePrompt({ ex, rating, onDone, onNever }) {
       <h2>{rating === 0 ? 'Qu’est-ce qui a bloqué ?' : 'Qu’est-ce qui a coincé ?'}</h2>
       <p class="small muted" style={{ marginTop: 4 }}>Une phrase suffit : tu la reliras avant le DS pour ne pas refaire la même erreur.</p>
       <MistakeTypes value={type} onChange={setType} />
+      {type === 'methode' && <MethodSuggestLazy ex={ex} />}
       <label class="field"><span>En une phrase (facultatif)</span>
         <textarea rows="2" maxLength={400} value={text} placeholder={type ? (mistakeType(type).hint ? `ex. ${mistakeType(type).hint.split(',')[0]}…` : '') : 'ex. pas pensé à passer à la forme exponentielle'} onInput={(e) => setText(e.target.value)} />
       </label>

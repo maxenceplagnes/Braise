@@ -12,6 +12,7 @@ import { inDays, prettyDay } from '../lib/dates.js';
 import { mascotSay, MascotSpeech } from '../components/Mascot.jsx';
 import { CopyPhotos } from '../components/CopyPhotos.jsx';
 import { MistakePrompt } from './Mistakes.jsx';
+import { DeclicLauncher } from '../components/DeclicLazy.jsx';
 import { exName } from '../lib/library.js';
 import { safeBack } from '../lib/safe.js';
 
@@ -115,6 +116,7 @@ export function ExercisePlayer({ ex, onRated, position }) {
           </button>
         ) : <GeminiButton ex={ex} label="Corrigé par Gemini" />}
       </div>
+      <DeclicLauncher ex={ex} />
 
       {hint && ex.hint && (
         <div class="rise">
