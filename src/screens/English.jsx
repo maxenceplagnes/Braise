@@ -12,6 +12,7 @@ import { speak, canSpeak } from '../lib/speech.js';
 import { db } from '../lib/db.js';
 import { dayKey, prettyDay } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
+import { ToolsLink } from '../components/ToolsLink.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { LineChart, DataTable } from '../components/Charts.jsx';
 import { MathText } from '../components/MathText.jsx';
@@ -81,27 +82,7 @@ export function ColleHub() {
         </div>
       </div>
 
-      <a class="card hero-en th-entry" href="#/theme">
-        <div class="row" style={{ alignItems: 'flex-start', gap: 14 }}>
-          <span class="deck-ic big-ic"><Icon name="note" size={24} /></span>
-          <div class="grow">
-            <h3>Thème (traduction français → anglais)</h3>
-            <p class="small muted" style={{ marginTop: 4 }}>L’exercice de l’écrit de Mines-Ponts : un texte à traduire, chronométré ou phrase par phrase, puis la correction (référence, pièges, relecture, note sur 20 et sur 8). Aussi : thème grammatical et tes propres textes.</p>
-          </div>
-          <Icon name="chevron" size={18} />
-        </div>
-      </a>
-
-      <a class="card hero-en syn-entry" href="#/synthese">
-        <div class="row" style={{ alignItems: 'flex-start', gap: 14 }}>
-          <span class="deck-ic big-ic"><Icon name="doc" size={24} /></span>
-          <div class="grow">
-            <h3>Synthèse de documents</h3>
-            <p class="small muted" style={{ marginTop: 4 }}>L’écrit de Centrale, du CCINP et de X-ENS : un dossier (articles, graphique, dessin), ta synthèse au format du concours (400, 500 ou 650 mots, chrono), vérifications (longueur, titre, neutralité, recopiage, documents cités), grille, corrigé et correction par Gemini.</p>
-          </div>
-          <Icon name="chevron" size={18} />
-        </div>
-      </a>
+      <ToolsLink subject="anglais" />
 
       {mine.length > 0 && (
         <div>

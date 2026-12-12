@@ -1,5 +1,6 @@
 // Onglet « Colle » : maths (programme de la semaine, démonstrations, exercices),
 // physique (chapitres au choix), anglais (articles d'actualité), français (textes de réflexion) et suivi.
+// Les autres outils (épreuves, QCM, gammes, méthodes…) sont rangés par matière dans Outils.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   useStore, programmes, programmeById, programmeChapters, setProgrammeChapters, importProgrammePdf,
@@ -16,6 +17,7 @@ import { Sheet } from '../components/Toasts.jsx';
 import { ColleHub, ColleHistory, subjLabel } from './English.jsx';
 import { printProgramme } from '../components/PrintDocs.jsx';
 import { FrenchHub } from './Francais.jsx';
+import { ToolsLink } from '../components/ToolsLink.jsx';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const short = (d) => { if (!d) return ''; const [, m, j] = d.split('-').map(Number); return `${j} ${MONTHS[m - 1]}`; };
@@ -47,8 +49,10 @@ export function DemoStatement({ prog, demo }) {
 }
 
 export function Colles({ query }) {
-  const [tab, setTab] = useState(() => query.get('s') || localStorage.getItem('braise-colle-tab') || 'maths');
+  const [tab, setTab] = useState(() => { const t = query.get('s') || localStorage.getItem('braise-colle-tab') || 'maths'; return t === 'info' ? 'maths' : t; });
   useEffect(() => { const q = query.get('s'); if (q && q !== tab) setTab(q); }, [query.get('s')]);
+  // l'informatique (pas de colle) a rejoint la boîte à outils
+  useEffect(() => { if (query.get('s') === 'info') location.replace('#/outils?s=info'); }, [query.get('s')]);
   const go = (t) => { setTab(t); localStorage.setItem('braise-colle-tab', t); history.replaceState(null, '', `#/colles?s=${t}`); };
   // onglets plus larges que l'écran du téléphone : on garde l'onglet actif visible
   const bar = useRef(null);
@@ -63,42 +67,16 @@ export function Colles({ query }) {
           <div class="eyebrow">Colles</div>
           <h1>{tab === 'suivi' ? 'Mon suivi' : 'Prépare tes colles'}</h1>
         </div>
+        <a class="btn outline small" href={`#/outils?s=${['maths', 'physique', 'anglais', 'francais'].includes(tab) ? tab : 'tout'}`}><Icon name="tools" size={16} /> Outils</a>
       </div>
       <div class="subtabs colle-tabs" ref={bar}>
         <button class={tab === 'maths' ? 'on' : ''} onClick={() => go('maths')}>📐 Maths</button>
         <button class={tab === 'physique' ? 'on' : ''} onClick={() => go('physique')}>⚛️ Physique</button>
         <button class={tab === 'anglais' ? 'on' : ''} onClick={() => go('anglais')}>🇬🇧 Anglais</button>
         <button class={tab === 'francais' ? 'on' : ''} onClick={() => go('francais')}>📖 Français</button>
-        <button class={tab === 'info' ? 'on' : ''} onClick={() => go('info')}>💻 Info</button>
         <button class={tab === 'suivi' ? 'on' : ''} onClick={() => go('suivi')}><Icon name="history" size={16} /> Suivi</button>
       </div>
-      {tab === 'maths' ? <MathsSection /> : tab === 'physique' ? <PhysicsSection /> : tab === 'anglais' ? <ColleHub /> : tab === 'francais' ? <FrenchHub /> : tab === 'info' ? <InfoTab /> : <ColleHistory />}
-    </div>
-  );
-}
-
-// ---------------- Informatique (pas de colle : de l'entraînement Python et SQL) ----------------
-function InfoTab() {
-  const s = useStore();
-  const ok = (s.kv.itc || []).filter((x) => x.ok).length;
-  return (
-    <div class="stack">
-      <a class="card click itc-hero" href="#/info" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
-        <div class="row" style={{ alignItems: 'flex-start', gap: 14 }}>
-          <span class="deck-ic big-ic itc-big">🐍</span>
-          <div class="grow">
-            <h3>Informatique : Python & SQL</h3>
-            <p class="small muted" style={{ marginTop: 4 }}>Il n’y a pas de colle d’info, mais l’épreuve d’informatique compte aux concours. Fiches de cours et 65 exercices corrigés aussitôt par des tests (bases, listes, tris, récursivité, graphes, programmation dynamique, SQL…). Python tourne sur ton appareil, même hors ligne.</p>
-            {ok > 0 && <p class="tiny muted" style={{ margin: '6px 0 0' }}>{ok} exercice{ok > 1 ? 's' : ''} réussi{ok > 1 ? 's' : ''}</p>}
-          </div>
-          <Icon name="chevron" size={18} />
-        </div>
-      </a>
-      <div class="row wrap" style={{ gap: 8 }}>
-        <a class="btn outline" href="#/info/bac"><Icon name="edit" size={16} /> Bac à sable Python</a>
-        <a class="btn ghost" href="#/info/sql"><Icon name="doc" size={16} /> SQL</a>
-        <a class="btn ghost" href="#/concours/e/info">🏁 Épreuve de concours blanc</a>
-      </div>
+      {tab === 'maths' ? <MathsSection /> : tab === 'physique' ? <PhysicsSection /> : tab === 'anglais' ? <ColleHub /> : tab === 'francais' ? <FrenchHub /> : <ColleHistory />}
     </div>
   );
 }
@@ -151,32 +129,7 @@ function ImportProgramme({ subject = 'maths', label = 'Importer un programme (PD
   );
 }
 
-function QcmCard() {
-  return (
-    <a class="card click row exam-card" href="#/qcm" style={{ gap: 14 }}>
-      <span class="deck-ic big-ic"><Icon name="check" size={22} /></span>
-      <div class="grow">
-        <h3>QCM de cours</h3>
-        <div class="small muted">Comme les QCM du prof : 10 questions inédites par chapitre, même pour ceux qu’il n’a pas encore faits. Barème +2 / −2/3, note sur 20 et corrigé commenté.</div>
-      </div>
-      <Icon name="play" size={16} fill stroke={0} />
-    </a>
-  );
-}
 
-function GammesCard({ tab }) {
-  const phys = tab === 'physique';
-  return (
-    <a class="card click row exam-card" href={`#/gammes?tab=${tab}`} style={{ gap: 14 }}>
-      <span class="deck-ic big-ic"><Icon name="bolt" size={22} /></span>
-      <div class="grow">
-        <h3>{phys ? 'Physique express' : 'Gammes de calcul'}</h3>
-        <div class="small muted">{phys ? 'Unités, homogénéité, ordres de grandeur et constantes à connaître : des QCM rapides.' : 'Dérivées, primitives, DL, limites, complexes, matrices… des séries chronométrées de 2 à 10 minutes.'}</div>
-      </div>
-      <Icon name="play" size={16} fill stroke={0} />
-    </a>
-  );
-}
 
 function ExamCard({ subject }) {
   return (
@@ -191,32 +144,7 @@ function ExamCard({ subject }) {
   );
 }
 
-function MethodesCard({ subject }) {
-  const due = useStore((s) => (s.kv.declics || []).filter((d) => !d.deleted && (d.due || 0) <= Date.now()).length);
-  return (
-    <a class="card click row exam-card dc-entry" href={`#/methodes?s=${subject}`} style={{ gap: 14 }}>
-      <span class="deck-ic big-ic"><Icon name="bulb" size={22} /></span>
-      <div class="grow">
-        <h3>Méthodes déclic</h3>
-        <div class="small muted">« Quand je vois ça, je pense à ça » : les réflexes qui débloquent les exercices, reliés à tes chapitres et à tes exercices ratés.{due ? ` ${due} à réviser.` : ''}</div>
-      </div>
-      <Icon name="chevron" size={18} />
-    </a>
-  );
-}
 
-function ConcoursCard() {
-  return (
-    <a class="card click row exam-card cb-entry" href="#/concours" style={{ gap: 14 }}>
-      <span class="deck-ic big-ic">🏁</span>
-      <div class="grow">
-        <h3>Concours blanc</h3>
-        <div class="small muted">Une vraie épreuve de 1 h à 4 h par matière (maths, physique, info, français, anglais), barème sur 20, puis ta moyenne coefficientée.</div>
-      </div>
-      <Icon name="chevron" size={18} />
-    </a>
-  );
-}
 
 function MathsSection() {
   const s = useStore();
@@ -245,11 +173,7 @@ function MathsSection() {
       ) : (
         <div class="card tint small">Aucun programme de colle. Importe le PDF de ton professeur pour commencer.</div>
       )}
-      <ExamCard subject="maths" />
-      <ConcoursCard />
-      <MethodesCard subject="maths" />
-      <QcmCard />
-      <GammesCard tab="maths" />
+      <ToolsLink subject="maths" />
       <div>
         <div class="section-title"><h2>Programmes de colle</h2><span class="tiny faint">{progs.length}</span></div>
         {progs.length > 0 && (
@@ -525,10 +449,7 @@ function PhysicsSection() {
           <a class="btn primary" href="#/library?import=1"><Icon name="upload" size={18} /> Importer des fiches</a>
         </div>
       )}
-      <ExamCard subject={subject} />
-      {subject === 'physique' && <ConcoursCard />}
-      {subject === 'physique' && <MethodesCard subject="physique" />}
-      {subject === 'physique' && <GammesCard tab="physique" />}
+      {subject === 'physique' ? <ToolsLink subject="physique" /> : <ExamCard subject={subject} />}
       <div>
         <div class="section-title"><h2>Programmes de colle</h2><span class="tiny faint">facultatif</span></div>
         {progs.length > 0 && (

@@ -48,6 +48,7 @@ const Info = lazyScreen(() => import('./screens/Info.jsx'), 'Info');
 const Philo = lazyScreen(() => import('./screens/Philo.jsx'), 'Philo');
 const Synthese = lazyScreen(() => import('./screens/Synthese.jsx'), 'Synthese');
 const Concours = lazyScreen(() => import('./screens/Concours.jsx'), 'Concours');
+const Outils = lazyScreen(() => import('./screens/Outils.jsx'), 'Outils');
 const Methodes = lazyScreen(() => import('./screens/Methodes.jsx'), 'Methodes');
 import { MascotHost } from './components/Mascot.jsx';
 import { Ambience } from './lib/ambience.js';
@@ -92,6 +93,7 @@ const TABS = [
   ['library', 'book', 'Fiches'],
   ['cards', 'cards', 'Cartes'],
   ['colles', 'mic', 'Colle'],
+  ['outils', 'tools', 'Outils'],
   ['stats', 'chart', 'Stats', 'desk-only'],
   ['planning', 'calendar', 'Planning', 'desk-only'],
   ['ressources', 'folder', 'Ressources', 'desk-only'],
@@ -182,6 +184,7 @@ export function App() {
     case 'theme': screen = <Theme arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'philo': screen = <Philo arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'synthese': screen = <Synthese arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
+    case 'outils': screen = <Outils query={query} />; break;
     case 'methodes': screen = <Methodes arg={arg} query={query} key={`${arg || ''}/${query.get('s') || ''}`} />; narrow = true; break;
     case 'concours': screen = <Concours arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'info': screen = <Info arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
@@ -206,7 +209,7 @@ export function App() {
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />; wide = true;
   }
-  const activeTab = ['chapter', 'read', 'mindmap', 'si'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'fr', 'prog', 'sci', 'exam', 'english', 'gammes', 'theme', 'info', 'philo', 'synthese', 'concours', 'methodes'].includes(top) ? 'colles' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
+  const activeTab = ['chapter', 'read', 'mindmap', 'si'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'fr', 'prog', 'sci', 'english'].includes(top) ? 'colles' : ['outils', 'exam', 'gammes', 'theme', 'info', 'philo', 'synthese', 'concours', 'methodes', 'qcm', 'jeux'].includes(top) ? 'outils' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
 
   return (
     <div class="app">

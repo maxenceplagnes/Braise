@@ -2936,3 +2936,22 @@ div.itc-err { color: var(--rose); margin-top: 2px; font-family: ui-monospace, Me
 .dc-form { display: grid; gap: 4px; }
 .dc-btn { margin-top: 8px; }
 .dc-suggest { max-height: 40vh; overflow: auto; margin-bottom: 6px; }
+
+/* ---------- boîte à outils ---------- */
+.ol-h { font-size: calc(15px * var(--ts, 1)); margin: 6px 2px 8px; color: var(--ink-2); }
+.ol-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ol-tile { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); text-decoration: none; color: inherit; border: 1px solid var(--line); min-width: 0; }
+.ol-tile:active { transform: scale(0.98); }
+.ol-tile.big { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; background: var(--primary-soft); border-color: transparent; }
+.ol-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); font-size: 19px; flex: none; }
+.ol-tile.big .ol-ic { background: var(--surface); width: 44px; height: 44px; }
+.ol-txt { display: grid; gap: 2px; min-width: 0; }
+.ol-txt b { font-size: calc(14.5px * var(--ts, 1)); line-height: 1.25; }
+.ol-badge { position: absolute; top: 10px; right: 10px; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 99px; background: var(--flame, var(--primary)); color: #fff; font-size: 11.5px; font-weight: 800; display: grid; place-items: center; }
+.ol-tile.big .ol-badge { position: static; margin-left: auto; }
+@media (min-width: 720px) { .ol-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.card.click.ol-link { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; }
+.ol-link > .grow > b { display: block; }
+.ol-link > svg { flex: none; color: var(--muted, #8a8f9c); }
+.ol-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.ol-chips .chip { padding: 3px 9px; font-size: calc(11.5px * var(--ts, 1)); }
