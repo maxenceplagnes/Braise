@@ -132,6 +132,11 @@ h3 { font-size: calc(17px * var(--ts, 1)); }
 .nav a.on { color: var(--primary); }
 .nav a.on svg { transform: translateY(-1px); }
 .nav .brand { display: none; }
+/* Téléphone : 5 onglets de même largeur, Outils pile au centre. */
+@media (max-width: 919.98px) {
+  .nav { justify-content: stretch; padding-left: 4px; padding-right: 4px; }
+  .nav > a { flex: 1 1 0; min-width: 0; padding: 8px 2px; white-space: nowrap; }
+}
 
 @media (min-width: 920px) {
   .nav {
@@ -2955,3 +2960,4 @@ div.itc-err { color: var(--rose); margin-top: 2px; font-family: ui-monospace, Me
 .ol-link > svg { flex: none; color: var(--muted, #8a8f9c); }
 .ol-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .ol-chips .chip { padding: 3px 9px; font-size: calc(11.5px * var(--ts, 1)); }
+.ol-tab-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 99px; background: var(--flame, var(--primary)); color: #fff; font-size: 10.5px; font-weight: 800; vertical-align: 1px; }

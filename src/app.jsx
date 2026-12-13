@@ -12,7 +12,7 @@ import { Session, Practice, Drill } from './screens/Session.jsx';
 import { Library } from './screens/Library.jsx';
 import { Chapter } from './screens/Chapter.jsx';
 const Stats = lazyScreen(() => import('./screens/Stats.jsx'), 'Stats');
-import { Cards, Deck, Review } from './screens/Cards.jsx';
+import { Deck, Review } from './screens/Cards.jsx';
 const Settings = lazyScreen(() => import('./screens/Settings.jsx'), 'Settings');
 const Feedback = lazyScreen(() => import('./screens/Feedback.jsx'), 'Feedback');
 const Reader = lazyScreen(() => import('./screens/Reader.jsx'), 'Reader');
@@ -91,9 +91,8 @@ function useRoute() {
 const TABS = [
   ['', 'home', 'Aujourd’hui'],
   ['library', 'book', 'Fiches'],
-  ['cards', 'cards', 'Cartes'],
-  ['colles', 'mic', 'Colle'],
   ['outils', 'tools', 'Outils'],
+  ['colles', 'mic', 'Colle'],
   ['stats', 'chart', 'Stats', 'desk-only'],
   ['planning', 'calendar', 'Planning', 'desk-only'],
   ['ressources', 'folder', 'Ressources', 'desk-only'],
@@ -171,7 +170,7 @@ export function App() {
     case 'chapter': screen = <Chapter chapterKey={arg} />; break;
     case 'progress':
     case 'stats': screen = <Stats query={query} />; wide = true; break;
-    case 'cards': screen = <Cards query={query} key={query.get('t') || query.get('import') || ''} />; break;
+    case 'cards': screen = <Outils query={query} cards key={`cards${query.get('t') || query.get('import') || ''}`} />; break;
     case 'deck': screen = arg === 'anglais' ? <EnglishDeck query={query} /> : <Deck subjectId={arg} />; narrow = true; break;
     case 'review': screen = <Review subjectId={arg} query={query} key={location.hash} />; narrow = true; break;
     case 'settings': screen = <Settings query={query} />; break;
@@ -184,7 +183,7 @@ export function App() {
     case 'theme': screen = <Theme arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'philo': screen = <Philo arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'synthese': screen = <Synthese arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
-    case 'outils': screen = <Outils query={query} />; break;
+    case 'outils': screen = <Outils query={query} key="outils" />; break;
     case 'methodes': screen = <Methodes arg={arg} query={query} key={`${arg || ''}/${query.get('s') || ''}`} />; narrow = true; break;
     case 'concours': screen = <Concours arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'info': screen = <Info arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
@@ -209,7 +208,7 @@ export function App() {
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />; wide = true;
   }
-  const activeTab = ['chapter', 'read', 'mindmap', 'si'].includes(top) ? 'library' : ['deck', 'review'].includes(top) ? 'cards' : ['colle', 'fr', 'prog', 'sci', 'english'].includes(top) ? 'colles' : ['outils', 'exam', 'gammes', 'theme', 'info', 'philo', 'synthese', 'concours', 'methodes', 'qcm', 'jeux'].includes(top) ? 'outils' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
+  const activeTab = ['chapter', 'read', 'mindmap', 'si'].includes(top) ? 'library' :  ['colle', 'fr', 'prog', 'sci', 'english'].includes(top) ? 'colles' : ['outils', 'cards', 'deck', 'review', 'exam', 'gammes', 'theme', 'info', 'philo', 'synthese', 'concours', 'methodes', 'qcm', 'jeux'].includes(top) ? 'outils' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
 
   return (
     <div class="app">

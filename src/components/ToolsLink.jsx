@@ -3,7 +3,7 @@
 import { Icon } from './Icon.jsx';
 
 export const TOOL_SUBJECTS = [
-  ['maths', '📐 Maths'], ['physique', '⚛️ Physique'], ['anglais', '🇬🇧 Anglais'], ['francais', '📖 Français'],
+  ['cartes', '🃏 Cartes'], ['maths', '📐 Maths'], ['physique', '⚛️ Physique'], ['anglais', '🇬🇧 Anglais'], ['francais', '📖 Français'],
   ['info', '💻 Info'], ['si', '⚙️ SI'], ['tout', '🧭 Tout'],
 ];
 const NAMES = {

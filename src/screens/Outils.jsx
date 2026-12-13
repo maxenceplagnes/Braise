@@ -1,12 +1,14 @@
 // Boîte à outils : tous les outils d'entraînement rangés par matière (oral, écrit
 // et épreuves, entraînement, cours et mémoire, jeux), pour que l'onglet Colle ne
-// garde que les colles.
+// garde que les colles. L'onglet « Cartes » (paquets de révision) y est aussi rangé.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useStore } from '../lib/store.js';
+import { useStore, deckStats } from '../lib/store.js';
+import { Cards } from './Cards.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { TOOL_SUBJECTS } from '../components/ToolsLink.jsx';
 
 const DAY = 864e5;
+const todo = (id, sub) => { try { return deckStats(id, null, sub ? { sub } : {}).todo || null; } catch { return null; } };
 const dueOf = (list) => (list || []).filter((x) => !x.deleted && (x.due || 0) <= Date.now()).length;
 
 /** Les outils d'une matière, par rubrique : [rubrique, [{ href, ico | em, t, d, badge?, cls? }]]. */
@@ -36,7 +38,7 @@ function toolsFor(subject, s) {
       ]],
       ['Cours et mémoire', [
         { href: '#/library?s=maths', ico: 'book', t: 'Fiches de maths', d: 'Chapitres, exercices, cours, cartes mentales' },
-        { href: '#/deck/maths', ico: 'cards', t: 'Cartes de maths', d: 'Définitions et théorèmes en révision espacée' },
+        { href: '#/deck/maths', ico: 'cards', t: 'Cartes de maths', d: 'Définitions et théorèmes en révision espacée', badge: todo('maths') },
       ]],
       ['Pour jouer', [
         { href: '#/jeux?game=rain', ico: 'game', t: 'Pluie de calculs', d: 'Calcul mental contre la montre' },
@@ -60,7 +62,7 @@ function toolsFor(subject, s) {
       ]],
       ['Cours et mémoire', [
         { href: '#/library?s=physique', ico: 'book', t: 'Fiches de physique', d: 'Chapitres, exercices, cours, cartes mentales' },
-        { href: '#/deck/physique', ico: 'cards', t: 'Cartes de physique', d: 'Lois et définitions en révision espacée' },
+        { href: '#/deck/physique', ico: 'cards', t: 'Cartes de physique', d: 'Lois et définitions en révision espacée', badge: todo('physique') },
         { href: '#/gammes/constantes', ico: 'bolt', t: 'Constantes à connaître', d: 'Valeurs et unités, par cœur' },
         { href: '#/gammes/elements', em: '🧪', t: 'Tableau périodique', d: 'Éléments, configurations, familles' },
       ]],
@@ -78,8 +80,8 @@ function toolsFor(subject, s) {
         { href: '#/concours/e/anglais', em: '🏁', t: 'Concours blanc', d: 'Ta synthèse compte dans la moyenne' },
       ]],
       ['Cours et mémoire', [
-        { href: '#/deck/anglais', ico: 'cards', t: 'Vocabulaire', d: 'Listes thématiques dans les deux sens' },
-        { href: '#/deck/anglais?tab=grammar', ico: 'edit', t: 'Grammaire', d: 'Points de grammaire et verbes irréguliers' },
+        { href: '#/deck/anglais', ico: 'cards', t: 'Vocabulaire', d: 'Listes thématiques dans les deux sens', badge: todo('anglais', 'vocab') },
+        { href: '#/deck/anglais?tab=grammar', ico: 'edit', t: 'Grammaire', d: 'Points de grammaire et verbes irréguliers', badge: todo('anglais', 'grammar') },
         { href: '#/erreurs?s=anglais', ico: 'note', t: 'Carnet d’erreurs', d: 'Tes fautes de langue à ne plus refaire', badge: mk('anglais') || null },
       ]],
       ['Pour jouer', [
@@ -116,7 +118,7 @@ function toolsFor(subject, s) {
       ]],
       ['Cours et mémoire', [
         { href: '#/si?tab=formules', ico: 'bolt', t: 'Formulaire de SI', d: 'Les formules à apprendre' },
-        { href: '#/deck/si', ico: 'cards', t: 'Cartes de SI', d: 'En révision espacée' },
+        { href: '#/deck/si', ico: 'cards', t: 'Cartes de SI', d: 'En révision espacée', badge: todo('si') },
         { href: '#/library?s=si', ico: 'book', t: 'Fiches de SI', d: 'Chapitres et documents' },
       ]],
     ];
@@ -144,12 +146,13 @@ function toolsFor(subject, s) {
   }
 }
 
-export function Outils({ query }) {
+/** Écran #/outils (et #/cards, qui ouvre directement l'onglet « Cartes »). */
+export function Outils({ query, cards = false }) {
   const s = useStore();
   const [tab, setTab] = useState(() => {
-    const q = query.get('s');
-    const v = q || localStorage.getItem('braise-outils-tab') || 'maths';
-    return TOOL_SUBJECTS.some(([id]) => id === v) ? v : 'maths';
+    if (cards) return 'cartes';
+    const v = query.get('s') || localStorage.getItem('braise-outils-tab') || 'cartes';
+    return TOOL_SUBJECTS.some(([id]) => id === v) ? v : 'cartes';
   });
   useEffect(() => { const q = query.get('s'); if (q && q !== tab && TOOL_SUBJECTS.some(([id]) => id === q)) setTab(q); }, [query.get('s')]);
   useEffect(() => { try { localStorage.setItem('braise-outils-tab', tab); } catch { /* stockage plein */ } }, [tab]);
@@ -159,7 +162,8 @@ export function Outils({ query }) {
     const el = bar.current, on = el?.querySelector('button.on');
     if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
   }, [tab]);
-  const groups = toolsFor(tab, s);
+  const groups = tab === 'cartes' ? [] : toolsFor(tab, s);
+  const cardsDue = s.kv.subjects.reduce((a, x) => a + (todo(x.id) || 0), 0);
   return (
     <div>
       <div class="page-head">
@@ -169,8 +173,9 @@ export function Outils({ query }) {
         </div>
       </div>
       <div class="subtabs colle-tabs ol-tabs" ref={bar}>
-        {TOOL_SUBJECTS.map(([id, label]) => <button class={tab === id ? 'on' : ''} onClick={() => go(id)}>{label}</button>)}
+        {TOOL_SUBJECTS.map(([id, label]) => <button class={tab === id ? 'on' : ''} onClick={() => go(id)}>{label}{id === 'cartes' && cardsDue > 0 && <span class="ol-tab-n">{cardsDue}</span>}</button>)}
       </div>
+      {tab === 'cartes' && <div style={{ marginTop: 14 }}><Cards query={query} embedded /></div>}
       <div class="stack" style={{ marginTop: 14 }}>
         {groups.map(([title, list]) => (
           <section>
@@ -190,7 +195,7 @@ export function Outils({ query }) {
           </section>
         ))}
       </div>
-      <p class="tiny faint center" style={{ marginTop: 18 }}>Astuce : la recherche (loupe ou Ctrl+K) trouve aussi chaque outil par son nom.</p>
+      {tab !== 'cartes' && <p class="tiny faint center" style={{ marginTop: 18 }}>Astuce : la recherche (loupe ou Ctrl+K) trouve aussi chaque outil par son nom.</p>}
     </div>
   );
 }

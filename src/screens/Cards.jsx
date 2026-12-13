@@ -325,8 +325,8 @@ function DeckBar({ c }) {
   );
 }
 
-// ---------------- Onglet « Cartes » : un paquet par matière ----------------
-export function Cards({ query } = {}) {
+// ---------------- Cartes : un paquet par matière (rangé dans l'onglet Outils) ----------------
+export function Cards({ query, embedded = false } = {}) {
   const s = useStore();
   const [editor, setEditor] = useState(null);
   const [importing, setImporting] = useState(() => query?.get('import') === '1');
@@ -336,6 +336,12 @@ export function Cards({ query } = {}) {
 
   return (
     <div>
+      {embedded ? (
+        <div class="row" style={{ alignItems: 'center', marginBottom: 12 }}>
+          <h2 class="ol-h grow" style={{ margin: 0 }}>Mes paquets de cartes</h2>
+          <button class="btn outline small cards-import" onClick={() => setImporting(true)}><Icon name="upload" size={16} /> Importer</button>
+        </div>
+      ) : (
       <div class="page-head">
         <div>
           <div class="eyebrow">Cartes de révision</div>
@@ -343,6 +349,7 @@ export function Cards({ query } = {}) {
         </div>
         <button class="btn outline cards-import" onClick={() => setImporting(true)}><Icon name="upload" size={17} /> Importer</button>
       </div>
+      )}
       <p class="small muted" style={{ marginTop: -8 }}>
         Un paquet par matière, jamais mélangés. Les encadrés de tes cours (définitions, théorèmes, « À retenir »…) deviennent des cartes automatiquement ; tu peux aussi écrire les tiennes.
         {' '}{totalTodo ? <b>{totalTodo} carte{totalTodo > 1 ? 's' : ''} à revoir aujourd’hui.</b> : null}
