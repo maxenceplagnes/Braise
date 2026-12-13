@@ -3,12 +3,14 @@
 import { Icon } from './Icon.jsx';
 
 export const TOOL_SUBJECTS = [
-  ['cartes', '🃏 Cartes'], ['maths', '📐 Maths'], ['physique', '⚛️ Physique'], ['anglais', '🇬🇧 Anglais'], ['francais', '📖 Français'],
+  ['maths', '📐 Maths'], ['physique', '⚛️ Physique'], ['anglais', '🇬🇧 Anglais'], ['francais', '📖 Français'],
   ['info', '💻 Info'], ['si', '⚙️ SI'], ['tout', '🧭 Tout'],
 ];
+/** Onglet d'Outils où se trouvent les cartes d'une matière. */
+export const toolsTabOf = (subjectId) => ({ maths: 'maths', physique: 'physique', chimie: 'physique', anglais: 'anglais', francais: 'francais', info: 'info', si: 'si' }[subjectId] || 'tout');
 const NAMES = {
-  maths: ['Épreuve chronométrée', 'Concours blanc', 'QCM', 'Gammes', 'Méthodes déclic'],
-  physique: ['Épreuve chronométrée', 'Concours blanc', 'QCM', 'Physique express', 'Méthodes déclic'],
+  maths: ['Cartes', 'Épreuve chronométrée', 'Concours blanc', 'QCM', 'Gammes', 'Méthodes déclic'],
+  physique: ['Cartes', 'Épreuve chronométrée', 'Concours blanc', 'QCM', 'Physique express', 'Méthodes déclic'],
   anglais: ['Synthèse', 'Thème', 'Vocabulaire', 'Grammaire', 'Concours blanc'],
   francais: ['Dissertation', 'Carnet de citations', 'Concours blanc'],
 };

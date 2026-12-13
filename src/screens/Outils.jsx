@@ -1,14 +1,19 @@
 // Boîte à outils : tous les outils d'entraînement rangés par matière (oral, écrit
 // et épreuves, entraînement, cours et mémoire, jeux), pour que l'onglet Colle ne
-// garde que les colles. L'onglet « Cartes » (paquets de révision) y est aussi rangé.
+// garde que les colles. Chaque matière y affiche aussi ses paquets de cartes.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore, deckStats } from '../lib/store.js';
-import { Cards } from './Cards.jsx';
+import { SubjectDecks } from './Cards.jsx';
+import { CardImportSheet } from '../components/CardImport.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { TOOL_SUBJECTS } from '../components/ToolsLink.jsx';
 
 const DAY = 864e5;
 const todo = (id, sub) => { try { return deckStats(id, null, sub ? { sub } : {}).todo || null; } catch { return null; } };
+/** Paquets de cartes affichés dans chaque onglet ; « Tout » reprend les matières ajoutées à la main. */
+const DECKS = { maths: ['maths'], physique: ['physique', 'chimie'], anglais: ['anglais'], francais: ['francais'], info: ['info'], si: ['si'] };
+const KNOWN = Object.values(DECKS).flat();
+const deckIds = (tab, subjects) => (tab === 'tout' ? subjects.map((x) => x.id).filter((id) => !KNOWN.includes(id)) : DECKS[tab] || []);
 const dueOf = (list) => (list || []).filter((x) => !x.deleted && (x.due || 0) <= Date.now()).length;
 
 /** Les outils d'une matière, par rubrique : [rubrique, [{ href, ico | em, t, d, badge?, cls? }]]. */
@@ -38,7 +43,6 @@ function toolsFor(subject, s) {
       ]],
       ['Cours et mémoire', [
         { href: '#/library?s=maths', ico: 'book', t: 'Fiches de maths', d: 'Chapitres, exercices, cours, cartes mentales' },
-        { href: '#/deck/maths', ico: 'cards', t: 'Cartes de maths', d: 'Définitions et théorèmes en révision espacée', badge: todo('maths') },
       ]],
       ['Pour jouer', [
         { href: '#/jeux?game=rain', ico: 'game', t: 'Pluie de calculs', d: 'Calcul mental contre la montre' },
@@ -62,7 +66,6 @@ function toolsFor(subject, s) {
       ]],
       ['Cours et mémoire', [
         { href: '#/library?s=physique', ico: 'book', t: 'Fiches de physique', d: 'Chapitres, exercices, cours, cartes mentales' },
-        { href: '#/deck/physique', ico: 'cards', t: 'Cartes de physique', d: 'Lois et définitions en révision espacée', badge: todo('physique') },
         { href: '#/gammes/constantes', ico: 'bolt', t: 'Constantes à connaître', d: 'Valeurs et unités, par cœur' },
         { href: '#/gammes/elements', em: '🧪', t: 'Tableau périodique', d: 'Éléments, configurations, familles' },
       ]],
@@ -80,8 +83,6 @@ function toolsFor(subject, s) {
         { href: '#/concours/e/anglais', em: '🏁', t: 'Concours blanc', d: 'Ta synthèse compte dans la moyenne' },
       ]],
       ['Cours et mémoire', [
-        { href: '#/deck/anglais', ico: 'cards', t: 'Vocabulaire', d: 'Listes thématiques dans les deux sens', badge: todo('anglais', 'vocab') },
-        { href: '#/deck/anglais?tab=grammar', ico: 'edit', t: 'Grammaire', d: 'Points de grammaire et verbes irréguliers', badge: todo('anglais', 'grammar') },
         { href: '#/erreurs?s=anglais', ico: 'note', t: 'Carnet d’erreurs', d: 'Tes fautes de langue à ne plus refaire', badge: mk('anglais') || null },
       ]],
       ['Pour jouer', [
@@ -118,7 +119,6 @@ function toolsFor(subject, s) {
       ]],
       ['Cours et mémoire', [
         { href: '#/si?tab=formules', ico: 'bolt', t: 'Formulaire de SI', d: 'Les formules à apprendre' },
-        { href: '#/deck/si', ico: 'cards', t: 'Cartes de SI', d: 'En révision espacée', badge: todo('si') },
         { href: '#/library?s=si', ico: 'book', t: 'Fiches de SI', d: 'Chapitres et documents' },
       ]],
     ];
@@ -131,6 +131,9 @@ function toolsFor(subject, s) {
         { href: '#/planning', ico: 'calendar', t: 'Planning', d: 'Colloscope, DS et tâches' },
         { href: '#/edt', ico: 'calendar', t: 'Emploi du temps', d: 'Semaines A et B' },
         { href: '#/focus', ico: 'clock', t: 'Concentration', d: 'Pomodoro et ambiances sonores' },
+      ]],
+      ['Cartes', [
+        { act: 'import', href: '#/cards?import=1', ico: 'upload', t: 'Importer des cartes', d: 'Anki, Quizlet ou tableur (CSV), dans la matière de ton choix', cls: 'ol-import' },
       ]],
       ['Suivi', [
         { href: '#/erreurs', ico: 'note', t: 'Carnet d’erreurs', d: 'Toutes matières' },
@@ -146,13 +149,12 @@ function toolsFor(subject, s) {
   }
 }
 
-/** Écran #/outils (et #/cards, qui ouvre directement l'onglet « Cartes »). */
+/** Écran #/outils (et l'ancien #/cards, qui y mène : ?import=1 ouvre l'import de cartes). */
 export function Outils({ query, cards = false }) {
   const s = useStore();
   const [tab, setTab] = useState(() => {
-    if (cards) return 'cartes';
-    const v = query.get('s') || localStorage.getItem('braise-outils-tab') || 'cartes';
-    return TOOL_SUBJECTS.some(([id]) => id === v) ? v : 'cartes';
+    const v = (!cards && query.get('s')) || localStorage.getItem('braise-outils-tab') || 'maths';
+    return TOOL_SUBJECTS.some(([id]) => id === v) ? v : 'maths';
   });
   useEffect(() => { const q = query.get('s'); if (q && q !== tab && TOOL_SUBJECTS.some(([id]) => id === q)) setTab(q); }, [query.get('s')]);
   useEffect(() => { try { localStorage.setItem('braise-outils-tab', tab); } catch { /* stockage plein */ } }, [tab]);
@@ -162,8 +164,17 @@ export function Outils({ query, cards = false }) {
     const el = bar.current, on = el?.querySelector('button.on');
     if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
   }, [tab]);
-  const groups = tab === 'cartes' ? [] : toolsFor(tab, s);
-  const cardsDue = s.kv.subjects.reduce((a, x) => a + (todo(x.id) || 0), 0);
+  const groups = toolsFor(tab, s).filter(([, list]) => list.length);
+  const decks = deckIds(tab, s.kv.subjects);
+  const dueIn = (t) => deckIds(t, s.kv.subjects).reduce((a, id) => a + (s.kv.subjects.some((x) => x.id === id) ? todo(id) || 0 : 0), 0);
+  const [importing, setImporting] = useState(() => cards && query.get('import') === '1');
+  const closeImport = () => { setImporting(false); if (cards) history.replaceState(null, '', `#/outils?s=${tab}`); };
+  // #/cards?import=1 alors que l'écran est déjà ouvert (glisser-déposer, recherche) : on rouvre l'import
+  useEffect(() => {
+    const on = () => { if (/^#\/cards\?(.*&)?import=1/.test(location.hash)) setImporting(true); };
+    addEventListener('hashchange', on);
+    return () => removeEventListener('hashchange', on);
+  }, []);
   return (
     <div>
       <div class="page-head">
@@ -173,16 +184,21 @@ export function Outils({ query, cards = false }) {
         </div>
       </div>
       <div class="subtabs colle-tabs ol-tabs" ref={bar}>
-        {TOOL_SUBJECTS.map(([id, label]) => <button class={tab === id ? 'on' : ''} onClick={() => go(id)}>{label}{id === 'cartes' && cardsDue > 0 && <span class="ol-tab-n">{cardsDue}</span>}</button>)}
+        {TOOL_SUBJECTS.map(([id, label]) => <button class={tab === id ? 'on' : ''} onClick={() => go(id)}>{label}{dueIn(id) > 0 && <span class="ol-tab-n" title="Cartes à revoir">{dueIn(id)}</span>}</button>)}
       </div>
-      {tab === 'cartes' && <div style={{ marginTop: 14 }}><Cards query={query} embedded /></div>}
       <div class="stack" style={{ marginTop: 14 }}>
+        {s.kv.subjects.some((x) => decks.includes(x.id)) && (
+          <section class="ol-decks">
+            <h2 class="ol-h">Cartes de révision</h2>
+            <SubjectDecks ids={decks} />
+          </section>
+        )}
         {groups.map(([title, list]) => (
           <section>
             <h2 class="ol-h">{title}</h2>
             <div class="ol-grid">
               {list.map((x) => (
-                <a class={`ol-tile ${x.cls || ''}`} href={x.href}>
+                <a class={`ol-tile ${x.cls || ''}`} href={x.href} onClick={x.act === 'import' ? (e) => { e.preventDefault(); setImporting(true); } : undefined}>
                   <span class="ol-ic">{x.em || <Icon name={x.ico} size={20} />}</span>
                   <span class="ol-txt">
                     <b>{x.t}</b>
@@ -195,7 +211,8 @@ export function Outils({ query, cards = false }) {
           </section>
         ))}
       </div>
-      {tab !== 'cartes' && <p class="tiny faint center" style={{ marginTop: 18 }}>Astuce : la recherche (loupe ou Ctrl+K) trouve aussi chaque outil par son nom.</p>}
+      <p class="tiny faint center" style={{ marginTop: 18 }}>Astuce : la recherche (loupe ou Ctrl+K) trouve aussi chaque outil par son nom.</p>
+      {importing && <CardImportSheet onClose={closeImport} />}
     </div>
   );
 }

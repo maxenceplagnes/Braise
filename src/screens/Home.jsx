@@ -234,7 +234,7 @@ export function Home() {
           <div class="home-mid">
             {decks.length > 0 && (
               <div class="hb" style={{ order: 3 }}>
-                <div class="section-title"><h2>Cartes du jour</h2><a class="small" href="#/cards">Tous les paquets</a></div>
+                <div class="section-title"><h2>Cartes du jour</h2><a class="small" href="#/outils">Tous les paquets</a></div>
                 <div class="deck-row">
                   {decks.map(({ subj, c }) => (
                     <a class={`deck-chip ${c.todo ? '' : 'done'}`} href={subj.id === 'anglais' ? '#/deck/anglais' : c.todo ? `#/review/${encodeURIComponent(subj.id)}` : `#/deck/${encodeURIComponent(subj.id)}`}>

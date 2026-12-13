@@ -36,7 +36,7 @@ export function EnglishDeck({ query }) {
   const g = deckStats('anglais', null, { sub: 'grammar' });
   return (
     <div>
-      <a class="btn ghost small" href="#/cards" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Paquets</a>
+      <a class="btn ghost small" href="#/outils?s=anglais" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Outils d’anglais</a>
       <div class="page-head" style={{ marginTop: 4 }}>
         <div>
           <div class="eyebrow">Paquet</div>

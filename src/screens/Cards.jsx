@@ -4,7 +4,7 @@ import {
   saveUserCard, deleteUserCard, editAutoCard, toast, getState, runAiCards, aiCardsOf, hasCourse,
 } from '../lib/store.js';
 import { CARD_RATINGS, statusOf } from '../lib/srs.js';
-import { flameTier, CARDS_FOR_DAY } from '../lib/game.js';
+import { flameTier } from '../lib/game.js';
 import { inDays, prettyDay } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
 import { Crop } from '../components/Crop.jsx';
@@ -16,6 +16,7 @@ import { MascotSpeech } from '../components/Mascot.jsx';
 import { Flame } from '../components/Flame.jsx';
 import { WordEditor } from './English.jsx';
 import { CardImportSheet } from '../components/CardImport.jsx';
+import { toolsTabOf } from '../components/ToolsLink.jsx';
 import { CourseBack } from '../components/CourseBack.jsx';
 import { useCourseMask, MaskedCrop, courseMask } from '../components/MaskedCourse.jsx';
 import { getGeminiKey } from '../lib/gemini.js';
@@ -325,71 +326,53 @@ function DeckBar({ c }) {
   );
 }
 
-// ---------------- Cartes : un paquet par matière (rangé dans l'onglet Outils) ----------------
-export function Cards({ query, embedded = false } = {}) {
-  const s = useStore();
-  const [editor, setEditor] = useState(null);
-  const [importing, setImporting] = useState(() => query?.get('import') === '1');
-  const closeImport = () => { setImporting(false); if (query?.get('import')) history.replaceState(null, '', '#/cards'); };
-  const decks = s.kv.subjects.map((subj) => ({ subj, c: deckStats(subj.id) }));
-  const totalTodo = decks.reduce((a, d) => a + d.c.todo, 0);
-
+/** Carte d'un paquet (une matière) : avancement, Réviser, Voir le paquet, + Carte. */
+function DeckCard({ subj, c, onAdd }) {
   return (
-    <div>
-      {embedded ? (
-        <div class="row" style={{ alignItems: 'center', marginBottom: 12 }}>
-          <h2 class="ol-h grow" style={{ margin: 0 }}>Mes paquets de cartes</h2>
-          <button class="btn outline small cards-import" onClick={() => setImporting(true)}><Icon name="upload" size={16} /> Importer</button>
+    <div class="card deck">
+      <div class="row" style={{ alignItems: 'flex-start' }}>
+        <span class="deck-ic" style={{ background: `color-mix(in srgb, ${subj.color} 22%, var(--surface))`, color: subj.color }}><Icon name="cards" size={22} /></span>
+        <div class="grow">
+          <h3 style={{ fontSize: 19 }}>{subj.name}</h3>
+          <div class="small muted">{c.total ? `${c.total} cartes · ${c.mastered} sues` : 'Paquet vide'}{subj.id === 'anglais' ? ' · vocabulaire (deux sens) et grammaire' : ''}</div>
+        </div>
+        {c.todo > 0 && <span class="chip due">{c.todo} à revoir</span>}
+      </div>
+      {c.total > 0 && <div style={{ marginTop: 12 }}><DeckBar c={c} /></div>}
+      {subj.id === 'anglais' ? (
+        <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
+          <a class={`btn small ${c.vocab.todo ? 'primary' : 'outline'}`} href={c.vocab.todo ? '#/review/anglais?sub=vocab' : '#/deck/anglais'}>🗂️ Vocabulaire{c.vocab.todo ? ` · ${c.vocab.todo}` : ''}</a>
+          <a class={`btn small ${c.grammar.todo ? 'primary' : 'outline'}`} href={c.grammar.todo ? '#/review/anglais?sub=grammar' : '#/deck/anglais?tab=grammar'}>✍️ Grammaire{c.grammar.todo ? ` · ${c.grammar.todo}` : ''}</a>
+          <a class="btn small ghost" href="#/deck/anglais">Listes & réglages</a>
         </div>
       ) : (
-      <div class="page-head">
-        <div>
-          <div class="eyebrow">Cartes de révision</div>
-          <h1>Mes paquets</h1>
-        </div>
-        <button class="btn outline cards-import" onClick={() => setImporting(true)}><Icon name="upload" size={17} /> Importer</button>
+      <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
+        {c.todo > 0 ? (
+          <a class="btn primary small" href={`#/review/${encodeURIComponent(subj.id)}`}><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.due} dues{c.newAvail ? ` + ${c.newAvail} nouvelles` : ''}</a>
+        ) : c.total > 0 ? (
+          <span class="small muted" style={{ padding: '8px 4px' }}>✓ Rien à revoir aujourd’hui</span>
+        ) : null}
+        {c.total > 0 && <a class="btn small outline" href={`#/deck/${encodeURIComponent(subj.id)}`}>Voir le paquet</a>}
+        <button class="btn small ghost" onClick={onAdd}><Icon name="plus" size={15} /> Carte</button>
       </div>
       )}
-      <p class="small muted" style={{ marginTop: -8 }}>
-        Un paquet par matière, jamais mélangés. Les encadrés de tes cours (définitions, théorèmes, « À retenir »…) deviennent des cartes automatiquement ; tu peux aussi écrire les tiennes.
-        {' '}{totalTodo ? <b>{totalTodo} carte{totalTodo > 1 ? 's' : ''} à revoir aujourd’hui.</b> : null}
-      </p>
-      <div class="stack deck-grid" style={{ marginTop: 14 }}>
-        {decks.map(({ subj, c }) => (
-          <div class="card deck">
-            <div class="row" style={{ alignItems: 'flex-start' }}>
-              <span class="deck-ic" style={{ background: `color-mix(in srgb, ${subj.color} 22%, var(--surface))`, color: subj.color }}><Icon name="cards" size={22} /></span>
-              <div class="grow">
-                <h3 style={{ fontSize: 19 }}>{subj.name}</h3>
-                <div class="small muted">{c.total ? `${c.total} cartes · ${c.mastered} sues` : 'Paquet vide'}{subj.id === 'anglais' ? ' · vocabulaire (deux sens) et grammaire' : ''}</div>
-              </div>
-              {c.todo > 0 && <span class="chip due">{c.todo} à revoir</span>}
-            </div>
-            {c.total > 0 && <div style={{ marginTop: 12 }}><DeckBar c={c} /></div>}
-            {subj.id === 'anglais' ? (
-              <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
-                <a class={`btn small ${c.vocab.todo ? 'primary' : 'outline'}`} href={c.vocab.todo ? '#/review/anglais?sub=vocab' : '#/deck/anglais'}>🗂️ Vocabulaire{c.vocab.todo ? ` · ${c.vocab.todo}` : ''}</a>
-                <a class={`btn small ${c.grammar.todo ? 'primary' : 'outline'}`} href={c.grammar.todo ? '#/review/anglais?sub=grammar' : '#/deck/anglais?tab=grammar'}>✍️ Grammaire{c.grammar.todo ? ` · ${c.grammar.todo}` : ''}</a>
-                <a class="btn small ghost" href="#/deck/anglais">Listes & réglages</a>
-              </div>
-            ) : (
-            <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
-              {c.todo > 0 ? (
-                <a class="btn primary small" href={`#/review/${encodeURIComponent(subj.id)}`}><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.due} dues{c.newAvail ? ` + ${c.newAvail} nouvelles` : ''}</a>
-              ) : c.total > 0 ? (
-                <span class="small muted" style={{ padding: '8px 4px' }}>✓ Rien à revoir aujourd’hui</span>
-              ) : null}
-              {c.total > 0 && <a class="btn small outline" href={`#/deck/${encodeURIComponent(subj.id)}`}>Voir le paquet</a>}
-              <button class="btn small ghost" onClick={() => setEditor(subj.id)}><Icon name="plus" size={15} /> Carte</button>
-            </div>
-            )}
-          </div>
-        ))}
-      </div>
-      <p class="tiny faint center sober-hide" style={{ marginTop: 18 }}>🔥 Réviser {CARDS_FOR_DAY} cartes suffit aussi à garder ta flamme allumée.</p>
-      <p class="tiny faint center" style={{ marginTop: 6 }}>Tes cartes Anki, Quizlet ou d’un tableur : <button class="linkish tiny" onClick={() => setImporting(true)}>importe un fichier CSV</button>.</p>
+    </div>
+  );
+}
+
+/** Les paquets de quelques matières, rangés dans l'onglet de la matière (Outils). */
+export function SubjectDecks({ ids }) {
+  const s = useStore();
+  const [editor, setEditor] = useState(null);
+  const [importing, setImporting] = useState(null);
+  const subs = s.kv.subjects.filter((x) => ids.includes(x.id));
+  if (!subs.length) return null;
+  return (
+    <div class="stack deck-grid">
+      {subs.map((subj) => <DeckCard subj={subj} c={deckStats(subj.id)} onAdd={() => setEditor(subj.id)} />)}
+      <p class="tiny faint" style={{ margin: '2px 4px 0' }}>Tes cartes Anki, Quizlet ou d’un tableur : <button class="linkish tiny" onClick={() => setImporting(subs[0].id)}>importer un fichier CSV</button>.</p>
       {editor === 'anglais' ? <WordEditor onClose={() => setEditor(null)} /> : editor && <CardEditor subjectId={editor} onClose={() => setEditor(null)} />}
-      {importing && <CardImportSheet onClose={closeImport} />}
+      {importing && <CardImportSheet subjectId={importing} onClose={() => setImporting(null)} />}
     </div>
   );
 }
@@ -468,7 +451,7 @@ export function Deck({ subjectId }) {
 
   return (
     <div>
-      <a class="btn ghost small" href="#/cards" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Paquets</a>
+      <a class="btn ghost small" href={`#/outils?s=${toolsTabOf(subjectId)}`} style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Outils</a>
       <div class="page-head" style={{ marginTop: 4 }}>
         <div>
           <div class="eyebrow">Paquet</div>
@@ -559,7 +542,7 @@ export function Review({ subjectId, query }) {
   const card = queue[0] && s.cards.get(queue[0]);
   const elapsed = useElapsed(queue[0] + ':' + queue.length);
   const ivs = useMemo(() => (card ? previewCardIntervals(card.id) : []), [card?.id, s.cardSrs.get(card?.id)]);
-  const back = safeBack(query.get('back'), null) || (chKey ? `#/chapter/${encodeURIComponent(chKey)}` : subjectId === 'anglais' ? `#/deck/anglais${sub === 'grammar' ? '?tab=grammar' : ''}` : '#/cards');
+  const back = safeBack(query.get('back'), null) || (chKey ? `#/chapter/${encodeURIComponent(chKey)}` : subjectId === 'anglais' ? `#/deck/anglais${sub === 'grammar' ? '?tab=grammar' : ''}` : `#/outils?s=${toolsTabOf(subjectId)}`);
 
   useEffect(() => {
     document.body.classList.add('session-mode');
