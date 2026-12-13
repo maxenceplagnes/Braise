@@ -38,11 +38,82 @@ export function FocusRunner() {
   return null;
 }
 
-function Ring({ value, size = 260, stroke = 14, color }) {
+// ---------------- Écran de veille du minuteur ----------------
+// Après une minute sans toucher l'écran (minuteur lancé, écran Concentration ouvert) : tout devient
+// noir sauf le cercle et le temps restant, et le téléphone ne se met pas en veille.
+const DIM_AFTER = 60000;
+const NIGHT_KEY = 'braise-focus-night';
+const nightOn = () => { try { return localStorage.getItem(NIGHT_KEY) !== '0'; } catch { return true; } };
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/** Empêche la mise en veille de l'écran tant que `on` (API Wake Lock ; sur iPhone, en plus, une
+ *  vidéo noire muette de 1,6 Ko en boucle, car l'API n'y suffit pas toujours dans l'appli installée). */
+function useKeepAwake(on) {
+  useEffect(() => {
+    if (!on) return undefined;
+    let lock = null, video = null, dead = false;
+    const playVideo = () => {
+      if (!video) {
+        video = document.createElement('video');
+        video.setAttribute('playsinline', ''); video.setAttribute('muted', ''); video.setAttribute('aria-hidden', 'true');
+        video.muted = true; video.loop = true; video.src = './keepawake.mp4';
+        video.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none;z-index:-1';
+        document.body.appendChild(video);
+      }
+      video.play().catch(() => {});
+    };
+    const get = async () => {
+      if (dead || document.visibilityState !== 'visible') return;
+      let ok = false;
+      if ('wakeLock' in navigator && !(lock && !lock.released)) {
+        try { lock = await navigator.wakeLock.request('screen'); ok = true; if (dead) lock.release().catch(() => {}); } catch { /* refusé (mode économie d'énergie…) */ }
+      } else if (lock && !lock.released) ok = true;
+      if (!ok || isIOS()) playVideo();
+    };
+    get();
+    const vis = () => { if (document.visibilityState === 'visible') get(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      dead = true;
+      document.removeEventListener('visibilitychange', vis);
+      lock?.release?.().catch(() => {});
+      if (video) { video.pause(); video.removeAttribute('src'); video.load(); video.remove(); }
+    };
+  }, [on]);
+}
+
+/** Écran noir : seulement le cercle qui avance et le temps restant. Toucher pour revenir. */
+function NightClock({ st, left, total, onWake }) {
+  const pct = Math.max(0, Math.min(1, 1 - left / total));
+  const brk = st.phase === 'break';
+  // petit décalage chaque minute : rien ne reste figé au même pixel (écrans OLED)
+  const m = Math.floor(Date.now() / 60000);
+  const dx = ((m % 5) - 2) * 4, dy = ((Math.floor(m / 5) % 5) - 2) * 4;
+  useEffect(() => {
+    const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
+    const old = metas.map((x) => x.content);
+    metas.forEach((x) => { x.content = '#000000'; });
+    return () => metas.forEach((x, i) => { x.content = old[i]; });
+  }, []);
+  return (
+    <div class={`night-clock ${brk ? 'break' : ''}`} role="button" tabIndex={0} aria-label="Minuteur. Touche pour revenir." onClick={onWake} onKeyDown={onWake}>
+      <div class="nc-dial" style={{ transform: `translate(${dx}px, ${dy}px)` }}>
+        <Ring value={pct} size={300} stroke={10} color={brk ? '#3f9e7d' : '#4a6fd1'} track="#151821" />
+        <div class="nc-center">
+          <div class="nc-label">{brk ? (st.long ? 'Grande pause' : 'Pause') : 'Concentration'} · {Math.round(pct * 100)} %</div>
+          <div class="nc-time">{mmss(left)}</div>
+        </div>
+      </div>
+      <div class="nc-hint">Touche l’écran pour revenir</div>
+    </div>
+  );
+}
+
+function Ring({ value, size = 260, stroke = 14, color, track = 'var(--surface-2)' }) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} class="focus-ring">
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-2)" stroke-width={stroke} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} stroke-width={stroke} />
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} stroke-width={stroke} stroke-linecap="round"
         stroke-dasharray={c} stroke-dashoffset={c * (1 - value)} transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ transition: 'stroke-dashoffset 1s linear' }} />
     </svg>
@@ -104,9 +175,25 @@ export function Focus() {
   const perDay = week.map((d) => focus.filter((f) => !f.deleted && f.day === d).reduce((a, f) => a + f.min, 0));
   const maxDay = Math.max(30, ...perDay);
   const DAYS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+  // écran de veille et écran toujours allumé pendant que le minuteur tourne
+  const [night, setNight] = useState(nightOn);
+  const [dim, setDim] = useState(false);
+  const running = st.phase !== 'idle' && !st.paused;
+  useKeepAwake(running && night);
+  useEffect(() => {
+    if (!running || !night) { setDim(false); return undefined; }
+    let t;
+    const arm = () => { clearTimeout(t); t = setTimeout(() => setDim(true), DIM_AFTER); };
+    const evs = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+    arm();
+    evs.forEach((e) => addEventListener(e, arm, { passive: true, capture: true }));
+    return () => { clearTimeout(t); evs.forEach((e) => removeEventListener(e, arm, { capture: true })); };
+  }, [running, night]);
+  const toggleNight = () => { const v = !night; setNight(v); try { localStorage.setItem(NIGHT_KEY, v ? '1' : '0'); } catch { /* */ } };
 
   return (
     <div class="focus-page">
+      {dim && running && <NightClock st={st} left={left} total={total} onWake={() => setDim(false)} />}
       <div class="page-head">
         <div>
           <div class="eyebrow">Mode concentration</div>
@@ -174,6 +261,10 @@ export function Focus() {
           <div class="card set-row" style={{ padding: '12px 16px' }}>
             <div><b class="small">Son à la fin</b><div class="tiny muted">+ notification si Epsilon est en arrière-plan</div></div>
             <button class={`switch ${focusSound() ? 'on' : ''}`} onClick={() => setFocusSound(!focusSound())} aria-label="Son" />
+          </div>
+          <div class="card set-row" style={{ padding: '12px 16px' }}>
+            <div><b class="small">Écran de veille</b><div class="tiny muted">Après 1 min sans toucher : écran noir avec seulement le minuteur, et le téléphone ne se met pas en veille</div></div>
+            <button class={`switch night-switch ${night ? 'on' : ''}`} onClick={toggleNight} aria-label="Écran de veille" />
           </div>
           {(st.cycle || 0) > 0 && st.phase === 'idle' && <button class="btn ghost small" onClick={resetCycle}>Remettre le compteur de séances à zéro</button>}
           <p class="tiny faint">1 HX toutes les 5 minutes de concentration 🪙, même si tu arrêtes en cours de route (les minutes s’additionnent d’une séance à l’autre).</p>

@@ -56,7 +56,7 @@ export default defineConfig({
     pyodideFiles,
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon-64.png', 'braise-apple-touch-icon.png', 'logo-mark.png'],
+      includeAssets: ['favicon-64.png', 'braise-apple-touch-icon.png', 'logo-mark.png', 'keepawake.mp4'],
       manifest: {
         name: 'Epsilon — prépa',
         short_name: 'Epsilon',

@@ -2961,3 +2961,14 @@ div.itc-err { color: var(--rose); margin-top: 2px; font-family: ui-monospace, Me
 .ol-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .ol-chips .chip { padding: 3px 9px; font-size: calc(11.5px * var(--ts, 1)); }
 .ol-tab-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 99px; background: var(--flame, var(--primary)); color: #fff; font-size: 10.5px; font-weight: 800; vertical-align: 1px; }
+/* Écran de veille du minuteur : noir (économie de batterie sur OLED), seulement le cercle et le temps */
+.night-clock { position: fixed; inset: 0; z-index: 2000; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; animation: nc-in 1.2s ease both; -webkit-tap-highlight-color: transparent; }
+@keyframes nc-in { from { opacity: 0; } to { opacity: 1; } }
+.nc-dial { position: relative; width: min(300px, 78vw); aspect-ratio: 1; transition: transform 2s ease; }
+.nc-dial .focus-ring { width: 100%; height: 100%; display: block; }
+.nc-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.nc-label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #5d6474; }
+.nc-time { font-size: min(64px, 17vw); font-weight: 300; font-variant-numeric: tabular-nums; color: #b9c0ce; letter-spacing: -.01em; }
+.nc-hint { position: absolute; bottom: calc(28px + var(--safe-b, 0px)); font-size: 13px; color: #4b5160; animation: nc-hint 6s ease forwards; }
+@keyframes nc-hint { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .night-clock, .nc-hint { animation: none; } .nc-hint { opacity: 0; } .nc-dial { transition: none; } }
