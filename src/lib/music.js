@@ -2,8 +2,9 @@
 // rien à télécharger, aucun droit d'auteur, ça marche hors ligne, et ça ne se répète
 // jamais à l'identique. Chaque « station » a ses instruments (piano électrique FM,
 // piano à cordes simulées, nappes, basse, batterie douce), son harmonie (accords de
-// 7e et 9e, enchaînements ii-V-I…), ses mélodies improvisées sur la gamme, et un
-// traitement façon cassette (filtre, pleurage, saturation douce, réverbération, vinyle).
+// 7e et 9e, enchaînements ii-V-I…), ses mélodies improvisées sur la gamme, un filtre doux,
+// une réverbération et un compresseur. Son propre : pas de souffle ni de craquements de
+// vinyle, pas de pleurage. Instruments économes en calcul (pas de grésillement sur téléphone).
 
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -36,6 +37,17 @@ const PROGS = {
     [[4, 'm7'], [9, 'dom9'], [2, 'm9'], [7, 'dom13']],
     [[2, 'm7b5'], [7, 'dom9'], [0, 'm9'], [0, 'm9']],
   ],
+  synth: [
+    [[9, 'm9'], [5, 'maj9'], [0, 'add9'], [7, 'sus']],
+    [[9, 'm7'], [7, 'sus'], [5, 'maj9'], [7, 'dom9']],
+    [[0, 'add9'], [7, 'sus'], [9, 'm9'], [5, 'maj7']],
+    [[5, 'maj9'], [7, 'sus'], [4, 'm7'], [9, 'm9']],
+  ],
+  kalimba: [
+    [[0, 'add9'], [9, 'm7'], [5, 'maj7'], [7, 'sus']],
+    [[9, 'm9'], [5, 'maj9'], [0, 'add9'], [7, 'sus']],
+    [[0, 'add9'], [5, 'maj9'], [0, 'add9'], [7, 'sus']],
+  ],
   ambient: [
     [[0, 'add9'], [5, 'maj9'], [9, 'm9'], [7, 'sus']],
     [[9, 'm11'], [5, 'maj9'], [0, 'add9'], [2, 'm11']],
@@ -46,11 +58,13 @@ const PENTA = [0, 2, 4, 7, 9];
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 
 export const STYLES = {
-  lofi: { bpm: [70, 80], swing: 0.13, unit: 2, cut: 3600, rev: 0.22, vinyl: 1, gain: 1.15, beats: true },
-  night: { bpm: [62, 68], swing: 0.12, unit: 2, cut: 2600, rev: 0.32, vinyl: 1.4, gain: 1.2, beats: true, progs: 'lofi', dark: true },
-  piano: { bpm: [60, 68], swing: 0, unit: 2, cut: 7500, rev: 0.42, vinyl: 0.35, gain: 2.3 },
-  jazz: { bpm: [86, 96], swing: 0.3, unit: 4, cut: 5200, rev: 0.2, vinyl: 0.7, gain: 1.15 },
-  ambient: { bpm: [58, 62], swing: 0, unit: 2, cut: 6000, rev: 0.6, vinyl: 0, gain: 1.4 },
+  lofi: { bpm: [70, 80], swing: 0.13, unit: 2, cut: 3600, rev: 0.22, gain: 1.15, beats: true },
+  night: { bpm: [62, 68], swing: 0.12, unit: 2, cut: 2600, rev: 0.32, gain: 1.2, beats: true, progs: 'lofi', dark: true },
+  piano: { bpm: [60, 68], swing: 0, unit: 2, cut: 7500, rev: 0.42, gain: 2.75 },
+  jazz: { bpm: [86, 96], swing: 0.3, unit: 4, cut: 5200, rev: 0.2, gain: 1.15 },
+  ambient: { bpm: [58, 62], swing: 0, unit: 2, cut: 6000, rev: 0.6, gain: 1.4 },
+  synth: { bpm: [84, 90], swing: 0, unit: 2, cut: 7000, rev: 0.3, gain: 1.4, beats: true },
+  kalimba: { bpm: [72, 78], swing: 0.08, unit: 2, cut: 8000, rev: 0.34, gain: 1.2 },
 };
 
 const NOISE = new WeakMap();
@@ -61,8 +75,11 @@ function noiseBuf(ctx) {
   NOISE.set(ctx, b);
   return b;
 }
-/** Réverbération : réponse impulsionnelle stéréo générée (queue sombre qui décroît). */
+/** Réverbération : réponse impulsionnelle stéréo générée (queue sombre qui décroît), calculée une fois. */
+const IRS = new WeakMap();
 function reverb(ctx, sec = 2.8) {
+  const cache = IRS.get(ctx) || new Map(); IRS.set(ctx, cache);
+  if (cache.has(sec)) { const c = ctx.createConvolver(); c.buffer = cache.get(sec); return c; }
   const len = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = b.getChannelData(ch);
@@ -73,13 +90,22 @@ function reverb(ctx, sec = 2.8) {
       d[i] = lp * Math.exp(-5.5 * x) * (i < ctx.sampleRate * 0.012 ? i / (ctx.sampleRate * 0.012) : 1);
     }
   }
+  cache.set(sec, b);
   const c = ctx.createConvolver(); c.buffer = b;
   return c;
 }
-function shaper(ctx, k = 1.6) {
-  const n = 1024, curve = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curve[i] = Math.tanh(k * x) / Math.tanh(k); }
-  const w = ctx.createWaveShaper(); w.curve = curve; w.oversample = '2x';
+/** Timbres du piano « à cordes » : corps (partiels 1-2) et brillance (3-7), en une seule onde chacun. */
+const WAVES = new WeakMap();
+function pianoWaves(ctx) {
+  if (WAVES.has(ctx)) return WAVES.get(ctx);
+  const amp = (n) => 0.075 / n ** 1.15 * (n === 2 ? 1.1 : 1);
+  const wave = (ns, k = 1) => {
+    const re = new Float32Array(8), im = new Float32Array(8);
+    for (const n of ns) im[n] = amp(n) * k;
+    return ctx.createPeriodicWave(re, im, { disableNormalization: true });
+  };
+  const w = { body: wave([1, 2], 1 / 1.6), bright: wave([3, 4, 5, 6, 7]) };
+  WAVES.set(ctx, w);
   return w;
 }
 
@@ -95,18 +121,15 @@ export function createMusic(ctx, out, styleId, keep = []) {
   const osc = (type, f) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; return o; };
   const lfo = (param, f, depth) => { const o = osc('sine', f), d = g(depth); o.connect(d); d.connect(param); o.start(); keep.push(o); };
 
-  // ---- chaîne de sortie : bus → filtre → pleurage (retard modulé) → saturation → compresseur
-  const level = g(S.gain);
+  // ---- chaîne de sortie : bus → coupe-bas → filtre doux → compresseur (son propre, sans effet cassette)
+  const level = g(S.gain * 1.58); // même niveau qu'avec l'ancienne saturation (pente 1,58), sans la distorsion
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -20; comp.ratio.value = 3; comp.attack.value = 0.02; comp.release.value = 0.25;
-  const sat = shaper(ctx, 1.4);
-  const wow = ctx.createDelay(0.1); wow.delayTime.value = 0.015;
-  lfo(wow.delayTime, 0.45, 0.0007); lfo(wow.delayTime, 0.13, 0.0011);
   const tone = filt('lowpass', S.cut, 0.5);
   const lowcut = filt('highpass', 38, 0.6);
   const mix = g(1);
-  mix.connect(lowcut); lowcut.connect(tone); tone.connect(wow); wow.connect(sat); sat.connect(comp); comp.connect(level); level.connect(out);
-  const rev = reverb(ctx, styleId === 'ambient' ? 5 : styleId === 'piano' ? 3.6 : 2.6);
+  mix.connect(lowcut); lowcut.connect(tone); tone.connect(comp); comp.connect(level); level.connect(out);
+  const rev = reverb(ctx, styleId === 'ambient' ? 4.5 : styleId === 'piano' ? 3.2 : styleId === 'synth' || styleId === 'kalimba' ? 3 : 2.4);
   const revIn = g(1), revOut = g(S.rev * 1.6);
   revIn.connect(filt('highpass', 220)).connect(rev); rev.connect(revOut); revOut.connect(tone);
 
@@ -119,9 +142,17 @@ export function createMusic(ctx, out, styleId, keep = []) {
     const s = g(send); o.connect(s); s.connect(revIn);
     return b;
   };
-  const keys = bus(0.9, 1, styleId === 'lofi' || styleId === 'night' || styleId === 'jazz' ? { f: 0.9, d: 0.22 } : null);
+  const keys = bus(0.9, 1, styleId === 'lofi' || styleId === 'night' || styleId === 'jazz' || styleId === 'kalimba' ? { f: 0.9, d: 0.22 } : null);
   const drums = bus(styleId === 'jazz' ? 1.6 : 0.7, 0.25);
   const low = bus(1, 0.05);
+  // écho calé sur le tempo (croche pointée), filtré à chaque répétition : synthwave et kalimba
+  let echo = null;
+  if (styleId === 'synth' || styleId === 'kalimba') {
+    const d = ctx.createDelay(2), fb = g(0.32), lp = filt('lowpass', 2600, 0.5), wet = g(0.28);
+    echo = g(1);
+    echo.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(mix);
+    echo.delay = d;
+  }
 
   // ---- instruments
   const N = noiseBuf(ctx);
@@ -146,36 +177,36 @@ export function createMusic(ctx, out, styleId, keep = []) {
     amp.gain.setTargetAtTime(peak * 0.35, t + 0.005, 0.6);
     amp.gain.setTargetAtTime(0, t + dur, 0.14);
     car.connect(amp); amp.connect(dest);
-    const end = t + dur + 0.9;
+    const end = t + dur + 0.75; // 5 constantes de temps : inaudible, et moins de voix en même temps
     for (const o of [car, mod, tine]) { o.start(t); o.stop(end); }
   }
-  /** Piano « à cordes » : partiels légèrement inharmoniques, aigus qui s'éteignent plus vite, marteau. */
+  /** Piano « à cordes » : corps légèrement désaccordé (deux cordes), brillance qui s'éteint plus vite,
+   *  aigus plus courts. Trois oscillateurs par note seulement. */
+  const PW = pianoWaves(ctx);
   function piano(t, m, vel, dur, dest = keys) {
-    const f0 = mtof(m), B = 0.0004, amp = g(1), lp = filt('lowpass', 1800 + vel * 5000 + (m - 48) * 40, 0.3);
+    const f0 = mtof(m), amp = g(1), lp = filt('lowpass', 1800 + vel * 5000 + (m - 48) * 40, 0.3);
     lp.connect(amp); amp.connect(dest);
     amp.gain.setValueAtTime(1, t); amp.gain.setTargetAtTime(0, t + dur, 0.28); // étouffoir
     const base = Math.max(0.5, 3.4 - (m - 48) * 0.04);
     const end = t + dur + 1.6;
-    for (let n = 1; n <= 7; n++) {
-      const fn = n * f0 * Math.sqrt(1 + B * n * n);
-      if (fn > 12000) break;
-      const a = (0.075 * vel) / n ** 1.15 * (n === 2 ? 1.1 : 1);
-      for (const det of n <= 2 ? [-1.3, 1.3] : [0]) {
-        const o = osc('sine', fn * 2 ** (det / 1200)), e = g(0);
-        e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(a / (n <= 2 ? 1.6 : 1), t + 0.003);
-        e.gain.setTargetAtTime(0, t + 0.003, base / (1 + 0.55 * (n - 1)));
-        o.connect(e); e.connect(lp); o.start(t); o.stop(end);
-      }
-    }
-    noise(t, 0.03, 2200, 'lowpass', 0.03 * vel, lp);
+    const voice = (wave, det, peak, tau) => {
+      const o = ctx.createOscillator(); o.setPeriodicWave(wave); o.frequency.value = f0 * 2 ** (det / 1200);
+      const e = g(0);
+      e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(peak, t + 0.004);
+      e.gain.setTargetAtTime(0, t + 0.004, tau);
+      o.connect(e); e.connect(lp); o.start(t); o.stop(end);
+    };
+    voice(PW.body, -1.3, vel, base * 0.82);
+    voice(PW.body, 1.3, vel, base * 0.82);
+    voice(PW.bright, 0, vel, base / 2.8);
   }
   /** Nappe : scies désaccordées, filtre qui s'ouvre lentement. */
-  function pad(t, notes, dur, vel = 1) {
+  function pad(t, notes, dur, vel = 1, dets = [-8, 7]) {
     const lp = filt('lowpass', 500, 0.4), a = g(0);
     lp.frequency.setValueAtTime(400, t); lp.frequency.linearRampToValueAtTime(1300, t + dur * 0.5); lp.frequency.linearRampToValueAtTime(700, t + dur + 2);
     a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.03 * vel, t + 1.8); a.gain.setValueAtTime(0.03 * vel, t + dur); a.gain.linearRampToValueAtTime(0, t + dur + 2.5);
     lp.connect(a); a.connect(keys);
-    for (const m of notes) for (const det of [-8, 7]) {
+    for (const m of notes) for (const det of dets) {
       const o = osc('sawtooth', mtof(m) * 2 ** (det / 1200));
       o.connect(lp); o.start(t); o.stop(t + dur + 2.6);
     }
@@ -192,7 +223,7 @@ export function createMusic(ctx, out, styleId, keep = []) {
     o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.13);
     a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.75 * vel, t + 0.003); a.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
     o.connect(a); a.connect(drums); o.start(t); o.stop(t + 0.5);
-    noise(t, 0.012, 1200, 'lowpass', 0.08 * vel, drums);
+    noise(t, 0.012, 900, 'lowpass', 0.06 * vel, drums, 0.7, 0.003);
   }
   function snare(t, vel) {
     noise(t, 0.17, 1900, 'bandpass', 0.32 * vel, drums, 0.6);
@@ -200,22 +231,58 @@ export function createMusic(ctx, out, styleId, keep = []) {
     a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.18 * vel, t + 0.002); a.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
     o.connect(a); a.connect(drums); o.start(t); o.stop(t + 0.12);
   }
-  const hat = (t, vel, open = false) => noise(t, open ? 0.22 : 0.035, 7500, 'highpass', 0.11 * vel, drums, 0.5);
-  const ride = (t, vel) => { noise(t, 0.4, 6200, 'bandpass', 0.13 * vel, drums, 1.2); noise(t, 0.05, 9000, 'highpass', 0.1 * vel, drums); };
+  // charleston et ride feutrés : attaque de quelques millisecondes, pas de « clic »
+  const hat = (t, vel, open = false) => noise(t, open ? 0.22 : 0.05, 8000, 'bandpass', 0.085 * vel, drums, 0.45, 0.004);
+  const ride = (t, vel) => { noise(t, 0.4, 6200, 'bandpass', 0.12 * vel, drums, 1.2, 0.004); noise(t, 0.05, 8500, 'bandpass', 0.06 * vel, drums, 0.6, 0.004); };
   const brush = (t, vel) => noise(t, 0.16, 2600, 'bandpass', 0.24 * vel, drums, 0.5, 0.045);
 
-  // ---- vinyle : souffle + craquements
-  if (S.vinyl) {
-    const s = ctx.createBufferSource(); s.buffer = N; s.loop = true;
-    const h = filt('highpass', 2500), l = filt('lowpass', 9000), a = g(0.0045 * S.vinyl);
-    s.connect(h); h.connect(l); l.connect(a); a.connect(out); s.start(); keep.push(s);
+  /** Kalimba : lame pincée (fondamentale + partiel aigu bref), aigus plus courts. */
+  function kalimba(t, m, vel, dur, dest = keys) {
+    const f = mtof(m) * 2 ** (rnd(-3, 3) / 1200), o = osc('sine', f), o2 = osc('sine', f * 5.95), a = g(0), a2 = g(0);
+    const tau = Math.max(0.35, 1.5 - (m - 60) * 0.03);
+    a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.16 * vel, t + 0.003); a.gain.setTargetAtTime(0, t + 0.003, tau);
+    a2.gain.setValueAtTime(0, t); a2.gain.linearRampToValueAtTime(0.05 * vel, t + 0.002); a2.gain.setTargetAtTime(0, t + 0.002, 0.045);
+    o.connect(a); o2.connect(a2); a.connect(dest); a2.connect(dest);
+    if (echo) { const e = g(0.5); a.connect(e); e.connect(echo); }
+    const end = t + tau * 6 + 0.05;
+    o.start(t); o.stop(end); o2.start(t); o2.stop(t + 0.4);
+  }
+  /** Synthé « pluck » de synthwave : une scie brillante très brève qui s'efface dans un triangle plus
+   *  long (l'effet d'un filtre qui se referme, sans recalculer de filtre à chaque échantillon), écho. */
+  const pluckLp = filt('lowpass', 2400, 0.7); pluckLp.connect(keys);
+  function pluck(t, m, vel, dur, dest = keys) {
+    const f = mtof(m), tau = Math.min(0.28, dur * 0.5), saw = osc('sawtooth', f), tri = osc('triangle', f), a1 = g(0), a2 = g(0);
+    a1.gain.setValueAtTime(0, t); a1.gain.linearRampToValueAtTime(0.045 * vel, t + 0.005); a1.gain.setTargetAtTime(0, t + 0.005, 0.06);
+    a2.gain.setValueAtTime(0, t); a2.gain.linearRampToValueAtTime(0.07 * vel, t + 0.006); a2.gain.setTargetAtTime(0, t + 0.006, tau);
+    saw.connect(a1); a1.connect(pluckLp); tri.connect(a2); a2.connect(dest === keys ? pluckLp : dest);
+    if (echo) { const e = g(0.7); a1.connect(e); a2.connect(e); e.connect(echo); }
+    saw.start(t); saw.stop(t + 0.45); tri.start(t); tri.stop(t + tau * 6 + 0.05);
+  }
+  /** Lead doux (triangles désaccordés, vibrato léger après l'attaque). */
+  function lead(t, m, vel, dur, dest = keys) {
+    const f = mtof(m), a = g(0), lp = filt('lowpass', 3200, 0.5);
+    a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.07 * vel, t + 0.03); a.gain.setTargetAtTime(0.05 * vel, t + 0.03, 0.3); a.gain.setTargetAtTime(0, t + dur, 0.12);
+    lp.connect(a); a.connect(dest);
+    if (echo) { const e = g(0.5); a.connect(e); e.connect(echo); }
+    const end = t + dur + 0.8;
+    const vib = osc('sine', 5.2), vd = g(0);
+    vd.gain.setValueAtTime(0, t); vd.gain.linearRampToValueAtTime(f * 0.004, t + 0.4); vib.connect(vd);
+    for (const det of [-5, 5]) { const o = osc('triangle', f * 2 ** (det / 1200)); vd.connect(o.frequency); o.connect(lp); o.start(t); o.stop(end); }
+    vib.start(t); vib.stop(end);
+  }
+  /** Basse de synthwave : scie filtrée (filtre fixe partagé) en croches. */
+  const synthBassLp = filt('lowpass', 300, 1); synthBassLp.connect(low);
+  function synthBass(t, m, dur, vel = 1) {
+    const f = mtof(m), o = osc('sawtooth', f), a = g(0);
+    a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.11 * vel, t + 0.006); a.gain.setTargetAtTime(0.07 * vel, t + 0.006, 0.08); a.gain.setTargetAtTime(0, t + dur, 0.04);
+    o.connect(a); a.connect(synthBassLp); o.start(t); o.stop(t + dur + 0.3);
   }
 
   // ---- composition
   const bpm = rnd(...S.bpm), sd = 60 / bpm / 4; // durée d'une double croche
   const t0 = ctx.currentTime + 0.15;
   let step = 0;
-  const song = { key: 0, prog: null, voicing: [], chordBars: styleId === 'piano' ? 2 : styleId === 'ambient' ? 4 : 1, bars: 32, bar: -1 };
+  const song = { key: 0, prog: null, voicing: [], chordBars: styleId === 'piano' || styleId === 'synth' || styleId === 'kalimba' ? 2 : styleId === 'ambient' ? 4 : 1, bars: 32, bar: -1 };
   function newSong() {
     song.key = pick(S.dark ? [57, 50, 52, 55] : [53, 55, 57, 50, 52, 48]) - 48; // tonalité
     song.progs = [pick(progSet), pick(progSet)];
@@ -293,10 +360,8 @@ export function createMusic(ctx, out, styleId, keep = []) {
         if (inBar === 4 || inBar === 12) snare(t + 0.012, rnd(0.75, 0.9));
         if ((inBar === 15 || inBar === 9) && chance(0.15)) snare(t, 0.2);
         if (inBar % 2 === 0 && chance(0.93)) hat(t + hum(), inBar % 4 === 0 ? 0.6 : 0.35);
-        else if (chance(0.08)) hat(t, 0.2);
       } else if (section === 'break' && inBar % 4 === 0) hat(t, 0.3);
       if (section === 'B' || section === 'A2') melodyStep(st, t, chordPcs, epiano, 0.5);
-      if (inBar === 0 && chance(0.6) && S.vinyl) noise(t + rnd(0, 2), 0.002, 1500, 'highpass', rnd(0.02, 0.07), out);
     } else if (styleId === 'piano') {
       // main gauche : basse et quinte ; main droite : arpège lent puis petite mélodie
       const half = (bar % 2) * 16 + inBar;
@@ -317,6 +382,25 @@ export function createMusic(ctx, out, styleId, keep = []) {
         if (inBar % 4 === 0) kick(t, 0.12);
       }
       if (section === 'B' || section === 'A2') melodyStep(st, t, chordPcs, epiano, 0.45);
+    } else if (styleId === 'synth') {
+      // nappe + arpège en croches, basse pulsée, batterie douce à partir de A
+      if (firstOfChord) pad(t, v.slice(0, 3).map((m) => m + 12), song.chordBars * 16 * sd, 0.95, [-6, 6]);
+      const arp = [0, 1, 2, 1, 3, 2, 1, 2].map((i) => (v[i % v.length] ?? v[0]) + 12);
+      // arpège en croches (plus posé qu'en doubles croches, et deux fois moins de calcul) ; l'écho remplit
+      if (inBar % 2 === 0 && (section !== 'break' || inBar < 8)) pluck(t + hum() * 0.3, arp[(inBar / 2 + (bar % 2) * 3) % 8], inBar % 4 === 0 ? 0.8 : 0.6, 4 * sd);
+      if (section !== 'intro' && inBar % 2 === 0) synthBass(t, bassRoot - 12 + (inBar === 14 && chance(0.3) ? 7 : 0), 1.6 * sd, inBar % 4 === 0 ? 1 : 0.7);
+      if (section === 'A' || section === 'B' || section === 'A2') {
+        if (inBar === 0 || inBar === 8 || (inBar === 10 && chance(0.4))) kick(t, inBar === 0 ? 0.9 : 0.75);
+        if (inBar === 4 || inBar === 12) snare(t, 0.7);
+        if (inBar % 2 === 0) hat(t, inBar % 4 === 2 ? 0.55 : 0.3);
+      }
+      if (section === 'B' || section === 'A2') melodyStep(st, t, chordPcs, lead, 0.8);
+    } else if (styleId === 'kalimba') {
+      // motif de kalimba sur les notes de l'accord, nappe très douce, basse ronde
+      if (firstOfChord) { pad(t, v, song.chordBars * 16 * sd, 0.5); if (section !== 'intro') bass(t, bassRoot, song.chordBars * 16 * sd - 0.2, 0.5); }
+      const pat = [0, 2, 1, 3, 2, 4, 3, 1].map((i) => (v[i % v.length] ?? v[0]) + 12);
+      if (inBar % 2 === 0 && (section !== 'break' || inBar % 4 === 0) && chance(inBar % 4 === 0 ? 0.95 : 0.7)) kalimba(t + hum(), pat[(inBar / 2 + bar) % 8], rnd(0.55, 0.75), 2 * sd);
+      if (section === 'B' || section === 'A2') melodyStep(st, t, chordPcs, kalimba, 0.8);
     } else if (styleId === 'ambient') {
       if (firstOfChord) {
         pad(t, v, song.chordBars * 16 * sd, 1);
@@ -337,6 +421,7 @@ export function createMusic(ctx, out, styleId, keep = []) {
     inst(t + rnd(-0.006, 0.012), m, vel * rnd(0.85, 1.05), n.len * sd * (pos >= 32 && p === song.melody[song.melody.length - 1].s ? 1.8 : 0.9));
   }
 
+  if (echo) echo.delay.delayTime.value = sd * 3; // croche pointée
   const timeOf = (st) => t0 + st * sd + (S.swing && (st % S.unit) === S.unit / 2 ? S.swing * sd * (S.unit / 2) : 0);
   return {
     bpm,

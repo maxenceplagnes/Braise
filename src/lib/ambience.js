@@ -12,6 +12,8 @@ export const MUSICS = [
   { id: 'm:piano', name: 'Piano calme', icon: '🎹', desc: 'arpèges et petite mélodie, sans batterie' },
   { id: 'm:jazz', name: 'Jazz café', icon: '☕', desc: 'basse marchante, balais, accords de jazz' },
   { id: 'm:ambient', name: 'Nappes ambient', icon: '🌌', desc: 'très doux, pour les longues séances' },
+  { id: 'm:kalimba', name: 'Kalimba zen', icon: '🪷', desc: 'lames pincées, nappe douce, sans batterie' },
+  { id: 'm:synth', name: 'Synthwave calme', icon: '🌆', desc: 'arpèges, écho, batterie légère' },
 ];
 
 export const SOUNDS = [
@@ -198,8 +200,11 @@ const BUILD = {
 
 function music(style, withRain = false) {
   const m = createMusic(ctx, bus, style, sources);
-  m.schedule(ctx.currentTime + 0.4);
-  const id = setInterval(() => m.schedule(ctx.currentTime + 0.4), 90);
+  // page cachée : le navigateur ne réveille plus les minuteurs qu'une fois par seconde,
+  // on prépare donc les notes plus loin à l'avance pour ne pas faire de trou
+  const ahead = () => ctx.currentTime + (document.hidden ? 1.6 : 0.4);
+  m.schedule(ahead());
+  const id = setInterval(() => m.schedule(ahead()), 90);
   timers.push(id);
   if (withRain) {
     const main = bus, sub = ctx.createGain();
@@ -208,7 +213,7 @@ function music(style, withRain = false) {
   }
   return m;
 }
-for (const [id, style, rain] of [['m:lofi', 'lofi'], ['m:lofirain', 'lofi', true], ['m:night', 'night'], ['m:piano', 'piano'], ['m:jazz', 'jazz'], ['m:ambient', 'ambient']]) BUILD[id] = () => music(style, rain);
+for (const [id, style, rain] of [['m:lofi', 'lofi'], ['m:lofirain', 'lofi', true], ['m:night', 'night'], ['m:piano', 'piano'], ['m:jazz', 'jazz'], ['m:ambient', 'ambient'], ['m:kalimba', 'kalimba'], ['m:synth', 'synth']]) BUILD[id] = () => music(style, rain);
 
 const LEVEL = 0.35;
 export function playSound(id, volume = 0.5) {
