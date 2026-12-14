@@ -1,6 +1,6 @@
 // Mode concentration : grand minuteur, choix du rythme, séances du jour ;
 // plus le petit minuteur de la barre latérale et la pastille flottante.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useStore, logFocus, toast } from '../lib/store.js';
 import {
   useFocus, remaining, mmss, startWork, pause, resume, stop, tick, resetCycle,
@@ -82,26 +82,95 @@ function useKeepAwake(on) {
   }, [on]);
 }
 
-/** Écran noir : seulement le cercle qui avance et le temps restant. Toucher pour revenir. */
-function NightClock({ st, left, total, onWake }) {
+const reducedMotion = () => matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const NC_EASE = 'cubic-bezier(.22,.8,.24,1)';
+
+/**
+ * Écran noir : seulement le cercle qui avance et le temps restant. Toucher pour revenir.
+ * Le cadran du menu glisse jusqu'au centre pendant que l'écran s'éteint, et y retourne au réveil
+ * (même police, mêmes proportions : c'est le même minuteur, en veille).
+ */
+function NightClock({ st, left, total, from, onWake }) {
   const pct = Math.max(0, Math.min(1, 1 - left / total));
   const brk = st.phase === 'break';
   // petit décalage chaque minute : rien ne reste figé au même pixel (écrans OLED)
   const m = Math.floor(Date.now() / 60000);
   const dx = ((m % 5) - 2) * 4, dy = ((Math.floor(m / 5) % 5) - 2) * 4;
+  const root = useRef(null), dial = useRef(null), center = useRef(null), timeEl = useRef(null), labelEl = useRef(null);
+  const leaving = useRef(false);
+  const [lit, setLit] = useState(true); // couleurs du menu au début de l'entrée et à la fin de la sortie
+  const [phase, setPhase] = useState('in');
+
+  // transform qui pose le cadran de veille exactement sur celui du menu
+  // (et le décalage du texte : dans le menu, le temps est un peu plus haut, au-dessus des HX)
+  const flip = () => {
+    const a = from.current?.getBoundingClientRect(), b = dial.current?.getBoundingClientRect();
+    if (!a?.width || !b?.width) return null;
+    const s = a.width / b.width;
+    const cax = a.left + a.width / 2, cay = a.top + a.height / 2, cbx = b.left + b.width / 2, cby = b.top + b.height / 2;
+    let text = 'none';
+    const ta = from.current.querySelector('.focus-time')?.getBoundingClientRect(), tb = timeEl.current?.getBoundingClientRect();
+    if (ta && tb) {
+      const ox = ta.left + ta.width / 2 - (cax + s * (tb.left + tb.width / 2 - cbx));
+      const oy = ta.top + ta.height / 2 - (cay + s * (tb.top + tb.height / 2 - cby));
+      text = `translate(${ox / s}px, ${oy / s}px)`;
+    }
+    return { dial: `translate(${cax - cbx}px, ${cay - cby}px) scale(${s})`, text };
+  };
+
   useEffect(() => {
     const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
     const old = metas.map((x) => x.content);
     metas.forEach((x) => { x.content = '#000000'; });
     return () => metas.forEach((x, i) => { x.content = old[i]; });
   }, []);
+
+  useLayoutEffect(() => {
+    // textes à la taille de ceux du menu, à l'échelle du grand cadran
+    const a = from.current, b = dial.current;
+    if (a && b) {
+      const k = b.getBoundingClientRect().width / (a.getBoundingClientRect().width || 1);
+      const t = a.querySelector('.focus-time'), e = a.querySelector('.eyebrow');
+      if (t && timeEl.current) timeEl.current.style.fontSize = `${parseFloat(getComputedStyle(t).fontSize) * k}px`;
+      if (e && labelEl.current) labelEl.current.style.fontSize = `${parseFloat(getComputedStyle(e).fontSize) * k}px`;
+    }
+    if (reducedMotion()) { setLit(false); setPhase('on'); return; }
+    const t = flip();
+    root.current.animate([{ backgroundColor: 'rgba(0,0,0,0)' }, { backgroundColor: '#000' }], { duration: 1000, easing: 'ease-in-out' });
+    if (t) {
+      dial.current.animate([{ transform: t.dial }, { transform: 'none' }], { duration: 900, easing: NC_EASE });
+      center.current.animate([{ transform: t.text }, { transform: 'none' }], { duration: 900, easing: NC_EASE });
+    }
+    const r = requestAnimationFrame(() => requestAnimationFrame(() => setLit(false)));
+    const done = setTimeout(() => setPhase('on'), 900);
+    return () => { cancelAnimationFrame(r); clearTimeout(done); };
+  }, []);
+
+  const wake = () => {
+    if (leaving.current) return;
+    leaving.current = true;
+    if (reducedMotion()) { onWake(); return; }
+    const t = flip();
+    setLit(true);
+    setPhase('out');
+    root.current.animate([{ backgroundColor: '#000' }, { backgroundColor: 'rgba(0,0,0,0)' }], { duration: 700, easing: 'ease-in-out', fill: 'forwards' });
+    if (t) {
+      dial.current.animate([{ transform: 'none' }, { transform: t.dial }], { duration: 700, easing: NC_EASE, fill: 'forwards' });
+      center.current.animate([{ transform: 'none' }, { transform: t.text }], { duration: 700, easing: NC_EASE, fill: 'forwards' });
+    }
+    setTimeout(onWake, 700);
+  };
+
+  const color = lit ? (brk ? 'var(--mint)' : 'var(--primary-2)') : (brk ? '#3f9e7d' : '#4a6fd1');
   return (
-    <div class={`night-clock ${brk ? 'break' : ''}`} role="button" tabIndex={0} aria-label="Minuteur. Touche pour revenir." onClick={onWake} onKeyDown={onWake}>
-      <div class="nc-dial" style={{ transform: `translate(${dx}px, ${dy}px)` }}>
-        <Ring value={pct} size={300} stroke={10} color={brk ? '#3f9e7d' : '#4a6fd1'} track="#151821" />
-        <div class="nc-center">
-          <div class="nc-label">{brk ? (st.long ? 'Grande pause' : 'Pause') : 'Concentration'} · {Math.round(pct * 100)} %</div>
-          <div class="nc-time">{mmss(left)}</div>
+    <div ref={root} class={`night-clock ${brk ? 'break' : ''} ${lit ? 'lit' : ''} nc-${phase}`} role="button" tabIndex={0} aria-label="Minuteur. Touche pour revenir." onClick={wake} onKeyDown={wake}>
+      <div class="nc-shift" style={{ transform: `translate(${dx}px, ${dy}px)` }}>
+        <div class="nc-dial" ref={dial}>
+          <Ring value={pct} size={300} stroke={10} color={color} track={lit ? 'var(--surface-2)' : '#151821'} />
+          <div class="nc-center" ref={center}>
+            <div class="nc-label eyebrow" ref={labelEl}>{brk ? (st.long ? 'Grande pause' : 'Pause') : 'Concentration'}<span class="nc-pct"> · {Math.round(pct * 100)} %</span></div>
+            <div class="nc-time focus-time" ref={timeEl}>{mmss(left)}</div>
+          </div>
         </div>
       </div>
       <div class="nc-hint">Touche l’écran pour revenir</div>
@@ -113,9 +182,9 @@ function Ring({ value, size = 260, stroke = 14, color, track = 'var(--surface-2)
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} class="focus-ring">
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} stroke-width={stroke} />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} stroke-width={stroke} stroke-linecap="round"
-        stroke-dasharray={c} stroke-dashoffset={c * (1 - value)} transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ transition: 'stroke-dashoffset 1s linear' }} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke-width={stroke} style={{ stroke: track, transition: 'stroke .9s ease' }} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke-width={stroke} stroke-linecap="round"
+        stroke-dasharray={c} stroke-dashoffset={c * (1 - value)} transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ stroke: color, transition: 'stroke-dashoffset 1s linear, stroke .9s ease' }} />
     </svg>
   );
 }
@@ -178,6 +247,7 @@ export function Focus() {
   // écran de veille et écran toujours allumé pendant que le minuteur tourne
   const [night, setNight] = useState(nightOn);
   const [dim, setDim] = useState(false);
+  const dialRef = useRef(null);
   const running = st.phase !== 'idle' && !st.paused;
   useKeepAwake(running && night);
   useEffect(() => {
@@ -193,7 +263,7 @@ export function Focus() {
 
   return (
     <div class="focus-page">
-      {dim && running && <NightClock st={st} left={left} total={total} onWake={() => setDim(false)} />}
+      {dim && running && <NightClock st={st} left={left} total={total} from={dialRef} onWake={() => setDim(false)} />}
       <div class="page-head">
         <div>
           <div class="eyebrow">Mode concentration</div>
@@ -202,7 +272,7 @@ export function Focus() {
       </div>
       <div class="focus-grid">
         <section class={`card focus-main ${st.phase}`}>
-          <div class="focus-dial">
+          <div class={`focus-dial ${dim && running ? 'nc-away' : ''}`} ref={dialRef}>
             <Ring value={st.phase === 'idle' ? 0 : 1 - left / total} color={color} />
             <div class="focus-center">
               <div class="eyebrow">{st.phase === 'break' ? (st.long ? 'Grande pause' : 'Pause') : PHASE[st.phase]}{st.paused ? ' · en pause' : ''}</div>

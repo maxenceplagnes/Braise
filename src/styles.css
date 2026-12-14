@@ -2962,13 +2962,23 @@ div.itc-err { color: var(--rose); margin-top: 2px; font-family: ui-monospace, Me
 .ol-chips .chip { padding: 3px 9px; font-size: calc(11.5px * var(--ts, 1)); }
 .ol-tab-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 99px; background: var(--flame, var(--primary)); color: #fff; font-size: 10.5px; font-weight: 800; vertical-align: 1px; }
 /* Écran de veille du minuteur : noir (économie de batterie sur OLED), seulement le cercle et le temps */
-.night-clock { position: fixed; inset: 0; z-index: 2000; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; animation: nc-in 1.2s ease both; -webkit-tap-highlight-color: transparent; }
-@keyframes nc-in { from { opacity: 0; } to { opacity: 1; } }
-.nc-dial { position: relative; width: min(300px, 78vw); aspect-ratio: 1; transition: transform 2s ease; }
+.night-clock { position: fixed; inset: 0; z-index: 2000; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; font-family: var(--font); }
+.nc-shift { transition: transform 2s ease; }
+.nc-dial { position: relative; width: min(300px, 78vw); aspect-ratio: 1; will-change: transform; }
 .nc-dial .focus-ring { width: 100%; height: 100%; display: block; }
-.nc-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.nc-label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #5d6474; }
-.nc-time { font-size: min(64px, 17vw); font-weight: 300; font-variant-numeric: tabular-nums; color: #b9c0ce; letter-spacing: -.01em; }
-.nc-hint { position: absolute; bottom: calc(28px + var(--safe-b, 0px)); font-size: 13px; color: #4b5160; animation: nc-hint 6s ease forwards; }
-@keyframes nc-hint { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .night-clock, .nc-hint { animation: none; } .nc-hint { opacity: 0; } .nc-dial { transition: none; } }
+.nc-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+/* même police et même graisse que le minuteur du menu, juste plus sombre */
+.night-clock .nc-label { color: #5d6474; transition: color .9s ease; white-space: nowrap; }
+.night-clock .nc-time { font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: #b9c0ce; transition: color .9s ease; }
+.night-clock.break .nc-time { color: #8fc9b2; }
+.night-clock.lit .nc-label { color: var(--ink-3); }
+.night-clock.lit .nc-time { color: var(--ink); }
+.night-clock.lit.break .nc-time { color: color-mix(in srgb, var(--mint) 70%, var(--ink)); }
+.nc-pct { opacity: 1; transition: opacity .5s ease; }
+.night-clock.lit .nc-pct { opacity: 0; }
+.nc-hint { position: absolute; bottom: calc(28px + var(--safe-b, 0px)); font-size: 13px; font-weight: 600; color: #4b5160; opacity: 0; }
+.nc-on .nc-hint { animation: nc-hint 6s ease .5s both; }
+.nc-out .nc-hint { opacity: 0; transition: opacity .2s ease; }
+@keyframes nc-hint { 0% { opacity: 0; } 10%, 60% { opacity: 1; } 100% { opacity: 0; } }
+.focus-dial.nc-away { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .nc-on .nc-hint { animation: none; } .nc-shift, .night-clock .nc-label, .night-clock .nc-time, .nc-pct { transition: none; } }
