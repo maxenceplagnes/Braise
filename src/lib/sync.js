@@ -604,7 +604,7 @@ export async function syncNow(uid, local) {
     } catch (e) { console.warn('synchro', key, e); problems.push(`lecture ${key}`); }
   }
   // les PDF du dossier de SI ne voyagent pas : chaque appareil les reprend directement sur pCloud
-  const docsMeta = local.docs.filter((d) => !d.si).map((d) => ({ id: d.id, name: d.name, kind: d.kind, subjectId: d.subjectId, size: d.size, addedAt: d.addedAt, updatedAt: Math.max(d.addedAt || 0, d.aiAt || 0), ...(d.aiAt ? { aiAt: d.aiAt, aiPlan: d.aiPlan || null } : {}) }));
+  const docsMeta = local.docs.filter((d) => !d.si).map((d) => ({ id: d.id, name: d.name, kind: d.kind, ...(d.kindSet != null ? { kindSet: d.kindSet } : {}), subjectId: d.subjectId, size: d.size, addedAt: d.addedAt, updatedAt: Math.max(d.addedAt || 0, d.aiAt || 0), ...(d.aiAt ? { aiAt: d.aiAt, aiPlan: d.aiPlan || null } : {}) }));
   const kv = mergeKv({ ...local.kv, docsMeta }, remote, { preferB: local.fresh });
 
   // 4. Écrire ce qui a changé : d'abord les listes, puis l'état (qui porte leurs empreintes)

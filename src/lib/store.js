@@ -819,7 +819,7 @@ export async function dropAiSplit(docId) {
 }
 
 /** Importe une liste de fichiers. Retourne un rapport par fichier. */
-export async function importFiles(files, { subjectId = 'maths', kindHint = null, onProgress } = {}) {
+export async function importFiles(files, { subjectId = 'maths', kindHint = null, kindSet, onProgress } = {}) {
   const reports = [];
   let i = 0;
   for (const file of files) {
@@ -837,7 +837,8 @@ export async function importFiles(files, { subjectId = 'maths', kindHint = null,
         kindHint,
         onProgress: (p) => onProgress?.({ file: file.name, index: i, count: files.length, ...p }),
       });
-      const doc = { id, name: file.name, subjectId, kind: parsed.kind, size: buffer.byteLength, addedAt: Date.now(), parsed };
+      // kindSet : true = type choisi à la main, false = verdict du découpage, absent = type venu d'ailleurs (à vérifier)
+      const doc = { id, name: file.name, subjectId, kind: parsed.kind, size: buffer.byteLength, addedAt: Date.now(), parsed, ...(kindHint ? (kindSet != null ? { kindSet } : {}) : { kindSet: false }) };
       await db.put('blobs', buffer, id);
       await db.put('docs', doc);
       const deletedDocs = state.kv.deletedDocs.filter((x) => x !== id);
@@ -854,18 +855,48 @@ export async function importFiles(files, { subjectId = 'maths', kindHint = null,
   ensurePlan(true);
   scheduleSync();
   if (reports.some((r) => r.status === 'ok' && (r.kind === 'cours' || r.counts?.card > 0))) scheduleAiCards(1500);
+  if (kindHint && kindSet == null && reports.some((r) => r.status === 'ok')) upgradeDocs();
   return reports;
 }
 
-/** Les fiches importées avec une ancienne version du découpage sont relues (en arrière-plan). */
-async function upgradeDocs() {
-  const old = state.docs.filter((d) => (d.si ? (d.parsed?.siVersion || 0) < SI_PARSER_VERSION : (d.parsed?.version || 1) < PARSER_VERSION));
-  for (const d of old) {
-    try { await reparseDoc(d.id, d.kind); } catch (e) { console.warn('Relecture impossible', d.name, e); }
-  }
+const docChapters = (d) => new Set((d.parsed?.items || []).map((it) => it.chapter ?? d.parsed.chapter ?? 0).concat(d.parsed?.items?.length ? [] : [d.parsed?.chapter ?? 0]));
+
+/**
+ * Type à garder quand on relit une fiche. Un type choisi à la main est respecté ; le verdict du
+ * découpage peut changer avec lui. Une ancienne fiche « corrigé » ou « indications » (type venu
+ * d'une vieille version, ou d'un camarade qui l'avait partagée ainsi) dont le chapitre n'a aucun
+ * énoncé ailleurs était presque toujours une fiche de TD mal reconnue : ses exercices restaient
+ * « Énoncé manquant », impossibles à ouvrir. On laisse alors le découpage actuel trancher.
+ */
+export function kindToKeep(d, docs = state.docs) {
+  if (d.kindSet) return d.kind;
+  if (d.kindSet === false) return null;
+  if (d.kind !== 'correction' && d.kind !== 'hints') return d.kind;
+  const chs = docChapters(d);
+  const elsewhere = docs.some((o) => o.id !== d.id && o.subjectId === d.subjectId
+    && (o.parsed?.items || []).some((it) => it.role === 'statement' && chs.has(it.chapter ?? o.parsed.chapter ?? 0)));
+  return elsewhere ? d.kind : null;
 }
 
-export async function reparseDoc(docId, kindHint) {
+/** Les fiches importées avec une ancienne version du découpage, ou d'un type douteux, sont relues (en arrière-plan). */
+let upgrading = null, upgradeAgain = false;
+function upgradeDocs() {
+  if (upgrading) { upgradeAgain = true; return upgrading; }
+  upgrading = (async () => {
+    do {
+      upgradeAgain = false;
+      const old = state.docs.filter((d) => (d.si ? (d.parsed?.siVersion || 0) < SI_PARSER_VERSION
+        : (d.parsed?.version || 1) < PARSER_VERSION || (d.kindSet === undefined && !d.aiPlan && kindToKeep(d) === null)));
+      for (const d of old) {
+        try { await reparseDoc(d.id, d.si ? undefined : kindToKeep(d)); } catch (e) { console.warn('Relecture impossible', d.name, e); }
+      }
+    } while (upgradeAgain);
+  })().finally(() => { upgrading = null; });
+  return upgrading;
+}
+export const upgradeDocsNow = () => upgradeDocs();
+
+export async function reparseDoc(docId, kindHint, { manual = false } = {}) {
   const doc = state.docs.find((d) => d.id === docId);
   const buffer = await db.get('blobs', docId);
   if (!buffer) return;
@@ -880,7 +911,9 @@ export async function reparseDoc(docId, kindHint) {
   // un document découpé par Gemini garde son plan, sauf si on change son type à la main
   const keepAi = doc.aiPlan && (!kindHint || kindHint === doc.kind);
   const parsed = await parseBuffer(buffer, { name: doc.name, kindHint: keepAi ? null : kindHint, aiPlan: keepAi ? doc.aiPlan : null });
-  const updated = keepAi ? { ...doc, kind: parsed.kind, parsed } : (({ aiPlan, ...d }) => ({ ...d, kind: parsed.kind, parsed }))(doc);
+  const kindSet = manual ? true : kindHint ? doc.kindSet : false;
+  const flag = kindSet === undefined ? {} : { kindSet };
+  const updated = keepAi ? { ...doc, kind: parsed.kind, parsed, ...flag } : (({ aiPlan, ...d }) => ({ ...d, kind: parsed.kind, parsed, ...flag }))(doc);
   await db.put('docs', updated);
   recompute({ docs: state.docs.map((d) => (d.id === docId ? updated : d)) });
   ensurePlan(true);
@@ -1969,8 +2002,8 @@ async function fetchAccountDocs(metas) {
       if (state.user?.uid !== uid) return;
       if (state.docs.some((d) => d.id === meta.id)) { done++; continue; }
       ensureSubject(meta.subjectId);
-      const parsed = await parseBuffer(buffer, { name: meta.name, kindHint: meta.kind, aiPlan: meta.aiPlan || null });
-      const doc = { id: meta.id, name: meta.name, subjectId: meta.subjectId, kind: parsed.kind, size: buffer.byteLength, addedAt: meta.addedAt || Date.now(), parsed, ...(meta.aiPlan ? { aiPlan: meta.aiPlan, aiAt: meta.aiAt } : {}) };
+      const parsed = await parseBuffer(buffer, { name: meta.name, kindHint: meta.kindSet === false ? null : meta.kind, aiPlan: meta.aiPlan || null });
+      const doc = { id: meta.id, name: meta.name, subjectId: meta.subjectId, kind: parsed.kind, size: buffer.byteLength, addedAt: meta.addedAt || Date.now(), parsed, ...(meta.kindSet != null ? { kindSet: meta.kindSet } : {}), ...(meta.aiPlan ? { aiPlan: meta.aiPlan, aiAt: meta.aiAt } : {}) };
       await db.put('blobs', buffer, doc.id);
       await db.put('docs', doc);
       recompute({ docs: [...state.docs, doc] });
@@ -1982,7 +2015,7 @@ async function fetchAccountDocs(metas) {
   }
   localStorage.setItem(missingKey(uid), JSON.stringify(missing));
   set({ sync: { ...state.sync, files: null, missing } });
-  if (done > missing.length) ensurePlan(true);
+  if (done > missing.length) { ensurePlan(true); upgradeDocs(); }
 }
 
 // ---------------- Classe (bibliothèque partagée) ----------------
@@ -2198,7 +2231,7 @@ export async function addClassDoc(meta) {
     const k = `braise-uploaded:${state.user.uid}`;
     localStorage.setItem(k, JSON.stringify([...new Set([...JSON.parse(localStorage.getItem(k) || '[]'), meta.id])]));
   }
-  const [r] = await importFiles([new File([buffer], meta.name, { type: 'application/pdf' })], { subjectId: meta.subjectId, kindHint: meta.kind });
+  const [r] = await importFiles([new File([buffer], meta.name, { type: 'application/pdf' })], { subjectId: meta.subjectId, kindHint: meta.kind || null });
   return r;
 }
 
@@ -2270,7 +2303,7 @@ export async function exportBackup() {
     let bin = '';
     const bytes = new Uint8Array(buf);
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    docs.push({ meta: { id: d.id, name: d.name, subjectId: d.subjectId, kind: d.kind, addedAt: d.addedAt, ...(d.aiPlan ? { aiPlan: d.aiPlan, aiAt: d.aiAt } : {}) }, data: btoa(bin) });
+    docs.push({ meta: { id: d.id, name: d.name, subjectId: d.subjectId, kind: d.kind, addedAt: d.addedAt, ...(d.kindSet != null ? { kindSet: d.kindSet } : {}), ...(d.aiPlan ? { aiPlan: d.aiPlan, aiAt: d.aiAt } : {}) }, data: btoa(bin) });
   }
   const payload = { app: 'braise', version: 1, exportedAt: new Date().toISOString(), logs: state.logs, kv: state.kv, docs };
   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
@@ -2295,13 +2328,14 @@ export async function importBackup(file) {
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const parsed = await parseBuffer(bytes.buffer, { name: meta.name, kindHint: meta.kind, aiPlan: meta.aiPlan || null });
+    const parsed = await parseBuffer(bytes.buffer, { name: meta.name, kindHint: meta.kindSet === false ? null : meta.kind, aiPlan: meta.aiPlan || null });
     const doc = { ...meta, kind: parsed.kind, size: bytes.length, parsed };
     await db.put('blobs', bytes.buffer, meta.id);
     await db.put('docs', doc);
     docs = [...docs, doc];
   }
   recompute({ logs, kv, docs });
+  upgradeDocs();
   applyTheme();
   ensurePlan(true);
   scheduleSync();

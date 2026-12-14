@@ -32,7 +32,7 @@ function DocSheet({ doc, onClose }) {
         <span>Type de document</span>
         <div class="seg">
           {Object.entries(KIND_LABEL).map(([k, l]) => (
-            <button class={doc.kind === k ? 'on' : ''} disabled={busy} onClick={async () => { setBusy(true); await reparseDoc(doc.id, k); setBusy(false); }}>{l.replace('Fiche de ', '')}</button>
+            <button class={doc.kind === k ? 'on' : ''} disabled={busy} onClick={async () => { setBusy(true); await reparseDoc(doc.id, k, { manual: true }); setBusy(false); }}>{l.replace('Fiche de ', '')}</button>
           ))}
         </div>
       </div>
@@ -70,6 +70,9 @@ export function Chapter({ chapterKey }) {
   const c = chapterProgress(ch, s.srs, s.today);
   const td = ch.docs.find((d) => d.kind === 'cours') || ch.docs.find((d) => d.kind === 'td');
   const nCards = s.cards ? [...s.cards.values()].filter((c) => c.chapterKey === ch.key).length : 0;
+  // exercices sans énoncé (souvent une fiche de TD prise pour un corrigé) : on dit pourquoi et comment réparer
+  const noStmt = ch.exercises.filter((e) => !e.statement).length;
+  const suspect = noStmt ? ch.docs.find((d) => !d.si && (d.kind === 'correction' || d.kind === 'hints')) : null;
 
   // regroupement par section
   const groups = [];
@@ -118,6 +121,17 @@ export function Chapter({ chapterKey }) {
       {ch.exercises.length === 0 && (
         <div class="card tint" style={{ marginTop: 18 }}>
           <p class="small muted" style={{ margin: 0 }}>Pas d’exercices dans ce chapitre pour l’instant{nCards ? ' : ses encadrés de cours sont devenus des cartes de révision.' : '.'} Importe la fiche de TD correspondante pour les ajouter.</p>
+        </div>
+      )}
+      {noStmt > 0 && !edit && (
+        <div class="card tint ch-missing" style={{ marginTop: 10 }}>
+          <p class="small" style={{ margin: 0 }}><b>{noStmt === ch.exercises.length ? 'Aucun énoncé trouvé' : `${noStmt} exercice${noStmt > 1 ? 's' : ''} sans énoncé`}</b> : {noStmt > 1 ? 'ils ne s’ouvrent' : 'il ne s’ouvre'} pas tant que la fiche de TD n’est pas reconnue.{suspect ? ` « ${suspect.name} » est rangé comme ${KIND_LABEL[suspect.kind].toLowerCase()} : si c’est la fiche d’exercices, change son type.` : ' Importe la fiche de TD de ce chapitre.'}</p>
+          {suspect && (
+            <div class="row wrap" style={{ gap: 8, marginTop: 10 }}>
+              <button class="btn small primary" onClick={async (e) => { const b = e.currentTarget; b.disabled = true; await reparseDoc(suspect.id, 'td', { manual: true }); }}><Icon name="doc" size={16} /> C’est la fiche de TD</button>
+              <button class="btn small ghost" onClick={() => setDocSheet(suspect)}>Autre type…</button>
+            </div>
+          )}
         </div>
       )}
       {groups.map((g) => (
