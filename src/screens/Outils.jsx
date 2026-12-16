@@ -7,6 +7,7 @@ import { SubjectDecks } from './Cards.jsx';
 import { CardImportSheet } from '../components/CardImport.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { TOOL_SUBJECTS } from '../components/ToolsLink.jsx';
+import { weekId } from '../lib/tournures.js';
 
 const DAY = 864e5;
 const todo = (id, sub) => { try { return deckStats(id, null, sub ? { sub } : {}).todo || null; } catch { return null; } };
@@ -80,6 +81,7 @@ function toolsFor(subject, s) {
       ]],
       ['Écrit et épreuves', [
         { href: '#/synthese', ico: 'doc', t: 'Synthèse de documents', d: 'Centrale, CCINP, X-ENS : dossier, chrono, correction', cls: 'syn-entry' },
+        { href: '#/tournures', ico: 'sparkle', t: 'Tournures C1', d: 'Le défi de la semaine : un sujet, trois tournures à placer ; transformations', badge: (s.kv.tournures || []).some((x) => !x.deleted && x.mode === 'defi' && x.week === weekId()) ? null : 'défi', cls: 'tn-entry' },
         { href: '#/theme', ico: 'note', t: 'Thème', d: 'Traduction français → anglais, notée comme aux Mines', cls: 'th-entry' },
         { href: '#/concours/e/anglais', em: '🏁', t: 'Concours blanc', d: 'Ta synthèse compte dans la moyenne' },
       ]],

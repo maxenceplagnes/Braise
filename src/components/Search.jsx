@@ -47,6 +47,7 @@ const PAGES = [
   ['Méthodes déclic (réflexes d’exercice)', '#/methodes', 'bulb', 'methodes methode declic reflexe astuce quand je vois exercice bloque maths physique chimie'],
   ['Concours blanc (épreuves de 1 h à 4 h, moyenne)', '#/concours', 'clock', 'concours blanc epreuve ds sujet bareme note moyenne coefficient maths physique info francais anglais'],
   ['Synthèse de documents (anglais, écrit)', '#/synthese', 'doc', 'synthese synthesis documents anglais english centrale ccinp x ens ecrit dossier'],
+  ['Tournures C1 (anglais)', '#/tournures', 'sparkle', 'tournures c1 structures anglais english inversion rarely not only cleft subjonctif wish had were defi semaine paragraphe transformation grammaire avancee style'],
   ['Compréhension orale (anglais)', '#/ecoute', 'speaker', 'comprehension orale ecoute audio listening anglais english centrale restitution dictee dictation document audio podcast'],
   ['Thème anglais (traduction français → anglais)', '#/theme', 'note', 'theme version traduction traduire anglais english mines ponts ecrit faux amis grammaire'],
   ['Physique express : unités, ordres de grandeur', '#/gammes?tab=physique', 'bolt', 'physique unites si homogeneite dimension ordres de grandeur'],
