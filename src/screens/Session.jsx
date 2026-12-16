@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon.jsx';
 import { Flame } from '../components/Flame.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { flameTier } from '../lib/game.js';
-import { inDays, prettyDay } from '../lib/dates.js';
+import { inDays, prettyDay, dayKey, diffDays } from '../lib/dates.js';
 import { mascotSay, MascotSpeech } from '../components/Mascot.jsx';
 import { CopyPhotos } from '../components/CopyPhotos.jsx';
 import { MistakePrompt } from './Mistakes.jsx';
@@ -29,6 +29,41 @@ function useTimer(key) {
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 /** « Réussi » et « Facile » ne se donnent qu'après quelques secondes : pas de HX en enchaînant les clics. */
 export const MIN_SUCCESS_SEC = 5;
+
+/** « il y a 3 jours », « hier », « le 12 oct. » : quand on a fait l'exercice. */
+export function agoDay(key, today = dayKey()) {
+  const n = -diffDays(key, today);
+  if (n <= 0) return 'aujourd’hui';
+  if (n === 1) return 'hier';
+  if (n < 7) return `il y a ${n} jours`;
+  if (n < 35) { const w = Math.round(n / 7); return `il y a ${w} semaine${w > 1 ? 's' : ''}`; }
+  return `le ${prettyDay(key, today)}`;
+}
+const dur = (sec) => (sec >= 60 ? `${Math.round(sec / 60)} min` : ''); // moins d'une minute : rien de parlant
+
+/**
+ * Ce qu'on avait mis la dernière fois sur cet exercice (note, aide utilisée, temps, date),
+ * et les passages d'avant en pastilles. Figé à l'ouverture : noter l'exercice ne le change pas sous nos yeux.
+ */
+export function LastTime({ ex }) {
+  const past = useMemo(() => getState().logs.filter((l) => l.exId === ex.id && !l.deleted).sort((a, b) => a.ts - b.ts), [ex.id]);
+  if (!past.length) return null;
+  const last = past[past.length - 1];
+  const r = RATINGS[last.rating] || RATINGS[0];
+  const aid = last.usedCorrection ? 'avec le corrigé' : last.usedHint ? 'avec l’indication' : '';
+  const older = past.slice(-6, -1);
+  return (
+    <div class={`last-time ${r.tone}`} title={`Fait ${past.length} fois`}>
+      <span class="lt-ico" aria-hidden="true">🕘</span>
+      <span class="lt-text">La dernière fois, <b>{agoDay(dayKey(last.ts))}</b> : <span class={`lt-pill ${r.tone}`}>{r.label}</span>{[aid, dur(last.durationSec)].filter(Boolean).map((t) => <span class="lt-meta"> · {t}</span>)}</span>
+      {older.length > 0 && (
+        <span class="lt-hist" aria-label={`Avant : ${older.map((l) => RATINGS[l.rating]?.label).join(', ')}`}>
+          {older.map((l) => <i class={RATINGS[l.rating]?.tone} title={`${RATINGS[l.rating]?.label} · ${agoDay(dayKey(l.ts))}`} />)}
+        </span>
+      )}
+    </div>
+  );
+}
 
 /** Écran d'un exercice : énoncé, indication, correction, puis auto-évaluation. */
 export function ExercisePlayer({ ex, onRated, position }) {
@@ -89,6 +124,7 @@ export function ExercisePlayer({ ex, onRated, position }) {
           {ex.label ? ex.section && <b>{ex.section}</b> : (ex.title || ex.section) && <span>{ex.title || ex.section}</span>}
           {position && <span class="faint">· {position}</span>}
         </div>
+        <LastTime ex={ex} />
       </div>
 
       {asked && <MistakePrompt ex={ex} rating={asked.rating} onDone={() => { const r = asked.res; setAsked(null); onRated(r); }}

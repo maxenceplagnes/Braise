@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useStore, isChapterActive, setChapterActive, deleteDoc, reparseDoc, setStarsOverride, dropAiSplit } from '../lib/store.js';
 import { AiSplitButton } from '../components/AiSplit.jsx';
-import { statusOf } from '../lib/srs.js';
+import { statusOf, RATINGS } from '../lib/srs.js';
 import { prettyDay } from '../lib/dates.js';
 import { Stars } from '../components/Stars.jsx';
 import { Icon } from '../components/Icon.jsx';
@@ -164,6 +164,7 @@ export function Chapter({ chapterKey }) {
                     <div style={{ textAlign: 'right' }}>
                       <span class={`chip ${cls}`}>{label}</span>
                       {st && cls !== 'due' && <div class="tiny faint" style={{ marginTop: 3 }}>{prettyDay(st.due, s.today)}</div>}
+                      {st && st.lastRating != null && RATINGS[st.lastRating] && <div><span class={`ex-last ${RATINGS[st.lastRating].tone}`} title={`Dernière fois : ${RATINGS[st.lastRating].label}`}>{RATINGS[st.lastRating].label}</span></div>}
                     </div>
                   </a>
                 );

@@ -2982,3 +2982,23 @@ div.itc-err { color: var(--rose); margin-top: 2px; font-family: ui-monospace, Me
 @keyframes nc-hint { 0% { opacity: 0; } 10%, 60% { opacity: 1; } 100% { opacity: 0; } }
 .focus-dial.nc-away { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .nc-on .nc-hint { animation: none; } .nc-shift, .night-clock .nc-label, .night-clock .nc-time, .nc-pct { transition: none; } }
+
+/* --- exercice : ce qu'on avait mis la dernière fois --- */
+.last-time { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding: 7px 12px; border-radius: 12px; background: var(--surface-2); font-size: 13px; color: var(--ink-2); border-left: 3px solid var(--line); }
+.last-time.rose { border-left-color: var(--rose); }
+.last-time.lilac { border-left-color: var(--lilac); }
+.last-time.mint { border-left-color: var(--mint); }
+.last-time.sky { border-left-color: var(--sky); }
+.lt-ico { font-size: 13px; }
+.lt-text { flex: 1 1 14em; min-width: 0; }
+.lt-pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-weight: 800; font-size: 12px; }
+.lt-pill.rose, .ex-last.rose { background: var(--rose-soft); color: var(--rose); }
+.lt-pill.lilac, .ex-last.lilac { background: var(--lilac-soft); color: var(--lilac); }
+.lt-pill.mint, .ex-last.mint { background: var(--mint-soft); color: var(--mint); }
+.lt-pill.sky, .ex-last.sky { background: var(--sky-soft); color: var(--sky); }
+.lt-meta { color: var(--ink-3); }
+.lt-hist { display: inline-flex; gap: 4px; align-items: center; }
+.lt-hist::before { content: 'avant'; font-size: 11px; color: var(--ink-3); margin-right: 2px; }
+.lt-hist i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.lt-hist i.rose { background: var(--rose); } .lt-hist i.lilac { background: var(--lilac); } .lt-hist i.mint { background: var(--mint); } .lt-hist i.sky { background: var(--sky); }
+.ex-last { display: inline-block; margin-top: 3px; padding: 0 6px; border-radius: 99px; font-size: 10.5px; font-weight: 800; white-space: nowrap; }
