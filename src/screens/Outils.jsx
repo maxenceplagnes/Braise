@@ -76,6 +76,7 @@ function toolsFor(subject, s) {
     case 'anglais': return [
       ['Oral', [
         { href: '#/colles?s=anglais', ico: 'mic', t: 'Colle d’anglais', d: 'Un article, 20 min de préparation, 10 min de présentation', cls: 'big' },
+        { href: '#/ecoute', ico: 'speaker', t: 'Compréhension orale', d: 'Un document audio, deux écoutes, la restitution ; dictées', cls: 'ec-entry' },
       ]],
       ['Écrit et épreuves', [
         { href: '#/synthese', ico: 'doc', t: 'Synthèse de documents', d: 'Centrale, CCINP, X-ENS : dossier, chrono, correction', cls: 'syn-entry' },

@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon.jsx';
 import { Flame } from '../components/Flame.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { flameTier } from '../lib/game.js';
-import { inDays, prettyDay, dayKey, diffDays } from '../lib/dates.js';
+import { inDays, prettyDay, dayKey, agoDay } from '../lib/dates.js';
 import { mascotSay, MascotSpeech } from '../components/Mascot.jsx';
 import { CopyPhotos } from '../components/CopyPhotos.jsx';
 import { MistakePrompt } from './Mistakes.jsx';
@@ -30,15 +30,7 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 /** « Réussi » et « Facile » ne se donnent qu'après quelques secondes : pas de HX en enchaînant les clics. */
 export const MIN_SUCCESS_SEC = 5;
 
-/** « il y a 3 jours », « hier », « le 12 oct. » : quand on a fait l'exercice. */
-export function agoDay(key, today = dayKey()) {
-  const n = -diffDays(key, today);
-  if (n <= 0) return 'aujourd’hui';
-  if (n === 1) return 'hier';
-  if (n < 7) return `il y a ${n} jours`;
-  if (n < 35) { const w = Math.round(n / 7); return `il y a ${w} semaine${w > 1 ? 's' : ''}`; }
-  return `le ${prettyDay(key, today)}`;
-}
+export { agoDay } from '../lib/dates.js';
 const dur = (sec) => (sec >= 60 ? `${Math.round(sec / 60)} min` : ''); // moins d'une minute : rien de parlant
 
 /**

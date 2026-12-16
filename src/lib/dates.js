@@ -45,3 +45,13 @@ export function inDays(n) {
   if (n < 60) return `dans ${Math.round(n / 7)} sem.`;
   return `dans ${Math.round(n / 30)} mois`;
 }
+
+/** « il y a 3 jours », « hier », « le 12 oct. » : quand on a fait quelque chose. */
+export function agoDay(key, today = dayKey()) {
+  const n = -diffDays(key, today);
+  if (n <= 0) return 'aujourd’hui';
+  if (n === 1) return 'hier';
+  if (n < 7) return `il y a ${n} jours`;
+  if (n < 35) { const w = Math.round(n / 7); return `il y a ${w} semaine${w > 1 ? 's' : ''}`; }
+  return `le ${prettyDay(key, today)}`;
+}

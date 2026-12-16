@@ -34,7 +34,7 @@ let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, settingsStamps: {}, docsMeta: [], userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [], mistakes: [], qcmAi: [], cardsAi: [], themes: [], itc: [], philo: [], citations: [], syntheses: [], concours: [], declics: [] },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, settingsStamps: {}, docsMeta: [], userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [], mistakes: [], qcmAi: [], cardsAi: [], themes: [], itc: [], philo: [], citations: [], syntheses: [], concours: [], declics: [], ecoutes: [] },
   challenges: null,
   hx: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
@@ -244,7 +244,7 @@ export async function init() {
   } finally { clearTimeout(timer); }
 }
 async function initInner() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv, settingsStamps, docsMetaKv, qcmAiKv, cardsAiKv, themesKv, itcKv, philoKv, citationsKv, synthesesKv, concoursKv, declicsKv] = await Promise.all([
+  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv, settingsStamps, docsMetaKv, qcmAiKv, cardsAiKv, themesKv, itcKv, philoKv, citationsKv, synthesesKv, concoursKv, declicsKv, ecoutesKv] = await Promise.all([
     db.all('docs'),
     db.all('logs'),
     db.get('kv', 'settings'),
@@ -281,6 +281,7 @@ async function initInner() {
     db.get('kv', 'syntheses'),
     db.get('kv', 'concours'),
     db.get('kv', 'declics'),
+    db.get('kv', 'ecoutes'),
   ]);
   const kv = {
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
@@ -317,6 +318,7 @@ async function initInner() {
     syntheses: synthesesKv || [],
     concours: concoursKv || [],
     declics: declicsKv || [],
+    ecoutes: ecoutesKv || [],
   };
   // le paquet d'anglais (vocabulaire + grammaire) est toujours là
   if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
@@ -1400,6 +1402,17 @@ export function saveDeclic(d) {
   saveKv({ declics: list.filter((x) => !x.deleted).slice(-500).concat(list.filter((x) => x.deleted).slice(-100)) });
   return item;
 }
+/** Compréhension orale : une écoute corrigée (restitution ou dictée), 300 gardées. */
+export function saveEcoute(e) {
+  const cur = (state.kv.ecoutes || []).find((x) => x.id === e.id);
+  const item = { ts: Date.now(), ...cur, ...e, id: e.id || `ec:${uid()}`, updatedAt: Date.now() };
+  item.text = String(item.text || '').slice(0, 4000);
+  item.notes = String(item.notes || '').slice(0, 3000);
+  const list = [...(state.kv.ecoutes || []).filter((x) => x.id !== item.id), item];
+  saveKv({ ecoutes: list.filter((x) => !x.deleted).slice(-300).concat(list.filter((x) => x.deleted).slice(-100)) });
+  return item;
+}
+export const deleteEcoute = (id) => saveKv({ ecoutes: (state.kv.ecoutes || []).map((x) => (x.id === id ? { id: x.id, ts: x.ts, deleted: true, updatedAt: Date.now() } : x)) });
 export const deleteDeclic = (id) => saveKv({ declics: (state.kv.declics || []).map((x) => (x.id === id ? { id: x.id, ts: x.ts, deleted: true, updatedAt: Date.now() } : x)) });
 export const deleteThemeAttempt = (id) => saveKv({ themes: (state.kv.themes || []).map((x) => (x.id === id ? { id: x.id, ts: x.ts, deleted: true, updatedAt: Date.now() } : x)) });
 

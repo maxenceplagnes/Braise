@@ -503,7 +503,7 @@ function toChunks(buffer) {
 // et un gros carnet d'erreurs ne doit pas bloquer toute la synchro. Les données sont rangées en
 // texte JSON (Firestore refuse les tableaux imbriqués et les valeurs « undefined »).
 // meta/state.kvHash donne l'empreinte de chaque liste : on ne relit que ce qui a changé.
-export const LIST_KEYS = ['userCards', 'cardEdits', 'colles', 'purchases', 'programmes', 'events', 'planningEdits', 'colloscopes', 'focus', 'seasons', 'gammes', 'grades', 'mistakes', 'timetable', 'games', 'docsMeta', 'qcmAi', 'cardsAi', 'themes', 'itc', 'philo', 'citations', 'syntheses', 'concours', 'declics'];
+export const LIST_KEYS = ['userCards', 'cardEdits', 'colles', 'purchases', 'programmes', 'events', 'planningEdits', 'colloscopes', 'focus', 'seasons', 'gammes', 'grades', 'mistakes', 'timetable', 'games', 'docsMeta', 'qcmAi', 'cardsAi', 'themes', 'itc', 'philo', 'citations', 'syntheses', 'concours', 'declics', 'ecoutes'];
 const SMALL_KEYS = ['settings', 'settingsStamps', 'settingsUpdatedAt', 'subjects', 'frozenDays', 'deletedDocs'];
 const PART = 700_000; // caractères JSON par document
 
@@ -852,6 +852,7 @@ export function mergeKv(a = {}, b = {}, { preferB = false } = {}) {
     syntheses: mergeById(a.syntheses, b.syntheses),
     concours: mergeById(a.concours, b.concours),
     declics: mergeById(a.declics, b.declics),
+    ecoutes: mergeById(a.ecoutes, b.ecoutes),
     docsMeta: mergeById(a.docsMeta, b.docsMeta),
     elements: mergeMap(a.elements, b.elements),
   };
