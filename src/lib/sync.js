@@ -446,7 +446,7 @@ const toQuiz = (d) => { const x = d.data({ serverTimestamps: 'estimate' }); retu
 /** Quiz récents de la classe (moins de 3 h). */
 export async function watchQuizzes(code, cb, onErr) {
   const { db, fs } = await load();
-  const q = fs.query(fs.collection(db, 'classes', code, 'quiz'), fs.where('createdAt', '>', fs.Timestamp.fromMillis(Date.now() - 3 * 3600e3)), fs.orderBy('createdAt', 'desc'), fs.limit(6));
+  const q = fs.query(fs.collection(db, 'classes', code, 'quiz'), fs.where('createdAt', '>', fs.Timestamp.fromMillis(Date.now() - 3 * 3600e3)), fs.orderBy('createdAt', 'desc'), fs.limit(10));
   return fs.onSnapshot(q, (snap) => cb(snap.docs.map(toQuiz)), onErr);
 }
 export async function watchQuiz(code, id, cb, onErr) {
@@ -470,6 +470,10 @@ export async function updateQuiz(code, id, patch) {
   if (up.qStart === 'now') up.qStart = fs.serverTimestamp();
   const ref = fs.doc(db, 'classes', code, 'quiz', id);
   await guarded(ref, (b) => b.update(ref, up));
+}
+export async function deleteQuiz(code, id) {
+  const { db, fs } = await load();
+  await fs.deleteDoc(fs.doc(db, 'classes', code, 'quiz', id));
 }
 export async function joinQuiz(code, id, uid, player) {
   const { db, fs } = await load();

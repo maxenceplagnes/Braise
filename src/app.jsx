@@ -199,7 +199,7 @@ export function App() {
     case 'join': screen = <Join query={query} />; narrow = true; break;
     case 'focus': screen = <Focus />; wide = true; break;
     case 'edt': screen = <Timetable query={query} />; wide = true; break;
-    case 'jeux': screen = <Games query={query} />; narrow = true; break;
+    case 'jeux': screen = <Games query={query} />; narrow = query.get('game') !== 'courbes'; break;
     case 'qcm': screen = <Qcm query={query} />; narrow = true; break;
     case 'gammes': screen = <Gammes arg={arg} query={query} key={arg || 'hub'} />; narrow = true; break;
     case 'chat': case 'classe': screen = <Classe query={top === 'chat' ? new URLSearchParams('tab=chat') : query} />; break;

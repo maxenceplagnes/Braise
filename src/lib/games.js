@@ -232,6 +232,7 @@ export const anagramPoints = (len, hints) => Math.max(5, 10 * len - 15 * hints);
 
 // ------------------------------------------------------------ records, publication, HX
 export const SOLO_GAMES = [
+  { id: 'courbes', name: 'Duel de courbes', icon: '📈', desc: 'Tire avec des fonctions pour toucher l’adversaire derrière les obstacles : contre Epsi, à plusieurs ou en ligne.' },
   { id: 'vf', name: 'Vrai ou faux', icon: '⚖️', desc: '60 secondes : enchaîne les bonnes réponses pour faire monter le combo.' },
   { id: 'memory', name: 'Memory', icon: '🃏', desc: 'Retrouve les paires : fonctions et dérivées, constantes, vocabulaire.' },
   { id: 'rain', name: 'Pluie de calculs', icon: '🌧️', desc: 'Calcule de tête avant que les gouttes ne touchent le sol.' },

@@ -1,5 +1,5 @@
 // Jeux : défi du jour (mêmes questions pour toute la classe, classement du jour) et
-// jeux solo (Vrai ou faux, Memory, Pluie de calculs, Plus grand ?, L’intrus, Lettres en vrac), avec records personnels et de la classe.
+// jeux solo (Duel de courbes, Vrai ou faux, Memory, Pluie de calculs, Plus grand ?, L’intrus, Lettres en vrac), avec records personnels et de la classe.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, getState, addGame } from '../lib/store.js';
 import { publishNow } from '../lib/social.js';
@@ -8,6 +8,7 @@ import { mathToHtml } from '../components/MathText.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { Mascot, mascotSay, MascotSpeech } from '../components/Mascot.jsx';
+import { Courbes } from './Courbes.jsx';
 
 const disp = (t) => (t.includes('$$') ? t : t.replace(/\$([^$]+)\$/g, (_, x) => `$\\displaystyle ${x}$`));
 const M = ({ t, d, class: c = '' }) => <span class={`mt ${c}`} dangerouslySetInnerHTML={{ __html: mathToHtml(d ? disp(t) : t) }} />;
@@ -105,6 +106,7 @@ export function GamesHub({ children }) {
 /** Écran #/jeux : le hub (hors classe aussi) ou un jeu. */
 export function Games({ query }) {
   const game = query.get('game');
+  if (game === 'courbes') return <Courbes query={query} key={query.get('duel') || 'cb'} />;
   if (game === 'daily') return <Daily key={query.get('r') || 'd'} />;
   if (game === 'vf') return <VraiFaux key={query.get('r') || 'v'} />;
   if (game === 'memory') return <Memory key={query.get('r') || 'm'} />;

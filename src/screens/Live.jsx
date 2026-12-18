@@ -38,7 +38,7 @@ export function GamesPanel({ query }) {
   const [setup, setSetup] = useState(false);
   if (id) return <QuizView id={id} />;
   const active = (list || []).filter((q) => q.state !== 'done');
-  const done = (list || []).filter((q) => q.state === 'done');
+  const done = (list || []).filter((q) => q.state === 'done' && q.kind !== 'courbes');
   return (
     <div style={{ marginTop: 12 }}>
     <GamesHub>
@@ -55,7 +55,16 @@ export function GamesPanel({ query }) {
       {active.length > 0 && (
         <>
           <div class="section-title"><h2>En ce moment</h2></div>
-          {active.map((q) => (
+          {active.map((q) => (q.kind === 'courbes' ? (
+            <a class="card click row live-row" href={`#/jeux?game=courbes&duel=${encodeURIComponent(q.id)}`} style={{ gap: 12 }}>
+              <span class="live-dot" />
+              <div class="grow" style={{ minWidth: 0 }}>
+                <b class="small">📈 Duel de courbes</b>
+                <div class="tiny muted">par {q.hostName} · {q.state === 'lobby' ? 'salle d’attente : rejoins vite !' : 'partie en cours'}</div>
+              </div>
+              <span class="btn small primary">{q.state === 'lobby' && q.host !== s.user.uid ? 'Rejoindre' : 'Voir'}</span>
+            </a>
+          ) : (
             <a class="card click row live-row" href={quizUrl(q.id)} style={{ gap: 12 }}>
               <span class="live-dot" />
               <div class="grow" style={{ minWidth: 0 }}>
@@ -64,7 +73,7 @@ export function GamesPanel({ query }) {
               </div>
               <span class="btn small primary">{q.host === s.user.uid ? 'Animer' : 'Rejoindre'}</span>
             </a>
-          ))}
+          )))}
         </>
       )}
       {done.length > 0 && (
