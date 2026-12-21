@@ -4,19 +4,29 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as sync from '../lib/sync.js';
 import { useStore, getState, addGame, toast } from '../lib/store.js';
 import { sendMessage } from '../lib/chat.js';
-import { Duel, botShot, trace, compile, winScore, BOT_LEVELS, W, H, HIT } from '../lib/courbes.js';
+import { Duel, botShot, trace, winScore, BOT_LEVELS, OBST_LEVELS, AIDS, AIM_PART, W, H, HIT } from '../lib/courbes.js';
 import { bestOf } from '../lib/games.js';
 import { Icon } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 
 const PREF = 'braise-courbes';
-const loadPref = () => { try { return { mode: 'fx', units: 2, level: 'moyen', n: 2, names: [], timer: 0, ...JSON.parse(localStorage.getItem(PREF) || '{}') }; } catch { return { mode: 'fx', units: 2, level: 'moyen', n: 2, names: [], timer: 0 }; } };
+const PREF0 = { mode: 'fx', units: 2, level: 'moyen', n: 2, names: [], timer: 0, aide: 'full', obst: 'normal' };
+const loadPref = () => { try { return { ...PREF0, ...JSON.parse(localStorage.getItem(PREF) || '{}') }; } catch { return { ...PREF0 }; } };
 const savePref = (p) => localStorage.setItem(PREF, JSON.stringify(p));
 const ONLINE_TURN = 90;
 const fr = (v) => (Math.round(v * 10) / 10).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 const first = (n) => (n || 'Élève').split(' ')[0];
 const END_TXT = { obstacle: 'obstacle', edge: 'sorti de la carte', undef: 'valeur non définie', jump: 'la courbe saute', long: 'trop long' };
 const duelUrl = (id) => `#/jeux?game=courbes&duel=${encodeURIComponent(id)}`;
+const AIDE_TXT = { full: 'visée complète', part: 'début de la visée', none: 'sans visée' };
+const num = (v) => { const r = Math.round(v * 100) / 100; return Object.is(r, -0) ? '0' : String(r); };
+/** Début d'une trajectoire : ses `len` premières unités de longueur. */
+function cutPts(pts, len) {
+  const out = [pts[0]];
+  let l = 0;
+  for (let i = 1; i < pts.length && l < len; i++) { l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); out.push(pts[i]); }
+  return out;
+}
 
 function useSessionMode() {
   useEffect(() => { document.body.classList.add('session-mode'); return () => document.body.classList.remove('session-mode'); }, []);
@@ -42,8 +52,9 @@ function CourbesHome() {
   const wins = (s.kv.games || []).filter((g) => !g.deleted && g.game === 'courbes' && g.score > 0).length;
   if (cfg) return <LocalGame cfg={cfg} onExit={() => setCfg(null)} key={cfg.seed} />;
   const me = first(s.user?.name) || 'Toi';
-  const vsBot = () => setCfg({ seed: String(Date.now()), mode: pref.mode, units: pref.units, level: pref.level, timer: pref.timer, players: [{ name: s.user?.name ? me : 'Toi' }, { name: 'Epsi', bot: true }] });
-  const local = () => setCfg({ seed: String(Date.now()), mode: pref.mode, units: pref.units, timer: pref.timer, players: Array.from({ length: pref.n }, (_, i) => ({ name: (pref.names[i] || '').trim() || `Joueur ${i + 1}` })) });
+  const base = () => ({ seed: String(Date.now()), mode: pref.mode, units: pref.units, timer: pref.timer, aide: pref.aide, obst: pref.obst });
+  const vsBot = () => setCfg({ ...base(), level: pref.level, players: [{ name: s.user?.name ? me : 'Toi' }, { name: 'Epsi', bot: true }] });
+  const local = () => setCfg({ ...base(), players: Array.from({ length: pref.n }, (_, i) => ({ name: (pref.names[i] || '').trim() || `Joueur ${i + 1}` })) });
   return (
     <div class="cb-page">
       <a class="btn ghost small" href="#/jeux" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Jeux</a>
@@ -55,7 +66,8 @@ function CourbesHome() {
       </div>
       <div class="card cb-rules">
         <p class="small" style={{ marginTop: 0 }}>Chacun son tour, tu écris une <b>fonction</b> : ton tir part de ton pion et suit sa <b>courbe</b>. Elle est décalée verticalement pour passer par ton pion : seule sa forme compte. Contourne les <b>obstacles</b> (ils arrêtent le tir et s’y creusent un trou) et touche les pions adverses. Tout pion sur le trajet est éliminé, même un allié. Le dernier joueur qui a encore des pions gagne.</p>
-        <p class="tiny muted" style={{ marginBottom: 0 }}>Touche la carte pour lire les coordonnées d’un point et l’écart avec ton pion. On écrit comme sur la calculatrice : <code>0.5x + 3sin(x/2)</code>, <code>exp(-(x-4)^2)</code>, <code>|x|</code>, <code>2x²</code>, <code>tanh(x)</code>…</p>
+        <p class="tiny muted" style={{ marginBottom: 6 }}>On écrit comme sur la calculatrice : <code>0.5x + 3sin(x/2)</code>, <code>exp(-(x-4)^2)</code>, <code>|x|</code>, <code>2x²</code>, <code>tanh(x)</code>…</p>
+        <p class="tiny muted" style={{ margin: 0 }}><b>Pour débuter :</b> touche un pion adverse sur la carte puis « Viser droit » : ça écrit la droite qui va vers lui. Si un obstacle est sur le chemin, ajoute une <b>bosse</b> (touche « bosse ») et règle sa hauteur en regardant la visée en pointillés.</p>
       </div>
 
       <div class="card cb-opts">
@@ -63,13 +75,16 @@ function CourbesHome() {
         {pref.mode === 'ode' && <p class="tiny muted" style={{ margin: '0 0 8px' }}>Équation différentielle : le tir suit la solution de y′ = f(x, y) qui passe par ton pion (Runge-Kutta). Avec <code>y′ = 0.3</code>, c’est une droite ; avec <code>y′ = -y/4</code>, une exponentielle qui se rapproche de l’axe.</p>}
         <div class="set-row"><span>Pions par joueur</span><Seg value={pref.units} set={(v) => set('units', v)} items={[[1, '1'], [2, '2'], [3, '3']]} /></div>
         <div class="set-row"><span>Temps par tour</span><Seg value={pref.timer} set={(v) => set('timer', v)} items={[[0, 'Libre'], [60, '1 min'], [120, '2 min']]} /></div>
+        <div class="set-row"><span>Aide à la visée</span><Seg value={pref.aide} set={(v) => set('aide', v)} items={AIDS} /></div>
+        <p class="tiny muted cb-aide-txt" style={{ margin: '0 0 8px' }}>{pref.aide === 'full' ? 'Tu vois toute la trajectoire en pointillés avant de tirer, et qui elle touche.' : pref.aide === 'part' ? 'Tu vois seulement le début de la trajectoire. Points ×1,25 contre Epsi.' : 'Pas de visée : un vrai duel. Points ×1,5 contre Epsi.'}</p>
+        <div class="set-row"><span>Obstacles</span><Seg value={pref.obst} set={(v) => set('obst', v)} items={OBST_LEVELS} /></div>
       </div>
 
       <div class="section-title"><h2>Contre Epsi</h2>{best > 0 && <span class="small faint">record {best.toLocaleString('fr-FR')} · {wins} victoire{wins > 1 ? 's' : ''}</span>}</div>
       <div class="card">
         <div class="set-row"><span>Niveau</span><Seg value={pref.level} set={(v) => set('level', v)} items={BOT_LEVELS} /></div>
         <button class="btn primary big" style={{ width: '100%', marginTop: 6 }} onClick={vsBot}><Icon name="play" size={18} fill stroke={0} /> Jouer contre Epsi</button>
-        <p class="tiny faint" style={{ marginBottom: 0 }}>Epsi affiche chaque fonction qu’il tire : de quoi voler ses idées.</p>
+        <p class="tiny faint" style={{ marginBottom: 0 }}>{pref.level === 'facile' ? 'Epsi rate la plupart de ses tirs.' : pref.level === 'moyen' ? 'Epsi rate son premier tir et touche à peu près une fois sur trois ensuite.' : 'Epsi vise juste trois fois sur quatre : bon courage.'} Il affiche chaque fonction qu’il tire : de quoi voler ses idées.</p>
       </div>
 
       <div class="section-title"><h2>À plusieurs sur cet appareil</h2></div>
@@ -119,7 +134,8 @@ function Board({ duel, apiRef, onTap, activeU }) {
         });
       },
       mark(m) { st.current.marker = m; },
-      reset() { st.current.trails = new Map(); st.current.booms = []; st.current.anim = null; st.current.layerKey = ''; },
+      aim(g) { st.current.aim = g; },
+      reset() { st.current.trails = new Map(); st.current.booms = []; st.current.anim = null; st.current.aim = null; st.current.layerKey = ''; },
     };
   }, []);
 
@@ -190,6 +206,17 @@ function Board({ duel, apiRef, onTap, activeU }) {
       ctx.globalAlpha = 0.28; ctx.strokeStyle = pal.team[p % 4]; ctx.lineWidth = 1.5;
       ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke();
     }
+    // visée (pointillés) avant le tir
+    const g = a ? null : S.aim;
+    if (g && g.pts.length > 1) {
+      ctx.globalAlpha = 0.8; ctx.strokeStyle = pal.team[g.p % 4]; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+      ctx.beginPath(); g.pts.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke();
+      ctx.setLineDash([]);
+      if (g.full && g.end === 'obstacle') {
+        const [ex, ey] = g.pts[g.pts.length - 1]; const q = 4;
+        ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(X(ex) - q, Y(ey) - q); ctx.lineTo(X(ex) + q, Y(ey) + q); ctx.moveTo(X(ex) + q, Y(ey) - q); ctx.lineTo(X(ex) - q, Y(ey) + q); ctx.stroke();
+      }
+    }
     // tir en cours
     let pendingHits = new Set();
     if (a) {
@@ -225,6 +252,12 @@ function Board({ duel, apiRef, onTap, activeU }) {
         ctx.globalAlpha = 0.45 * (1 - ph); ctx.strokeStyle = col; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(X(u.x), Y(u.y), r + 3 + ph * 9, 0, Math.PI * 2); ctx.stroke();
         ctx.globalAlpha = 1;
+      }
+      if (alive && g?.hits?.includes(u.id)) { // la visée touche ce pion
+        const own = u.p === g.p;
+        ctx.globalAlpha = 1; ctx.strokeStyle = own ? pal.ink : pal.team[g.p % 4]; ctx.lineWidth = 2.5;
+        if (own) ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.arc(X(u.x), Y(u.y), r + 4, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       }
       ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(u.x), Y(u.y), r, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = pal.bg; ctx.lineWidth = 2; ctx.stroke();
@@ -266,11 +299,12 @@ function Board({ duel, apiRef, onTap, activeU }) {
 
 /* ================================================================ partie (commun) */
 const KEYS = [['x', 'x'], ['(', '('], [')', ')'], ['^', '^'], ['sin', 'sin('], ['cos', 'cos('], ['exp', 'exp('], ['ln', 'ln('], ['√', 'sqrt('], ['|x|', 'abs('], ['π', 'π']];
+const minus = (c) => (c >= 0 ? `x-${num(c)}` : `x+${num(-c)}`);
 
 /**
  * L'écran d'une partie. ctl : { canFire, waitText, onFire(shot) → message d'erreur | null, deadline, botText }.
  */
-function Battle({ duel, version, apiRef, ctl, title, onQuit, children }) {
+function Battle({ duel, version, apiRef, ctl, title, onQuit, aide = 'full', children }) {
   const [text, setText] = useState('');
   const [dir, setDir] = useState(0);
   const [sel, setSel] = useState(null);
@@ -285,13 +319,45 @@ function Battle({ duel, version, apiRef, ctl, title, onQuit, children }) {
   useEffect(() => { if (!ctl.deadline) return; setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, [ctl.deadline]);
   const left = ctl.deadline ? Math.max(0, Math.ceil((ctl.deadline - now) / 1000)) : null;
   const ode = duel.mode === 'ode';
+  // visée : trajectoire calculée pendant la frappe
+  const [aim, setAim] = useState(null);
+  useEffect(() => {
+    const clear = () => { setAim(null); apiRef.current?.aim(null); };
+    if (!ctl.canFire || !shooter || aide === 'none' || !text.trim()) { clear(); return; }
+    const t = setTimeout(() => {
+      const res = trace(duel, { f: text.trim().slice(0, 240), d, u: shooter.id }, duel.mode);
+      if (res.error) { clear(); return; }
+      const full = aide === 'full';
+      const g = { pts: full ? res.pts : cutPts(res.pts, AIM_PART), p: cur, full, end: res.end, hits: full ? res.hits.map((h) => h.id) : [] };
+      setAim(g); apiRef.current?.aim(g);
+    }, 110);
+    return () => clearTimeout(t);
+  }, [text, d, shooter?.id, ctl.canFire, duel.turn, aide, duel]);
+  const aimFoe = aim?.hits.filter((id) => duel.units[id].p !== cur).length || 0;
+  const aimOwn = aim?.hits.filter((id) => duel.units[id].p === cur).length || 0;
 
   const tap = (pt) => {
     if (ctl.canFire) {
       const own = duel.units.find((u) => u.alive && u.p === cur && Math.hypot(u.x - pt.x, u.y - pt.y) < 1.4);
       if (own) { setSel(own.id); setDir(0); setMarker(null); apiRef.current?.mark(null); return; }
     }
+    // un pion adverse touché : le repère se place pile sur lui
+    const foe = duel.units.find((u) => u.alive && u.p !== cur && Math.hypot(u.x - pt.x, u.y - pt.y) < 1.4);
+    if (foe) pt = { x: foe.x, y: foe.y };
     setMarker(pt); apiRef.current?.mark(pt);
+  };
+  // droite (ou pente constante) du pion vers le point touché
+  const straight = () => {
+    if (!marker || !shooter) return;
+    const dx = marker.x - shooter.x;
+    if (Math.abs(dx) < 0.2) { setError('Ce point est juste au-dessus de ton pion : choisis-en un plus loin sur le côté.'); return; }
+    const a = num((marker.y - shooter.y) / dx);
+    setText(ode ? a : `${a}x`); setDir(dx > 0 ? 1 : -1); setError('');
+    requestAnimationFrame(() => input.current?.focus());
+  };
+  const bump = () => {
+    const c = marker && shooter ? (shooter.x + marker.x) / 2 : shooter ? shooter.x + d * 6 : 0;
+    insert(`${text.trim() ? ' + ' : ''}4exp(-((${minus(Math.round(c * 10) / 10)})/2)^2)`);
   };
   const insert = (t) => {
     const el = input.current; if (!el) return;
@@ -327,7 +393,8 @@ function Battle({ duel, version, apiRef, ctl, title, onQuit, children }) {
       {marker && (
         <div class="tiny cb-coords">
           Point : (<b>{fr(marker.x)}</b> ; <b>{fr(marker.y)}</b>)
-          {shooter && <> · depuis {ctl.canFire ? 'ton' : 'le'} pion ({fr(shooter.x)} ; {fr(shooter.y)}) : Δx = <b>{fr(marker.x - shooter.x)}</b>, Δy = <b>{fr(marker.y - shooter.y)}</b></>}
+          {shooter && <> · depuis {ctl.canFire ? 'ton' : 'le'} pion ({fr(shooter.x)} ; {fr(shooter.y)}) : Δx = <b>{fr(marker.x - shooter.x)}</b>, Δy = <b>{fr(marker.y - shooter.y)}</b>{Math.abs(marker.x - shooter.x) >= 0.2 && <>, pente Δy/Δx ≈ <b>{num((marker.y - shooter.y) / (marker.x - shooter.x)).replace('.', ',')}</b></>}</>}
+          {ctl.canFire && shooter && <button class="btn tiny outline cb-straight" onClick={straight}>Viser droit</button>}
         </div>
       )}
       {children}
@@ -349,8 +416,15 @@ function Battle({ duel, version, apiRef, ctl, title, onQuit, children }) {
                 <button class="btn primary cb-fire" disabled={!ctl.canFire} onClick={fire}>Tirer</button>
               </div>
               {error && <div class="small cb-error">{error}</div>}
+              {!error && aim?.full && (
+                <div class={`small cb-aim ${aimOwn ? 'bad' : aimFoe ? 'good' : ''}`}>
+                  {aimOwn ? `Attention : ce tir touche ${aimOwn > 1 ? 'tes propres pions' : 'ton propre pion'}.` : aimFoe ? `Visée : ce tir touche ${aimFoe} pion${aimFoe > 1 ? 's' : ''} adverse${aimFoe > 1 ? 's' : ''} !` : `Visée : ne touche personne (${END_TXT[aim.end] || 'raté'}).`}
+                </div>
+              )}
+              {!error && aim && !aim.full && <div class="tiny muted cb-aim">Visée : début de la trajectoire en pointillés.</div>}
               <div class="cb-keys">
                 {KEYS.map(([l, t]) => <button class="btn tiny ghost" disabled={!ctl.canFire} onClick={() => insert(t)}>{l}</button>)}
+                <button class="btn tiny ghost" disabled={!ctl.canFire} onClick={bump} title="Ajoute une bosse de hauteur 4 et de largeur 2">bosse</button>
                 {ode && <button class="btn tiny ghost" disabled={!ctl.canFire} onClick={() => insert('y')}>y</button>}
               </div>
             </>
@@ -388,7 +462,7 @@ function EndPanel({ duel, children, me }) {
 function LocalGame({ cfg, onExit }) {
   useSessionMode();
   const [seed, setSeed] = useState(cfg.seed);
-  const duel = useMemo(() => new Duel({ seed, players: cfg.players, unitsPer: cfg.units, mode: cfg.mode }), [seed]);
+  const duel = useMemo(() => new Duel({ seed, players: cfg.players, unitsPer: cfg.units, mode: cfg.mode, obst: cfg.obst }), [seed]);
   if (import.meta.env.DEV) window.__courbes = duel;
   const [, setV] = useState(0);
   const bump = () => setV((v) => v + 1);
@@ -417,9 +491,9 @@ function LocalGame({ cfg, onExit }) {
     recorded.current = true;
     const shots = duel.log.filter((l) => l.p === 0 && !l.shot.skip).length;
     const won = duel.winner === 0;
-    const sc = won ? winScore(level, shots, duel.aliveOf(0).length) : 0;
+    const sc = won ? winScore(level, shots, duel.aliveOf(0).length, cfg.aide) : 0;
     const prev = bestOf(getState().kv.games, 'courbes');
-    addGame({ game: 'courbes', score: sc, level, mode: cfg.mode, shots, won });
+    addGame({ game: 'courbes', score: sc, level, mode: cfg.mode, aide: cfg.aide || 'full', shots, won });
     setScore({ sc, record: sc > prev && sc > 0 });
   });
   // tour d'Epsi
@@ -451,11 +525,11 @@ function LocalGame({ cfg, onExit }) {
     onFire: (shot) => { const r = trace(duel, shot, duel.mode); if (r.error) return r.error; play(shot); return null; },
   };
   return (
-    <Battle duel={duel} version={duel.turn} apiRef={api} ctl={ctl} title={vsBot ? `Contre Epsi · ${BOT_LEVELS.find((l) => l[0] === level)?.[1]}` : 'Duel de courbes'} onQuit={onExit}>
+    <Battle duel={duel} version={duel.turn} apiRef={api} ctl={ctl} aide={cfg.aide} title={vsBot ? `Contre Epsi · ${BOT_LEVELS.find((l) => l[0] === level)?.[1]}` : 'Duel de courbes'} onQuit={onExit}>
       {duel.over && !busy && (
         <EndPanel duel={duel} me={vsBot ? 0 : null}>
           {vsBot && score?.sc > 0 && <p class="muted">{score.sc.toLocaleString('fr-FR')} points{score.record ? ' · nouveau record !' : ''}</p>}
-          {vsBot && duel.winner !== 0 && <p class="small muted">Regarde les fonctions d’Epsi dans l’historique : elles sont toutes de la forme pente × x + bosses.</p>}
+          {vsBot && duel.winner !== 0 && <p class="small muted">Regarde les fonctions d’Epsi dans l’historique : elles sont toutes de la forme pente × x + bosses.{level !== 'facile' ? ' Tu peux aussi essayer le niveau Facile.' : ''}</p>}
           <div class="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
             <button class="btn primary" onClick={again}>Rejouer</button>
             <button class="btn outline" onClick={onExit}>Menu</button>
@@ -504,7 +578,7 @@ function OnlineLobbyIn({ code, uid, pref, busy, setBusy, maxP, setMaxP, tell, se
     setBusy(true);
     try {
       const name = first(s.user?.name);
-      const id = await sync.createQuiz(code, { kind: 'courbes', host: uid, hostName: name, title: 'Duel de courbes', questions: [], n: 0, mode: pref.mode, units: pref.units, maxP, seed: String(Date.now()), state: 'lobby', idx: -1, key: [] });
+      const id = await sync.createQuiz(code, { kind: 'courbes', host: uid, hostName: name, title: 'Duel de courbes', questions: [], n: 0, mode: pref.mode, units: pref.units, aide: pref.aide, obst: pref.obst, maxP, seed: String(Date.now()), state: 'lobby', idx: -1, key: [] });
       await sync.joinQuiz(code, id, uid, { name, photo: s.user?.photo || null, joinedAt: Date.now(), answers: {} });
       if (tell) sendMessage({ text: `📈 Je lance un duel de courbes (${pref.mode === 'ode' ? 'y′ = f(x, y)' : 'y = f(x)'}, ${maxP} joueurs) : rejoins-moi dans Jeux → Duel de courbes !` }).catch(() => {});
       location.hash = duelUrl(id);
@@ -517,7 +591,7 @@ function OnlineLobbyIn({ code, uid, pref, busy, setBusy, maxP, setMaxP, tell, se
         <div class="set-row"><span>Joueurs</span><Seg value={maxP} set={setMaxP} items={[[2, '2'], [3, '3'], [4, '4']]} /></div>
         <label class="row" style={{ gap: 8, margin: '4px 0 10px' }}><input type="checkbox" checked={tell} onChange={(e) => setTell(e.currentTarget.checked)} /><span class="small">Prévenir la classe dans le chat</span></label>
         <button class="btn primary" style={{ width: '100%' }} disabled={busy} onClick={create}>{busy ? 'Création…' : 'Créer une partie'}</button>
-        <p class="tiny faint" style={{ marginBottom: 0 }}>Avec les réglages ci-dessus (type de tir, pions). {ONLINE_TURN} secondes par tour.</p>
+        <p class="tiny faint" style={{ marginBottom: 0 }}>Avec les réglages ci-dessus (type de tir, pions, aide à la visée, obstacles). {ONLINE_TURN} secondes par tour.</p>
       </div>
       {list === undefined && <div class="card center"><span class="spinner sm" /></div>}
       {duels.map((q) => (
@@ -525,7 +599,7 @@ function OnlineLobbyIn({ code, uid, pref, busy, setBusy, maxP, setMaxP, tell, se
           <span class="live-dot" />
           <div class="grow" style={{ minWidth: 0 }}>
             <b class="small">Duel de {q.hostName}</b>
-            <div class="tiny muted">{q.mode === 'ode' ? 'y′ = f(x, y)' : 'y = f(x)'} · {q.units} pion{q.units > 1 ? 's' : ''} · {q.state === 'lobby' ? `salle d’attente (${q.maxP} joueurs)` : 'en cours'}</div>
+            <div class="tiny muted">{q.mode === 'ode' ? 'y′ = f(x, y)' : 'y = f(x)'} · {q.units} pion{q.units > 1 ? 's' : ''} · {AIDE_TXT[q.aide || 'full']} · {q.state === 'lobby' ? `salle d’attente (${q.maxP} joueurs)` : 'en cours'}</div>
           </div>
           <span class="btn small primary">{q.state === 'lobby' && q.host !== uid ? 'Rejoindre' : 'Voir'}</span>
         </a>
@@ -570,7 +644,7 @@ function DuelLobby({ doc, players, code, uid, onBack }) {
       <a class="btn ghost small" href="#/jeux?game=courbes" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Duel de courbes</a>
       <div class="page-head" style={{ marginTop: 4 }}><div><div class="eyebrow">Salle d’attente</div><h1>Duel de {doc.hostName}</h1></div></div>
       <div class="card">
-        <div class="small muted">{doc.mode === 'ode' ? 'y′ = f(x, y)' : 'y = f(x)'} · {doc.units} pion{doc.units > 1 ? 's' : ''} par joueur · {ONLINE_TURN} s par tour</div>
+        <div class="small muted">{doc.mode === 'ode' ? 'y′ = f(x, y)' : 'y = f(x)'} · {doc.units} pion{doc.units > 1 ? 's' : ''} par joueur · {AIDE_TXT[doc.aide || 'full']} · obstacles : {(OBST_LEVELS.find((o) => o[0] === (doc.obst || 'normal')) || OBST_LEVELS[1])[1].toLowerCase()} · {ONLINE_TURN} s par tour</div>
         <div class="cb-lobby">
           {list.map((p, i) => <span class="cb-pl on" style={{ '--c': teamColor(i) }}><i />{p.name}{p.uid === doc.host && <b>hôte</b>}</span>)}
           {Array.from({ length: Math.max(0, (doc.maxP || 2) - list.length) }, () => <span class="cb-pl empty">…</span>)}
@@ -592,7 +666,7 @@ function DuelGame({ doc, players, code, uid, onBack }) {
   const me = order.indexOf(uid);
   const R = doc.idx || 0;
   const duelRef = useRef(null);
-  if (!duelRef.current) duelRef.current = new Duel({ seed: `${doc.seed}:${R}`, players: order.map((u, i) => ({ name: byUid[u]?.name || `Joueur ${i + 1}`, uid: u, remote: u !== uid })), unitsPer: doc.units || 2, mode: doc.mode || 'fx' });
+  if (!duelRef.current) duelRef.current = new Duel({ seed: `${doc.seed}:${R}`, players: order.map((u, i) => ({ name: byUid[u]?.name || `Joueur ${i + 1}`, uid: u, remote: u !== uid })), unitsPer: doc.units || 2, mode: doc.mode || 'fx', obst: doc.obst || 'normal' });
   const duel = duelRef.current;
   if (import.meta.env.DEV) window.__courbes = duel;
   duel.players.forEach((pl, i) => { if (byUid[order[i]]?.name) pl.name = byUid[order[i]].name; });
@@ -662,7 +736,7 @@ function DuelGame({ doc, players, code, uid, onBack }) {
     onFire: (shot) => { const r = trace(duel, shot, duel.mode); if (r.error) return r.error; send(shot); return null; },
   };
   return (
-    <Battle duel={duel} version={duel.turn} apiRef={api} ctl={ctl} title={`Duel en ligne · manche ${R + 1}`} onQuit={quit}>
+    <Battle duel={duel} version={duel.turn} apiRef={api} ctl={ctl} aide={doc.aide || 'full'} title={`Duel en ligne · manche ${R + 1}`} onQuit={quit}>
       {stale && doc.host === uid && <div class="card small cb-stale">{duel.players[duel.cur]?.name} ne répond plus. <button class="btn tiny ghost" onClick={() => { sync.updateQuiz(code, doc.id, { state: 'done' }).catch(() => {}); onBack(); }}>Arrêter la partie</button></div>}
       {duel.over && !busy && (
         <EndPanel duel={duel} me={me}>

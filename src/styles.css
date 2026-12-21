@@ -3155,6 +3155,10 @@ div.itc-err { color: var(--rose); margin-top: 2px; font-family: ui-monospace, Me
 .cb-dir { width: 42px; height: 42px; font-size: 18px; flex: none; }
 .cb-fire { flex: none; }
 .cb-error { color: var(--rose); margin-top: 8px; font-weight: 600; }
+.cb-aim { margin-top: 8px; color: var(--ink-2); font-weight: 600; }
+.cb-aim.good { color: var(--mint); }
+.cb-aim.bad { color: var(--rose); }
+.cb-straight { margin-left: 8px; vertical-align: middle; }
 .cb-keys { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .cb-keys .btn { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); min-width: 36px; }
 .cb-log { display: grid; gap: 4px; margin: 10px 2px 0; }

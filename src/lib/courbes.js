@@ -137,8 +137,18 @@ export function compile(src, { allowY = false } = {}) {
 /* ================================================================ carte */
 export const W = 25; // x ∈ [-W, W]
 export const H = 15; // y ∈ [-H, H]
-export const HIT = 0.65; // rayon d'un pion
+export const HIT = 0.95; // rayon d'un pion
 export const CRATER = 1.0;
+/** Densité des obstacles : nombre (min, max) et rayon (min, étendue). */
+export const OBSTACLES = {
+  peu: { n: [4, 6], r: [1.2, 2.2] },
+  normal: { n: [6, 9], r: [1.3, 2.6] },
+  beaucoup: { n: [9, 14], r: [1.4, 3.8] },
+};
+export const OBST_LEVELS = [['peu', 'Peu'], ['normal', 'Normal'], ['beaucoup', 'Beaucoup']];
+/** Aide à la visée : la trajectoire en entier, son début (AIM_PART unités de longueur) ou rien. */
+export const AIDS = [['full', 'Complète'], ['part', 'Début'], ['none', 'Aucune']];
+export const AIM_PART = 9;
 
 export function rng(seed) {
   let h = 2166136261 >>> 0;
@@ -149,7 +159,7 @@ export function rng(seed) {
 const r1 = (v) => Math.round(v * 10) / 10;
 
 /** Carte : pions de chaque joueur dans sa bande verticale, obstacles circulaires. */
-export function makeMap(seed, nPlayers, unitsPer) {
+export function makeMap(seed, nPlayers, unitsPer, obst = 'normal') {
   const r = rng(`map:${seed}`);
   const units = [];
   const span = 2 * W - 2;
@@ -167,11 +177,12 @@ export function makeMap(seed, nPlayers, unitsPer) {
     }
   }
   const obstacles = [];
-  const n = 9 + Math.floor(r() * 6);
+  const O = OBSTACLES[obst] || OBSTACLES.normal;
+  const n = O.n[0] + Math.floor(r() * (O.n[1] - O.n[0] + 1));
   for (let tries = 0; obstacles.length < n && tries < 600; tries++) {
-    const rad = r1(1.4 + Math.pow(r(), 1.6) * 3.8);
+    const rad = r1(O.r[0] + Math.pow(r(), 1.6) * O.r[1]);
     const x = r1((r() * 2 - 1) * (W - 2)), y = r1((r() * 2 - 1) * (H - 1));
-    if (units.some((u) => Math.hypot(u.x - x, u.y - y) < rad + 1.8)) continue;
+    if (units.some((u) => Math.hypot(u.x - x, u.y - y) < rad + HIT + 1.6)) continue;
     obstacles.push({ x, y, r: rad });
   }
   return { units, obstacles };
@@ -251,9 +262,9 @@ export function trace(world, shot, mode) {
  * Les tirs s'appliquent dans l'ordre : { f, d, u } ou { skip: true } ou { quit: true }.
  */
 export class Duel {
-  constructor({ seed, players, unitsPer = 2, mode = 'fx' }) {
-    this.seed = seed; this.players = players; this.unitsPer = unitsPer; this.mode = mode;
-    const m = makeMap(seed, players.length, unitsPer);
+  constructor({ seed, players, unitsPer = 2, mode = 'fx', obst = 'normal' }) {
+    this.seed = seed; this.players = players; this.unitsPer = unitsPer; this.mode = mode; this.obst = obst;
+    const m = makeMap(seed, players.length, unitsPer, obst);
     this.units = m.units; this.obstacles = m.obstacles; this.craters = [];
     this.cur = 0; this.turn = 0;
     this.next = players.map(() => 0); // prochain pion de chaque joueur (rotation)
@@ -353,15 +364,24 @@ function extra(kind, P, x) {
 }
 
 export const BOT_LEVELS = [['facile', 'Facile'], ['moyen', 'Moyen'], ['expert', 'Expert']];
+/** Chance qu'a Epsi de viser juste à un tour donné (quand il a trouvé un tir qui touche). */
+export const BOT_ACC = { facile: 0.2, moyen: 0.4, expert: 0.75 };
 
-/** Le tir d'Epsi : cherche au hasard une courbe qui touche un adversaire sans toucher ses alliés. */
-export function botShot(duel, level = 'moyen', seed = `${duel.seed}:${duel.turn}`) {
+/**
+ * Le tir d'Epsi : cherche au hasard une courbe qui touche un adversaire sans toucher ses alliés,
+ * puis, selon son niveau, la garde ou la fausse exprès (il passe à côté, comme un humain).
+ * En facile et moyen, son premier tir de la partie sert toujours de réglage.
+ * opts.acc remplace la précision du niveau (1 : toujours juste).
+ */
+export function botShot(duel, level = 'moyen', seed = `${duel.seed}:${duel.turn}`, opts = {}) {
   const r = rng(`bot:${seed}`);
   const u = duel.shooter();
   if (!u) return { skip: true };
   const foes = duel.units.filter((v) => v.alive && v.p !== u.p && !duel.quit[v.p]).sort((a, b) => Math.abs(a.x - u.x) - Math.abs(b.x - u.x));
   if (!foes.length) return { skip: true };
   const between = (a, b) => a + (b - a) * (0.2 + 0.6 * r());
+  const out = (kind, P, d) => { const { f, df } = family(kind, P); return { f: duel.mode === 'ode' ? df : f, d, u: u.id }; };
+  const count = (res) => ({ foe: res.hits.filter((h) => duel.units[h.id].p !== u.p).length, own: res.hits.filter((h) => duel.units[h.id].p === u.p).length });
   let best = null;
   const budget = level === 'facile' ? 140 : level === 'moyen' ? 320 : 700;
   const t0 = Date.now();
@@ -382,36 +402,45 @@ export function botShot(duel, level = 'moyen', seed = `${duel.seed}:${duel.turn}
     const ex = extra(kind, P, tg.x) - extra(kind, P, u.x);
     P.a = (tg.y - u.y - ex) / (tg.x - u.x);
     if (Math.abs(P.a) > 12) continue;
-    const { f, df } = family(kind, P);
-    const shot = { f: duel.mode === 'ode' ? df : f, d, u: u.id };
+    const shot = out(kind, P, d);
     const res = trace(duel, shot, duel.mode);
     if (res.error) continue;
-    const foeHits = res.hits.filter((h) => duel.units[h.id].p !== u.p).length;
-    const ownHits = res.hits.filter((h) => duel.units[h.id].p === u.p).length;
-    const score = foeHits * 10 - ownHits * 15 - (kind === 'line' ? 0 : 0.5) - f.length / 200;
-    if (foeHits && !ownHits && (!best || score > best.score)) best = { shot, score, kind, P };
+    const c = count(res);
+    const score = c.foe * 10 - c.own * 15 - (kind === 'line' ? 0 : 0.5) - shot.f.length / 200;
+    if (c.foe && !c.own && (!best || score > best.score)) best = { shot, score, kind, P, tg };
     if (best && level !== 'expert' && best.score >= 9) break;
     if (best && best.score >= 19) break;
   }
   if (!best) {
-    // rien de sûr : tir droit sur le plus proche (il creusera l'obstacle)
-    const tg = foes[0];
-    const P = { a: (tg.y - u.y) / (tg.x - u.x || 1) };
-    const { f, df } = family('line', P);
-    return { f: duel.mode === 'ode' ? df : f, d: tg.x >= u.x ? 1 : -1, u: u.id };
+    // rien de sûr : tir droit vers un adversaire (il creusera l'obstacle), sans toucher un allié
+    for (const tg of foes) {
+      const shot = out('line', { a: (tg.y - u.y) / (tg.x - u.x || 1) }, tg.x >= u.x ? 1 : -1);
+      const res = trace(duel, shot, duel.mode);
+      if (!res.error && !count(res).own) return shot;
+    }
+    return { skip: true };
   }
-  const miss = level === 'facile' ? 0.68 : level === 'moyen' ? 0.3 : 0;
-  if (r() < miss) {
-    // Epsi se trompe un peu : la pente dévie
-    const P = { ...best.P, a: best.P.a * (1 + (r() < 0.5 ? -1 : 1) * (0.06 + r() * 0.25)) + (r() * 2 - 1) * 0.08 };
-    const { f, df } = family(best.kind, P);
-    return { ...best.shot, f: duel.mode === 'ode' ? df : f };
+  const myShots = duel.log.filter((l) => l.p === u.p && !l.shot.skip && !l.shot.quit).length;
+  const acc = opts.acc ?? ((level !== 'expert' && myShots === 0) ? 0 : BOT_ACC[level] ?? BOT_ACC.moyen);
+  if (r() < acc) return best.shot;
+  // Epsi se trompe : la pente dévie assez pour passer à côté (sans toucher personne)
+  let fallback = null;
+  for (let k = 0; k < 40; k++) {
+    const amp = 0.08 + r() * 0.3 + k * 0.01;
+    const P = { ...best.P, a: best.P.a * (1 + (r() < 0.5 ? -1 : 1) * amp) + (r() < 0.5 ? -1 : 1) * (0.05 + r() * 0.15) };
+    const shot = out(best.kind, P, best.shot.d);
+    const res = trace(duel, shot, duel.mode);
+    if (res.error) continue;
+    const c = count(res);
+    if (!c.foe && !c.own) return shot;
+    if (!c.own && !fallback) fallback = shot;
   }
-  return best.shot;
+  return fallback || best.shot;
 }
 
-/** Points d'une victoire contre Epsi. */
-export function winScore(level, shots, survivors) {
+/** Points d'une victoire contre Epsi : moins d'aide à la visée, plus de points. */
+export const AID_BONUS = { full: 1, part: 1.25, none: 1.5 };
+export function winScore(level, shots, survivors, aide = 'full') {
   const base = { facile: 100, moyen: 200, expert: 350 }[level] || 100;
-  return base + Math.max(0, 12 - shots) * 10 + survivors * 25;
+  return Math.round((base + Math.max(0, 12 - shots) * 10 + survivors * 25) * (AID_BONUS[aide] || 1));
 }
