@@ -1,0 +1,10 @@
+layout(std140, set = 0, binding = 0) uniform P_ {
+	mat4 inv_vp; mat4 prev_vp; mat4 cam_basis; vec4 cam; vec4 prev_cam; vec4 sun; vec4 sun_col4; vec4 sky_par; vec4 moon_dir4; vec4 cloud; vec4 env; ivec4 full_half; vec4 opt; vec4 opt2; mat4 obb_inv[24]; mat4 obb_delta[24];
+} P;
+const float PI = 3.14159265;
+#define SCALE P.full_half.z
+#define FRAME P.full_half.w
+#define DAYNIGHT P.env.x
+vec3 lut_dir(vec2 uv){ float a = (uv.x - 0.5) * 2.0 * PI; float y = uv.y * uv.y; float c = sqrt(max(0.0, 1.0 - y * y)); return vec3(cos(a) * c, y, sin(a) * c); }
+vec2 lut_uv(vec3 d){ return vec2(atan(d.z, d.x) / (2.0 * PI) + 0.5, sqrt(clamp(d.y, 0.0, 1.0))); }
+float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }

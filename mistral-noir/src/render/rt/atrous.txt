@@ -1,0 +1,12 @@
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 1) uniform sampler2D i_diff; layout(set = 0, binding = 2) uniform sampler2D i_spec; layout(set = 0, binding = 3) uniform sampler2D gn; layout(set = 0, binding = 4) uniform sampler2D gz; layout(set = 0, binding = 5) uniform sampler2D mom;
+layout(set = 0, binding = 6, rgba16f) uniform restrict writeonly image2D o_diff; layout(set = 0, binding = 7, rgba16f) uniform restrict writeonly image2D o_spec;
+layout(push_constant) uniform K_ { ivec4 k; } K;
+void main(){
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy); ivec2 hs = P.full_half.xy / SCALE; if (any(greaterThanEqual(p, hs))) return; float z = texelFetch(gz, p, 0).x; vec4 d0 = texelFetch(i_diff, p, 0), s0 = texelFetch(i_spec, p, 0); if (z <= 0.0){ imageStore(o_diff, p, d0); imageStore(o_spec, p, s0); return; }
+	vec4 g = texelFetch(gn, p, 0); vec4 m = texelFetch(mom, p, 0); float var = max(0.0, m.y - m.x * m.x); float sig = sqrt(var) * mix(6.0, 2.6, clamp(m.z / 12.0, 0.0, 1.0)) + 0.012 + 0.03 * m.x; float l0 = luma(d0.rgb); int st = K.k.x; float ls = luma(s0.rgb); vec4 D = d0, S = s0; float wd = 1.0, wsp = 1.0; float srad = smoothstep(0.06, 0.40, g.w) * mix(2.2, 1.0, clamp(m.w / 10.0, 0.0, 1.0)); bool ds = K.k.y == 1 && g.w > 0.06 && g.w < 0.64; float pz = z * 0.0045 * float(st) / max(0.12, 1.0); float aod = clamp(d0.a / 1.5, 0.12, 1.0);
+	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ if (x == 0 && y == 0) continue; ivec2 q = p + ivec2(x, y) * st; if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, hs))) continue; float zz = texelFetch(gz, q, 0).x; if (zz <= 0.0) continue; vec4 gg = texelFetch(gn, q, 0); float k = (x == 0 || y == 0) ? 0.5 : 0.25;
+		float wz = exp(-abs(zz - z) / (0.02 + pz * (1.0 + 5.0 * (1.0 - abs(g.y))))); float nn = max(0.0, dot(gg.xyz, g.xyz)); vec4 d = texelFetch(i_diff, q, 0); float w = k * wz * pow(nn, 24.0) * exp(-abs(luma(d.rgb) - l0) / sig) * mix(1.0, aod, 0.35); D += d * w; wd += w;
+		if (ds){ vec4 s = texelFetch(i_spec, q, 0); float w2 = k * wz * pow(nn, 60.0) * exp(-abs(gg.w - g.w) * 12.0) * srad * exp(-abs(luma(s.rgb) - ls) / (0.35 + ls * 1.2)); S += s * w2; wsp += w2; } }
+	imageStore(o_diff, p, D / wd); imageStore(o_spec, p, S / wsp);
+}

@@ -1,0 +1,23 @@
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 1) uniform sampler2D c_diff; layout(set = 0, binding = 2) uniform sampler2D c_spec; layout(set = 0, binding = 3) uniform sampler2D gn; layout(set = 0, binding = 4) uniform sampler2D gz; layout(set = 0, binding = 5) uniform sampler2D p_gn; layout(set = 0, binding = 6) uniform sampler2D p_gz; layout(set = 0, binding = 7) uniform sampler2D h_diff; layout(set = 0, binding = 8) uniform sampler2D h_spec; layout(set = 0, binding = 9) uniform sampler2D depth_t;
+layout(set = 0, binding = 10, rgba16f) uniform restrict writeonly image2D o_diff; layout(set = 0, binding = 11, rgba16f) uniform restrict writeonly image2D o_spec; layout(set = 0, binding = 12, rgba16f) uniform restrict writeonly image2D o_mom; layout(set = 0, binding = 13) uniform sampler2D h_mom;
+ivec2 hs;
+bool fetch(vec3 pp, vec3 n, float tolz, sampler2D ht, sampler2D hm, out vec4 c, out vec4 m){
+	c = vec4(0.0); m = vec4(0.0); vec4 q = P.prev_vp * vec4(pp, 1.0); if (q.w < 0.05) return false; vec2 uv = q.xy / q.w * 0.5 + 0.5; if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return false; vec2 f = uv * vec2(hs) - 0.5; ivec2 b = ivec2(floor(f)); f -= vec2(b); float zp = distance(pp, P.prev_cam.xyz); float ws = 0.0;
+	for (int i = 0; i < 4; i++){ ivec2 o = ivec2(i & 1, i >> 1); ivec2 t = clamp(b + o, ivec2(0), hs - 1); float z = texelFetch(p_gz, t, 0).x; vec3 pn = texelFetch(p_gn, t, 0).xyz; float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y); w *= step(abs(z - zp), tolz) * step(0.72, dot(pn, n)); if (w > 0.001){ c += texelFetch(ht, t, 0) * w; m += texelFetch(hm, t, 0) * w; ws += w; } }
+	if (ws < 0.04) return false; c /= ws; m /= ws; return true;
+}
+void main(){
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy); hs = P.full_half.xy / SCALE; if (any(greaterThanEqual(p, hs))) return; vec2 z4 = texelFetch(gz, p, 0).xy; vec4 cd = texelFetch(c_diff, p, 0), cs = texelFetch(c_spec, p, 0);
+	if (z4.x <= 0.0){ imageStore(o_diff, p, vec4(0.0)); imageStore(o_spec, p, vec4(0.0)); imageStore(o_mom, p, vec4(0.0)); return; }
+	vec4 gg = texelFetch(gn, p, 0); vec3 n = gg.xyz; float rough = gg.w; ivec2 fp = min(p * SCALE + SCALE / 2, P.full_half.xy - 1); vec2 uv = (vec2(fp) + 0.5) / vec2(P.full_half.xy); vec4 w = P.inv_vp * vec4(uv * 2.0 - 1.0, texelFetch(depth_t, fp, 0).r, 1.0); vec3 wp = w.xyz / w.w; vec3 V = normalize(wp - P.cam.xyz);
+	int own = int(z4.y + 0.5) - 1; vec3 pp = wp, pn = n; if (own >= 0){ mat4 dm = P.obb_delta[own]; dm[3][3] = 1.0; pp = (dm * vec4(wp, 1.0)).xyz; pn = mat3(dm) * n; }
+	vec3 m1 = vec3(0.0), m2 = vec3(0.0), s1 = vec3(0.0), s2 = vec3(0.0); float mhit = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ ivec2 t = clamp(p + ivec2(x, y), ivec2(0), hs - 1); vec4 a = texelFetch(c_spec, t, 0); vec3 e = texelFetch(c_diff, t, 0).rgb; m1 += e; m2 += e * e; s1 += a.rgb; s2 += a.rgb * a.rgb; mhit += a.a; } m1 /= 9.0; m2 /= 9.0; s1 /= 9.0; s2 /= 9.0; mhit /= 9.0; vec3 sd = sqrt(max(vec3(0.0), m2 - m1 * m1)), ss = sqrt(max(vec3(0.0), s2 - s1 * s1));
+	float tol = 0.05 + z4.x * mix(0.012, 0.09, 1.0 - clamp(abs(dot(V, n)) * 3.0, 0.0, 1.0)); vec4 h, m; float len = 0.0; vec4 od = cd; float ld = luma(cd.rgb); vec2 mo = vec2(ld, ld * ld);
+	if (fetch(pp, pn, tol, h_diff, h_mom, h, m)){ len = min(m.z, P.opt.y); vec3 hc = clamp(h.rgb, m1 - sd * 3.5, m1 + sd * 3.5); hc = mix(hc, h.rgb, 0.6); float a = 1.0 / (len + 1.0); od = vec4(mix(hc, cd.rgb, a), mix(h.a, cd.a, a)); mo = mix(m.xy, mo, max(a, 0.08)); } len += 1.0;
+	// spéculaire : suivi du point réfléchi pour les surfaces lisses
+	vec4 os = cs; float sl = 0.0; vec4 hm; vec3 vp = wp + V * mix(mhit, 0.0, smoothstep(0.05, 0.45, rough)); if (own < 0 || rough > 0.25){ if (rough < 0.62 && fetch(own >= 0 ? pp : wp, pn, tol, h_spec, h_mom, h, hm)){
+			vec4 q = P.prev_vp * vec4(vp, 1.0); vec2 u2 = q.xy / q.w * 0.5 + 0.5; vec4 hv = h; if (rough < 0.45 && q.w > 0.1 && all(greaterThan(u2, vec2(0.0))) && all(lessThan(u2, vec2(1.0)))){ ivec2 t = ivec2(u2 * vec2(hs)); if (dot(texelFetch(p_gn, t, 0).xyz, pn) > 0.9 && abs(texelFetch(p_gn, t, 0).w - rough) < 0.12) hv = textureLod(h_spec, u2, 0.0); }
+			sl = min(hm.w, mix(5.0, P.opt.y, smoothstep(0.03, 0.40, rough))); vec3 k = ss * mix(1.0, 2.2, rough); vec3 hc = clamp(hv.rgb, s1 - k, s1 + k); float a = 1.0 / (sl + 1.0); os = vec4(mix(hc, cs.rgb, a), mix(hv.a, cs.a, a)); } } else os = cs; sl += 1.0;
+	imageStore(o_diff, p, max(od, vec4(0.0))); imageStore(o_spec, p, max(os, vec4(0.0))); imageStore(o_mom, p, vec4(mo, len, sl));
+}

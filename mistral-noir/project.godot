@@ -1,0 +1,138 @@
+; Mistral Noir — configuration du projet Godot 4.8
+config_version=5
+
+[application]
+
+config/name="Mistral Noir"
+config/description="Jeu d'action en monde ouvert. Port-Sauveur, Méditerranée."
+config/version="1.0.0"
+run/main_scene="res://src/core/main.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.01, 0.012, 0.018, 1)
+boot_splash/show_image=false
+config/use_custom_user_dir=true
+config/custom_user_dir_name="MistralNoir"
+
+[audio]
+
+buses/default_bus_layout="res://src/core/bus_layout.tres"
+
+[autoload]
+
+G="*res://src/core/g.gd"
+Snd="*res://src/core/snd.gd"
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/mode=0
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
+
+[importer_defaults]
+
+texture={
+"compress/high_quality": false,
+"compress/lossy_quality": 0.8,
+"compress/mode": 2,
+"compress/normal_map": 0,
+"detect_3d/compress_to": 0,
+"mipmaps/generate": true
+}
+
+[layer_names]
+
+3d_physics/layer_1="monde"
+3d_physics/layer_2="vehicules"
+3d_physics/layer_3="personnages"
+3d_physics/layer_4="membres"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=60
+common/physics_interpolation=true
+3d/default_gravity=9.81
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+rendering_device/driver.windows="vulkan"
+rendering_device/fallback_to_d3d12=false
+rendering_device/fallback_to_opengl3=false
+textures/vram_compression/import_s3tc_bptc=true
+textures/default_filters/anisotropic_filtering_level=4
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/positional_shadow/atlas_size=4096
+limits/global_shader_variables/buffer_size=65536
+environment/volumetric_fog/volume_size=96
+environment/volumetric_fog/volume_depth=96
+environment/glow/upscale_mode=1
+environment/screen_space_reflection/half_size=true
+environment/ssao/quality=2
+camera/depth_of_field/depth_of_field_bokeh_quality=2
+occlusion_culling/use_occlusion_culling=false
+
+[shader_globals]
+
+g_rt_gi={
+"type": "sampler2D",
+"value": ""
+}
+g_rt_refl={
+"type": "sampler2D",
+"value": ""
+}
+g_rt_on={
+"type": "float",
+"value": 0.0
+}
+g_mat_a={
+"type": "sampler2DArray",
+"value": ""
+}
+g_mat_n={
+"type": "sampler2DArray",
+"value": ""
+}
+g_noise={
+"type": "sampler2D",
+"value": "res://assets/tex/noise.png"
+}
+g_water_n={
+"type": "sampler2D",
+"value": "res://assets/tex/water_n.png"
+}
+g_lampmap={
+"type": "sampler2D",
+"value": ""
+}
+g_rooms={
+"type": "sampler2D",
+"value": "res://assets/tex/rooms.png"
+}
+g_wet={
+"type": "float",
+"value": 0.0
+}
+g_rain={
+"type": "float",
+"value": 0.0
+}
+g_night={
+"type": "float",
+"value": 0.0
+}
+g_time={
+"type": "float",
+"value": 0.0
+}
+g_wind={
+"type": "vec3",
+"value": Vector3(1, 0, 0.3)
+}

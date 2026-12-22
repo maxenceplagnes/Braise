@@ -1,0 +1,9 @@
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 1, rgba16f) uniform restrict writeonly image2D out_img; layout(set = 0, binding = 2) uniform sampler3D vol; layout(set = 0, binding = 3) uniform sampler2D noise;
+vec3 sun_dir, moon_dir, sun_col; vec4 par; vec2 cloud_off; float frame;
+//#SKY
+//#CLOUDS
+void main(){
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy); ivec2 s = imageSize(out_img); if (any(greaterThanEqual(p, s))) return; sun_dir = P.sun.xyz; moon_dir = P.moon_dir4.xyz; sun_col = P.sun_col4.xyz; par = P.sky_par; cloud_off = P.cloud.xy; frame = float(FRAME % 64);
+	vec3 d = lut_dir((vec2(p) + 0.5) / vec2(s)); vec3 c = sky_color(d, sun_dir, par, 0.0); vec4 cl = clouds(d, vec2(p), 10); imageStore(out_img, p, vec4(c * cl.a + cl.rgb, 1.0));
+}

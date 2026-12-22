@@ -1,0 +1,64 @@
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 1) uniform accelerationStructureEXT tlas;
+layout(set = 0, binding = 2, std430) readonly buffer Q_ { vec4 q[]; } Q;
+layout(set = 0, binding = 3, std430) readonly buffer T_ { vec4 t[]; } TR;
+layout(set = 0, binding = 4, std430) readonly buffer I_ { vec4 i[]; } IN;
+layout(set = 0, binding = 5) uniform sampler2D depth_t; layout(set = 0, binding = 6) uniform sampler2D nr_t; layout(set = 0, binding = 7) uniform sampler2D lut_t; layout(set = 0, binding = 8) uniform sampler2D lamp_t; layout(set = 0, binding = 9) uniform sampler2D noise_t; layout(set = 0, binding = 10) uniform sampler2D bn_t; layout(set = 0, binding = 11) uniform sampler2D prevc_t; layout(set = 0, binding = 12) uniform sampler2D prevz_t;
+layout(set = 0, binding = 13, rgba16f) uniform restrict writeonly image2D o_diff; layout(set = 0, binding = 14, rgba16f) uniform restrict writeonly image2D o_spec; layout(set = 0, binding = 15, rgba16f) uniform restrict writeonly image2D o_gn; layout(set = 0, binding = 16, rg32f) uniform restrict writeonly image2D o_gz;
+//#FACADE
+struct Hit { float t; vec3 p; vec3 n; vec3 alb; vec3 emi; float gloss; };
+vec3 sky(vec3 d){ vec3 c = textureLod(lut_t, lut_uv(d), 0.0).rgb; return d.y < 0.0 ? c * mix(1.0, 0.35, smoothstep(0.0, -0.25, d.y)) : c; }
+vec3 lampm(vec3 p, vec3 n){ vec3 e = textureLod(lamp_t, (p.xz + n.xz * 2.0 + vec2(700.0)) / vec2(2250.0, 1300.0), 0.0).rgb; return e * P.env.x * mix(0.55, 1.0, max(n.y, 0.0)) * exp(-max(p.y - 1.0, 0.0) * 0.16); }
+bool occluded(vec3 o, vec3 d, float tmax, uint mask){ rayQueryEXT rq; rayQueryInitializeEXT(rq, tlas, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT, mask, o, 0.02, d, tmax); while (rayQueryProceedEXT(rq)) {} return rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT; }
+void quad_surface(int prim, vec3 p, vec3 rd, inout Hit h){
+	vec4 a = Q.q[prim * 5], b = Q.q[prim * 5 + 1], c = Q.q[prim * 5 + 2], d = Q.q[prim * 5 + 3], e = Q.q[prim * 5 + 4]; int st = int(c.w + 0.5); h.n = c.xyz; h.alb = d.rgb; h.emi = vec3(0.0); h.gloss = 0.0;
+	if (st >= 32){ st -= 32; float n = textureLod(noise_t, p.xz * 0.02, 0.0).g; h.alb = st <= 1 ? vec3(0.075, 0.076, 0.08) : (st == 2 || st == 3 ? vec3(0.30, 0.285, 0.26) : vec3(0.27, 0.26, 0.245)); h.alb *= 0.75 + 0.5 * n; h.alb *= mix(1.0, 0.55, P.env.y); h.gloss = P.env.y * 0.5; return; }
+	if (st == 13){ h.alb = vec3(0.30, 0.29, 0.27); return; } if (st == 14){ h.alb = vec3(0.42, 0.19, 0.10); return; } if (st == 15 || abs(c.y) > 0.5) { h.alb *= 0.62; return; }
+	float u = dot(a.xyz, p) + a.w, v = dot(b.xyz, p) + b.w; float fh, gh, ww, wh, sill; style_dims(st, fh, gh, ww, wh, sill); int flags = int(e.y + 0.5); float nb = max(e.x, 1.0); float bw = e.w / nb; float bay = floor(u / bw); float fx = u - (bay + 0.5) * bw; float f = v < gh ? 0.0 : floor((v - gh) / fh) + 1.0; float fy = v < gh ? v : v - gh - (f - 1.0) * fh; float seed = d.w; bool win = false; float wx = ww * 0.5, y0 = sill, y1 = sill + wh; bool shop = false;
+	if (f < 0.5){ if ((flags & 2) != 0){ win = v > 0.42 && v < 3.0; wx = bw; y0 = 0.42; y1 = 3.0; shop = true; } else if (st == 2 || st == 3) { win = true; wx = bw * 0.48; y0 = 0.1; y1 = gh - 0.7; } } else win = (flags & 1) != 0 && f < e.z;
+	h.alb *= 0.60;
+	if (win && abs(fx) < wx && fy > y0 && fy < y1){
+		h.alb = vec3(0.03); h.gloss = 1.0; float rr = fhash(vec3(bay, f, floor(seed * 997.0))); float rr2 = fhash(vec3(f, bay + 17.0, floor(seed * 613.0))); float lit = step(rr2, shop ? 0.62 : lit_prob(st)); h.emi = lit_color(fract(rr * 3.0), st) * lit * P.env.x * (shop ? 0.75 : 0.36);
+	}
+}
+bool trace(vec3 o, vec3 d, float tmax, uint mask, out Hit h){
+	rayQueryEXT rq; rayQueryInitializeEXT(rq, tlas, gl_RayFlagsOpaqueEXT, mask, o, 0.015, d, tmax); while (rayQueryProceedEXT(rq)) {} if (rayQueryGetIntersectionTypeEXT(rq, true) == gl_RayQueryCommittedIntersectionNoneEXT) return false;
+	h.t = rayQueryGetIntersectionTEXT(rq, true); h.p = o + d * h.t; int id = rayQueryGetIntersectionInstanceCustomIndexEXT(rq, true); int pr = rayQueryGetIntersectionPrimitiveIndexEXT(rq, true);
+	if (id == 0) quad_surface(pr >> 1, h.p, d, h);
+	else {
+		vec4 I = IN.i[id * 2], J = IN.i[id * 2 + 1]; int b = (int(J.x) + pr) * 3; vec4 p0 = TR.t[b], p1 = TR.t[b + 1], p2 = TR.t[b + 2]; mat4x3 m = rayQueryGetIntersectionObjectToWorldEXT(rq, true); vec3 n = cross(p1.xyz - p0.xyz, p2.xyz - p0.xyz); n = normalize(mat3(m) * n); h.n = n; int mt = int(p0.w + 0.5); h.emi = vec3(0.0); h.gloss = 0.0;
+		if (mt == 0) h.alb = vec3(p1.w, p2.w, 0.0); // réservé
+		if (mt == 1){ h.alb = I.rgb; h.gloss = 0.35; } else if (mt == 2){ h.alb = vec3(0.02); h.gloss = 0.8; } else if (mt == 3){ h.alb = vec3(0.5); h.emi = vec3(1.0, 0.93, 0.82) * J.y * 7.0; } else if (mt == 4){ h.alb = vec3(0.25, 0.01, 0.01); h.emi = vec3(1.0, 0.03, 0.01) * J.z * 2.5; } else if (mt == 5){ h.alb = vec3(0.03); } else if (mt == 6){ h.alb = I.rgb; } else if (mt == 7){ float k = textureLod(noise_t, h.p.xz * 0.003, 0.0).r; h.alb = mix(vec3(0.17, 0.17, 0.09), vec3(0.48, 0.44, 0.38), smoothstep(0.90, 0.72, n.y + k * 0.1)); } else if (mt == 8){ h.alb = vec3(0.012, 0.04, 0.045); h.gloss = 1.0; h.n = vec3(0.0, 1.0, 0.0); } else if (mt == 9){ h.alb = vec3(0.10, 0.15, 0.045); } else if (mt == 10) { h.alb = vec3(0.16, 0.12, 0.09); }
+	}
+	if (dot(h.n, d) > 0.0) h.n = -h.n; return true;
+}
+bool from_screen(Hit h, out vec3 c){
+	vec4 q = P.prev_vp * vec4(h.p, 1.0); if (q.w <= 0.1) return false; vec2 uv = q.xy / q.w * 0.5 + 0.5; if (any(lessThan(uv, vec2(0.01))) || any(greaterThan(uv, vec2(0.99)))) return false; float z = textureLod(prevz_t, uv, 0.0).x; float d = distance(h.p, P.prev_cam.xyz); if (z <= 0.0 || abs(z - d) > 0.12 + d * 0.012) return false;
+	c = textureLod(prevc_t, uv, 0.0).rgb; return !any(isnan(c)) && !any(isinf(c));
+}
+vec3 shade(Hit h, vec3 rd, vec2 xi, bool spec){
+	vec3 c; if (P.opt2.x > 0.5 && from_screen(h, c)) return spec ? min(c, vec3(24.0)) : min(c, vec3(5.0));
+	vec3 L = h.emi; vec3 sd = P.sun.xyz; float nl = dot(h.n, sd); vec3 sc = P.sun_col4.rgb;
+	if (nl > 0.0 && max(sc.r, sc.g) > 0.01){ vec3 t = normalize(cross(sd, abs(sd.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0))); vec3 b = cross(sd, t); float a = xi.x * 6.2832, r = sqrt(xi.y) * P.sun.w; vec3 dir = normalize(sd + (t * cos(a) + b * sin(a)) * r); if (!occluded(h.p + h.n * 0.03, dir, 1200.0, 0xFFu)) L += h.alb * sc * nl; }
+	vec3 amb = mix(sky(normalize(h.n + vec3(0.0, 0.35, 0.0))), sky(vec3(0.0, 1.0, 0.0)), 0.5) * 0.42 + P.opt2.yzw; L += h.alb * amb; L += h.alb * lampm(h.p, h.n);
+	if (h.gloss > 0.0){ vec3 r = reflect(rd, h.n); float F = 0.04 + 0.96 * pow(1.0 - clamp(dot(r, h.n), 0.0, 1.0), 5.0); L += sky(r) * F * h.gloss * (r.y > 0.0 ? 0.8 : 0.35); } return L;
+}
+void main(){
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy); ivec2 hs = P.full_half.xy / SCALE; if (any(greaterThanEqual(p, hs))) return; ivec2 fp = min(p * SCALE + SCALE / 2, P.full_half.xy - 1); float dz = texelFetch(depth_t, fp, 0).r;
+	if (dz <= 0.0){ imageStore(o_diff, p, vec4(0.0)); imageStore(o_spec, p, vec4(0.0)); imageStore(o_gn, p, vec4(0.0)); imageStore(o_gz, p, vec4(0.0)); return; }
+	vec2 uv = (vec2(fp) + 0.5) / vec2(P.full_half.xy); vec4 w = P.inv_vp * vec4(uv * 2.0 - 1.0, dz, 1.0); vec3 wp = w.xyz / w.w; vec4 nr = texelFetch(nr_t, fp, 0); vec3 n = normalize(mat3(P.cam_basis) * (nr.xyz * 2.0 - 1.0)); float rough = nr.w; if (rough > 0.5) rough = 1.0 - rough; rough /= (127.0 / 255.0); vec3 V = wp - P.cam.xyz; float dist = length(V); V /= dist;
+	int own = -1; uint mask = 0xFFu; for (int i = 0; i < int(P.opt.w); i++){ vec3 q = (P.obb_inv[i] * vec4(wp, 1.0)).xyz; if (all(lessThan(abs(q), vec3(1.0)))){ own = i; mask = uint(P.obb_delta[i][3][3]); break; } }
+	if (own >= 0) mask = 0xFFu & ~mask;
+	vec4 bn = texelFetch(bn_t, (p + ivec2(FRAME * 37, FRAME * 17)) & 127, 0); vec4 xi = fract(bn + float(FRAME & 63) * vec4(0.7548777, 0.5698403, 0.6180340, 0.3819660)); vec3 org = wp + n * (0.012 + dist * 0.0012) - V * (0.004 + dist * 0.0006);
+	// diffus : une direction en cosinus
+	float a = xi.x * 2.0 * PI, r = sqrt(xi.y); vec3 t = normalize(cross(n, abs(n.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))); vec3 b = cross(n, t); vec3 d = normalize(t * (cos(a) * r) + b * (sin(a) * r) + n * sqrt(max(0.0, 1.0 - xi.y))); Hit h; vec3 L; float ht = 60.0;
+	if (trace(org, d, P.opt.z, mask, h)){ L = shade(h, d, xi.zw, false); ht = h.t; } else L = sky(d) + P.opt2.yzw * 0.0;
+	float lm = luma(L); if (lm > P.opt.x) L *= P.opt.x / lm; imageStore(o_diff, p, vec4(L, ht));
+	// spéculaire : VNDF GGX, miroir quand la surface est lisse
+	vec4 S = vec4(L, 0.0);
+	if (rough < 0.62){
+		vec3 hn = n; if (rough > 0.07){ float al = rough * rough; vec3 Ve = vec3(dot(-V, t), dot(-V, b), dot(-V, n)); vec3 Vh = normalize(vec3(al * Ve.x, al * Ve.y, max(Ve.z, 0.001))); float l2 = Vh.x * Vh.x + Vh.y * Vh.y; vec3 T1 = l2 > 0.0 ? vec3(-Vh.y, Vh.x, 0.0) / sqrt(l2) : vec3(1.0, 0.0, 0.0); vec3 T2 = cross(Vh, T1); float rr = sqrt(xi.z * 0.85), ph = 2.0 * PI * xi.w; float t1 = rr * cos(ph), t2 = rr * sin(ph); float s = 0.5 * (1.0 + Vh.z); t2 = (1.0 - s) * sqrt(max(0.0, 1.0 - t1 * t1)) + s * t2; vec3 Nh = t1 * T1 + t2 * T2 + sqrt(max(0.0, 1.0 - t1 * t1 - t2 * t2)) * Vh; vec3 m = normalize(vec3(al * Nh.x, al * Nh.y, max(0.0, Nh.z))); hn = normalize(t * m.x + b * m.y + n * m.z); }
+		vec3 rd = reflect(V, hn); if (dot(rd, n) < 0.0) rd = normalize(rd - 2.0 * dot(rd, n) * n + n * 0.01); Hit g; if (trace(org, rd, P.opt.z * 6.0, mask, g)) S = vec4(shade(g, rd, xi.wx, true), g.t); else S = vec4(sky(rd), 900.0); float l = luma(S.rgb); float cap = mix(30.0, 6.0, smoothstep(0.05, 0.3, rough)); if (l > cap) S.rgb *= cap / l;
+	}
+	imageStore(o_spec, p, S); imageStore(o_gn, p, vec4(n, rough)); imageStore(o_gz, p, vec4(dist, float(own + 1), 0.0, 0.0));
+}
