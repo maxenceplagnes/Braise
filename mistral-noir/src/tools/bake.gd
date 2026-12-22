@@ -49,7 +49,9 @@ func arrays() -> void:
 	for suf in ["a", "n"]:
 		var L: Array[Image] = []
 		for i in names.size():
-			var im := Image.load_from_file(ProjectSettings.globalize_path("res://tools/out/tex/m%02d_%s_%s.png" % [i, names[i], suf])); im.convert(Image.FORMAT_RGBA8); im.generate_mipmaps(suf == "n"); im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_GENERIC if suf == "n" else Image.COMPRESS_SOURCE_SRGB); L.append(im)
+			var im := Image.load_from_file(ProjectSettings.globalize_path("res://tools/out/tex/m%02d_%s_%s.png" % [i, names[i], suf])); im.convert(Image.FORMAT_RGBA8)
+			if suf == "n": im.resize(1024, 1024, Image.INTERPOLATE_LANCZOS) # 2 mm par pixel suffisent au relief, la couleur garde 1 mm
+			im.generate_mipmaps(suf == "n"); im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_GENERIC if suf == "n" else Image.COMPRESS_SOURCE_SRGB); L.append(im)
 		var ta := Texture2DArray.new(); print("array ", ta.create_from_images(L), " fmt ", L[0].get_format()); print(ResourceSaver.save(ta, B + "mat_%s.res" % suf, ResourceSaver.FLAG_COMPRESS))
 	var n3 := FileAccess.get_file_as_bytes("res://tools/out/tex/vol64.bin"); var S := 64; var V: Array[Image] = []
 	for z in S: V.append(Image.create_from_data(S, S, false, Image.FORMAT_RG8, n3.slice(z * S * S * 2, (z + 1) * S * S * 2)))
