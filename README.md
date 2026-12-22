@@ -112,6 +112,7 @@ te les représente au bon moment selon ta réussite.
 | **Fair-play** 🤝 | Anti-« farm » de l'XP et des HX, recalculé à partir de l'historique synchronisé (même résultat sur tous les appareils et dans le classement de la classe). **Ce qui rapporte moins** (jamais une punition) : carte notée en moins de 1,2 s ou revue une 2e fois dans la journée ; exercice plus rapide que 30 s par étoile au-delà de 5 par jour (XP au prorata du temps) ; refaire un exercice ne compte que s'il est mieux réussi ; plusieurs onglets ou appareils en même temps : le temps n'est compté qu'une fois (séances de concentration superposées aussi) ; rendement décroissant au-delà de 200 cartes, 25 exercices et 4 h de concentration par jour (rien après 400 / 50 / 8 h) ; 4 simulations de colle et 3 épreuves par jour, une simulation bâclée ne compte pas, 2 vraies colles par date. **Carton jaune** (−50 XP et −10 HX, puis 100/25 et 200/50 si ça recommence dans le mois) : seulement pour des actions que l'écran rend impossibles (exercice validé avant la fin des 5 s, carte notée moins de 0,35 s après la réponse), enregistrées par une version à jour de l'appli, au moins 25 dans la journée et 30 % des actions. Aller vite, réviser beaucoup, saisir d'anciennes colles ou utiliser deux appareils ne peut pas en donner. Personne n'est banni ; détail dans Stats → Niveau. Règles appliquées à partir du 8 décembre 2026. |
 | **Données** | Stockage local (IndexedDB), sauvegarde/restauration en fichier, synchro Google optionnelle (cartes perso comprises). |
 | **Plusieurs appareils** ☁️ | Avec le même compte Google, un nouvel appareil récupère tout : révisions, XP et niveau, réglages, cartes, notes, carnet d'erreurs, planning, achats, classe et fiches. Chaque liste est un document à part dans le cloud (découpé au-delà de 700 Ko), seules les listes modifiées sont relues ou réécrites ; les réglages sont fusionnés un par un (le plus récent gagne, un appareil neuf n'écrase rien). Les PDF arrivent ensuite un par un (« Récupération de tes fiches · n/N », bouton « Réessayer » pour ceux qui manquent) ; un fichier en échec ne bloque plus le reste. Les fiches de la classe restent dans l'onglet Classe. |
+| **Un compte à la fois sur l'appareil** 🔐 | « Déconnexion » propose de **garder** ses données sur l'appareil ou de tout **effacer** (après une dernière synchro, et en disant ce qui n'est pas encore dans le cloud). Si un **autre compte Google** se connecte sur un appareil qui contient déjà des données, rien n'est synchronisé avant d'avoir choisi : se déconnecter, effacer l'appareil et ouvrir son compte, ou tout réunir si les deux comptes sont au même élève. |
 
 ## Essayer sur son ordinateur
 
@@ -190,6 +191,11 @@ Le forfait gratuit suffit pour une classe (1 Go stocké, 50 000 lectures par jou
 Un exercice est relié à son indication et à sa correction par son numéro (`3.17`) au sein d'une
 matière. Les fiches d'autres profs/matières marcheront si elles suivent la même logique
 (« Exercice n » en début de ligne) ; sinon, il faudra adapter le parseur.
+
+## Tests
+
+- `npm test` : tests rapides (fusion des données entre appareils, bonnes réponses uniques, compatibilité avec les anciens iPhone). GitHub les lance avant chaque publication : s'ils échouent, le site en ligne ne change pas.
+- `npm run test:e2e` : l'appli dans un vrai navigateur, avec un faux serveur (ajouter un nom pour une seule suite : `npm run test:e2e synchro`). Il faut Playwright (`npm i --no-save playwright && npx playwright install chromium`), et `ffmpeg` pour la suite `classe-qr`. Les suites qui utilisent les PDF du prof ne sont pas dans le dépôt, car il est public.
 
 ## Organisation du code
 

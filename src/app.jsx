@@ -56,6 +56,7 @@ import { MascotHost } from './components/Mascot.jsx';
 import { Ambience } from './lib/ambience.js';
 import { safeImg } from './lib/safe.js';
 import { Guard } from './components/Guard.jsx';
+import { OtherAccount } from './components/AccountGuard.jsx';
 import { lazyScreen, preloadScreens } from './components/Lazy.jsx';
 
 /** Le stockage de l'appareil ne répond pas : on l'explique, avec de quoi s'en sortir. */
@@ -76,10 +77,13 @@ function BootError({ message }) {
   );
 }
 
+// un « % » mal formé dans l'adresse (lien tronqué) ne doit pas empêcher l'appli de s'ouvrir
+const decodePart = (p) => { try { return decodeURIComponent(p); } catch { return p; } };
+
 function useRoute() {
   const read = () => {
     const [path, qs] = (location.hash.slice(1) || '/').split('?');
-    return { parts: path.split('/').filter(Boolean).map(decodeURIComponent), query: new URLSearchParams(qs || '') };
+    return { parts: path.split('/').filter(Boolean).map(decodePart), query: new URLSearchParams(qs || '') };
   };
   const [r, setR] = useState(read);
   useEffect(() => {
@@ -240,6 +244,7 @@ export function App() {
       <Guard quiet name="profil"><ProfileHost /></Guard>
       <Guard quiet name="mascotte"><MascotHost /></Guard>
       <Guard quiet name="ambiance"><Ambience /></Guard>
+      <Guard quiet name="autre compte"><OtherAccount /></Guard>
       <Toasts />
       {!['telecharger', 'install', 'download'].includes(top) && <Guard quiet name="accueil-compte"><Welcome route={top} /></Guard>}
     </div>

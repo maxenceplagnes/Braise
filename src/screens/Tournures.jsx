@@ -13,6 +13,21 @@ import { agoDay, dayKey, prettyDay } from '../lib/dates.js';
 import { Icon } from '../components/Icon.jsx';
 
 const DRAFT = 'braise-tournures-draft';
+// Brouillons : { [clé]: { key, text, at } }, un par paragraphe commencé (défi de la semaine et
+// tirages libres ne s'écrasent plus). L'ancien format ne gardait qu'un seul brouillon { key, text }.
+function readDrafts() {
+  try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null') || {}; return typeof d.key === 'string' ? (d.text ? { [d.key]: d } : {}) : d; } catch { return {}; }
+}
+function writeDraft(key, text) {
+  const all = readDrafts();
+  if (text?.trim()) all[key] = { key, text, at: Date.now() };
+  else if (all[key]) delete all[key];
+  else return;
+  const last = Object.values(all).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 8);
+  try { if (last.length) localStorage.setItem(DRAFT, JSON.stringify(Object.fromEntries(last.map((d) => [d.key, d])))); else localStorage.removeItem(DRAFT); } catch { /* stockage plein */ }
+}
+const draftKeyOf = (x) => `${x.mode}/${x.ids.join('.')}/${x.sujet}`;
+const libreHref = (c) => `#/tournures/libre/${c.ids.join('.')}~${c.sujet}`;
 const MIN_WORDS = 40;
 const say = (text) => speakParts([{ text, lang: 'en-GB' }], { key: 'tournures', onError: (m) => toast({ icon: '🔇', title: 'Lecture impossible', text: m, duration: 5000 }) });
 const Speak = ({ text }) => (canSpeak() ? <button class="btn icon ghost tn-say" onClick={(e) => { e.preventDefault(); e.stopPropagation(); say(text); }} aria-label="Écouter" title="Écouter"><Icon name="speaker" size={15} /></button> : null);
@@ -25,7 +40,10 @@ const Dots = ({ n }) => <span class="tn-dots" title={`${Math.min(n, 3)}/3 emploi
 export function Tournures({ arg, sub }) {
   useEffect(() => () => stopParts(), []);
   if (arg === 'defi') return <Write mode="defi" key="defi" />;
-  if (arg === 'libre') return <Write mode="libre" want={(sub || '').split('.').filter((id) => TOURNURE_BY_ID[id])} key={`libre/${sub || ''}`} />;
+  if (arg === 'libre') {
+    const [ids, sujet] = (sub || '').split('~');
+    return <Write mode="libre" want={ids.split('.').filter((id) => TOURNURE_BY_ID[id])} sujet={SUJETS[sujet] ? Number(sujet) : null} key={`libre/${sub || ''}`} />;
+  }
   if (arg === 'voir') return <Write mode="voir" attemptId={sub} key={`voir/${sub}`} />;
   if (arg === 'transfo') return <Drill focus={(sub || '').split('.').filter((id) => TOURNURE_BY_ID[id])} key={`tr/${sub || ''}`} />;
   return <Home />;
@@ -36,16 +54,20 @@ function Home() {
   const s = useStore();
   const hist = history(s);
   const m = useMemo(() => mastery(hist), [s.kv.tournures]);
-  const ch = weekly();
   const wk = weekId();
   const done = hist.filter((x) => x.mode === 'defi' && x.week === wk).sort((a, b) => b.ts - a.ts)[0];
+  const ch = done?.ids?.length ? { ids: done.ids, sujet: done.sujet } : weekly();
+  // brouillons à reprendre (celui du défi en cours s'ouvre avec le défi)
+  const drafts = Object.values(readDrafts()).filter((d) => d.key !== draftKeyOf({ ...ch, mode: 'defi' }))
+    .map((d) => { const [, ids, sujet] = d.key.split('/'); return { ...d, ids: ids.split('.'), sujet: Number(sujet) }; })
+    .filter((d) => SUJETS[d.sujet] && d.ids.length === 3 && d.ids.every((id) => TOURNURE_BY_ID[id])).sort((a, b) => (b.at || 0) - (a.at || 0));
   const acquired = TOURNURES.filter((t) => isAcquired(m[t.id])).length;
   const paras = hist.filter((x) => x.mode !== 'transfo').sort((a, b) => b.ts - a.ts);
   const toCards = (t) => {
     const n = addVocab(t.ex.map(([en, fr]) => ({ en, fr, theme: 'Tournures C1', source: t.name })));
     toast({ icon: '🃏', title: n ? `${n} carte${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''}` : 'Déjà dans tes cartes', text: n ? 'Recto en français : à toi de retrouver la tournure.' : '', duration: 3500 });
   };
-  const practise = (id) => { const c = drawChallenge(`libre:${Date.now()}`, TOURNURES, SUJETS.length, [id]); location.hash = `#/tournures/libre/${c.ids.join('.')}`; };
+  const practise = (id) => { const c = drawChallenge(`libre:${Date.now()}`, TOURNURES, SUJETS.length, [id]); location.hash = libreHref(c); };
   return (
     <div class="tn-page">
       {BACK_OUTILS}
@@ -88,6 +110,18 @@ function Home() {
           <span class="small muted">Trois autres tournures, un autre sujet, autant de fois que tu veux</span>
         </button>
       </div>
+
+      {drafts.length > 0 && (
+        <div class="card tn-hist">
+          <div class="eyebrow" style={{ padding: '10px 10px 2px' }}>Brouillons à reprendre</div>
+          {drafts.map((d) => (
+            <a class="row between" href={libreHref(d)}>
+              <span class="small ellipsis">{SUJETS[d.sujet][0]}</span>
+              <span class="tiny faint" style={{ whiteSpace: 'nowrap' }}>{countWords(d.text)} mots</span>
+            </a>
+          ))}
+        </div>
+      )}
 
       <div class="card tn-progress">
         <div class="row between"><b>{acquired} / {TOURNURES.length} tournures acquises</b><span class="tiny faint">3 emplois réussis = acquise</span></div>
@@ -149,38 +183,44 @@ function Home() {
 }
 
 /* ---------------------------------------------------------------- paragraphe */
-function Write({ mode, want = [], attemptId }) {
+function Write({ mode, want = [], sujet = null, attemptId }) {
   const s = useStore();
   const saved = attemptId ? history(s).find((x) => x.id === attemptId) : null;
   const wk = weekId();
   const [setup, setSetup] = useState(() => {
     if (saved) return { ids: saved.ids, sujet: saved.sujet, mode: saved.mode, week: saved.week };
     if (mode === 'defi') { const c = weekly(); return { ...c, mode, week: wk }; }
+    if (want.length === 3 && sujet != null) return { ids: want, sujet, mode };
     const c = drawChallenge(`libre:${Date.now()}`, TOURNURES, SUJETS.length, want);
     return { ...c, mode };
   });
   const list = setup.ids.map((id) => TOURNURE_BY_ID[id]).filter(Boolean);
-  const draftKey = `${setup.mode}/${setup.ids.join('.')}/${setup.sujet}`;
-  const [text, setText] = useState(() => { try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); return d?.key === draftKey ? d.text : ''; } catch { return ''; } });
+  const draftKey = draftKeyOf(setup);
+  const [text, setText] = useState(() => (saved ? '' : (readDrafts()[draftKey] || readDrafts()[draftKeyOf({ ...setup, mode: 'defi' })])?.text || ''));
   const [item, setItem] = useState(saved || null);
-  useEffect(() => { if (!item) localStorage.setItem(DRAFT, JSON.stringify({ key: draftKey, text })); }, [text, draftKey, item]);
+  const typed = useRef(false); // rien n'est écrit tant qu'on n'a pas touché au texte
+  useEffect(() => { if (!item && typed.current) writeDraft(draftKey, text); }, [text, draftKey, item]);
+  // l'adresse retient le tirage : revenir en arrière ou recharger retombe sur le même exercice
+  useEffect(() => { if (mode === 'libre' && !item) window.history.replaceState(null, '', libreHref(setup)); }, [draftKey]);
   const live = useMemo(() => detectTournures(text, list).at, [text, setup]);
   const n = countWords(text);
 
   if (mode === 'voir' && !saved) return <div class="tn-page">{BACK}<p class="muted">Paragraphe introuvable.</p></div>;
-  if (item) return <Result item={item} list={list} onItem={setItem} onRewrite={() => { setText(item.text); setItem(null); }} />;
+  if (item) return <Result item={item} list={list} onItem={setItem} onRewrite={() => { typed.current = true; setText(item.text); setItem(null); }} />;
 
   const check = () => {
     const det = detectTournures(text, list);
     const found = {}; const quotes = {};
     for (const t of list) { const i = det.at[t.id]; found[t.id] = i >= 0; quotes[t.id] = i >= 0 ? det.sents[i] : ''; }
     const it = saveTournure({ mode: setup.mode, week: setup.week, ids: setup.ids, sujet: setup.sujet, text, words: n, found, auto: { ...found }, quotes });
-    localStorage.removeItem(DRAFT);
+    writeDraft(draftKey, '');
+    writeDraft(draftKeyOf({ ...setup, mode: 'defi' }), '');
     setItem(it);
     scrollTo(0, 0);
   };
   const reroll = (keepIds) => {
     const c = drawChallenge(`libre:${Date.now()}`, TOURNURES, SUJETS.length);
+    if (typed.current) writeDraft(draftKey, ''); // le texte suit le nouveau tirage
     setSetup(keepIds ? { ...setup, sujet: c.sujet === setup.sujet ? (c.sujet + 1) % SUJETS.length : c.sujet } : { ...setup, ids: c.ids });
   };
   return (
@@ -209,7 +249,7 @@ function Write({ mode, want = [], attemptId }) {
       </div>
       <div class="card" style={{ marginTop: 12 }}>
         <div class="row between"><b class="small">Ton paragraphe</b><span class={`tiny ${n >= MIN_WORDS ? 'faint' : 'muted'}`}>{n} mots · vise 120 à 180</span></div>
-        <textarea class="input tn-text" rows={10} placeholder="Write a well-argued paragraph in English…" value={text} onInput={(e) => setText(e.currentTarget.value)} spellcheck={false} />
+        <textarea class="input tn-text" rows={10} placeholder="Write a well-argued paragraph in English…" value={text} onInput={(e) => { typed.current = true; setText(e.currentTarget.value); }} spellcheck={false} />
         <div class="row wrap" style={{ gap: 8, marginTop: 10, alignItems: 'center' }}>
           <button class="btn primary" disabled={n < MIN_WORDS} onClick={check}><Icon name="check" size={16} /> Vérifier mes tournures</button>
           {n < MIN_WORDS && <span class="tiny faint">au moins {MIN_WORDS} mots</span>}

@@ -9,7 +9,12 @@ export const SI_PARSER_VERSION = 1;
 
 const Q_RE = /^\s*(?:Q\s?\.?\s?(\d{1,2})|Question\s+(\d{1,2})|Exercice\s+(\d{1,2}))\s*[.:)–-]?(?=\s|$)/i;
 const NUM_EX_RE = /^\s*(\d{1,2})\s*[.)]\s+(?=[A-ZÀ-Ý])/; // « 1. Calculer… » (corrigé de TD)
-const HEAD_RE = /^\s*(\d{1,2}(?:\.\d{1,2}){0,3})(?:\s*[.)]\s*|(?<=\d\.\d{1,2})\s+)(\S.*)$/;
+const HEAD_RE = /^\s*(\d{1,2}(?:\.\d{1,2}){0,3})(\s*[.)]\s*|\s+)(\S.*)$/;
+/** Intertitre numéroté : [, numéro, titre]. Sans point ni parenthèse, il faut au moins « 1.2 ». */
+export function headMatch(t) {
+  const m = String(t).match(HEAD_RE);
+  return m && (m[2].trim() || m[1].includes('.')) ? [m[0], m[1], m[3]] : null;
+}
 const ROMAN_RE = /^\s*([IVX]{1,4})\s*[.–-]\s+(\S.*)$/;
 const LETTER_RE = /^\s*([a-h])\s*\)\s*(\S.*)$/;
 const PAGE_NUM_RE = /^\s*(page\s*)?\d{1,3}(\s*\/\s*\d{1,3})?\s*$/i;
@@ -19,9 +24,9 @@ const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1).replace(/\s+\S*$/, '
 /** « NOTION de SYSTÈMES » → « Notion de systèmes » (les sigles courts restent : SysML, SLCI). */
 const ACRONYMS = /^(SLCI|FTBO|FTBF|PID|SNCF|NASA|CNES|EADS|MPSI|PCSI|SI|CI|PFD|PFS|TEC|TRD|ISO|USB|SYSML)$/;
 function tidyCase(t) {
-  const caps = t.match(/(?<![\p{L}])\p{Lu}{3,}(?![\p{L}])/gu) || [];
+  const caps = (t.match(/\p{L}+/gu) || []).filter((w) => /^\p{Lu}{3,}$/u.test(w));
   if (caps.filter((w) => !ACRONYMS.test(w)).length < 1 || (caps.length < 2 && !/\p{Lu}{5,}/u.test(t))) return t;
-  const s = t.replace(/(?<![\p{L}])\p{Lu}{2,}(?![\p{L}])/gu, (w) => (ACRONYMS.test(w) ? w : w.toLowerCase()));
+  const s = t.replace(/\p{L}+/gu, (w) => (!/^\p{Lu}{2,}$/u.test(w) || ACRONYMS.test(w) ? w : w.toLowerCase()));
   return s === t ? t : s.replace(/^\s*\p{Ll}/u, (c) => c.toUpperCase());
 }
 
@@ -213,11 +218,11 @@ export async function parseSiPdf(pdf, { role = 'auto', k = 1, chapter = 'SI', ti
     for (const pg of pages) {
       for (const l of pg.body) {
         // titre de partie : gros, centré, non numéroté (« Étude temporelle des systèmes du premier ordre »)
-        if (l.size >= body * 1.15 && !HEAD_RE.test(l.text) && letters(l.text) >= 8 && l.x > margin + 30 && l.base < pg.H * 0.3 && l.text.length < 110) {
+        if (l.size >= body * 1.15 && !headMatch(l.text) && letters(l.text) >= 8 && l.x > margin + 30 && l.base < pg.H * 0.3 && l.text.length < 110) {
           heads.push({ page: pg.num, y: l.top, level: 0, text: siHeading(l.text) });
           continue;
         }
-        let m = l.text.match(HEAD_RE), level = m ? m[1].split('.').length : 0;
+        let m = headMatch(l.text), level = m ? m[1].split('.').length : 0;
         if (!m && (m = l.text.match(ROMAN_RE))) level = 1;
         if (!m && l.size >= body * 1.1 && (m = l.text.match(LETTER_RE))) level = 2;
         if (!m || l.x > margin + 16 || letters(m[2]) < 3 || l.text.length > 120) continue;

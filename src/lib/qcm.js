@@ -243,8 +243,8 @@ const C6 = [
   () => { const a = pick([2, 3, -1, -2]);
     const v = a > 0 ? `\\frac{e^{${a}} - 1}{${a}}` : `${a === -1 ? '1 - e^{-1}' : `\\frac{1 - e^{${a}}}{${-a}}`}`;
     return { q: `Que vaut $\\displaystyle\\int_0^{1} e^{${a === -1 ? '-' : a}x}\\,dx$ ?`, a: $(v),
-      w: [a > 0 ? `e^{${a}} - 1` : `e^{${a}} - 1`, `${a}(e^{${a}} - 1)`, `\\frac{e^{${a}}}{${Math.abs(a)}}`, `e^{${a}}`].map($),
-      x: `Une primitive est $x \\mapsto \\frac{e^{${a}x}}{${a}}$ : on obtient $\\frac{e^{${a}} - 1}{${a}}$.` }; },
+      w: [a > 0 ? `e^{${a}} - 1` : `e^{${a}} - 1`, a === -1 ? 'e^{-1} + 1' : `${a}(e^{${a}} - 1)`, a === -1 ? '-e^{-1}' : `\\frac{e^{${a}}}{${Math.abs(a)}}`, `e^{${a}}`].map($),
+      x: a === -1 ? 'Une primitive est $x \\mapsto -e^{-x}$ : on obtient $-e^{-1} + 1$.' : `Une primitive est $x \\mapsto \\frac{e^{${a}x}}{${a}}$ : on obtient $\\frac{e^{${a}} - 1}{${a}}$.` }; },
   () => { const a = ri(1, 3), m = ri(2, 4), b = a * m;
     return { q: `Que vaut $\\displaystyle\\int_{${a}}^{${b}} \\frac{dx}{x}$ ?`, a: $(`\\ln ${m}`), w: uniq([fr(b - a, a * b), `\\frac{1}{${m}}`, `\\ln ${b + a}`, String(m)]).map($),
       x: `$[\\ln x]_{${a}}^{${b}} = \\ln ${b} - \\ln ${a} = \\ln\\frac{${b}}{${a}} = \\ln ${m}$.` }; },

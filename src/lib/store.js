@@ -30,11 +30,13 @@ import { APP_VERSION } from './version.js';
 
 export const DEFAULT_SETTINGS = { dailyGoal: 3, newCardsPerDay: 10, vocabLists: {}, vocabDir: 'both', grammarOff: {}, theme: 'auto', newOrder: 'easy', activeChapters: {}, overrides: {} };
 
+const emptyLists = () => Object.fromEntries(sync.LIST_KEYS.map((k) => [k, sync.emptyOf(k)]));
+
 let state = {
   ready: false,
   docs: [],
   logs: [],
-  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, settingsStamps: {}, docsMeta: [], userCards: [], cardEdits: {}, colles: [], myArticles: [], purchases: [], programmes: [], events: [], planningEdits: [], colloscopes: [], focus: [], seasons: [], gammes: [], grades: [], timetable: [], games: [], mistakes: [], qcmAi: [], cardsAi: [], themes: [], itc: [], philo: [], citations: [], syntheses: [], concours: [], declics: [], ecoutes: [], tournures: [] },
+  kv: { settings: DEFAULT_SETTINGS, subjects: DEFAULT_SUBJECTS, frozenDays: [], deletedDocs: [], settingsUpdatedAt: 0, settingsStamps: {}, tomb: {}, myArticles: [], ...emptyLists() },
   challenges: null,
   hx: { earned: 0, spent: 0, balance: 0, rows: [], owned: new Set() },
   news: null, // articles d'actualité (news.json)
@@ -244,83 +246,25 @@ export async function init() {
   } finally { clearTimeout(timer); }
 }
 async function initInner() {
-  const [docs, logs, settings, subjects, frozenDays, deletedDocs, settingsUpdatedAt, plan, userCards, cardEdits, colles, myArticles, newsCache, purchases, programmes, events, planningEdits, colloscopesKv, focusKv, seasonsKv, gammesKv, gradesKv, timetableKv, gamesKv, mistakesKv, settingsStamps, docsMetaKv, qcmAiKv, cardsAiKv, themesKv, itcKv, philoKv, citationsKv, synthesesKv, concoursKv, declicsKv, ecoutesKv, tournuresKv] = await Promise.all([
-    db.all('docs'),
-    db.all('logs'),
-    db.get('kv', 'settings'),
-    db.get('kv', 'subjects'),
-    db.get('kv', 'frozenDays'),
-    db.get('kv', 'deletedDocs'),
-    db.get('kv', 'settingsUpdatedAt'),
-    db.get('kv', 'plan'),
-    db.get('kv', 'userCards'),
-    db.get('kv', 'cardEdits'),
-    db.get('kv', 'colles'),
-    db.get('kv', 'myArticles'),
-    db.get('kv', 'newsCache'),
-    db.get('kv', 'purchases'),
-    db.get('kv', 'programmes'),
-    db.get('kv', 'events'),
-    db.get('kv', 'planningEdits'),
-    db.get('kv', 'colloscopes'),
-    db.get('kv', 'focus'),
-    db.get('kv', 'seasons'),
-    db.get('kv', 'gammes'),
-    db.get('kv', 'grades'),
-    db.get('kv', 'timetable'),
-    db.get('kv', 'games'),
-    db.get('kv', 'mistakes'),
-    db.get('kv', 'settingsStamps'),
-    db.get('kv', 'docsMeta'),
-    db.get('kv', 'qcmAi'),
-    db.get('kv', 'cardsAi'),
-    db.get('kv', 'themes'),
-    db.get('kv', 'itc'),
-    db.get('kv', 'philo'),
-    db.get('kv', 'citations'),
-    db.get('kv', 'syntheses'),
-    db.get('kv', 'concours'),
-    db.get('kv', 'declics'),
-    db.get('kv', 'ecoutes'),
-    db.get('kv', 'tournures'),
+  // toute liste synchronisée est relue ici : une nouvelle liste n'a qu'à être ajoutée à LIST_KEYS
+  const kvKeys = ['settings', 'subjects', 'frozenDays', 'deletedDocs', 'tomb', 'settingsUpdatedAt', 'settingsStamps', 'myArticles', ...sync.LIST_KEYS];
+  const [docs, logs, plan, newsCache, ...values] = await Promise.all([
+    db.all('docs'), db.all('logs'), db.get('kv', 'plan'), db.get('kv', 'newsCache'), ...kvKeys.map((k) => db.get('kv', k)),
   ]);
+  const got = Object.fromEntries(kvKeys.map((k, i) => [k, values[i]]));
+  const { settings, settingsUpdatedAt } = got;
   const kv = {
+    ...Object.fromEntries(sync.LIST_KEYS.map((k) => [k, got[k] || sync.emptyOf(k)])),
     settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
-    subjects: subjects?.length ? subjects : DEFAULT_SUBJECTS,
-    frozenDays: frozenDays || [],
-    deletedDocs: deletedDocs || [],
+    subjects: got.subjects?.length ? got.subjects : DEFAULT_SUBJECTS,
+    frozenDays: got.frozenDays || [],
+    deletedDocs: got.deletedDocs || [],
+    tomb: got.tomb || {},
     settingsUpdatedAt: settingsUpdatedAt || 0,
     // date de chaque réglage (fusion clé par clé entre appareils) ; un appareil d'avant cette
     // version date tous ses réglages de leur dernière modification, un appareil neuf de 0
-    settingsStamps: settingsStamps || (settingsUpdatedAt ? Object.fromEntries(Object.keys(settings || {}).map((k) => [k, settingsUpdatedAt])) : {}),
-    docsMeta: docsMetaKv || [],
-    userCards: userCards || [],
-    cardEdits: cardEdits || {},
-    colles: colles || [],
-    myArticles: myArticles || [],
-    purchases: purchases || [],
-    programmes: programmes || [],
-    events: events || [],
-    planningEdits: planningEdits || [],
-    colloscopes: colloscopesKv || [],
-    focus: focusKv || [],
-    seasons: seasonsKv || [],
-    gammes: gammesKv || [],
-    grades: gradesKv || [],
-    timetable: timetableKv || [],
-    games: gamesKv || [],
-    mistakes: mistakesKv || [],
-    qcmAi: qcmAiKv || [],
-    cardsAi: cardsAiKv || [],
-    themes: themesKv || [],
-    itc: itcKv || [],
-    philo: philoKv || [],
-    citations: citationsKv || [],
-    syntheses: synthesesKv || [],
-    concours: concoursKv || [],
-    declics: declicsKv || [],
-    ecoutes: ecoutesKv || [],
-    tournures: tournuresKv || [],
+    settingsStamps: got.settingsStamps || (settingsUpdatedAt ? Object.fromEntries(Object.keys(settings || {}).map((k) => [k, settingsUpdatedAt])) : {}),
+    myArticles: got.myArticles || [],
   };
   // le paquet d'anglais (vocabulaire + grammaire) est toujours là
   if (!kv.subjects.some((x) => x.id === 'anglais')) kv.subjects = [...kv.subjects, SUBJECT_PRESETS.find((p) => p.id === 'anglais')];
@@ -343,9 +287,23 @@ async function initInner() {
   }, 60_000);
   if (sync.syncAvailable) {
     set({ sync: { ...state.sync, status: 'loading' } });
-    sync.watchAuth((user) => {
+    let authSeq = 0;
+    sync.watchAuth(async (user) => {
+      const seq = ++authSeq;
+      if (user) {
+        // les données de l'appareil appartiennent à un autre compte : on ne mélange rien, on demande
+        const owner = await dataOwner();
+        if (seq !== authSeq) return;
+        if (owner && owner.uid !== user.uid) {
+          authUser = null;
+          set({ user: null, otherAccount: { user, owner }, sync: { ...state.sync, status: 'signedout' } });
+          return;
+        }
+        if (owner?.name !== user.name || !owner.claimed) await claimData(user);
+        if (seq !== authSeq) return;
+      }
       authUser = user;
-      set({ user: withProfile(user), sync: { ...state.sync, status: user ? 'idle' : 'signedout' } });
+      set({ user: withProfile(user), otherAccount: null, sync: { ...state.sync, status: user ? 'idle' : 'signedout' } });
       if (user) syncNow();
     });
     // retour dans l'appli : on regarde ce qui a changé ailleurs, mais pas à chaque clic de fenêtre
@@ -583,14 +541,26 @@ export function applyTheme(theme = state.kv.settings.theme) {
 }
 
 // ---------------- Matières & chapitres ----------------
+/** Suppressions datées, pour que la synchro sache laquelle est la plus récente : supprimer ou remettre. */
+function markTomb(key, del) {
+  const cur = state.kv.tomb?.[key];
+  return { ...(state.kv.tomb || {}), [key]: { del, updatedAt: Math.max(Date.now(), (cur?.updatedAt || 0) + 1) } };
+}
+/** Un PDF de nouveau là (réimporté, restauré) : il n'est plus « supprimé », ici ni sur les autres appareils. */
+async function undeleteDoc(id) {
+  if (!state.kv.deletedDocs.includes(id) && !state.kv.tomb?.[`doc:${id}`]?.del) return;
+  await saveKv({ deletedDocs: state.kv.deletedDocs.filter((x) => x !== id), tomb: markTomb(`doc:${id}`, false) });
+}
+
 export function addSubject(subject) {
   if (state.kv.subjects.some((s) => s.id === subject.id)) return;
-  saveKv({ subjects: [...state.kv.subjects, subject] });
+  const key = `sub:${subject.id}`;
+  saveKv({ subjects: [...state.kv.subjects, subject], ...(state.kv.tomb?.[key] ? { tomb: markTomb(key, false) } : {}) });
 }
 
 export function removeSubject(id) {
   if (state.docs.some((d) => d.subjectId === id)) return false;
-  saveKv({ subjects: state.kv.subjects.filter((s) => s.id !== id) });
+  saveKv({ subjects: state.kv.subjects.filter((s) => s.id !== id), tomb: markTomb(`sub:${id}`, true) });
   return true;
 }
 
@@ -845,8 +815,7 @@ export async function importFiles(files, { subjectId = 'maths', kindHint = null,
       const doc = { id, name: file.name, subjectId, kind: parsed.kind, size: buffer.byteLength, addedAt: Date.now(), parsed, ...(kindHint ? (kindSet != null ? { kindSet } : {}) : { kindSet: false }) };
       await db.put('blobs', buffer, id);
       await db.put('docs', doc);
-      const deletedDocs = state.kv.deletedDocs.filter((x) => x !== id);
-      if (deletedDocs.length !== state.kv.deletedDocs.length) await saveKv({ deletedDocs });
+      await undeleteDoc(id);
       recompute({ docs: [...state.docs, doc] });
       const counts = { statement: 0, hint: 0, correction: 0, card: 0 };
       for (const it of parsed.items) counts[it.role]++;
@@ -928,7 +897,7 @@ export async function deleteDoc(docId) {
   await db.del('blobs', docId);
   forgetPdf(docId);
   recompute({ docs: state.docs.filter((d) => d.id !== docId) });
-  await saveKv({ deletedDocs: [...new Set([...state.kv.deletedDocs, docId])] });
+  await saveKv({ deletedDocs: [...new Set([...state.kv.deletedDocs, docId])], tomb: markTomb(`doc:${docId}`, true) });
   ensurePlan(true);
 }
 
@@ -960,6 +929,7 @@ async function putSiDoc(buffer, job, mem) {
   const doc = { id, name: f.name, subjectId: 'si', kind: parsed.kind, size: buffer.byteLength, addedAt: existing?.addedAt || Date.now(), parsed, si };
   await db.put('blobs', buffer, id);
   await db.put('docs', doc);
+  if (job.force) await undeleteDoc(id);
   // nouvelle version d'un fichier déjà synchronisé : l'ancienne disparaît (l'historique reste, les numéros aussi)
   const prev = mem.files?.[f.fileid]?.docId;
   if (prev && prev !== id && state.docs.some((d) => d.id === prev && d.si)) {
@@ -1900,6 +1870,8 @@ function flushSync() {
 }
 
 let syncing = false;
+const UNREAD_RETRY = [30_000, 120_000, 600_000];
+let unreadTries = 0;
 const lastPullKey = (uid) => `lastPull:${uid}`;
 export async function syncNow() {
   if (!state.user) return;
@@ -1942,33 +1914,40 @@ export async function syncNow() {
       getBlob: (id) => db.get('blobs', id),
     });
     if (state.user?.uid !== uid) return; // déconnecté entre-temps
-    // logs
+    // Le résultat est fondu dans l'état ACTUEL, d'un seul tenant (aucun « await » avant recompute) :
+    // une révision ou un réglage enregistré pendant la synchro n'est donc jamais écrasé.
     const known = new Set(state.logs.map((l) => l.id));
     const pushed = new Set(res.pushedLogIds);
-    const logs = state.logs.map((l) => (pushed.has(l.id) ? { ...l, synced: true } : l));
-    const fresher = [];
-    for (const l of res.logs) if (!known.has(l.id)) { logs.push(l); fresher.push(l); }
-    await db.putMany('logs', logs.filter((l) => pushed.has(l.id) || !known.has(l.id)));
+    const fresher = [], touched = [];
+    const logs = state.logs.map((l) => { if (!pushed.has(l.id)) return l; const x = { ...l, synced: true }; touched.push(x); return x; });
+    for (const l of res.logs) if (!known.has(l.id)) { known.add(l.id); logs.push(l); fresher.push(l); touched.push(l); }
+    if (kvVersion !== version) { res.kv = sync.mergeKv(state.kv, res.kv); againMs = Math.min(againMs, 2500); }
+    const classBefore = state.kv.settings.classCode;
+    const kvKeys = Object.keys(res.kv);
+    res.kv = { ...state.kv, ...res.kv }; // les clés non synchronisées (articles collés) restent
+    // documents supprimés ailleurs
+    const gone = new Set(res.kv.deletedDocs);
+    const dropped = state.docs.filter((d) => gone.has(d.id));
+    recompute({ logs, kv: res.kv, docs: state.docs.filter((d) => !gone.has(d.id)) });
+    // une matière qui a encore des fiches ici ne disparaît pas
+    for (const id of new Set(state.docs.map((d) => d.subjectId))) ensureSubject(id);
+    // puis sur le disque, en relisant l'état à chaque écriture (il a pu changer entre-temps)
+    await db.putMany('logs', touched);
+    for (const d of dropped) { await db.del('docs', d.id); await db.del('blobs', d.id); }
+    for (const k of kvKeys) await db.put('kv', state.kv[k], k);
     await db.put('kv', res.lastPull, lastPullKey(uid));
     await db.put('kv', uid, 'lastUid');
     await db.put('kv', Date.now(), `synced:${uid}`);
-    // kv : si on a modifié quelque chose pendant la synchro (rejoindre une classe, un achat…),
-    // on refusionne avec l'état actuel au lieu de l'écraser par l'état du début de la synchro
-    if (kvVersion !== version) { res.kv = sync.mergeKv(state.kv, res.kv); againMs = Math.min(againMs, 2500); }
-    for (const [k, v] of Object.entries(res.kv)) await db.put('kv', v, k);
-    const classBefore = state.kv.settings.classCode;
-    res.kv = { ...state.kv, ...res.kv }; // les clés non synchronisées (articles collés) restent
-    // documents supprimés ailleurs
-    let docs = state.docs.filter((d) => !res.deleted.includes(d.id));
-    for (const d of state.docs) if (res.deleted.includes(d.id)) { await db.del('docs', d.id); await db.del('blobs', d.id); }
-    recompute({ logs, kv: res.kv, docs });
+    res.commit?.();
+    // une liste illisible sur le serveur : on réessaie tout seul, de moins en moins souvent
+    if (res.unread?.length) { const wait = UNREAD_RETRY[unreadTries++]; if (wait) againMs = Math.min(againMs, wait); } else unreadTries = 0;
     if (fresh && fresher.length) {
       toast({ icon: '☁️', title: 'Progression récupérée', text: `${fresher.length} révision${fresher.length > 1 ? 's' : ''} et ton niveau${res.toFetch.length ? ` ; tes ${res.toFetch.length} fiche${res.toFetch.length > 1 ? 's' : ''} arrivent` : ''}.`, duration: 5000 });
     }
     if (res.kv.settings.classCode && res.kv.settings.classCode !== classBefore) enterClassNow(true);
     // découpage refait par Gemini (ou annulé) sur un autre appareil
     for (const meta of res.kv.docsMeta || []) {
-      const d = docs.find((x) => x.id === meta.id);
+      const d = state.docs.find((x) => x.id === meta.id);
       if (!d || (meta.aiAt || 0) <= (d.aiAt || 0)) continue;
       const buffer = await db.get('blobs', d.id);
       if (!buffer) continue;
@@ -1976,8 +1955,7 @@ export async function syncNow() {
       const { aiPlan, ...rest } = d;
       const updated = { ...rest, kind: parsed.kind, parsed, aiAt: meta.aiAt, ...(meta.aiPlan ? { aiPlan: meta.aiPlan } : {}) };
       await db.put('docs', updated);
-      docs = docs.map((x) => (x.id === d.id ? updated : x));
-      recompute({ docs });
+      recompute({ docs: state.docs.map((x) => (x.id === d.id ? updated : x)) });
     }
     applyTheme();
     refreshUser();
@@ -2320,6 +2298,58 @@ export const signIn = () => sync.signIn().catch((e) => {
 });
 export const signOut = () => sync.signOut();
 
+// ---------------- À qui sont les données de l'appareil ? ----------------
+// Un appareil ne garde les données que d'un compte à la fois. Sans cette vérification, se connecter
+// avec un second compte Google enverrait les notes et l'historique du premier dans le cloud du second.
+async function dataOwner() {
+  const o = await db.get('kv', 'owner');
+  if (o?.uid) return { ...o, claimed: true, syncedAt: (await db.get('kv', `synced:${o.uid}`)) || null };
+  const uid = await db.get('kv', 'lastUid'); // appareils d'avant cette version
+  return uid ? { uid, name: null, syncedAt: (await db.get('kv', `synced:${uid}`)) || null } : null;
+}
+const claimData = (user) => db.put('kv', { uid: user.uid, name: user.name || null }, 'owner');
+
+/** Efface tout de cet appareil (données, brouillons, clé Gemini), sans toucher au cloud, puis recharge. */
+export async function wipeDevice() {
+  authUser = null;
+  set({ user: null, otherAccount: null });
+  await db.clear();
+  const keep = ['braise-installed', 'braise-install-later', 'braise-server-pause', 'braise-emulator'];
+  for (const k of Object.keys(localStorage)) if (k.startsWith('braise-') && !keep.includes(k)) localStorage.removeItem(k);
+  location.reload();
+}
+/** Second compte sur l'appareil : 'switch' (effacer et passer au nouveau), 'merge' (tout réunir), 'cancel'. */
+export async function resolveOtherAccount(choice) {
+  const o = state.otherAccount;
+  if (!o) return;
+  if (choice === 'switch') return wipeDevice(); // au rechargement, le nouveau compte récupère ses données
+  if (choice === 'merge') { await claimData(o.user); location.reload(); return; }
+  set({ otherAccount: null });
+  await sync.signOut();
+}
+/**
+ * Avant d'effacer l'appareil : dernière synchro, puis ce qui n'est pas encore dans le cloud
+ * (textes à afficher ; liste vide si tout y est).
+ */
+export async function pendingBeforeWipe() {
+  const u = state.user;
+  if (!u) return [];
+  const done = (async () => {
+    while (syncing) await new Promise((ok) => setTimeout(ok, 200));
+    await syncNow();
+  })();
+  await Promise.race([done, new Promise((ok) => setTimeout(ok, 45_000))]);
+  const out = [];
+  if (state.sync.status !== 'ok' || state.sync.problems?.length) out.push('la dernière synchronisation n’a pas abouti');
+  const n = state.logs.filter((l) => !l.synced).length;
+  if (n) out.push(`${n} révision${n > 1 ? 's' : ''} pas encore envoyée${n > 1 ? 's' : ''}`);
+  let up = [];
+  try { up = JSON.parse(localStorage.getItem(`braise-uploaded:${u.uid}`) || '[]'); } catch { /* rien */ }
+  const d = state.docs.filter((x) => !x.si && !up.includes(x.id)).length;
+  if (d) out.push(`${d} PDF pas encore envoyé${d > 1 ? 's' : ''}`);
+  return out;
+}
+
 // ---------------- Sauvegarde ----------------
 export async function exportBackup() {
   const docs = [];
@@ -2360,6 +2390,9 @@ export async function importBackup(file) {
     docs = [...docs, doc];
   }
   recompute({ logs, kv, docs });
+  // une fiche restaurée n'est plus « supprimée » (sinon la prochaine synchro l'effacerait)
+  for (const { meta } of data.docs) if (state.docs.some((d) => d.id === meta.id)) await undeleteDoc(meta.id);
+  for (const id of new Set(state.docs.map((d) => d.subjectId))) ensureSubject(id);
   upgradeDocs();
   applyTheme();
   ensurePlan(true);

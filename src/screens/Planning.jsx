@@ -309,7 +309,22 @@ function EventSheet({ e, onClose, onEdit }) {
   const links = prepLinks(e);
   const n = diffDays(e.date, s.today);
   const unknownTeacher = e.source === 'colloscope' && e.subject === 'autre';
+  const [del, setDel] = useState(false); // événement répété : ce jour-là ou toute la série ?
   const setTeacher = (subject) => updateSettings({ teacherSubjects: { ...(s.kv.settings.teacherSubjects || {}), [e.teacherKey]: subject } });
+  if (del) {
+    const drop = (date) => { deleteEvent(e.baseId, date); onClose(); };
+    return (
+      <Sheet onClose={onClose}>
+        <h2>Supprimer « {e.title} »</h2>
+        <p class="small muted">Cet événement se répète.</p>
+        <div class="stack" style={{ gap: 8 }}>
+          <button class="btn outline danger" onClick={() => drop(e.date)}>Seulement le {longDate(e.date)}</button>
+          <button class="btn outline danger" onClick={() => drop(null)}>Toute la série</button>
+          <button class="btn ghost" onClick={() => setDel(false)}>Annuler</button>
+        </div>
+      </Sheet>
+    );
+  }
   return (
     <Sheet onClose={onClose}>
       <div class="eyebrow">{info.emoji} {KIND_LABEL[e.kind] || 'Événement'} · {n === 0 ? 'aujourd’hui' : n > 0 ? inDays(n) : `il y a ${-n} j`}</div>
@@ -341,10 +356,8 @@ function EventSheet({ e, onClose, onEdit }) {
       <div class="row" style={{ marginTop: 16, gap: 8, flexWrap: 'wrap' }}>
         {user ? (
           <button class="btn outline danger" onClick={() => {
-            if (e.repeat?.every) {
-              const all = confirm('Supprimer toute la série ?\n\nOK : toutes les occurrences · Annuler : seulement ce jour-là');
-              deleteEvent(e.baseId, all ? null : e.date);
-            } else if (confirm('Supprimer cet événement ?')) deleteEvent(e.baseId);
+            if (e.repeat?.every) { setDel(true); return; }
+            if (confirm('Supprimer cet événement ?')) deleteEvent(e.baseId);
             else return;
             onClose();
           }} aria-label="Supprimer"><Icon name="trash" size={16} /></button>

@@ -21,7 +21,8 @@ export function normSentence(raw) {
 export function splitSentences(text) {
   return String(text || '')
     .replace(/\s*\n+\s*/g, '\n')
-    .split(/(?<=[.!?…])\s+(?=["“'‘(]?[A-Z0-9])|\n/)
+    .replace(/([.!?…])\s+(?=["“'‘(]?[A-Z0-9])/g, '$1\n')
+    .split('\n')
     .map((x) => x.trim())
     .filter(Boolean);
 }
@@ -73,7 +74,9 @@ function rng(seed) {
 /** Trois tournures de trois familles différentes + un sujet, tirés au sort à partir d'une graine. */
 export function drawChallenge(seed, tournures, nSujets, prefer = []) {
   const r = rng(seed);
-  const pool = [...tournures].sort(() => r() - 0.5);
+  // mélange de Fisher-Yates : même tirage sur tous les navigateurs (un tri au hasard dépend du leur)
+  const pool = [...tournures];
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   const picked = [];
   const fams = new Set();
   for (const id of prefer) { const t = tournures.find((x) => x.id === id); if (t && !picked.includes(t)) { picked.push(t); fams.add(t.fam); } }

@@ -27,6 +27,8 @@ jobs:
       - name: Articles d'actualité
         run: node scripts/fetch-news.mjs || true
       - run: npm run build
+      - name: Tests (rien n'est publié s'ils échouent)
+        run: npm test
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

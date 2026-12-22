@@ -55,7 +55,7 @@ export function cardSpeech(card, { english = false } = {}) {
     const q = mk ? `${mk.prompt.replace(/\s*\?$/, '')}. ${mk.lead ? `${mk.lead} …` : ''}` : cq.q;
     // réponse : le début de l'encadré (quelques phrases), pas tout le texte extrait
     const sn = String(card.snippet || '');
-    const cut = sn.length > 320 ? `${sn.slice(0, 320).replace(/(?<=[.;:])\s[^.;:]*$|\s+\S*$/, '')}…` : sn;
+    const cut = sn.length > 320 ? `${sn.slice(0, 320).replace(/([.;:])\s[^.;:]*$|\s+\S*$/, (_, p) => p || '')}…` : sn;
     return { q: [fr(q)], a: cut ? [fr(cut)] : [] };
   }
   return { q: mixed(card.front, fb), a: mixed(card.back, fb) };

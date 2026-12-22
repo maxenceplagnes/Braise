@@ -2,12 +2,13 @@
 // originaux (articles, graphique, dessin décrit), format et chrono du concours choisi,
 // prise de notes par document, compteur de mots, vérifications automatiques, grille de
 // correction, corrigé (idées clés, problématique, plan) et correction par Gemini.
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { useStore, saveSynthese, deleteSynthese, addMistake, toast } from '../lib/store.js';
 import { SYN_DOSSIERS, SYN_BY_ID, SYN_FORMATS, SYN_METHOD, REPORTING_VERBS, LINKERS } from '../data/syntheses.js';
 import { checkSynthese, countWords, SYN_GRID } from '../lib/synthese.js';
 import { getGeminiKey, correctSynthese } from '../lib/gemini.js';
 import { prettyDay, dayKey } from '../lib/dates.js';
+import { useEssayTimer, useDraftSaver } from '../lib/essayTimer.js';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 
@@ -177,17 +178,16 @@ function Run({ d }) {
   const [text, setText] = useState(saved?.text || '');
   const [notes, setNotes] = useState(saved?.notes || {});
   const [chrono, setChrono] = useState(saved?.chrono ?? true);
-  const [startedAt] = useState(saved?.startedAt || Date.now());
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { if (!chrono) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [chrono]);
-  useEffect(() => { const t = setTimeout(() => writeDraft(d.id, { format, title, text, notes, chrono, startedAt }), 400); return () => clearTimeout(t); }, [format, title, text, notes, chrono]);
-  const left = F.mins * 60 - Math.floor((now - startedAt) / 1000);
+  const clock = useEssayTimer(saved);
+  const save = useDraftSaver((x) => writeDraft(d.id, x), () => ({ format, title, text, notes, chrono, secs: clock.secs() }), [format, title, text, notes, chrono]);
+  const left = F.mins * 60 - clock.secs();
   const n = countWords(text);
   const lo = Math.round(F.words * (1 - F.tol)), hi = Math.round(F.words * (1 + F.tol));
   const finish = () => {
     if (n < 20) { toast({ icon: '✍️', title: 'Synthèse trop courte', text: 'Écris au moins quelques phrases.' }); return; }
     const checks = checkSynthese({ title, text, dossier: d, format: F });
-    const item = saveSynthese({ dossierId: d.id, format, title, text, notes, words: n, secs: Math.round((Date.now() - startedAt) / 1000), checks });
+    const item = saveSynthese({ dossierId: d.id, format, title, text, notes, words: n, secs: clock.secs(), checks });
+    save.stop();
     writeDraft(d.id, null);
     location.hash = `#/synthese/r/${item.id}`;
   };
@@ -202,6 +202,10 @@ function Run({ d }) {
       </div>
       <div class="row wrap" style={{ gap: 8 }}>
         {chrono ? <span class={`timer ${left < 0 ? 'warn' : ''}`}><Icon name="clock" size={15} /> {mmss(left)}</span> : <span class="tiny faint">Sans chrono</span>}
+        {chrono && (clock.on
+          ? <button class="btn ghost small" onClick={() => { clock.pause(); save(); }}>Pause</button>
+          : <button class="btn outline small" onClick={clock.start}><Icon name="play" size={14} /> {clock.secs() ? 'Reprendre' : 'Démarrer'}</button>)}
+        {chrono && clock.secs() > 0 && <button class="btn ghost small" onClick={() => { clock.reset(); save(); }}>Remettre à zéro</button>}
         <button class="btn ghost small" onClick={() => setChrono((c) => !c)}>{chrono ? 'Couper le chrono' : 'Chrono'}</button>
         <select class="field syn-fmt" value={format} onChange={(e) => setFormat(e.currentTarget.value)} aria-label="Format">
           {Object.entries(SYN_FORMATS).map(([k, f]) => <option value={k}>{f.name} ({f.words} mots)</option>)}
@@ -219,15 +223,15 @@ function Run({ d }) {
           {[...d.docs.map((x) => [x.label, `${x.label} — ${x.title}`]), ['links', 'Points communs, désaccords, problématique']].map(([k, label]) => (
             <div>
               <label class="tiny faint">{label}</label>
-              <textarea class="field" rows={k === 'links' ? 4 : 3} value={notes[k] || ''} onInput={(e) => setNotes({ ...notes, [k]: e.currentTarget.value })} />
+              <textarea class="field" rows={k === 'links' ? 4 : 3} value={notes[k] || ''} onInput={(e) => { clock.start(); setNotes({ ...notes, [k]: e.currentTarget.value }); }} />
             </div>
           ))}
         </div>
       )}
       {tab === 'write' && (
         <div class="stack">
-          <input class="field" placeholder={F.title ? 'Title (required)' : 'Title'} value={title} onInput={(e) => setTitle(e.currentTarget.value)} maxLength={140} aria-label="Titre" lang="en" />
-          <textarea class="field syn-ta" rows={18} lang="en" spellcheck={false} value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder="Introduction (documents, problématique, plan)…" aria-label="Ta synthèse" />
+          <input class="field" placeholder={F.title ? 'Title (required)' : 'Title'} value={title} onInput={(e) => { clock.start(); setTitle(e.currentTarget.value); }} maxLength={140} aria-label="Titre" lang="en" />
+          <textarea class="field syn-ta" rows={18} lang="en" spellcheck={false} value={text} onInput={(e) => { clock.start(); setText(e.currentTarget.value); }} placeholder="Introduction (documents, problématique, plan)…" aria-label="Ta synthèse" />
           <div class="row" style={{ gap: 10 }}>
             <span class={`chip ${n >= lo && n <= hi ? 'done' : n > hi ? 'due' : 'new'}`}>{n} mots</span>
             <span class="tiny faint grow">attendu : {lo} à {hi}</span>
@@ -236,7 +240,7 @@ function Run({ d }) {
         </div>
       )}
       <button class="btn primary block" onClick={finish}><Icon name="check" size={17} /> J’ai fini : correction</button>
-      <p class="tiny faint" style={{ textAlign: 'center', margin: 0 }}>Ton brouillon est gardé sur cet appareil.</p>
+      <p class="tiny faint" style={{ textAlign: 'center', margin: 0 }}>Le chrono part quand tu commences à écrire, ou avec « Démarrer » pour compter la lecture du dossier. Ton brouillon est gardé sur cet appareil.</p>
     </div>
   );
 }

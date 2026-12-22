@@ -251,9 +251,11 @@ function GradeSheet({ g, subs, onClose }) {
   };
   const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
   const val = num(f.value), out = num(f.outOf) || 20;
-  const ok = val != null && val >= 0 && val <= out;
+  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(f.date) && !isNaN(new Date(f.date));
+  const noteOk = val != null && val >= 0 && val <= out;
+  const ok = noteOk && dateOk;
   // rattrapage : automatique sous 10/20 (ou nettement sous la moyenne de la classe)
-  const v20now = ok ? (val / out) * 20 : null;
+  const v20now = noteOk ? (val / out) * 20 : null;
   const cAvg = num(f.classAvg);
   const autoWeak = v20now != null && (v20now < 10 || (cAvg != null && v20now < cAvg - 1.5));
   const prevMode = g.rescue || '';
@@ -320,7 +322,7 @@ function GradeSheet({ g, subs, onClose }) {
       <label class="field"><span>Ce que je retiens (facultatif)</span><textarea rows="2" value={f.comment} onInput={up('comment')} placeholder="ex. perdu des points sur les justifications de convergence" /></label>
       <p class="tiny faint" style={{ margin: '0 0 10px' }}>🔒 Tes notes ne sont visibles que par toi (elles ne sont jamais publiées dans la classe).</p>
       <div class="stack" style={{ gap: 8 }}>
-        <button class="btn primary big" disabled={!ok} onClick={save}>{ok ? 'Enregistrer' : val != null && val > out ? `La note dépasse ${fmt(out)}` : 'Indique ta note'}</button>
+        <button class="btn primary big" disabled={!ok} onClick={save}>{ok ? 'Enregistrer' : noteOk ? 'Indique la date' : val != null && val > out ? `La note dépasse ${fmt(out)}` : 'Indique ta note'}</button>
         {g.id ? <button class="btn ghost small" onClick={() => { deleteGrade(g.id); onClose(); }}><Icon name="trash" size={15} /> Supprimer</button>
           : g.title && <button class="btn ghost small" onClick={skip}>Pas de note pour ce DS</button>}
       </div>

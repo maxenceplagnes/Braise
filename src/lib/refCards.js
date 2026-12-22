@@ -33,7 +33,7 @@ const ANY_LABEL = /^(a retenir|on retiendra|retenir|loi|lois|relation|relations|
 
 // « a+b|c+-d » : groupes séparés par « + » (un « + » collé, pas « 1 + x », « n+1 » ni « +∞ »).
 // « !mot » : mot distinctif (nom de théorème…), qui suffit où qu'il soit dans l'encadré ou sa section.
-const parseKeys = (keys) => keys.split(/(?<! )\+(?![ \d∞])/).map((g) => {
+const parseKeys = (keys) => keys.replace(/\+(?![ \d∞])/g, (m, i) => (keys[i - 1] === ' ' ? m : '\u0001')).split('\u0001').map((g) => {
   const neg = g.startsWith('-') && g.length > 1;
   const alts = (neg ? g.slice(1) : g).split('|').map((a) => {
     const k = normRef(a.replace(/^!/, ''));

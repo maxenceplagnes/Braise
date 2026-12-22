@@ -2,11 +2,12 @@
 // fiches des œuvres, notions, sujets d'entraînement avec problématique et plan, exercices
 // chronométrés (problématiser, introduction, plan détaillé), carnet de citations avec révision
 // espacée, et correction par Gemini avec la clé de l'élève.
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, savePhiloAttempt, deletePhiloAttempt, saveCitation, deleteCitation, toast } from '../lib/store.js';
 import { PHILO_THEMES, PHILO_WORKS, PHILO_SUBJECTS, PHILO_FORMATS, PHILO_METHOD, INTRO_CHECKS } from '../data/philo.js';
 import { getGeminiKey, correctPhilo } from '../lib/gemini.js';
 import { prettyDay, dayKey } from '../lib/dates.js';
+import { useEssayTimer, useDraftSaver } from '../lib/essayTimer.js';
 import { Icon } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 
@@ -224,12 +225,6 @@ function Work({ id }) {
 
 // ------------------------------------------------------------------ sujet et exercices
 
-function useCountdown(running, total, startedAt) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { if (!running) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [running]);
-  return total ? total - Math.floor((now - startedAt) / 1000) : null;
-}
-
 /** Vérifications automatiques d'une introduction (repères, pas une note). */
 export function introAutoChecks(text, s) {
   const t = norm(text);
@@ -320,16 +315,17 @@ function Exercise({ s, kind, onDone, onQuit }) {
   const saved = readDraft(dk);
   const [text, setText] = useState(saved?.text || '');
   const [chrono, setChrono] = useState(saved?.chrono ?? true);
-  const [startedAt] = useState(saved?.startedAt || Date.now());
-  const left = useCountdown(chrono, chrono ? K.dur : 0, startedAt);
-  useEffect(() => { const t = setTimeout(() => writeDraft(dk, { text, chrono, startedAt }), 400); return () => clearTimeout(t); }, [text, chrono]);
+  const clock = useEssayTimer(saved);
+  const save = useDraftSaver((x) => writeDraft(dk, x), () => ({ text, chrono, secs: clock.secs() }), [text, chrono]);
+  const left = K.dur - clock.secs();
   const finish = () => {
     if (!text.trim()) return;
     const a = savePhiloAttempt({
       sujetId: s.id, theme: s.theme, kind, text,
-      secs: Math.round((Date.now() - startedAt) / 1000),
+      secs: clock.secs(),
       auto: kind === 'intro' ? introAutoChecks(text, s) : undefined,
     });
+    save.stop();
     writeDraft(dk, null);
     toast({ icon: '📝', title: 'Essai enregistré', text: 'Compare avec le corrigé, coche ta grille, ou demande la correction à Gemini.' });
     onDone(a);
@@ -348,12 +344,16 @@ function Exercise({ s, kind, onDone, onQuit }) {
         {chrono
           ? <span class={`timer ${left < 0 ? 'warn' : ''}`}><Icon name="clock" size={15} /> {mmss(left)}</span>
           : <span class="tiny faint">Sans chrono</span>}
+        {chrono && (clock.on
+          ? <button class="btn ghost small" onClick={() => { clock.pause(); save(); }}>Pause</button>
+          : <button class="btn outline small" onClick={clock.start}><Icon name="play" size={14} /> {clock.secs() ? 'Reprendre' : 'Démarrer'}</button>)}
+        {chrono && clock.secs() > 0 && <button class="btn ghost small" onClick={() => { clock.reset(); save(); }}>Remettre à zéro</button>}
         <button class="btn ghost small" onClick={() => setChrono((c) => !c)}>{chrono ? 'Couper le chrono' : 'Chrono'}</button>
         <span class="grow" />
         <span class="tiny faint">{n} mot{n > 1 ? 's' : ''}</span>
       </div>
       <p class="tiny muted" style={{ margin: 0 }}>{K.help}</p>
-      <textarea class="field ph-ta" rows={kind === 'probl' ? 10 : 16} value={text} onInput={(e) => setText(e.currentTarget.value)}
+      <textarea class="field ph-ta" rows={kind === 'probl' ? 10 : 16} value={text} onInput={(e) => { clock.start(); setText(e.currentTarget.value); }}
         placeholder={kind === 'probl' ? 'Les mots du sujet…\n\nLa tension…\n\nProblématique : …?' : kind === 'plan' ? 'I. …\n  A. … (exemple : …)\n  B. …\nII. …' : 'Ton introduction…'} />
       <button class="btn primary block" disabled={!text.trim()} onClick={finish}><Icon name="check" size={17} /> J’ai fini : voir la correction</button>
     </div>

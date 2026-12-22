@@ -306,7 +306,7 @@ export function mathToSpeech(text) {
   let t = String(text || '');
   t = t.replace(/\$\$([\s\S]+?)\$\$|\$([^$]+)\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g, (_, a, b, c, d) => ` ${texToSpeech(a ?? b ?? c ?? d)} `);
   for (const [re, rep] of UNI) t = t.replace(re, rep);
-  t = t.replace(/\|([^|\n]{1,30})\|/g, ' valeur absolue de $1 ').replace(/\s*\+\s*/g, ' plus ').replace(/\s=\s|(?<=\w)=(?=\w)/g, ' égale ');
+  t = t.replace(/\|([^|\n]{1,30})\|/g, ' valeur absolue de $1 ').replace(/\s*\+\s*/g, ' plus ').replace(/\s=\s/g, ' égale ').replace(/(\w)=(?=\w)/g, '$1 égale ');
   t = t.replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '').replace(/^\s*(?:[-•*]|\d+[.)])\s+/gm, '').replace(/\s*\n+\s*/g, '. ').replace(/\.\s*\./g, '.')
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').replace(/\s+\/\s+/g, ' ou ');
   return tidy(t);

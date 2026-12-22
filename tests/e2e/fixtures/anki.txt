@@ -1,0 +1,9 @@
+#separator:tab
+#html:true
+#guid column:1
+#notetype column:2
+#deck column:3
+#tags column:6
+a1	Basic	Prépa::Maths::Analyse	<b>Formule de Taylor-Young</b> à l&#39;ordre \(n\)	\(f(x)=\sum_{k=0}^n \frac{f^{(k)}(a)}{k!}(x-a)^k+o((x-a)^n)\)	dl
+b2	Basic	Prépa::Maths::Analyse	Dérivée de \(\arctan\)	\(\frac{1}{1+x^2}\)<br>sur <i>R</i>	
+c3	Cloze	Prépa::Maths::Algèbre	{{c1::Un groupe}} est un magma associatif avec {{c2::neutre::élément}} et inverses	Rappel	

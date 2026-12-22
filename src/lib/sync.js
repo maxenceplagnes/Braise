@@ -507,8 +507,11 @@ function toChunks(buffer) {
 // et un gros carnet d'erreurs ne doit pas bloquer toute la synchro. Les données sont rangées en
 // texte JSON (Firestore refuse les tableaux imbriqués et les valeurs « undefined »).
 // meta/state.kvHash donne l'empreinte de chaque liste : on ne relit que ce qui a changé.
-export const LIST_KEYS = ['userCards', 'cardEdits', 'colles', 'purchases', 'programmes', 'events', 'planningEdits', 'colloscopes', 'focus', 'seasons', 'gammes', 'grades', 'mistakes', 'timetable', 'games', 'docsMeta', 'qcmAi', 'cardsAi', 'themes', 'itc', 'philo', 'citations', 'syntheses', 'concours', 'declics', 'ecoutes', 'tournures'];
-const SMALL_KEYS = ['settings', 'settingsStamps', 'settingsUpdatedAt', 'subjects', 'frozenDays', 'deletedDocs'];
+export const LIST_KEYS = ['userCards', 'cardEdits', 'colles', 'purchases', 'programmes', 'events', 'planningEdits', 'colloscopes', 'focus', 'seasons', 'gammes', 'grades', 'mistakes', 'timetable', 'games', 'docsMeta', 'qcmAi', 'cardsAi', 'themes', 'itc', 'philo', 'citations', 'syntheses', 'concours', 'declics', 'ecoutes', 'tournures', 'elements'];
+/** Parmi elles, celles qui sont des objets { clé: { …, updatedAt } } et non des tableaux. */
+export const MAP_KEYS = ['cardEdits', 'elements'];
+export const emptyOf = (key) => (MAP_KEYS.includes(key) ? {} : []);
+const SMALL_KEYS = ['settings', 'settingsStamps', 'settingsUpdatedAt', 'subjects', 'frozenDays', 'deletedDocs', 'tomb'];
 const PART = 700_000; // caractères JSON par document
 
 /** Empreinte courte d'un texte (FNV-1a). */
@@ -525,12 +528,43 @@ export function canonJson(key, v) {
   return JSON.stringify(v ?? null);
 }
 const kvHashKey = (uid) => `braise-kvhash:${uid}`;
+const readJson = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
+
+/**
+ * Une liste du compte, ou null si elle n'existe pas. Lève une erreur si on n'a pas pu la lire en
+ * entier : l'appelant ne doit alors surtout pas réécrire la liste (elle effacerait celle du serveur).
+ * Une liste en plusieurs morceaux n'est pas écrite d'un seul coup : l'empreinte dit si les morceaux
+ * vont ensemble. Si elle reste abîmée plus de 10 min (appareil coupé en plein envoi), on la
+ * considère comme perdue et on renvoie null : la prochaine écriture la répare.
+ */
+async function readList(fs, kvCol, key, badKey) {
+  const head = await fs.getDoc(fs.doc(kvCol, key));
+  if (!head.exists()) return null;
+  const h = head.data();
+  let json = h.json || '';
+  for (let i = 1; i < (h.parts || 1); i++) json += (await fs.getDoc(fs.doc(kvCol, `${key}~${i}`))).data()?.json || '';
+  let list, broken = !!h.hash && hashStr(json) !== h.hash;
+  if (!broken) { try { list = JSON.parse(json); } catch { broken = true; } }
+  const bad = readJson(badKey, {});
+  if (!broken) {
+    if (bad[key]) { delete bad[key]; localStorage.setItem(badKey, JSON.stringify(bad)); }
+    return list;
+  }
+  if (bad[key]?.h !== h.hash) { bad[key] = { h: h.hash, t: Date.now() }; localStorage.setItem(badKey, JSON.stringify(bad)); }
+  if (Date.now() - bad[key].t > 10 * 60_000) return null;
+  throw new Error('liste incomplète sur le serveur');
+}
+
+const UNREAD = '?'; // empreinte d'une liste qu'on n'a pas pu lire
 
 /**
  * Échange avec le cloud : historique (logs), état du compte, envoi des PDF.
  * Les PDF à récupérer ne sont pas téléchargés ici (fetchDoc, un par un, avec progression).
  * @param local { logs, docs, kv, getBlob(id), lastPull, fresh }  fresh : premier échange de cet appareil avec ce compte
- * @returns { logs, kv, toFetch: [meta], deleted: [ids], lastPull, pushedLogIds, problems: [] }
+ * @returns { logs, kv, toFetch: [meta], deleted: [ids], lastPull, pushedLogIds, problems: [], unread, commit }
+ *   unread : listes que l'on n'a pas pu lire (à réessayer) ; commit() : à appeler une fois le résultat
+ *   enregistré sur l'appareil (retient ce qu'on a déjà lu ; trop tôt, une fermeture en plein milieu
+ *   ferait croire que l'appareil possède des données qu'il n'a pas)
  */
 export async function syncNow(uid, local) {
   const { db, fs } = await load();
@@ -591,31 +625,35 @@ export async function syncNow(uid, local) {
   const raw = metaSnap.exists() ? metaSnap.data() : {};
   const remote = raw.json ? JSON.parse(raw.json) : Object.fromEntries(Object.entries(raw).filter(([k]) => k !== 'updatedAt'));
   const remoteHash = raw.kvHash || null;
-  const seenHash = local.fresh ? {} : JSON.parse(localStorage.getItem(kvHashKey(uid)) || '{}');
+  const seenHash = local.fresh ? {} : readJson(kvHashKey(uid), {});
+  const isEmpty = (v) => !v || !Object.keys(v).length;
+  const unread = new Set();
   const kvCol = fs.collection(base, 'kv');
   for (const key of LIST_KEYS) {
     // relire la liste si elle a changé ailleurs (ou si l'état a été réécrit par une ancienne version)
-    if (remoteHash && remoteHash[key] === seenHash[key]) continue;
-    if (remoteHash && !remoteHash[key]) continue;
+    if (remoteHash?.[key] && remoteHash[key] === seenHash[key]) continue;
+    // sans empreinte, la liste n'existe normalement pas ; mais avant d'en écrire une (ou au premier
+    // échange) on vérifie, car un envoi raté pouvait laisser une liste sans empreinte
+    if (remoteHash && !remoteHash[key] && !local.fresh && isEmpty(local.kv[key]) && seenHash[key] !== UNREAD) continue;
     try {
-      const head = await fs.getDoc(fs.doc(kvCol, key));
-      if (!head.exists()) continue;
-      const h = head.data();
-      let json = h.json || '';
-      for (let i = 1; i < (h.parts || 1); i++) json += (await fs.getDoc(fs.doc(kvCol, `${key}~${i}`))).data()?.json || '';
-      const list = JSON.parse(json);
-      remote[key] = key === 'cardEdits' ? mergeMap(remote[key], list) : mergeById(remote[key], list);
-    } catch (e) { console.warn('synchro', key, e); problems.push(`lecture ${key}`); }
+      const list = await readList(fs, kvCol, key, `braise-kvbad:${uid}`);
+      if (list) remote[key] = MAP_KEYS.includes(key) ? mergeMap(remote[key], list) : mergeById(remote[key], list);
+    } catch (e) { console.warn('synchro', key, e); problems.push(`lecture ${key}`); unread.add(key); }
   }
   // les PDF du dossier de SI ne voyagent pas : chaque appareil les reprend directement sur pCloud
   const docsMeta = local.docs.filter((d) => !d.si).map((d) => ({ id: d.id, name: d.name, kind: d.kind, ...(d.kindSet != null ? { kindSet: d.kindSet } : {}), subjectId: d.subjectId, size: d.size, addedAt: d.addedAt, updatedAt: Math.max(d.addedAt || 0, d.aiAt || 0), ...(d.aiAt ? { aiAt: d.aiAt, aiPlan: d.aiPlan || null } : {}) }));
   const kv = mergeKv({ ...local.kv, docsMeta }, remote, { preferB: local.fresh });
 
   // 4. Écrire ce qui a changé : d'abord les listes, puis l'état (qui porte leurs empreintes)
-  const kvHash = {};
+  const kvHash = {}, seen = {};
+  // la liste du serveur reste telle quelle : on garde son empreinte
+  const keep = (key, mark) => { if (remoteHash?.[key]) kvHash[key] = remoteHash[key]; else delete kvHash[key]; if (mark) seen[key] = mark; };
   for (const key of LIST_KEYS) {
-    const json = canonJson(key, kv[key] ?? (key === 'cardEdits' ? {} : []));
+    // pas lue : on ne sait pas ce qu'elle contient, donc on n'y touche pas (et on la relira)
+    if (unread.has(key)) { keep(key, UNREAD); continue; }
+    const json = canonJson(key, kv[key] ?? emptyOf(key));
     kvHash[key] = hashStr(json);
+    seen[key] = kvHash[key];
     if (remoteHash && remoteHash[key] === kvHash[key]) continue;
     // liste vide qui n'a jamais existé sur le serveur : rien à écrire
     if (!remoteHash?.[key] && (json === '[]' || json === '{}')) continue;
@@ -626,7 +664,7 @@ export async function syncNow(uid, local) {
         const ref = fs.doc(kvCol, i ? `${key}~${i}` : key);
         await guarded(ref, (b) => b.set(ref, i ? { json: chunk } : { json: chunk, parts, hash: kvHash[key], at: fs.serverTimestamp() }));
       }
-    } catch (e) { console.warn('synchro', key, e); problems.push(`envoi ${key}`); delete kvHash[key]; }
+    } catch (e) { console.warn('synchro', key, e); problems.push(`envoi ${key}`); keep(key, remoteHash?.[key]); }
   }
   const small = Object.fromEntries(SMALL_KEYS.map((k) => [k, kv[k] ?? null]));
   // rien de neuf par rapport au serveur : pas d'écriture (le quota gratuit est compté)
@@ -634,7 +672,7 @@ export async function syncNow(uid, local) {
   const rh = raw.kvHash || {};
   const same = raw.v === 2 && raw.json === smallJson && Object.keys(rh).length === Object.keys(kvHash).length && LIST_KEYS.every((k) => rh[k] === kvHash[k]);
   if (!same) await guarded(metaRef, (b) => b.set(metaRef, { v: 2, json: smallJson, kvHash, updatedAt: fs.serverTimestamp() }));
-  localStorage.setItem(kvHashKey(uid), JSON.stringify(kvHash));
+  const commit = () => { try { localStorage.setItem(kvHashKey(uid), JSON.stringify(seen)); } catch { /* stockage plein : on relira */ } };
 
   // 5. Documents PDF : la liste voyage dans docsMeta, le contenu est rangé une seule fois
   //    par fichier dans files/{empreinte}, partagé entre comptes. Une erreur sur un fichier
@@ -643,7 +681,7 @@ export async function syncNow(uid, local) {
   const localIds = new Set(local.docs.map((d) => d.id));
   const toFetch = (kv.docsMeta || []).filter((m) => !deleted.has(m.id) && !localIds.has(m.id));
   const upKey = `braise-uploaded:${uid}`;
-  const uploaded = new Set(JSON.parse(localStorage.getItem(upKey) || '[]'));
+  const uploaded = new Set(readJson(upKey, []));
   for (const doc of local.docs) {
     if (doc.si || uploaded.has(doc.id) || deleted.has(doc.id)) continue;
     try {
@@ -658,7 +696,7 @@ export async function syncNow(uid, local) {
   const code = kv.settings?.classCode;
   if (code && kv.settings?.shareDocs !== false) {
     const shKey = `braise-shared:${code}`;
-    const shared = new Set(JSON.parse(localStorage.getItem(shKey) || '[]'));
+    const shared = new Set(readJson(shKey, []));
     for (const doc of local.docs) {
       if (doc.si || shared.has(doc.id) || deleted.has(doc.id) || !uploaded.has(doc.id)) continue;
       const ok = await shareDoc(code, doc, uid).then(() => true, (e) => { console.warn('partage', e); return false; });
@@ -668,7 +706,7 @@ export async function syncNow(uid, local) {
     }
   }
 
-  return { logs: remoteLogs, kv, toFetch, deleted: [...deleted], lastPull, pushedLogIds: toPush.map((l) => l.id), problems };
+  return { logs: remoteLogs, kv, toFetch, deleted: [...deleted], lastPull, pushedLogIds: toPush.map((l) => l.id), problems, unread: [...unread], commit };
 }
 
 // ------------------------------------------------------------ pseudos uniques
@@ -809,8 +847,6 @@ export async function deleteFeedback(id) {
  */
 export function mergeKv(a = {}, b = {}, { preferB = false } = {}) {
   const union = (x = [], y = []) => [...new Set([...x, ...y])];
-  const subjects = [...(a.subjects || [])];
-  for (const s of b.subjects || []) if (!subjects.some((x) => x.id === s.id)) subjects.push(s);
   const stampOf = (side, k) => (side.settingsStamps ? side.settingsStamps[k] || 0 : side.settingsUpdatedAt || 0);
   const settings = {}, settingsStamps = {};
   const sa = a.settings || {}, sb = b.settings || {};
@@ -826,40 +862,29 @@ export function mergeKv(a = {}, b = {}, { preferB = false } = {}) {
     const src = ca >= cb ? a.settings : b.settings;
     Object.assign(settings, { classCode: src.classCode ?? null, className: src.className ?? null, classAt: Math.max(ca, cb) });
   }
+  const lists = Object.fromEntries(LIST_KEYS.map((k) => [k, (MAP_KEYS.includes(k) ? mergeMap : mergeById)(a[k], b[k])]));
+  lists.games = lists.games.sort((p, q) => (p.ts || 0) - (q.ts || 0)).slice(-300);
+  // Suppressions datées (tomb) : sans date, l'union des deux côtés ferait revenir une matière
+  // retirée, ou disparaître à nouveau un PDF supprimé puis réimporté.
+  const tomb = mergeMap(a.tomb, b.tomb);
+  const deletedDocs = union(union(a.deletedDocs, b.deletedDocs), Object.keys(tomb).filter((k) => k.startsWith('doc:') && tomb[k].del).map((k) => k.slice(4)))
+    .filter((id) => tomb[`doc:${id}`]?.del !== false);
+  const gone = new Set(deletedDocs);
+  const used = new Set(lists.docsMeta.filter((d) => !d.deleted && !gone.has(d.id)).map((d) => d.subjectId));
+  const subjects = [];
+  for (const s of [...(a.subjects || []), ...(b.subjects || [])]) {
+    if (subjects.some((x) => x.id === s.id) || (tomb[`sub:${s.id}`]?.del && !used.has(s.id))) continue;
+    subjects.push(s);
+  }
   return {
     settings,
     settingsStamps,
     settingsUpdatedAt: Math.max(a.settingsUpdatedAt || 0, b.settingsUpdatedAt || 0),
     subjects,
     frozenDays: union(a.frozenDays, b.frozenDays).sort(),
-    deletedDocs: union(a.deletedDocs, b.deletedDocs),
-    userCards: mergeById(a.userCards, b.userCards),
-    cardEdits: mergeMap(a.cardEdits, b.cardEdits),
-    colles: mergeById(a.colles, b.colles),
-    purchases: mergeById(a.purchases, b.purchases),
-    programmes: mergeById(a.programmes, b.programmes),
-    events: mergeById(a.events, b.events),
-    planningEdits: mergeById(a.planningEdits, b.planningEdits),
-    colloscopes: mergeById(a.colloscopes, b.colloscopes),
-    focus: mergeById(a.focus, b.focus),
-    seasons: mergeById(a.seasons, b.seasons),
-    gammes: mergeById(a.gammes, b.gammes),
-    grades: mergeById(a.grades, b.grades),
-    mistakes: mergeById(a.mistakes, b.mistakes),
-    qcmAi: mergeById(a.qcmAi, b.qcmAi),
-    timetable: mergeById(a.timetable, b.timetable),
-    games: mergeById(a.games, b.games).sort((p, q) => (p.ts || 0) - (q.ts || 0)).slice(-300),
-    themes: mergeById(a.themes, b.themes),
-    itc: mergeById(a.itc, b.itc),
-    philo: mergeById(a.philo, b.philo),
-    citations: mergeById(a.citations, b.citations),
-    syntheses: mergeById(a.syntheses, b.syntheses),
-    concours: mergeById(a.concours, b.concours),
-    declics: mergeById(a.declics, b.declics),
-    ecoutes: mergeById(a.ecoutes, b.ecoutes),
-    tournures: mergeById(a.tournures, b.tournures),
-    docsMeta: mergeById(a.docsMeta, b.docsMeta),
-    elements: mergeMap(a.elements, b.elements),
+    deletedDocs,
+    tomb,
+    ...lists,
   };
 }
 

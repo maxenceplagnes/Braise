@@ -334,7 +334,7 @@ function SubjectRun({ id, query }) {
   const g = useMemo(() => siSubjects(getState()).find((x) => x.id === id), [id, s.library]);
   const startAt = () => {
     if (!g) return 0;
-    const q = Number(query.get('q'));
+    const q = query.get('q') ? Number(query.get('q')) : -1; // sans « q » : première question pas encore faite
     if (q >= 0 && q < g.list.length) return q;
     const i = g.list.findIndex((ex) => !getState().srs.get(ex.id));
     return i < 0 ? 0 : i;

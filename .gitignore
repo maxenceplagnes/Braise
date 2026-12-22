@@ -7,3 +7,4 @@ dev-dist
 apercu
 public/news.json
 vite.out
+tests/e2e/.out

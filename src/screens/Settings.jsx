@@ -1,7 +1,8 @@
 import { mascotName } from '../components/Mascot.jsx';
 import { SyncFiles } from '../components/SyncFiles.jsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useStore, updateSettings, TEXT_SIZES, exerciseSubjects, subjectGoal, setSubjectGoal, signOut, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject, runAiCards, aiCardsOf, hasCourse, getState } from '../lib/store.js';
+import { SignOutSheet } from '../components/AccountGuard.jsx';
+import { useStore, updateSettings, TEXT_SIZES, exerciseSubjects, subjectGoal, setSubjectGoal, syncNow, exportBackup, importBackup, resetAll, toast, removeSubject, runAiCards, aiCardsOf, hasCourse, getState } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
 import { GoogleButton } from './Account.jsx';
 import { openProfile, IdentityEditor } from '../components/Profile.jsx';
@@ -35,6 +36,7 @@ export function Settings({ query }) {
   const file = useRef(null);
   const [, force] = useState(0);
   const [idEdit, setIdEdit] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const wantId = query?.get('profil') === '1';
   const raw = query?.get('p') || (wantId ? 'compte' : '');
   const page = PAGES.find((x) => x.id === (ALIASES[raw] || raw));
@@ -103,12 +105,13 @@ export function Settings({ query }) {
                 <b>{s.user.name}</b>
                 <div class="small muted ellipsis">{s.user.email}</div>
               </div>
-              <button class="btn small outline" onClick={signOut}>Déconnexion</button>
+              <button class="btn small outline" onClick={() => setLeaving(true)}>Déconnexion</button>
             </div>
             <div class="row" style={{ gap: 8, marginTop: 10 }}>
               <button class="btn outline grow" onClick={() => setIdEdit(true)}><Icon name="edit" size={15} /> Pseudo et photo</button>
               <button class="btn outline grow" onClick={() => openProfile(s.user.uid)}>👤 Mon profil</button>
             </div>
+            {leaving && <SignOutSheet onClose={() => setLeaving(false)} />}
             {idEdit && (
               <Sheet onClose={closeId}>
                 <h2>Pseudo et photo de profil</h2>

@@ -185,7 +185,13 @@ const CPLX = [
     return { q: `Un argument de $${z}$`, a: $(t), w: shuffle(ARGS.filter((x) => x[1] !== t)).slice(0, 5).map((x) => $(x[1])) }; },
   () => { let p, q; do { p = nz(-3, 3); q = nz(-3, 3); } while (p < 0);
     const re = p * p - q * q, im = 2 * p * q;
-    return { q: `Racines carrées de $${cx(re, im)}$`, a: $(`\\pm(${cx(p, q)})`), w: [$(`\\pm(${cx(q, p)})`), $(`\\pm(${cx(p, -q)})`), $(`\\pm(${cx(Math.abs(q), Math.abs(p))})`), $(`\\pm(${cx(p + 1, q)})`)], x: 'On résout $(a+ib)^2 = z$ en identifiant parties réelle, imaginaire, et module.' }; },
+    // ±(a+ib) et ±(−a−ib) sont la même réponse : un piège égal à la bonne au signe près est écarté
+    const seen = new Set([`${p},${q}`, `${-p},${-q}`]);
+    const w = [[q, p], [p, -q], [Math.abs(q), p], [p + 1, q], [p + 1, -q], [p + 2, q]].filter(([a, b]) => {
+      if (seen.has(`${a},${b}`)) return false;
+      seen.add(`${a},${b}`); seen.add(`${-a},${-b}`); return true;
+    }).slice(0, 4).map(([a, b]) => $(`\\pm(${cx(a, b)})`));
+    return { q: `Racines carrées de $${cx(re, im)}$`, a: $(`\\pm(${cx(p, q)})`), w, x: 'On résout $(a+ib)^2 = z$ en identifiant parties réelle, imaginaire, et module.' }; },
   () => { const t = pick([['\\frac{\\pi}{3}', '\\frac{1}{2}+i\\frac{\\sqrt3}{2}'], ['\\frac{\\pi}{6}', '\\frac{\\sqrt3}{2}+\\frac{i}{2}'], ['\\frac{2\\pi}{3}', '-\\frac{1}{2}+i\\frac{\\sqrt3}{2}'], ['\\frac{\\pi}{4}', '\\frac{\\sqrt2}{2}(1+i)'], ['-\\frac{\\pi}{2}', '-i'], ['\\pi', '-1']]);
     const all = ['\\frac{1}{2}+i\\frac{\\sqrt3}{2}', '\\frac{\\sqrt3}{2}+\\frac{i}{2}', '-\\frac{1}{2}+i\\frac{\\sqrt3}{2}', '\\frac{\\sqrt2}{2}(1+i)', '-i', '-1', '\\frac{1}{2}-i\\frac{\\sqrt3}{2}'];
     return { q: `$e^{i${t[0]}} =$`, a: $(t[1]), w: all.filter((v) => v !== t[1]).map($) }; },

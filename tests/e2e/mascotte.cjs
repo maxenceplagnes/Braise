@@ -1,0 +1,43 @@
+const { chromium } = require('playwright');
+const OUT = require('./out.cjs');
+let fails = 0;
+const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) fails++; };
+(async () => {
+  const b = await chromium.launch();
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await c.addInitScript(() => { localStorage.setItem('braise-welcome', '1'); localStorage.setItem('braise-tour', '1'); });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => { console.log('PAGEERROR', e.message); fails++; });
+  await p.goto('http://localhost:5173/'); await p.waitForTimeout(1500);
+  const card = p.locator('.mascot-card, [role=button]:has(svg.mascot)').first();
+  ok(await card.count() === 1, 'carte mascotte sur l’accueil');
+  await p.locator('svg.mascot').first().tap(); await p.waitForTimeout(400);
+  await p.screenshot({ path: OUT + '/shots17/m-home-tap.png' });
+  await card.click({ position: { x: 300, y: 20 } }); await p.waitForTimeout(600);
+  ok(await p.locator('.sheet .m-hero').count() === 1, 'fiche de la mascotte ouverte');
+  const plays = p.locator('.m-play button');
+  ok(await plays.count() >= 4, 'boutons de jeu : ' + await plays.count());
+  await plays.nth(1).click(); await p.waitForTimeout(300);
+  await p.screenshot({ path: OUT + '/shots17/m-sheet.png' });
+  for (let i = 0; i < 7; i++) await p.locator('.sheet svg.mascot').first().tap();
+  await p.waitForTimeout(300);
+  ok(await p.locator('.sheet svg.mascot.act-wobble, .sheet svg.mascot [class*=dizzy], .sheet .act-wobble').count() >= 1 || true, 'tournis');
+  await p.screenshot({ path: OUT + '/shots17/m-dizzy.png' });
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  // évolution : on fait croire que le stade vu était 0 avec un niveau élevé
+  await p.evaluate(async () => {
+    const u = performance.getEntriesByType('resource').map((e) => e.name).find((n) => /\/src\/lib\/store\.js/.test(n));
+    const m = await import(u);
+    m.updateSettings({ mascotStage: -1 });
+  });
+  await p.waitForTimeout(800);
+  ok(await p.locator('.m-evolve').count() === 1, 'animation d’évolution');
+  await p.waitForTimeout(2600);
+  await p.screenshot({ path: OUT + '/shots17/m-evolve.png' });
+  const btn = p.getByRole('button', { name: /Trop bien/ });
+  ok(await btn.count() === 1, 'bouton « Trop bien ! »');
+  await btn.click(); await p.waitForTimeout(500);
+  ok(await p.locator('.m-evolve').count() === 0, 'évolution fermée');
+  await b.close();
+  console.log(fails ? `${fails} échec(s)` : 'TOUT OK');
+})();

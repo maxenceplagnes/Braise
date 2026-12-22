@@ -80,7 +80,7 @@ export function autoBank(ch, lib, extra = []) {
   for (const c of named) {
     const key = norm(c.title).split(/[^a-z]+/).filter((w) => w.length >= 5).map((w) => w.slice(0, 6));
     // on retire les phrases qui donnent le nom
-    const sents = tidy(c.snippet).split(/(?<=\.)\s+/).filter((s) => !key.some((k) => norm(s).includes(k)));
+    const sents = tidy(c.snippet).replace(/\.\s+/g, '.\n').split('\n').filter((s) => !key.some((k) => norm(s).includes(k)));
     const st = clean(sents.join(' '), 220);
     const w = titles.filter((x) => norm(x) !== norm(c.title));
     if (!st || st.length < 25 || w.length < 3) continue;

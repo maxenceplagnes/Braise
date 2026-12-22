@@ -1,0 +1,96 @@
+// v1.46 : synthèse de documents en anglais.
+const { chromium } = require('playwright');
+const OUT = require('./out.cjs');
+const U = 'http://localhost:5173/';
+const D = OUT + '/shots71/';
+let fails = 0;
+const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) fails++; };
+const SE = (f) => `import(performance.getEntriesByType('resource').map((e) => e.name).find((n) => /\\/src\\/${f.replace(/\//g, '\\/')}\\.js/.test(n)))`;
+const AI = { note20: 13, bilan: 'Bonne confrontation, langue à soigner.', criteres: [{ nom: 'Compréhension du dossier', note: 4, commentaire: 'Fidèle.' }, { nom: 'Confrontation des documents', note: 3.5, commentaire: 'Bien.' }, { nom: 'Problématique et plan', note: 3, commentaire: 'Plan clair.' }, { nom: 'Langue', note: 2.5, commentaire: 'Fautes.' }], fautes: [{ extrait: 'peoples depends', correction: 'people depend', explication: 'people est pluriel.' }], conseils: ['Varie les verbes.'] };
+const para = (n, w) => Array.from({ length: n }, (_, i) => w[i % w.length]).join(' ');
+(async () => {
+  const b = await chromium.launch();
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await c.addInitScript(`localStorage.setItem('braise-welcome', '1'); localStorage.setItem('braise-tour', '1'); localStorage.setItem('braise-welcome-web', '1');`);
+  await c.route(/gstatic|firebaseio|identitytoolkit|securetoken|firestore\.googleapis|www\.google\.com/, (r) => r.abort());
+  let aiBody = '';
+  await c.route(/generativelanguage\.googleapis\.com/, async (r) => {
+    if (/\/models\?/.test(r.request().url())) return r.fulfill({ json: { models: [{ name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }] } });
+    aiBody = r.request().postData() || '';
+    return r.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify(AI) }] } }] } });
+  });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => { console.log('PAGEERROR', e.message); fails++; });
+  p.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 200)); });
+  p.on('dialog', (d) => d.accept());
+  await p.goto(U); await p.waitForTimeout(800);
+
+  await p.goto(U + '#/outils?s=anglais'); await p.waitForTimeout(1200);
+  ok(await p.locator('a.syn-entry').count() === 1, 'carte Synthèse dans les outils d’anglais');
+  await p.locator('a.syn-entry').click(); await p.waitForTimeout(900);
+  ok(/#\/synthese$/.test(p.url()), 'ouvre #/synthese');
+  let t = await p.locator('.app').innerText();
+  ok(/Centrale-Supélec/.test(t) && /CCINP/.test(t) && /X-ENS/.test(t) && await p.locator('a.list-item[href^="#/synthese/d/"]').count() === 4, 'formats + 4 dossiers');
+  await p.screenshot({ path: D + 'hub.png', fullPage: true });
+  await p.getByRole('button', { name: /CCINP/ }).click(); await p.waitForTimeout(200);
+  await p.getByRole('button', { name: 'Méthode' }).click(); await p.waitForTimeout(300);
+  ok(/Neutralité/.test(await p.locator('.sheet').innerText()) && /whereas/.test(await p.locator('.sheet').innerText()), 'méthode, liens logiques');
+  await p.locator('.sheet .btn.block').click(); await p.waitForTimeout(200);
+
+  await p.locator('a.list-item[href^="#/synthese/d/cities-cars"]').click(); await p.waitForTimeout(900);
+  t = await p.locator('.app').innerText();
+  ok(/CCINP · 400 mots/i.test(t), 'format CCINP choisi');
+  ok(/Document 1/i.test(t) && /quiet revolution/i.test(t) && await p.locator('.syn-bar').count() === 8, 'dossier : articles + graphique');
+  ok(/3 h 00:00|2 h 59/.test(await p.locator('.timer').innerText()), 'chrono 3 h');
+  await p.screenshot({ path: D + 'dossier.png', fullPage: true });
+  await p.getByRole('button', { name: /Notes/ }).click(); await p.waitForTimeout(200);
+  await p.locator('textarea.field').first().fill('Doc 1 : rue fermée, air plus pur');
+  await p.getByRole('button', { name: /Ma synthèse/ }).click(); await p.waitForTimeout(200);
+  await p.locator('input.field[aria-label="Titre"]').fill('Reclaiming the streets');
+  const body = `Cities are reconsidering the place of the car. The Northern Chronicle praises a road closure, the Commuters' Alliance warns about suburban workers, a chart shows commuting habits and document 4 offers a planner's view. To what extent can cities reduce car use fairly?\n\nDocument 1 argues that the closure brought cleaner air. Similarly, document 3 shows a fall in car commuting. However, document 4 warns that electric cars do not solve congestion. ${para(120, ['moreover', 'streets', 'became', 'quieter', 'and', 'safer'])}\n\nBy contrast, document 2 points out that peoples depends on cars, whereas buses rarely serve them. In my opinion this is unfair. ${para(120, ['commuters', 'living', 'far', 'away', 'suffer', 'most'])}\n\nConsequently, documents 2 and 4 stress that alternatives must come first. Nevertheless, the change is real. ${para(100, ['transition', 'requires', 'careful', 'planning', 'and', 'investment'])}`;
+  await p.locator('textarea.syn-ta').fill(body);
+  await p.waitForTimeout(500);
+  ok(/attendu : 360 à 440/.test(await p.locator('.app').innerText()), 'fourchette de mots CCINP');
+  await p.reload(); await p.waitForTimeout(900);
+  await p.getByRole('button', { name: /Ma synthèse/ }).click(); await p.waitForTimeout(200);
+  ok((await p.locator('textarea.syn-ta').inputValue()).startsWith('Cities are'), 'brouillon gardé');
+  await p.getByRole('button', { name: /J’ai fini/ }).click(); await p.waitForTimeout(900);
+  ok(/#\/synthese\/r\//.test(p.url()), 'page de correction');
+  t = await p.locator('.app').innerText();
+  ok(/Avis personnel à supprimer : « in my opinion »/i.test(t), 'avis personnel repéré');
+  ok(/Tous les documents sont mentionnés/.test(t), 'documents cités');
+  ok(/Une problématique en question/.test(t), 'problématique');
+  ok(/Corrigé : idées clés/i.test(t) && /62 % → 44 %/.test(t), 'corrigé');
+  await p.screenshot({ path: D + 'result.png', fullPage: true });
+  // grille
+  const labels = ['Compréhension du dossier : 4 sur 5', 'Confrontation des documents : 3 sur 5', 'Problématique et plan : 3 sur 5', 'Langue : 2 sur 5'];
+  for (const l of labels) { await p.getByRole('button', { name: l }).click(); await p.waitForTimeout(150); }
+  ok(/Total de ta grille : 12\/20/.test(await p.locator('.app').innerText()) && /12\/20/.test(await p.locator('.card.tint').first().innerText()), 'grille : 12/20');
+  // Gemini
+  await p.evaluate(() => localStorage.setItem('braise-gemini-key', 'AIzaTEST'));
+  const url = p.url();
+  await p.goto(U + '#/synthese'); await p.waitForTimeout(300); await p.goto(url); await p.waitForTimeout(800);
+  await p.getByRole('button', { name: /Correction par Gemini/ }).click();
+  await p.getByText('Correction Gemini').waitFor({ timeout: 10000 });
+  t = await p.locator('.app').innerText();
+  ok(/13\/20/.test(t) && /people depend/.test(t) && /Langue · 2,5\/5/.test(t), 'correction Gemini');
+  ok(/<dossier>/.test(aiBody) && /CCINP/.test(aiBody) && /Reclaiming the streets/.test(aiBody), 'prompt : dossier + copie + format');
+  await p.getByRole('button', { name: 'Ajouter au carnet d’erreurs' }).click(); await p.waitForTimeout(400);
+  const mk = await p.evaluate(`(async () => { const db = await ${SE('lib/db')}; return db.db.get('kv', 'mistakes'); })()`);
+  ok(mk.some((m) => /people depend/.test(m.text) && m.subjectId === 'anglais'), 'faute ajoutée au carnet');
+  await p.screenshot({ path: D + 'gemini.png', fullPage: true });
+  const sy = await p.evaluate(`(async () => { const db = await ${SE('lib/db')}; return db.db.get('kv', 'syntheses'); })()`);
+  ok(sy.length === 1 && sy[0].note20 === 13 && sy[0].format === 'ccinp', 'synthèse enregistrée (kv syntheses)');
+  await p.goto(U + '#/synthese'); await p.waitForTimeout(500);
+  ok(/Mes synthèses/.test(await p.locator('.app').innerText()) && /13\/20/.test(await p.locator('.app').innerText()), 'historique + moyenne');
+  ok(await p.evaluate(`${SE('lib/sync')}.then((m) => m.LIST_KEYS.includes('syntheses'))`), 'synchro : syntheses');
+  await p.keyboard.press('Control+k'); await p.waitForTimeout(400);
+  await p.keyboard.type('synthese'); await p.waitForTimeout(400);
+  ok(/Synthèse de documents/.test(await p.locator('.sr-box').innerText()), 'recherche');
+  await p.keyboard.press('Escape');
+  await p.setViewportSize({ width: 1280, height: 860 });
+  await p.goto(U + '#/synthese/d/space'); await p.waitForTimeout(800);
+  await p.screenshot({ path: D + 'desktop.png' });
+  console.log(fails ? `ÉCHECS : ${fails}` : 'TOUT OK');
+  await b.close();
+})();

@@ -156,12 +156,17 @@ export async function unzip(buffer) {
 
 // ------------------------------------------------------------ classement des fichiers
 const fold = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const CORR_RE = /[\s_–-]*\(?(?<!\p{L})(corrig[eé]s?|correction|solutions?)(?!\p{L})\)?/iu;
-const SUJET_RE = /[\s_–-]*\(?(?<!\p{L})(sujet|[eé]nonc[eé])(?!\p{L})\)?/iu;
-export const isCorrigeName = (name) => CORR_RE.test(name);
+const CORR_RE = /^(corrig[eé]s?|correction|solutions?)$/iu;
+const SUJET_RE = /^(sujet|[eé]nonc[eé])$/iu;
+export const isCorrigeName = (name) => (String(name).match(/\p{L}+/gu) || []).some((w) => CORR_RE.test(w));
+/** Retire le premier mot entier reconnu, avec ses tirets et parenthèses (« - corrigé », « (sujet) »). */
+function cutWord(name, re) {
+  let done = false;
+  return name.replace(/([\s_–-]*\(?)(\p{L}+)(\)?)/gu, (m, _, w) => (!done && re.test(w) ? ((done = true), ' ') : m));
+}
 /** Nom du sujet sans « - corrigé » ni « - sujet » : « Robot Spirit-corrigé.pdf » → « Robot Spirit ». */
 export function baseTitle(name) {
-  return String(name).replace(/\.pdf$/i, '').replace(CORR_RE, ' ').replace(SUJET_RE, ' ').replace(/[\s_–-]+$/, '').replace(/^[\s_–-]+/, '').replace(/\s{2,}/g, ' ').trim();
+  return cutWord(cutWord(String(name).replace(/\.pdf$/i, ''), CORR_RE), SUJET_RE).replace(/[\s_–-]+$/, '').replace(/^[\s_–-]+/, '').replace(/\s{2,}/g, ' ').trim();
 }
 export const groupKey = (name) => fold(baseTitle(name)).replace(/[^a-z0-9]+/g, ' ').trim();
 

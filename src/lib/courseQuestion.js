@@ -58,12 +58,12 @@ const SUP = { 2: '²', 3: '³', 4: '⁴', n: 'ⁿ' };
 export function tidy(snippet) {
   let t = String(snippet || '').replace(/\s+/g, ' ').trim()
     .replace(/⇐⇒/g, '⇔').replace(/=⇒/g, '⇒').replace(/⇐=/g, '⇐').replace(/7−→|7→/g, '↦').replace(/−→/g, '→').replace(/\b6=/g, '≠').replace(/ 6= /g, ' ≠ ').replace(/ = 06(?=[\s,.]|$)/g, ' ≠ 0')
-    .replace(/([A-Z]) \[X\]/g, '$1[X]').replace(/(?:^|(?<=[\s:]))([a-zθ]{1,3}) e :=/g, 'e^($1) :=');
+    .replace(/([A-Z]) \[X\]/g, '$1[X]').replace(/(^|[\s:])([a-zθ]{1,3}) e :=/g, '$1e^($2) :=');
   // exposant détaché en tête (« 2 Soit (z, w) ∈ C » ← « (z, w) ∈ C² »)
   const lead = t.match(/^([234n])\s+(?=(Soi|On |Pour |Si |L|U|Il ))/);
   if (lead) { t = t.slice(2); t = t.replace(/∈ ([A-Z])(?=[\s,.;])/, `∈ $1${SUP[lead[1]]}`); }
   // débris en tête : exposants, flèches de vecteurs (« ∗ 2 Soit… », « −→ −→ Soient… », « 1 z 1 Supposons… »)
-  t = t.replace(/^(?:[◦′∞]\s+)+/, '').replace(/(?<=\.\s)◦\s+/g, '').replace(/^(?:∗|N)\s+(?=[A-ZÀ-Ý])/, '').replace(/^(?:(?:[a-zθ0-9+−∗′*]{1,4}|ème|→)\s+){1,5}(?=[A-ZÀ-Ý▶•]|L['’])/, '');
+  t = t.replace(/^(?:[◦′∞]\s+)+/, '').replace(/(\.\s)◦\s+/g, '$1').replace(/^(?:∗|N)\s+(?=[A-ZÀ-Ý])/, '').replace(/^(?:(?:[a-zθ0-9+−∗′*]{1,4}|ème|→)\s+){1,5}(?=[A-ZÀ-Ý▶•]|L['’])/, '');
   // parenthèse ouvrante perdue (« Un, ×) est un groupe » ← « (Un, ×) »)
   const c = t.indexOf(')'), o = t.indexOf('(');
   if (c >= 0 && (o < 0 || c < o) && c < 20) t = `(${t}`;
@@ -89,8 +89,14 @@ const art = (term) => {
   return /^[aeiouyhéèêâ]/i.test(t) ? `l’${t}` : /s$/.test(t.split(' ')[0]) ? `les ${t}` : `la ${t}`;
 };
 
+// Le point d'une abréviation (« resp. », « cf. »…) ne finit pas une phrase : on le masque le temps
+// du découpage. (Pas de « lookbehind » : les iPhone d'avant iOS 16.4 ne savent pas le lire, et une
+// seule expression de ce genre empêche toute l'appli de démarrer.)
+const hideAbbr = (t) => t.replace(/\b(resp|i\.e|cf|ex|etc|c\.-à-d)\.(?=\s)/g, '$1\u0001');
+const showAbbr = (t) => t.replace(/\u0001/g, '.');
+const firstSentence = (t) => showAbbr(hideAbbr(t).split(/\.\s/)[0]);
 /** Phrases et points d'un encadré (▶, •, fins de phrase). */
-const pieces = (t) => t.split(/\s*[▶•]\s*|(?<!\b(?:resp|i\.e|cf|ex|etc|c\.-à-d))\.\s+(?=[A-ZÀ-Ý▶•])/).map((x) => x.trim()).filter((x) => x.length > 3);
+const pieces = (t) => hideAbbr(t).split(/\s*[▶•]\s*|\.\s+(?=[A-ZÀ-Ý▶•])/).map(showAbbr).map((x) => x.trim()).filter((x) => x.length > 3);
 const uniq = (xs, n = 3) => [...new Set(xs)].slice(0, n);
 const joinEt = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}` : xs[0]);
 // fin du sujet défini : avant la condition, une formule ou une explication
@@ -210,12 +216,12 @@ export function cloze(sentence) {
 }
 
 /** Les points d'un encadré (▶, •, « 1. ») */
-const points = (t) => t.split(/\s*(?:[▶•]|(?<=[;.:]\s)\d\.\s)\s*/).map((x) => x.replace(/\s*[;.]\s*$/, '').trim()).filter((x) => x.replace(/[:\s]/g, '').length > 2);
+const points = (t) => t.replace(/\d\.\s/g, (m, i) => (/[;.:]\s$/.test(t.slice(Math.max(0, i - 2), i)) ? '▶' : m)).split(/\s*[▶•]\s*/).map((x) => x.replace(/\s*[;.]\s*$/, '').trim()).filter((x) => x.replace(/[:\s]/g, '').length > 2);
 /** Liste de points à compléter, un par ligne (« Re(z + w) = … »). */
 function clozeList(rest, max = 5) {
   const pts = points(rest);
   if (pts.length < 2) return null;
-  const cs = pts.slice(0, max).map((p) => cloze(p.split(/(?<!\b(?:resp|i\.e|cf|ex|etc))\.\s/)[0]));
+  const cs = pts.slice(0, max).map((p) => cloze(firstSentence(p)));
   const good = cs.filter(Boolean);
   if (good.length < Math.min(2, pts.length) || good.length < cs.length / 2) return null;
   return `${good.map((c) => `• ${c}`).join('\n')}${pts.length > max || good.length < pts.length ? '\n• (et les autres points de l’encadré)' : ''}`;
@@ -250,7 +256,7 @@ export function statementFromText(snippet, name = '') {
     const list = clozeList(intro ? rest0.slice(k) : rest0);
     if (list && (!intro || (okText(intro) && intro.length <= 170))) return `${head}${intro ? `${intro}\n` : ''}Complète :\n${list}`;
   }
-  const first = rest.split(/\s*(?:;|(?<!\b(?:resp|i\.e|cf|ex|etc))\.\s|[▶•])\s*/).filter((x) => x.replace(/[▶•:\s]/g, '').length > 2)[0] || '';
+  const first = hideAbbr(rest).split(/\s*(?:;|\.\s|[▶•])\s*/).map(showAbbr).filter((x) => x.replace(/[▶•:\s]/g, '').length > 2)[0] || '';
   // primes perdues à l'extraction (« ′ Alors, f = 0 » pour f′ = 0) : formule à ne pas montrer telle quelle
   const stray = /(?:^|\s)′(?:\s|$)/.test(rest0);
   const suspect = (x) => stray && /(?:^|[\s,(])[a-zA-Zφ](?:\s?\([^)]*\))?\s?(?:=|⩽|⩾|<|>)\s/.test(x);
@@ -281,7 +287,7 @@ export function statementFromText(snippet, name = '') {
 export function retainFromText(snippet) {
   const t = tidy(snippet).replace(/^qu(?:e\s+|['’]\s*)/i, '').replace(/\s*[.…]\s*$/, '');
   if (/…|\.{3,}/.test(t) || t.length < 20) return null; // poly à trous : la réponse n'est pas dans le texte
-  const sent = t.split(/(?<!\b(?:resp|i\.e|cf|ex|etc))\.\s/)[0];
+  const sent = firstSentence(t);
   let ctx = '';
   let x = sent.replace(/^((?:Les autres paramètres étant fixés|À [^,]{3,40} constante?s?|Pour [^,]{3,50}),)\s*/i, (_, c) => { ctx = c.replace(/,$/, ''); return ''; });
   const cap = (q) => (ctx ? `${ctx}, ${q[0].toLowerCase()}${q.slice(1)}` : q);
