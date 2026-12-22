@@ -14,16 +14,20 @@ func _ready() -> void:
 	if arg("rt", "1") == "1" and ResourceLoader.exists("res://src/render/rt/rt_scene.gd"): rt = load("res://src/render/rt/rt_scene.gd").new(); add_child(rt); rt.setup(w, sk, cam)
 	if arg("gens", "0") == "1": gens(rt)
 	if arg("autos", "0") == "1": autos(rt)
+	if arg("route", "") != "": # le coupé posé sur la voie la plus proche ; cam= devient relatif à la voiture
+		var f := arg("route", "").split_floats(","); var rd := Roads.new(w.city); var n: Array = rd.nearest_lane(Vector3(f[0], f[1], f[2])); var c := CarVisual.new(); add_child(c); c.setup("heros", CarLib.COLORS[12], CarLib.METAL[12], 0); var dv: Vector3 = n[5]; if f.size() > 3: dv = dv.rotated(Vector3.UP, f[3])
+		c.transform = Transform3D(Basis.looking_at(dv), n[4]); c.set_lights(1.0, 0.0, 0, 0, 0.0); cars.append(c); car_t = c.transform; if rt: rt.providers.append(self)
+		print("voiture ", n[4], " ", dv)
 	print("rt=", rt != null and rt.ok); if arg("taa", "1") == "1": get_viewport().use_taa = true
 	if arg("fsr", "0") != "0": get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2; get_viewport().scaling_3d_scale = float(arg("fsr", "1"))
 	if rt: rt.q_scale = int(arg("q", "1"))
 	for i in arg("vues", "0,1,2").split(","):
-		var v = V[int(i)]; if arg("cam", "") != "": var f := arg("cam", "").split_floats(","); v = [Vector3(f[0], f[1], f[2]), Vector3(f[3], f[4], f[5])]
+		var v = V[int(i)]; if arg("cam", "") != "": var f := arg("cam", "").split_floats(","); v = [Vector3(f[0], f[1], f[2]), Vector3(f[3], f[4], f[5])]; if arg("route", "") != "": v = [car_t * v[0], car_t * v[1]]
 		cam.look_at_from_position(v[0], v[1]); var t1 := Time.get_ticks_msec(); var n := int(arg("n", "30"))
 		for k in n: await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "/v%s%s.png" % [i, arg("suf", "")]); print("vue ", i, " ", (Time.get_ticks_msec() - t1) / n, " ms/image, tracés ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	get_tree().quit()
-var cars: Array[CarVisual] = []
+var cars: Array[CarVisual] = []; var car_t := Transform3D()
 func autos(rt) -> void:
 	var ks := ["heros", "berline", "suv", "fourgon", "coupe", "berline", "berline"]; var P := Vector3(-150, 0.15, -124)
 	for i in ks.size(): var c := CarVisual.new(); add_child(c); c.setup(ks[i], CarLib.COLORS[[12, 6, 1, 0, 8, 0, 2][i]], CarLib.METAL[[12, 6, 1, 0, 8, 0, 2][i]], 1 if i == 5 else (2 if i == 6 else 0)); c.position = P + Vector3((i % 4) * 3.4, 0, (i / 4) * 6.5); c.rotation.y = 0.5 if i < 4 else 0.5 + PI; c.set_lights(1.0 if arg("phares", "0") == "1" else 0.0, 0.0, 0, 0, 1.0); cars.append(c); if arg("phares", "0") == "1": c.add_headlights()

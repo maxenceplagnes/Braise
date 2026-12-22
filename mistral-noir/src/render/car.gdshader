@@ -6,10 +6,12 @@ instance uniform vec4 paint : source_color = vec4(0.5, 0.5, 0.5, 0.0);  // a : m
 instance uniform vec4 lights = vec4(0.0);   // phares, stop, clignotant gauche, clignotant droit
 instance uniform vec4 misc = vec4(0.0, 0.0, 0.0, 0.0); // plaque, saleté, livrée (1 police, 2 taxi), gyrophare
 instance uniform vec4 hit0 = vec4(0.0); instance uniform vec4 hit1 = vec4(0.0); instance uniform vec4 hit2 = vec4(0.0); instance uniform vec4 hit3 = vec4(0.0); instance uniform vec4 hit4 = vec4(0.0);
+instance uniform float spin : instance_index(12) = 0.0; // roues
 varying vec3 lp; varying vec3 wpos; varying vec3 wn; varying flat vec4 pc; varying flat vec4 li; varying flat vec4 mi; varying float dam; varying vec4 vcol;
 void dent(vec4 h, inout vec3 v, inout float dm){ if (h.w <= 0.0) return; vec3 d = v - h.xyz; float r = length(d); float k = smoothstep(0.85, 0.0, r) * h.w; float n = sin(v.x * 17.0 + v.y * 23.0) * sin(v.z * 19.0 + v.y * 11.0); v += normalize(vec3(-h.x * 0.8, 0.1, -h.z * 0.45)) * k * (0.20 + 0.09 * n); dm += k; }
 void vertex(){
 	lp = VERTEX; dam = 0.0; vcol = COLOR; if (multi){ pc = COLOR; vcol = vec4(1.0); mi = vec4(INSTANCE_CUSTOM.x, INSTANCE_CUSTOM.y, 0.0, 0.0); li = vec4(0.0); pc.a = INSTANCE_CUSTOM.z; } else { pc = paint; mi = misc; li = lights; if (part < 2){ vec3 q = VERTEX; float dm = 0.0; dent(hit0, q, dm); dent(hit1, q, dm); dent(hit2, q, dm); dent(hit3, q, dm); dent(hit4, q, dm); VERTEX = q; dam = dm; } }
+	if (spin != 0.0){ float cs = cos(spin), sn = sin(spin); mat3 rx = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, cs, sn), vec3(0.0, -sn, cs)); VERTEX = rx * VERTEX; NORMAL = rx * NORMAL; } 
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 void fragment(){

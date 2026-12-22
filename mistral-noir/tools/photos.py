@@ -7,7 +7,7 @@ SRC = sys.argv[1]; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__))
 # indice, couche, photo, aplatissement des grandes taches, contraste, saturation gardée, relief, (rugosité min, max), teinte forcée (linéaire) ou None
 L = [(0, 'asphalt', 'asphalt_04', .75, 1.5, .3, 1.0, (.72, .95), (.040, .040, .042)), (1, 'paving', 'concrete_pavement_02', .3, 1.1, .5, 1.0, (.62, .92), (.200, .190, .172)), (2, 'plaster', 'painted_plaster_wall', .5, 1.3, .6, 1.3, (.78, .96), None),
      (3, 'limestone', 'sandstone_blocks_08', .2, 1.25, .35, 1.2, (.72, .95), None), (4, 'concrete', 'brushed_concrete', .5, 1.0, .5, 1.0, (.68, .95), None), (5, 'cobble', 'cobblestone_floor_08', .4, 1.0, .5, 1.0, (.5, .92), (.105, .100, .095)),
-     (6, 'rooftile', 'roof_09', .5, .9, .8, 1.0, (.7, .95), None), (7, 'rock', 'rock_boulder_dry', .5, .95, .6, 1.0, (.75, .97), None), (8, 'scrub', 'dry_ground_rocks', .5, 1.1, .6, 1.0, (.85, .98), None),
+     (6, 'rooftile', 'roof_09', .5, .62, .7, .8, (.7, .95), (.255, .108, .062)), (7, 'rock', 'rock_boulder_dry', .5, .95, .6, 1.0, (.75, .97), None), (8, 'scrub', 'dry_ground_rocks', .5, 1.1, .6, 1.0, (.85, .98), None),
      (9, 'sand', 'coast_sand_03', .6, .9, .5, .8, (.85, .98), None), (10, 'paintmetal', 'green_metal_rust', .6, .9, .0, 1.0, (.32, .75), None), (11, 'bark', 'bark_willow_02', .4, .9, .7, 1.0, (.85, .97), None)]
 def dl(t):
     n, k, d = t; f = f'{SRC}/{n}_{k}.{d}'; u = f'https://dl.polyhaven.org/file/ph-assets/Textures/{d}/2k/{n}/{n}_{k}_2k.{d}'
@@ -31,4 +31,4 @@ def one(l):
     s(A).save(p + '_a.png', compress_level=4); s(B).save(p + '_n.png', compress_level=4); return i, name, ph, T.round(3).tolist()
 if __name__ == '__main__':
     with ThreadPoolExecutor(3) as ex:
-        for r in ex.map(one, L): print(*r, flush=True)
+        for r in ex.map(one, [l for l in L if len(sys.argv) < 3 or str(l[0]) in sys.argv[2].split(',')]): print(*r, flush=True)

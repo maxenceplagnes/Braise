@@ -108,7 +108,8 @@ func _marker(S: Vector2) -> void:
 	if p == Vector3.INF or G.cam == null: return
 	var cam: Camera3D = G.cam.cam; var d: float = G.player.pos().distance_to(p); if d < 4.0 and mark_node == null: return
 	var q := cam.unproject_position(p); var bh := cam.is_position_behind(p); if bh: q = S - q
-	var m := Rect2(Vector2(90, 90), S - Vector2(180, 260)); var inside := m.has_point(q) and not bh; if not inside: var c := S * 0.5; var v := q - c; if bh and v.length() < 10: v = Vector2(0, 1); v = v / maxf(absf(v.x) / (m.size.x * 0.5), absf(v.y) / (m.size.y * 0.5)); q = c + v
+	if not q.is_finite(): return
+	var m := Rect2(Vector2(90, 90), S - Vector2(180, 260)); var inside := m.has_point(q) and not bh; if not inside: var c := S * 0.5; var v := q - c; v = Vector2(0, 1) if v.length() < 10.0 else v; v = v / maxf(absf(v.x) / (m.size.x * 0.5), absf(v.y) / (m.size.y * 0.5)); q = c + v
 	var t := 1.0 + 0.08 * sin(star_t * 4.0); play.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -13) * t, q + Vector2(11, 0) * t, q + Vector2(0, 13) * t, q + Vector2(-11, 0) * t]), Color(0, 0, 0, 0.6)); play.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -9) * t, q + Vector2(7.5, 0) * t, q + Vector2(0, 9) * t, q + Vector2(-7.5, 0) * t]), AMBER); _txt(play, "barlow-condensed-600", q + Vector2(0, 38), "%d m" % int(d) if d < 1000 else "%.1f km" % (d / 1000.0), 23, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 static func sep(n: int) -> String:
 	var s := str(n); var o := ""; for i in s.length(): o += s[i] + (" " if (s.length() - 1 - i) % 3 == 0 and i < s.length() - 1 else "")

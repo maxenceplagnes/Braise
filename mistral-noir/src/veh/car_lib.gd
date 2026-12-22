@@ -1,7 +1,7 @@
 class_name CarLib
 ## Fabrique de véhicules : maillages partagés, matériaux par modèle, visuels.
 static var info: Dictionary; static var meshes: Dictionary; static var mats := {}; static var hero_scene: PackedScene
-const COLORS := [Color(0.82, 0.82, 0.80), Color(0.80, 0.80, 0.79), Color(0.015, 0.015, 0.018), Color(0.02, 0.022, 0.026), Color(0.30, 0.31, 0.33), Color(0.52, 0.53, 0.54), Color(0.10, 0.11, 0.12), Color(0.02, 0.06, 0.20), Color(0.36, 0.015, 0.015), Color(0.10, 0.02, 0.025), Color(0.02, 0.10, 0.12), Color(0.45, 0.38, 0.26), Color(0.86, 0.27, 0.015), Color(0.05, 0.10, 0.055)]
+const COLORS := [Color(0.82, 0.82, 0.80), Color(0.80, 0.80, 0.79), Color(0.015, 0.015, 0.018), Color(0.02, 0.022, 0.026), Color(0.30, 0.31, 0.33), Color(0.52, 0.53, 0.54), Color(0.10, 0.11, 0.12), Color(0.02, 0.06, 0.20), Color(0.36, 0.015, 0.015), Color(0.10, 0.02, 0.025), Color(0.02, 0.10, 0.12), Color(0.45, 0.38, 0.26), Color(0.66, 0.255, 0.02), Color(0.05, 0.10, 0.055)]
 const METAL := [0.0, 0.8, 0.7, 0.0, 0.9, 1.0, 0.8, 0.8, 0.3, 0.7, 0.7, 0.8, 0.4, 0.5]
 static func load_all() -> void:
 	if not info.is_empty(): return

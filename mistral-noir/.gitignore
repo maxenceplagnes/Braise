@@ -4,3 +4,5 @@ build/
 export_credentials.cfg
 tools/out/snd/
 tools/__pycache__/
+tools/out/tex/m*_a.png
+tools/out/tex/m*_n.png

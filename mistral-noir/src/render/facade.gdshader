@@ -51,12 +51,12 @@ void fragment(){
 				else {
 					glass = true; wallm = false; alb = vec3(0.015, 0.018, 0.02); if (st == 2) alb = tint.rgb * 0.14; rough = 0.045; spec = 0.62;
 					// léger gauchissement de chaque vitre : reflets brisés sur les tours
-					vec2 wob = (h22(vec2(bay + seed * 91.0, f)) - 0.5) * (st == 2 ? 0.014 : 0.03); wob += (texture(g_noise, vec2(u, v) * 0.13).rg - 0.5) * 0.02; n = normalize(N + T * wob.x + B * wob.y);
+					vec2 wob = (h22(vec2(bay + seed * 91.0, f)) - 0.5) * (st == 2 ? 0.014 : 0.03); wob += (textureLod(g_noise, vec2(u, v) * 0.13, 5.0).rg - 0.5) * 0.016; n = normalize(N + T * wob.x + B * wob.y);
 					vec2 rp = vec2((q.x + bw * 0.5) / bw, fy < 0.0 ? 0.0 : clamp((q.y) / H, 0.0, 1.0)); vec3 rrd = vec3(rd.x / bw, rd.y / H, rd.z / bw); float tile = shop ? 8.0 + floor(rr * 4.0) : ((st == 2 || st == 3) ? 12.0 + floor(rr * 4.0) : floor(rr * 8.0));
 					float lit = step(rr2, lit_prob(st)); if (shop) lit = step(rr2, 0.62); if (f < 0.5 && !shop) lit = st == 2 || st == 3 ? 1.0 : lit * 0.6; vec3 rc = room(rp, rrd, tile, step(0.5, fract(rr * 7.0)));
 					float curt = (shop || st == 2 || st == 3) ? 0.0 : step(0.62, fract(rr * 13.0)); float cl = fract(rr2 * 5.0); float inC = curt * step(abs(q.x) / wx, 1.0) * step(cl * 0.7, abs(q.x) / wx);
 					vec3 lc = lit_color(fract(rr * 3.0), st); vec3 cc = mix(vec3(0.55, 0.50, 0.42), vec3(0.42, 0.20, 0.16), step(0.8, cl)) * (0.75 + 0.25 * sin(q.x * 70.0));
-					vec3 night_e = mix(rc * lc * 1.25, cc * lc * 0.42, inC) * lit * (shop ? 1.7 : 0.95); vec3 day_e = mix(rc * 0.10, cc * 0.16, inC);
+					vec3 night_e = mix(rc * lc * 1.25, cc * lc * 0.42, inC) * lit * (shop ? 0.95 : 0.95); vec3 day_e = mix(rc * (shop ? 0.24 : 0.10), cc * 0.16, inC);
 					float fres = pow(1.0 - clamp(rd.z, 0.0, 1.0), 4.0); emi = mix(day_e, night_e, g_night) * (1.0 - fres * 0.8) * (st == 2 ? 0.75 : 1.0);
 					if (st == 1 && dist > 400.0) emi *= 0.8;
 				}

@@ -3,9 +3,11 @@ shader_type spatial;
 render_mode cull_back;
 #include "common.gdshaderinc"
 uniform int kind = 0; // 0 brut 1 teinté 2 volet 3 conteneur 4 tissu 5 écorce 6 rocher
+instance uniform float spin : instance_index(12) = 0.0; // jantes
 varying vec3 wpos; varying vec3 wn; varying vec4 icol; varying vec4 icus; varying vec3 lp; varying vec3 ln;
 void vertex(){
 	icol = COLOR; icus = INSTANCE_CUSTOM; lp = VERTEX; ln = NORMAL; vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	if (spin != 0.0){ float cs = cos(spin), sn = sin(spin); mat3 rx = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, cs, sn), vec3(0.0, -sn, cs)); VERTEX = rx * VERTEX; NORMAL = rx * NORMAL; }
 	if (kind == 2){ float sg = sign(VERTEX.x); float a = (icus.x > 0.5 ? 1.35 : 0.06 + icus.y * 0.22); vec2 q = vec2(abs(VERTEX.x) - 0.51, VERTEX.z / sc.x); float c = cos(a), s = sin(a); if (icus.x > 0.5){ a = 2.9; c = cos(a); s = sin(a);} VERTEX.x = sg * (0.51 + q.x * c - q.y * s); VERTEX.z = (q.x * s + q.y * c) * sc.x + (icus.x > 0.5 ? 0.02 : 0.0); }
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * (NORMAL / sc)); lp *= sc;
 	if (kind == 4){ VERTEX.z += sin(g_time * 2.3 + wpos.x * 3.0) * 0.05 * UV.y; }

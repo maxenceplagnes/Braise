@@ -66,7 +66,7 @@ func _physics_process(dt: float) -> void:
 	_gears(dt); if health <= 0.0 and not wreck: _burn(dt)
 	if global_position.y < -3.2: linear_velocity *= 0.94; angular_velocity *= 0.92; engine_on = false; if global_position.y < -12: health = -1; freeze = true
 	_pv = linear_velocity
-func _wheel(i: int) -> void: var w: Node3D = vis.wheels[i]; w.basis = Basis(Vector3.UP, -steer_now if i < 2 else 0.0) * Basis(Vector3.RIGHT, -spin[i]) if true else w.basis
+func _wheel(i: int) -> void: var w: Node3D = vis.wheels[i]; w.basis = Basis(Vector3.UP, -steer_now if i < 2 else 0.0); spin[i] = fmod(spin[i], TAU); (w.get_child(0) as MeshInstance3D).set_instance_shader_parameter("spin", spin[i] if i % 2 == 1 else -spin[i])
 func _wheels_rail(dt: float) -> void:
 	fwd_speed = _pv.dot(forward()); speed = absf(fwd_speed)
 	for i in 4: spin[i] = fmod(spin[i] + fwd_speed / info.wr * dt, TAU); _wheel(i)

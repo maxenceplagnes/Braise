@@ -33,7 +33,7 @@ La page *Commandes* du menu affiche les touches exactes de votre clavier.
 - **Moteur** : Godot 4.8, rendu Forward+ sous Vulkan.
 - **Ray tracing matériel** écrit pour ce jeu : lumière indirecte et reflets calculés par requêtes de rayons, débruitage temporel et spatial. Sans carte compatible, le jeu bascule sur l'éclairage global du moteur.
 - **FSR 2.2** pour la mise à l'échelle, TAA, brouillard volumétrique, nuages volumétriques, océan, mouillage des surfaces, cycle jour et nuit, orage.
-- **Ville** : une carte de 2,4 km sur 1,6 générée par les scripts du dossier `tools/`, avec façades en relief, intérieurs visibles derrière les vitres, port, docks, corniche et phare.
+- **Ville** : une carte de 2,4 km sur 1,6 générée par les scripts du dossier `tools/`, avec matières photo (Poly Haven), façades en relief, intérieurs visibles derrière les vitres, port, docks, corniche et phare.
 - **Simulation** : véhicules sur Jolt Physics (suspension, transfert de masse, dérive, tôle froissée), circulation avec feux, piétons, police à cinq niveaux, ennemis qui se couvrent et contournent.
 - **Son** : 14 morceaux, 3 stations de radio, moteurs en couches, 241 répliques françaises avec synchronisation des lèvres.
 
@@ -43,6 +43,8 @@ La page *Commandes* du menu affiche les touches exactes de votre clavier.
 |---|---|---|---|
 | 1440p | Ultra | Pleine résolution | Désactivé ou Ultra qualité |
 | 4K | Ultra | Demi-résolution | Qualité |
+
+Par défaut, *Réglage automatique* mesure le temps de calcul de la carte et ajuste la qualité tout seul ; le désactiver pour choisir à la main.
 
 Ces réglages sont une estimation : le jeu a été construit sans carte graphique, rien n'a été chronométré sur une vraie 9070 XT. *Réglages > Image > Afficher les performances* donne la mesure réelle.
 
