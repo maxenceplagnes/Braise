@@ -12,7 +12,7 @@ func _ready() -> void:
 	sky.sky_material = smat; sky.radiance_size = Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	e.background_mode = Environment.BG_SKY; e.sky = sky; e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; e.ambient_light_energy = 1.0
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 1.0; e.set("tonemap_agx_contrast", 1.52); e.set("tonemap_agx_white", 12.0)
-	e.glow_enabled = true; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN; e.glow_intensity = 0.55; e.glow_strength = 0.95; e.glow_bloom = 0.02; e.glow_hdr_threshold = 1.4; e.glow_hdr_scale = 1.6; e.glow_hdr_luminance_cap = 14.0
+	e.glow_enabled = true; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN; e.glow_intensity = 0.42; e.glow_strength = 0.95; e.glow_bloom = 0.02; e.glow_hdr_threshold = 1.4; e.glow_hdr_scale = 1.6; e.glow_hdr_luminance_cap = 7.0
 	for i in 7: e.set_glow_level(i, [0.0, 0.6, 0.8, 0.7, 0.5, 0.35, 0.2][i])
 	e.adjustment_enabled = true; e.adjustment_contrast = 1.04; e.adjustment_saturation = 1.12
 	e.fog_enabled = true; e.fog_mode = Environment.FOG_MODE_EXPONENTIAL; e.fog_aerial_perspective = 0.75; e.fog_sky_affect = 0.0; e.fog_density = 0.00022
@@ -44,7 +44,7 @@ func apply(force := false) -> void:
 	RenderingServer.global_shader_parameter_set("g_time", time); RenderingServer.global_shader_parameter_set("g_wet", wet); RenderingServer.global_shader_parameter_set("g_rain", rain); RenderingServer.global_shader_parameter_set("g_night", night); RenderingServer.global_shader_parameter_set("g_wind", Vector3(1.0, wind, 0.35))
 	# brume : couleur prise à l'horizon
 	var day := smoothstep(-0.10, 0.25, sy); var hz := Color(0.62, 0.72, 0.86).lerp(Color(0.98, 0.62, 0.38), smoothstep(0.30, 0.02, sy) * (1.0 - cover * 0.7)); hz = hz.lerp(Color(0.55, 0.60, 0.67), smoothstep(0.5, 0.9, cover)); e.fog_light_color = hz * (0.15 + 0.85 * day) if day > 0.02 else Color(0.10, 0.075, 0.06); e.fog_light_energy = lerpf(0.30, 0.85, day); e.fog_sun_scatter = 0.035 * day * clear; e.fog_density = 0.00016 + 0.0013 * fog + 0.0007 * rain
-	e.volumetric_fog_density = 0.0005 + 0.012 * fog + 0.006 * rain + 0.0025 * night; e.volumetric_fog_albedo = Color(0.95, 0.96, 1.0)
+	e.volumetric_fog_density = 0.0005 + 0.012 * fog + 0.0030 * rain + 0.0012 * night; e.volumetric_fog_albedo = Color(0.95, 0.96, 1.0)
 	e.tonemap_exposure = exposure_mul * lerpf(1.55, 0.88, smoothstep(-0.12, 0.35, sy)) * (1.0 + 0.35 * smoothstep(0.6, 1.0, cover) * day); if ocean: ocean.set_shader_parameter("amp", (0.45 + 1.5 * wind) * sea)
 func quality(p: Dictionary, rt_on: bool) -> void:
 	e.volumetric_fog_enabled = p.vf; sun.directional_shadow_max_distance = p.dist; e.ssao_enabled = not rt_on; e.ssr_enabled = not rt_on; e.sdfgi_enabled = not rt_on and p.vf; e.sdfgi_use_occlusion = true; e.sdfgi_cascades = 4; e.sdfgi_min_cell_size = 0.3; sky.radiance_size = Sky.RADIANCE_SIZE_256 if p.vf else Sky.RADIANCE_SIZE_128

@@ -36,7 +36,7 @@ func set_lights(head: float, brake: float, left := 0.0, right := 0.0, gyro := 0.
 func add_headlights(shadow := false) -> void: # réservé aux véhicules proches du joueur
 	if spots.size(): return
 	for sx in [-0.6, 0.6]:
-		var s := SpotLight3D.new(); s.position = Vector3(sx, 0.66, -info.L / 2.0 - 0.02); s.rotation_degrees = Vector3(-4.0, sx * -3.0, 0); s.spot_range = 55; s.spot_angle = 34; s.spot_angle_attenuation = 1.6; s.spot_attenuation = 1.35; s.light_energy = 26.0; s.light_color = Color(1.0, 0.95, 0.86); s.shadow_enabled = shadow and sx > 0; s.light_volumetric_fog_energy = 1.2; s.visible = lights.x > 0.5; body.add_child(s); spots.append(s)
+		var s := SpotLight3D.new(); s.position = Vector3(sx, 0.66, -info.L / 2.0 - 0.02); s.rotation_degrees = Vector3(-4.0, sx * -3.0, 0); s.spot_range = 55; s.spot_angle = 34; s.spot_angle_attenuation = 1.6; s.spot_attenuation = 1.35; s.light_energy = 13.0; s.light_color = Color(1.0, 0.95, 0.86); s.shadow_enabled = shadow and sx > 0; s.light_volumetric_fog_energy = 1.2; s.visible = lights.x > 0.5; body.add_child(s); spots.append(s)
 func hit(local: Vector3, force: float) -> void:
 	var f := clampf(force, 0.0, 1.0); if f < 0.08: return
 	for i in hits.size():

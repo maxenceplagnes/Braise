@@ -46,9 +46,14 @@ func _tree() -> void:
 	tree = AnimationTree.new(); tree.tree_root = t; tree.anim_player = NodePath("../" + ap.name) if false else NodePath(""); root.add_child(tree); tree.anim_player = tree.get_path_to(ap); tree.active = true; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; tree.set("parameters/loco/blend_position", 0.0); tree.set("parameters/ts/scale", 1.0)
 var _mix := [0.0, 0.0]; var _up := 0.0; var _up_t := 0.0
 func act(n: String, loop := true, ts := 1.0, start := 0.0) -> void: ## action corps entier, fondu enchaîné
+	if not has_a(n): n = _near(n)
 	if act_name == n and act_loop and loop: return
 	act_slot = 1 - act_slot; var t: AnimationNodeBlendTree = tree.tree_root; (t.get_node(StringName("act%d" % act_slot)) as AnimationNodeAnimation).animation = a(n); tree.set("parameters/seek%d/seek_request" % act_slot, start); tree.set("parameters/ats%d/scale" % act_slot, ts); act_name = n; act_loop = loop; act_t = 9e9 if loop else (meta[String(a(n))][1] - start) / ts
 	if _mix[act_slot] < 0.05 or act_slot == 1: _mix[act_slot] = 0.0
+func _near(n: String) -> String: ## geste le plus proche quand le clip n'existe pas pour ce corps
+	var b := n.rstrip("0123456789_"); for i in range(1, 6): if has_a("%s_0%d" % [b, i]): return "%s_0%d" % [b, i]
+	for f in ["gestic_talk_neutral_01", "gestic_talk_neutral_02"] if n.begins_with("gestic_talk") else ["idle_neutral_01", "idle_neutral_02"]: if has_a(f): return f
+	return "idle_neutral_01"
 func stop_act() -> void: act_name = ""; act_t = 0.0; act_loop = false
 func upper(n: String) -> void: ## action du haut du corps, "" pour arrêter
 	if n == "": _up_t = 0.0; return

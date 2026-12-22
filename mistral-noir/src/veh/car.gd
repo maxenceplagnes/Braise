@@ -98,6 +98,7 @@ func _crash(pt: Vector3, f: float, ob: Object) -> void:
 	Snd.at("choc" if f > 0.35 else "tole", pt, linear_to_db(clampf(0.25 + f * 1.2, 0, 1.6)), randf_range(0.85, 1.15)); if ob is Car and ob.ai: ob.ai.bumped(self, f)
 	if ai: ai.bumped(ob, f)
 func seat(i := 0) -> Transform3D: ## repère local d'assise (bassin)
+	if i > 1 and kind != "heros": var f := seat(i - 2); return Transform3D(Basis(), f.origin * Vector3(0.95, 1.02, 1) + Vector3(0, 0, 0.84))
 	match kind:
 		"heros": return Transform3D(Basis(), [Vector3(0, 0.30, -0.28), Vector3(0.52, 0.34, 0.42), Vector3(-0.52, 0.34, 0.42)][i])
 		"fourgon": return Transform3D(Basis(), Vector3(-0.42 if i == 0 else 0.42, 0.92, -0.95))

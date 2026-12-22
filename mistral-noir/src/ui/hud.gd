@@ -75,14 +75,15 @@ func _txt(c: Control, f: String, p: Vector2, t: String, s: int, col := Color.WHI
 func _bar(p: Vector2, w: float, h: float, v: float, col: Color) -> void: play.draw_rect(Rect2(p - Vector2(2, 2), Vector2(w + 4, h + 4)), Color(0, 0, 0, 0.5)); play.draw_rect(Rect2(p, Vector2(w, h)), Color(1, 1, 1, 0.14)); play.draw_rect(Rect2(p, Vector2(w * clampf(v, 0, 1), h)), col)
 func _draw_play() -> void:
 	var pl: Player = G.player; if pl == null: return
-	var S := play.size; var by := S.y - 40.0; _bar(Vector2(48, by), 122, 8, pl.hp / 100.0, Color(0.55, 0.86, 0.52) if pl.hp > 35 else RED); _bar(Vector2(178, by), 58, 8, pl.armor / 100.0, BLUE); _bar(Vector2(244, by), 56, 8, pl.focus, AMBER)
+	var S := play.size; if S.x < 400: return
+	var by := S.y - 40.0; _bar(Vector2(48, by), 122, 8, pl.hp / 100.0, Color(0.55, 0.86, 0.52) if pl.hp > 35 else RED); _bar(Vector2(178, by), 58, 8, pl.armor / 100.0, BLUE); _bar(Vector2(244, by), 56, 8, pl.focus, AMBER)
 	if zone_t > 0 and zone != "": _txt(play, "barlow-condensed-600", Vector2(322, S.y - 44), zone, 34, Color(1, 1, 1, clampf(zone_t, 0, 1)))
 	if G.sky: _txt(play, "barlow-condensed-500", Vector2(322, S.y - 82), "%02d:%02d" % [int(G.sky.hour), int(fmod(G.sky.hour, 1.0) * 60)], 25, Color(1, 1, 1, 0.65))
 	# haut droite : recherche, argent
 	var lv: int = G.police.level if G.police else 0
 	if lv > 0:
 		var blink: bool = not G.police.seen and fmod(star_t, 0.9) < 0.45
-		for i in 5: var c := Vector2(S.x - 66 - (4 - i) * 40, 66); var pts := PackedVector2Array(); for k in 10: pts.append(c + Vector2(0, -(16.0 if k % 2 == 0 else 7.0)).rotated(k * PI / 5)); play.draw_colored_polygon(pts, (Color(1, 1, 1, 0.4) if blink else Color.WHITE) if i < lv else Color(0, 0, 0, 0.42))
+		for i in 5: var c := Vector2(S.x - 66 - (4 - i) * 40, 66); var pts := PackedVector2Array(); pts.append_array(range(10).map(func(k: int) -> Vector2: return c + Vector2(0, -(16.0 if k % 2 == 0 else 7.0)).rotated(k * PI / 5))); play.draw_colored_polygon(pts, (Color(1, 1, 1, 0.4) if blink else Color.WHITE) if i < lv else Color(0, 0, 0, 0.42))
 		if not G.police.seen: _txt(play, "barlow-condensed-600", Vector2(S.x - 48, 112), "RECHERCHE EN COURS", 23, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_RIGHT)
 	if money_t > 0 or pl.car == null and show_w > 0: _txt(play, "bebas-neue-400", Vector2(S.x - 48, 162 if lv > 0 else 84), "%s €" % sep(money_v), 48, Color(0.72, 0.93, 0.66), HORIZONTAL_ALIGNMENT_RIGHT)
 	if pl.car: _speedo(S, pl.car)
@@ -111,7 +112,7 @@ static func sep(n: int) -> String:
 	var s := str(n); var o := ""; for i in s.length(): o += s[i] + (" " if (s.length() - 1 - i) % 3 == 0 and i < s.length() - 1 else "")
 	return o
 func _draw_over() -> void:
-	var S := over.size; var pl: Player = G.player; if pl == null or cine_on or hidden: return
+	var S := over.size; var pl: Player = G.player; if pl == null or cine_on or hidden or S.x < 400: return
 	var lowhp := clampf(1.0 - pl.hp / 35.0, 0, 1) * (0.5 + 0.2 * sin(star_t * 5.0)); var r := maxf(red, lowhp); if r > 0.01: _vignette(S, Color(0.5, 0.0, 0.0, 0.55 * r))
 	if pl.focus_on: _vignette(S, Color(0.95, 0.55, 0.15, 0.22))
 	var c := S * 0.5
@@ -126,3 +127,9 @@ var _vt: GradientTexture2D
 func _vignette(S: Vector2, col: Color) -> void:
 	if _vt == null: _vt = GradientTexture2D.new(); _vt.width = 256; _vt.height = 256; _vt.fill = GradientTexture2D.FILL_RADIAL; _vt.fill_from = Vector2(0.5, 0.5); _vt.fill_to = Vector2(1.15, 0.5); var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.45, 1.0]); g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1)]); _vt.gradient = g
 	over.draw_texture_rect(_vt, Rect2(Vector2.ZERO, S), false, col)
+func big(t: String) -> void: ## compte à rebours
+	var l := lab(t, "bebas-neue-400", 230); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; _full(l); top.add_child(l); l.pivot_offset = root.size * 0.5; var tw := create_tween(); tw.tween_property(l, "scale", Vector2.ONE * 1.25, 0.8).from(Vector2.ONE * 0.9); tw.parallel().tween_property(l, "modulate:a", 0.0, 0.8).set_ease(Tween.EASE_IN); tw.tween_callback(l.queue_free)
+func logo(d := 5.0) -> void:
+	var b := Control.new(); _full(b); add_child(b); var v := VBoxContainer.new(); _full(v); v.alignment = BoxContainer.ALIGNMENT_CENTER; b.add_child(v); var a := lab("MISTRAL NOIR", "bebas-neue-400", 250); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(a); var s := lab("Cinq ans plus tard", "inter-400", 32, Color(1, 1, 1, 0.7)); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(s); s.modulate.a = 0; b.modulate.a = 0; var tw := create_tween(); tw.tween_property(b, "modulate:a", 1.0, 1.0); tw.tween_property(s, "modulate:a", 1.0, 0.8); tw.tween_interval(maxf(0.1, d - 2.8)); tw.tween_property(b, "modulate:a", 0.0, 1.0); tw.tween_callback(b.queue_free)
+func credits() -> void:
+	var r := _rich(28); r.text = "[center][font_size=110]MISTRAL NOIR[/font_size]\n\n\n%s\n\n\nMerci d'avoir joué.[/center]" % Menu.CREDITS.trim_prefix("[b]Mistral Noir[/b]\n"); r.custom_minimum_size = Vector2(1000, 0); r.set_anchors_preset(Control.PRESET_CENTER_TOP); r.offset_left = -500; r.offset_right = 500; r.position.y = root.size.y; top.add_child(r); var tw := create_tween(); tw.tween_property(r, "position:y", -1100.0, 25.0); tw.tween_callback(r.queue_free)

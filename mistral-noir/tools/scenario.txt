@@ -1,0 +1,282 @@
+# Scénario de MISTRAL NOIR. [groupe] puis « qui: texte ». « qui@tel » : voix au téléphone. « qui@rad » : radio de police.
+[p1]
+elias: Cinq ans, c'est long. Mais la nuit où je les ai perdus, elle, a duré onze minutes.
+[p2]
+sandro: Roule ! Roule, roule, roule !
+vasco: Elias, patrouille derrière nous, sur la Canebière !
+elias: Je l'ai vue. Accrochez-vous.
+[p3]
+police@rad: À toutes les unités. Braquage au Crédit Phocéen. Coupé noir, trois hommes à bord.
+sandro: Ils ont été rapides. Beaucoup trop rapides.
+vasco: On les sème, on change de voiture, et demain on est riches.
+[p4]
+elias: Je vous dépose au tunnel. Je garde les flics avec moi.
+vasco: Hors de question. On finit ensemble.
+elias: Sans vous, la voiture est plus légère. Descends, Vasco.
+[p5]
+vasco: On se retrouve au phare. Tu m'entends ? Au phare !
+sandro: L'argent vient avec moi, le chauffeur. Castellan n'aime pas attendre.
+[p6]
+police@rad: Il part vers la corniche. Le barrage est en place. Exactement comme prévu.
+elias: Comme prévu ? Comment ça, comme prévu ?
+[p7]
+roussel: Coupez le moteur, Marchetti. C'est terminé.
+elias: Vous étiez là avant moi. Qui vous a prévenue ?
+roussel: Quelqu'un qui vous veut du bien. Vous comprendrez un jour.
+[p8]
+elias: Personne ne me voulait du bien. J'ai pris cinq ans.
+[a1]
+vasco: Tu as maigri.
+elias: Toi, non.
+vasco: Cinq ans, et c'est tout ce que tu trouves à me dire ?
+elias: Tu es venu. Ça me suffit.
+vasco: Allez, viens. La ville a changé, mais la mer est toujours là. Et ta sœur t'attend au garage.
+elias: Elle a dit ça ?
+vasco: Non. Elle a dit : s'il casse quelque chose, il le répare.
+[a2]
+vasco: Prends le volant. J'ai jamais aimé conduire, et toi tu dois en crever d'envie.
+elias: Tu n'as pas idée.
+[a3]
+vasco: Castellan tient tout, maintenant. Le port, les chantiers, la moitié de la mairie.
+elias: Et l'argent du braquage ?
+vasco: Sandro a juré qu'il n'était jamais arrivé jusqu'à Castellan. Du coup, sur le papier, c'est toi qui le dois.
+elias: Combien ?
+vasco: Deux cent mille. Plus cinq ans d'intérêts.
+[a4]
+ines: Tu es en retard.
+elias: De cinq ans, oui.
+ines: Je ne t'ai pas écrit. Je sais. Je n'ai pas trouvé les mots.
+elias: Il n'y avait pas besoin de mots, Inès.
+ines: Tais-toi, et regarde plutôt derrière toi.
+elias: C'est la Vesper de papa.
+ines: C'était. J'ai refait le moteur, les trains, la gestion électronique. Tout. Montre-moi que tu sais encore t'en servir.
+[a5]
+ines@tel: Je suis dans ton oreillette. Fais le tour du port. Et ne me la raye pas.
+[a6]
+ines@tel: Quand la jauge orange est pleine, garde ton sang-froid. Tu verras, tout ralentit.
+[a7]
+ines@tel: Tu l'as toujours. Je déteste ça, mais tu l'as toujours.
+[a8]
+sandro: Joli bruit. On l'entend depuis chez monsieur Castellan.
+elias: Sandro. Tu as gardé la même veste.
+sandro: Et toi, la même dette. Deux cent mille. Il est patient, mais il n'est pas éternel.
+ines: Il vient de sortir ce matin, laissez-le respirer.
+sandro: Qu'il respire. Et ce soir, il travaille.
+[b1]
+vidal@tel: Monsieur Marchetti ? Maître Vidal, le conseil de monsieur Castellan. Vous conduisez, me dit-on.
+elias: Ça dépend quoi.
+vidal@tel: Le coupé rouge d'un élu qui a oublié qui l'a fait élire. Il dort aux Roucas. Nous le voulons ce soir, et intact.
+elias: Et s'il est rayé ?
+vidal@tel: Alors la dette aussi change de forme.
+[b2]
+elias: Désolé, monsieur le conseiller.
+[b3]
+police@rad: Vol de véhicule aux Roucas. Un coupé rouge. Toutes les patrouilles du secteur, répondez.
+ines@tel: Elias, il y a une balise dans cette voiture ! Sème-les, je m'occupe de la couper.
+[b4]
+ines@tel: Balise coupée. Ils te cherchent à l'aveugle maintenant.
+elias: Tu m'espionnes ?
+ines@tel: Je te surveille. C'est différent. Les espions, on les paie.
+[b5]
+sandro: Pas une rayure. Le patron va être déçu, il avait parié contre toi.
+elias: Une voiture, ça ne vaut pas deux cent mille.
+sandro: Non. Ça vaut le droit de lui parler.
+[b6]
+castellan: Votre père réparait mes camions, Elias. Un homme droit. Il est mort pauvre.
+elias: Il est mort tranquille.
+castellan: C'est ce que disent les pauvres. Je prépare quelque chose de grand. Quand le vent se lèvera, cette ville n'aura plus qu'un seul maître.
+elias: Et vous avez besoin d'un chauffeur.
+castellan: J'ai besoin de quelqu'un qui n'a plus rien à perdre. Vous avez encore une sœur, je crois ?
+[c1]
+vasco: Hangar neuf, quai dix-sept. Cette semaine, personne n'a eu le droit d'y décharger. Même pas moi, et je suis docker depuis vingt ans.
+elias: Tu veux qu'on aille voir ce que cache Castellan.
+vasco: Je veux qu'on ait quelque chose contre lui. Le jour où il décidera qu'on ne sert plus à rien.
+elias: En silence, alors.
+vasco: En silence. J'ai quand même apporté ça.
+[c2]
+vasco: Deux gardes devant, d'autres entre les conteneurs. Accroupis-toi, reste dans leur dos.
+[c3]
+vasco: Et merde. Ils nous ont vus !
+[c4]
+elias: Ce ne sont pas des cigarettes. Ce sont des armes de guerre.
+vasco: Et là, regarde. Un carnet. Des noms, des dates. Des juges, des flics, des élus.
+elias: Mistral Noir. C'est écrit sur chaque page.
+vasco: Il ne veut pas acheter la ville. Il veut la prendre.
+[c5]
+sandro: Marchetti ! Je savais que tu viendrais renifler par ici !
+vasco: Dans le fourgon, vite !
+[c6]
+ines@tel: Vous êtes sur toutes les fréquences ! Rentrez par la République, je vous ouvre.
+vasco: Dis à ta sœur que je l'aime !
+ines@tel: J'ai entendu, Vasco.
+[c7]
+ines: Vous auriez pu mourir pour un carnet.
+elias: Pour savoir. Il y a une ligne, ici. Le Crédit Phocéen, il y a cinq ans. Le chauffeur vendu à la police. Source : Hirondelle.
+vasco: Laisse tomber, Elias. C'est du passé.
+elias: Quelqu'un m'a vendu, Vasco. Je veux son nom.
+[d1]
+elias: Vidal sait qui est Hirondelle. C'est lui qui tient les comptes, donc c'est lui qui tient les noms.
+ines@tel: Et si la réponse ne te plaît pas ?
+elias: Elle ne me plaira pas. C'est bien pour ça que je la veux.
+[d2]
+ines@tel: Le voilà, la berline grise. Garde tes distances. S'il te voit, il file.
+[d3]
+ines@tel: Tu lui colles aux roues, recule !
+[d4]
+ines@tel: Tu es en train de le perdre !
+[d5]
+vidal: Les armes partent jeudi, avec la tempête. Mais le carnet a disparu, Sandro.
+sandro: C'est Marchetti qui l'a. Je m'en charge.
+vidal: Et s'il lit la page du Crédit Phocéen ? S'il comprend, pour Hirondelle ?
+sandro: Alors il comprendra aussi ce qui l'attendait au phare, ce soir-là. Une balle. C'était prévu depuis le début.
+[d6]
+elias: Une balle au phare.
+ines@tel: Elias, rentre. S'il te plaît.
+[e1]
+vasco: Vidal fait ses valises. Un vol privé, dans une heure. S'il décolle, ton nom s'envole avec lui.
+elias: Il ne décollera pas.
+[e2]
+vidal@tel: Vous êtes fou ! Je suis avocat !
+elias: Personne n'est parfait.
+[e3]
+vidal: Pitié ! Je ne fais que signer des papiers !
+elias: Hirondelle. Un nom.
+vidal: Vous ne comprenez pas. Castellan voulait vous faire disparaître, après le coup. Les chauffeurs, ça parle. Hirondelle vous a sauvé la vie !
+elias: Un nom, Vidal.
+vidal: Demandez à votre sœur.
+[e4]
+roussel: Reculez, Marchetti. Les mains bien en vue.
+elias: Commissaire. Toujours là avant tout le monde.
+roussel: Je peux vous remettre en cellule ce soir. Ou bien vous me donnez le carnet, et je fais tomber Castellan.
+elias: La moitié de vos collègues est dedans.
+roussel: C'est pour ça que je suis venue seule. Vous avez jusqu'à jeudi.
+[f1]
+elias: Hirondelle.
+ines: Ne dis pas ce mot.
+elias: Papa t'appelait comme ça quand tu avais six ans.
+ines: J'ai entendu Sandro au téléphone, la veille du braquage. Ils allaient te tuer au phare. Tu ne m'aurais jamais crue. Tu serais parti quand même.
+elias: Alors tu as appelé les flics.
+ines: Je t'ai vendu pour que tu rentres vivant. Et je recommencerais.
+elias: Vasco le savait ?
+ines: C'est lui qui a composé le numéro. Moi, je tremblais trop.
+[f2]
+vasco@tel: Elias ! Trois voitures, ils viennent chez vous ! Sortez de là !
+[f3]
+ines: Elias !
+sandro: Ta sœur contre le carnet. Hangar neuf. Viens seul.
+[f4]
+elias: Il l'a emmenée.
+vasco: Alors on va la chercher. J'aurais dû te le dire il y a cinq ans, Elias.
+elias: Tu m'as gardé en vie. Tu me le diras après.
+[f5]
+vasco: Ils sont nombreux. Prends à gauche, je te couvre !
+[f6]
+sandro: C'est fini, le chauffeur ! Pose ton arme !
+vasco: Elias, baisse-toi !
+[f7]
+vasco: Eh ben. On finit ensemble, finalement.
+elias: Ne parle pas. Inès, appelle les secours !
+vasco: Écoute. Au phare, j'ai laissé une bouteille. Il y a cinq ans. Bois-la pour moi.
+elias: On la boira tous les deux.
+vasco: Menteur. Tu conduis.
+[g1]
+ines: Castellan s'en va. Un bateau l'attend au phare, juste avant l'aube. Avec l'argent, les armes, et la ville en otage.
+elias: Avec ce temps, il n'y a plus personne sur la corniche.
+ines: Alors tu ne pourras pas être en retard.
+[g2]
+castellan@tel: Vous roulez vers moi, Elias. Dans la tempête. Votre père aurait fait demi-tour.
+elias: Mon père n'avait rien à récupérer.
+[g3]
+ines@tel: Ses hommes bloquent la route devant toi. Ne ralentis pas !
+[g4]
+castellan@tel: Ce vent, vous l'entendez ? On l'appelle le mistral noir. Il ne souffle qu'une fois tous les vingt ans. Il nettoie tout.
+elias: Vous aussi, alors.
+[g5]
+ines@tel: Le bateau approche. Il est encore au phare. Vas-y !
+[g6]
+castellan: Alors, allez-y. Vous avez fait tout ce chemin pour ça.
+elias: Vous m'avez pris cinq ans. Et Vasco.
+castellan: Je vous ai pris ce que vous laissiez traîner. Il y a deux millions dans ce sac. Prenez-le, et dites que j'étais déjà parti.
+ines@tel: Elias. Roussel est à deux minutes. Quoi que tu décides, je suis là.
+[h1]
+elias: Il est à vous, commissaire. Et le carnet avec.
+roussel: Vous auriez pu le tuer. Personne n'aurait posé de questions.
+elias: Moi, si. Tous les matins.
+roussel: Rentrez chez vous, Marchetti. Vous êtes en règle.
+[h2]
+elias: Pour Vasco.
+ines@tel: Elias ? Elias, réponds-moi.
+elias: C'est fini, Inès. Ne m'attends pas ce soir.
+[h3]
+elias: Prenez votre bateau. Je prends le sac.
+castellan: Je savais que vous étiez un homme raisonnable.
+elias: Inès ? Prends ton passeport. On va voir la mer d'en face.
+[h4]
+elias: Il avait laissé une bouteille, au phare. On l'a bue tous les deux. Un verre pour lui, un verre pour la mer.
+ines: Et maintenant ?
+elias: Maintenant, on conduit.
+[r1]
+ines@tel: Course de rue. Le premier prix paie les pneus.
+[r2]
+ines@tel: Premier ! Papa aurait hurlé. De peur, mais il aurait hurlé.
+[r3]
+ines@tel: Raté. La voiture n'y est pour rien, je te préviens.
+[k1]
+ines@tel: Un client veut sa voiture au garage, vite et sans une bosse. Je t'envoie l'adresse.
+[k2]
+ines@tel: Des hommes de Castellan rackettent un commerce. Va leur expliquer que c'est terminé.
+[k3]
+ines@tel: Un coursier transporte ce qu'il ne devrait pas. Arrête sa voiture avant qu'il quitte la ville.
+[k4]
+ines@tel: Bien joué. L'argent est sur ton compte. Enfin, sur le mien, mais c'est pareil.
+[k5]
+ines@tel: Tant pis. Il y en aura d'autres.
+# Réactions de rue : nom = genre_voix
+!salut_m
+pm: Bonjour.
+pm: Salut, ça va ?
+pm: Il fait beau, hein ?
+pm: Attention où tu marches, chef.
+!salut_f
+pf: Bonjour !
+pf: Bonne journée.
+pf: Je vous connais, non ?
+pf: Excusez-moi.
+!colere_m
+pm: Eh ! Ma voiture !
+pm: Non mais ça va pas la tête ?
+pm: Tu as eu ton permis dans une pochette-surprise ?
+pm: Reviens ici tout de suite !
+!colere_f
+pf: Ma voiture ! Au voleur !
+pf: Mais il est complètement fou !
+pf: Regardez devant vous, enfin !
+!alerte
+goon: Il est là ! Descendez-le !
+goon2: Contact ! Près des conteneurs !
+goon: C'est Marchetti ! Feu !
+goon2: Bougez pas, je l'ai !
+!radio1
+police@rad: Agression signalée, une patrouille se rend sur place.
+police@rad: Véhicule suspect signalé, on intercepte.
+!radio2
+police@rad: Suspect en fuite, demande de renforts.
+police@rad: Il ne s'arrête pas, on le suit.
+!radio3
+police@rad: Suspect armé et dangereux. Barrages autorisés.
+police@rad: Mettez des barrages sur les grands axes.
+!radio4
+police@rad: Ici le central. L'hélicoptère et l'unité d'intervention sont en route.
+police@rad: Tir autorisé. Je répète, tir autorisé.
+!perdu
+police@rad: On l'a perdu. Continuez les recherches.
+!dj1
+dj@radio: Radio Mistral, il est tard, il fait chaud, et la mer ne dort jamais.
+dj@radio: Vous écoutez Radio Mistral. Si vous conduisez, ralentissez. Si vous ne conduisez pas, dansez.
+dj@radio: Météo marine : vent d'ouest, fort jeudi. On ferme les volets et on monte le son.
+!dj2
+djb@radio: Sud FM, la radio qui klaxonne deux fois.
+djb@radio: Sud FM. On nous dit que la corniche est limitée à cinquante. On nous dit beaucoup de choses.
+!dj3
+dj3@radio: Grand Large. De la musique qui prend son temps.
+dj3@radio: Vous êtes sur Grand Large. Ce soir, la lune est basse, et le port sent le café.

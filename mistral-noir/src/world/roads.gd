@@ -45,6 +45,13 @@ func green(node: int, h: bool) -> int: ## 2 vert, 1 orange, 0 rouge ; identique 
 func phase(node: int) -> float: return fmod(node * 7.0, 32.0)
 func route(from: Vector3, to: Vector3, dir := Vector3.ZERO, lane := 0) -> PackedVector3Array: ## itinéraire routier complet, voies de droite
 	var a := near_node(from + dir * 12.0); var b := near_node(to); var ids := astar.get_id_path(a, b); return along(ids, lane, from, to)
+func tour(W: Array, lane := 0) -> PackedVector3Array: ## itinéraire continu passant par plusieurs points, sans demi-tour
+	var ids := PackedInt64Array(); for i in W.size() - 1:
+		var a := near_node(W[i]) if ids.is_empty() else ids[-1]; var b := near_node(W[i + 1]); var ban := ids[-2] if ids.size() > 1 else -1; if ban >= 0: astar.set_point_disabled(ban, true)
+		var q := astar.get_id_path(a, b); if ban >= 0: astar.set_point_disabled(ban, false)
+		if q.is_empty(): q = astar.get_id_path(a, b)
+		for k in q: if ids.is_empty() or ids[-1] != k: ids.append(k)
+	return along(ids, lane, W[0], W[-1])
 func along(ids: PackedInt64Array, lane := 0, from := Vector3.INF, to := Vector3.INF) -> PackedVector3Array:
 	var R := PackedVector3Array(); if from != Vector3.INF: R.append(from)
 	for i in ids.size() - 1:

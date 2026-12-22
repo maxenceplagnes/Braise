@@ -102,7 +102,7 @@ func _radio_play() -> void:
 func _radio_next() -> void: var T: Array = ST[station].t; if T.size() and car: var n: String = T.pick_random(); radio.stream = st("music/" + n); if radio.stream: radio.play()
 func music(n: String, fade := 1.5, lp := true) -> void: ## musique de mission ; "" pour arrêter
 	if n == mus_name: return
-	mus_name = n; var old := mus; mus = mus2; mus2 = old; var tw := create_tween(); if old.playing: tw.tween_property(old, "volume_db", -60.0, fade); tw.tween_callback(old.stop)
+	mus_name = n; var old := mus; mus = mus2; mus2 = old; if old.playing: var tw := create_tween(); tw.tween_property(old, "volume_db", -60.0, fade); tw.tween_callback(old.stop)
 	if n != "": mus.stream = st("music/" + n, lp); if mus.stream: mus.volume_db = -40; mus.play(); create_tween().tween_property(mus, "volume_db", 0.0, fade)
 	if n != "": radio.stop()
 	elif car and not radio_off: _radio_play()

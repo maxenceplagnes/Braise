@@ -87,4 +87,4 @@ func _siren_tick() -> void: ## éclats bleus des gyrophares sur les façades
 	var L := []
 	for u in G.police.units: if is_instance_valid(u) and u.siren: L.append(u)
 	L.sort_custom(func(a: Car, b: Car) -> bool: return a.global_position.distance_squared_to(G.cam.cam.global_position) < b.global_position.distance_squared_to(G.cam.cam.global_position)); var t := Time.get_ticks_msec() * 0.001
-	for i in 3: var l := sirens[i]; l.visible = i < L.size() and G.sky.night > 0.1; if l.visible: var p := fmod(t * 2.2 + i * 0.37, 1.0); l.global_position = L[i].get_global_transform_interpolated() * Vector3(-0.4 if p < 0.5 else 0.4, 1.9, 0); l.light_energy = 14.0 * exp(-fmod(p, 0.5) * 9.0)
+	for i in 3: var l := sirens[i]; l.visible = i < L.size() and G.sky.night > 0.1; if l.visible: var p := fmod(t * 2.2 + i * 0.37, 1.0); l.global_position = L[i].get_global_transform_interpolated() * Vector3(-0.4 if p < 0.5 else 0.4, 1.9, 0); l.light_energy = 5.0 * exp(-fmod(p, 0.5) * 9.0)
