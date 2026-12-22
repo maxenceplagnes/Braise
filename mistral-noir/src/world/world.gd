@@ -81,6 +81,7 @@ func _instances() -> void:
 		var mod: String = e[1]; if not props.has(mod): push_warning("module absent " + mod); continue
 		var n := int(e[3]); var o := int(e[2]) / 4; var buf := b.slice(o, o + n * 20); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = props[mod]; mm.instance_count = n; mm.buffer = buf
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; var r: float = RANGE.get(mod, 400); if r > 0: mi.visibility_range_end = r * 1.0; mi.visibility_range_end_margin = 12.0
+		if mod == "box": for k in n: mm.set_instance_color(k, Color(0.20, 0.27, 0.23))
 		if mod in NOSHADOW: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.add_to_group("detail"); mi.set_meta("r", r); add_child(mi)
 		if mod.begins_with("tree") or mod == "bush":

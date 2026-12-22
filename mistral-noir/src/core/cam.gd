@@ -12,6 +12,7 @@ func at(p: Vector3, look: Vector3, f := 45.0, to := Vector3.INF, look2 := Vector
 	mode = "cine"; cine = {a = p, la = look, b = to if to != Vector3.INF else p, lb = look2 if look2 != Vector3.INF else look, d = dur, f = f, node = null}; t = 0.0
 func follow(n: Node3D, off: Vector3, look_off: Vector3, f := 40.0, off2 := Vector3.INF, dur := 6.0) -> void: ## plan attaché à un acteur
 	mode = "cine"; cine = {a = off, la = look_off, b = off2 if off2 != Vector3.INF else off, lb = look_off, d = dur, f = f, node = n}; t = 0.0
+func track(n: Node3D) -> void: cine.hd = n; cine.h0 = n.h.bone_world("Head").origin; cine.dl = Vector3() ## le plan suit la tête de l'acteur
 func release(y := INF) -> void: mode = "pied"; if y != INF: yaw = y; pitch = -0.1; idle = 0.0; pos_s = Vector3()
 func _ray(a: Vector3, b: Vector3, ex: Array[RID], r := 0.22) -> Vector3:
 	var sp := get_world_3d().direct_space_state; var q := PhysicsShapeQueryParameters3D.new(); var s := SphereShape3D.new(); s.radius = r; q.shape = s; q.transform = Transform3D(Basis(), a); q.motion = b - a; q.collision_mask = 1; q.exclude = ex; var k := sp.cast_motion(q); return a.lerp(b, k[0])
@@ -25,6 +26,7 @@ func _process(dt: float) -> void:
 		if cine.node != null:
 			if not is_instance_valid(cine.node): return
 			var gt: Transform3D = cine.node.get_global_transform_interpolated(); gt.basis = gt.basis.orthonormalized(); p = gt * p; l = gt * l
+		if cine.has("hd") and is_instance_valid(cine.hd): var dl: Vector3 = cine.hd.h.bone_world("Head").origin - cine.h0; cine.dl = cine.dl.lerp(dl, 1.0 - exp(-rdt * (2.5 if dl.distance_to(cine.dl) < 0.25 else 9.0))); p += cine.dl; l += cine.dl
 		var nz := Vector3(sin(t * 0.9), sin(t * 1.27 + 1.0), 0) * 0.006; tf = Transform3D(Basis(), p).looking_at(l + nz, Vector3.UP); want_fov = cine.f; cam.fov = want_fov; _apply(tf, rdt); return
 	var pl: Player = G.player; if pl == null: return
 	if pl.car:

@@ -37,7 +37,7 @@ func course(i: int) -> void:
 	if G.player.car and G.player.car != c: G.player.exit_forced()
 	m.put_car(c, p, d); if G.player.car == null: G.player.enter(c, true)
 	var R: Roads = G.game.roads; var D: Array[Driver] = []; var gates: Array = C.g; var P0 := R.tour([p] + gates)
-	for k in 3: var o := m.auto(["coupe", "heros", "coupe"][k], p + d * (7.0 + 6.0 * k) + r * (-3.6 if k % 2 == 0 else 0.0), d, [2, 4, 6][k]); fleet.append(o); var n := m.npc(["pm13", "pf04", "pm22"][k], o.global_position + Vector3.UP, o.global_position + d * 9, "other"); n.board(o, 0); var q := Driver.new(o); q.mode = "route"; q.skill = 1.08 + 0.07 * k; q.max_v = 0.0; q.set_path(P0); D.append(q); G.hud.map.blips["r%d" % k] = {n = o, p = Vector3.ZERO, c = Color(0.45, 0.85, 1.0), s = 5.0}
+	for k in 3: var o := m.auto(["coupe", "heros", "coupe"][k], p + d * (7.0 + 6.0 * k) + r * (-3.6 if k % 2 == 0 else 0.0), d, [2, 4, 6][k]); fleet.append(o); var n := m.npc(["pm13", "pf05", "pm22"][k], o.global_position + Vector3.UP, o.global_position + d * 9, "other"); n.board(o, 0); var q := Driver.new(o); q.mode = "route"; q.skill = 1.08 + 0.07 * k; q.max_v = 0.0; q.set_path(P0); D.append(q); G.hud.map.blips["r%d" % k] = {n = o, p = Vector3.ZERO, c = Color(0.45, 0.85, 1.0), s = 5.0}
 	G.player.control = false; G.cam.release(atan2(-d.x, -d.z)); m.chat("r1"); await G.hud.fade(false, 0.5); if not await m.wait(2.4): return
 	for k in [3, 2, 1]: G.hud.big(str(k)); Snd.ui("valide"); if not await m.wait(0.9): return
 	G.hud.big("PARTEZ"); Snd.ui("klaxon"); G.player.control = true; for q in D: q.max_v = [38.0, 44.0, 41.0][D.find(q)]

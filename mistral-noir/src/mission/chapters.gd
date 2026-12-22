@@ -85,8 +85,8 @@ func a_b() -> bool:
 	G.cam.follow(h, Vector3(2.8, 0.7, -4.4), Vector3(0, 0.45, 0), 34, Vector3(-2.6, 0.55, -4.2), 9.0); if not await m.talk("a4", 5): return false
 	i.h.act("idle_neutral_02"); m.cine_off(0.0); if not await m.into(h, "Monte dans la Vesper"): return false
 	m.chat("a5"); get_tree().create_timer(22.0).timeout.connect(func() -> void: if m.active and m.cp == 1: m.chat("a6"); G.hud.help("[b]%s[/b] : sang-froid. La jauge se remplit en dérapant et en frôlant les voitures." % G.key("ralenti"), 8.0)); Snd.music("neon", 1.0); var P := [Vector3(-640, 0, -72), Vector3(-540, 0, -110), Vector3(-430, 0, -230), Vector3(-330, 0, -110), Vector3(-200, 0, -35), Vector3(-90, 0, 60), Vector3(-90, 0, 215), Vector3(-200, 0, 260), Vector3(-330, 0, 215), Vector3(-330, 0, 20), Vector3(-470, 0, -35), GAR + Vector3(24, 0, 8)]
-	var ok: bool = await gate(P, 165.0, "Fais le tour du port", h); if ok: Snd.music("", 2.0); m.chat("a7"); return await m.wait(3.5)
-	if m.active and m.idx == 1: m.fail("Tour trop lent")
+	var my := m.run; var ok: bool = await gate(P, 165.0, "Fais le tour du port", h); if ok: Snd.music("", 2.0); m.chat("a7"); return await m.wait(3.5)
+	if m.run == my: m.fail("Tour trop lent")
 	return false
 func a_c() -> bool:
 	if not await m.black(true, 0.4): return false

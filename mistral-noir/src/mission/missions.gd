@@ -83,9 +83,15 @@ func who(q: String) -> Node: return G.player if q == "elias" else (alive[q] if a
 func line(id: String) -> bool:
 	if not L.has(id) or (skipping and in_cine): return true
 	var d: Dictionary = L[id]; var n := who(d.q); G.hud.subtitle(d.w, d.t, d.d + 0.35); var t := Snd.say(id); if n and d.has("v"): n.h.speak(d.v)
+	if vues.size() and vues.has(id): await snap(id)
 	t = d.d if t <= 0 else t; if not await wait(t + 0.28): return false
 	if skipping and in_cine: Snd.hush(); if n: n.h.hush()
 	return true
+var vues := []
+func snap(id: String) -> void: ## capture de contrôle : le rendu ne tourne que le temps de l'image
+	for i in 25: await get_tree().physics_frame
+	RenderingServer.render_loop_enabled = true; for i in 7: await get_tree().process_frame
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("/tmp/claude-0/s/729745206952/scratchpad/shots/q_%s.png" % id) if OS.has_feature("editor") else null; RenderingServer.render_loop_enabled = false; print("image ", id)
 func talk(g: String, from := 0, to := 99) -> bool: ## réplique à réplique, sans cadrage
 	talk_k += 1; var my := talk_k; var A: Array = G_lines.get(g, [])
 	for i in range(from, mini(to, A.size())):
@@ -191,7 +197,7 @@ func over(sp: Node, li: Node, k := 0) -> void: ## champ-contrechamp par-dessus l
 		1: p = a + d * minf(L0 * 0.62, 1.5) + s * 0.42 + Vector3.UP * 0.02; f = 34.0
 		2: p = a + d * 1.9 + s * 1.25 + Vector3.UP * 0.02; f = 23.0
 	var h := Combat.ray(a, p, [], 1); if h: p = a.lerp(h.position, 0.88)
-	G.cam.at(p, a - Vector3.UP * 0.05, f, p + s * 0.10 + d * -0.10, a - Vector3.UP * 0.05, 6.0); dof(p.distance_to(a) + 0.8)
+	G.cam.at(p, a - Vector3.UP * 0.05, f, p + s * 0.10 + d * -0.10, a - Vector3.UP * 0.05, 6.0); G.cam.track(sp); dof(p.distance_to(a) + 0.8)
 func conv(g: String, mood := {}, from := 0, to := 99, wide := Vector3.INF) -> bool: ## dialogue filmé : cadrages automatiques, gestes, regards
 	var A: Array = G_lines.get(g, []); var prev := ""; var k := 0
 	for i in range(from, mini(to, A.size())):

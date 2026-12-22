@@ -4,9 +4,11 @@ func arg(k: String, d := "") -> String:
 	for a in OS.get_cmdline_user_args(): if a.begins_with(k + "="): return a.split("=")[1]
 	return d
 func _ready() -> void:
+	if arg("vues") != "": RenderingServer.render_loop_enabled = false
 	G.test = true; G.no_save = true; G.cfg.quality = 0; var hud := Hud.new(); add_child(hud); var g := Game.new(); add_child(g); await get_tree().process_frame; await g.boot(); var ms := Missions.new(); add_child(ms); ms.bot = true; ms.fast = arg("lent", "0") == "0"; G.playing = true; G.player.god = true; g.start()
 	for i in 10: await get_tree().physics_frame
-	var t0 := Time.get_ticks_msec(); var res := []; ms.ended.connect(func(i: int, ok: bool) -> void: res.append([i, ok]))
+	var t0 := Time.get_ticks_msec(); var res := []; if arg("q") != "": G.cfg.quality = int(arg("q")); G.apply_gfx()
+	ms.ended.connect(func(i: int, ok: bool) -> void: res.append([i, ok]))
 	if arg("libre") != "": G.progress = 3; ms.story.open()
 	if arg("libre").begins_with("course"): ms.story.course(int(arg("libre").right(1)))
 	if arg("libre").begins_with("contrat"): G.stats.contracts = int(arg("libre").right(1)); ms.story.contrat()
@@ -16,6 +18,7 @@ func _ready() -> void:
 			await get_tree().physics_frame
 			if i > 60 and not ms.story.busy: break
 		print("LIBRE ", arg("libre"), " argent ", m0, " -> ", G.money, " occupé ", ms.story.busy, " en ", (Time.get_ticks_msec() - t0) / 1000, " s"); get_tree().quit(); return
+	if arg("vues") != "": ms.vues = Array(arg("vues").split(",")); RenderingServer.render_loop_enabled = false
 	var c := int(arg("chap", "0")); G.stats.bot_fin = int(arg("fin", "0")); ms.start(c, int(arg("etape", "0"))); var last := -1; var n := 0; var reprise := arg("reprise", "0") == "1"; var done := {}
 	while res.is_empty() or (reprise and not res[-1][1]):
 		await get_tree().physics_frame; n += 1

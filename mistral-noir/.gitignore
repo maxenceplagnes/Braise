@@ -2,3 +2,5 @@
 *.tmp
 build/
 export_credentials.cfg
+tools/out/snd/
+tools/__pycache__/

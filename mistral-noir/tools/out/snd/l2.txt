@@ -1,5 +1,0 @@
-bitume 81 s, crête 0.6 niveau -6.0
-calanque 134 s, crête 0.6 niveau -6.6
-quartier 120 s, crête 0.57 niveau -6.3
-poursuite 56 s, crête 0.75 niveau -6.4
-combat 62 s, crête 0.8 niveau -6.8
