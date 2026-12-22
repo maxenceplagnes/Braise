@@ -40,7 +40,7 @@ func gate(P: Array, t: float, txt: String, c: Car = null) -> bool: ## suite de p
 func p_a() -> bool:
 	if not await m.black(true, 0.05): return false
 	m.wipe(); m.ambience(23.4, 0.95, 0.75, 0.6, 0.25, true); G.game.nav.area(Vector3(-20, 0, -400)); G.player.load_inv({}); G.player.holster()
-	var l := lane(Vector3(-26, 0, -470), Vector3(0, 0, 1)); var c := m.auto("coupe", l[0], l[1], 0); c.vis.set_meta("noir", 1); crew(c, "vasco", "vasco", 1); crew(c, "sandro", "sandro", 2); G.player.teleport(l[0]); G.player.enter(c, true); quiet(130); c.god = true; m.cine_on(); G.traffic.density = 0.5; G.police.max_level = 3; Snd.music("tension", 0.5)
+	var l := lane(Vector3(-26, 0, -470), Vector3(0, 0, 1)); var c := m.auto("coupe", l[0], l[1], 2); crew(c, "vasco", "vasco", 1); crew(c, "sandro", "sandro", 2); G.player.teleport(l[0]); G.player.enter(c, true); quiet(130); c.god = true; m.cine_on(); G.traffic.density = 0.5; G.police.max_level = 3; Snd.music("tension", 0.5)
 	m.shot(Vector3(-20, 34, -350), Vector3(-20, 14, -440), 46, Vector3(-20, 9, -425), Vector3(-22, 4, -462), 9.0); await m.wait(0.6); await m.black(false, 1.6); if not await m.line("p1_1"): return false
 	if not await m.wait(1.2): return false
 	G.cam.follow(c, Vector3(1.9, 0.9, -3.4), Vector3(0, 0.75, 0.2), 34, Vector3(0.6, 0.85, -3.7), 5.0); if not await m.talk("p2"): return false
@@ -48,7 +48,7 @@ func p_a() -> bool:
 	G.hud.help("[b]%s[/b] accélérer  ·  [b]%s[/b] freiner  ·  [b]%s[/b] frein à main\nSuis la ligne orange de la carte." % [G.key("accel"), G.key("frein"), G.key("frein_main")], 9.0)
 	return await m.goto(m.ground(Vector3(-90, 0, 218)), "Rejoins le pont transbordeur", {car = c, r = 9.0, stop = false})
 func p_b() -> bool:
-	if m.fresh: m.ambience(23.5, 0.95, 0.75, 0.6, 0.25, true); var l := lane(Vector3(-90, 0, 200), Vector3(0, 0, 1)); var k := m.auto("coupe", l[0], l[1], 0); G.player.teleport(l[0]); G.player.enter(k, true); crew(k, "vasco", "vasco", 1); crew(k, "sandro", "sandro", 2); k.god = true; G.hud.fade(false, 0.6)
+	if m.fresh: m.ambience(23.5, 0.95, 0.75, 0.6, 0.25, true); var l := lane(Vector3(-90, 0, 200), Vector3(0, 0, 1)); var k := m.auto("coupe", l[0], l[1], 2); G.player.teleport(l[0]); G.player.enter(k, true); crew(k, "vasco", "vasco", 1); crew(k, "sandro", "sandro", 2); k.god = true; G.hud.fade(false, 0.6)
 	var c: Car = G.player.car; m.cine_on(); G.police.clear(); c.brake = 1.0; Snd.music("tension", 1.0); quiet(90); G.cam.follow(c, Vector3(-3.0, 1.1, -3.2), Vector3(0, 0.8, 0), 32, Vector3(-3.4, 1.25, -1.6), 9.0)
 	if not await m.talk("p4"): return false
 	for q in ["vasco", "sandro"]: var n: Npc = m.who(q); if n: n.alight(); n.walk_to(n.global_position + Vector3(-22 if q == "vasco" else -26, 0, 14), true)
@@ -59,7 +59,7 @@ func p_b() -> bool:
 func p_c() -> bool:
 	if not await m.black(true, 0.35): return false
 	m.release_all(true); G.police.clear(); m.ambience(23.6, 0.96, 0.8, 0.7, 0.3, true); var l := lane(Vector3(1000, 26, 385), Vector3(0.7, 0, 0.6)); var p: Vector3 = l[0]; var d: Vector3 = l[1]; var r := d.cross(Vector3.UP); G.player.teleport(p); quiet(200); G.traffic.density = 0.0; G.game.nav.area(p)
-	var c := m.auto("coupe", p, d, 0); c.head_on = true; for i in 3: var k := m.auto("berline", p + d * (15 + 1.5 * absf(i - 1)) + r * (i - 1) * 4.6, r if i != 1 else -r, 0, 1); k.siren = true; k.head_on = true; var o := m.npc("cop%d" % (1 + i), p + d * 12.6 + r * ((i - 1) * 4.2 + 0.8), p, "other", "pistolet"); o.h.rig.aim = 1.0; o.h.rig.two_hands = true; o.look_at_p(p)
+	var c := m.auto("coupe", p, d, 2); c.head_on = true; for i in 3: var k := m.auto("berline", p + d * (15 + 1.5 * absf(i - 1)) + r * (i - 1) * 4.6, r if i != 1 else -r, 0, 1); k.siren = true; k.head_on = true; var o := m.npc("cop%d" % (1 + i), p + d * 12.6 + r * ((i - 1) * 4.2 + 0.8), p, "other", "pistolet"); o.h.rig.aim = 1.0; o.h.rig.two_hands = true; o.look_at_p(p)
 	var ro := m.npc("roussel", p + d * 7.2 + r * 0.5, p, "other", "", "roussel"); m.place(p + d * 4.6 - r * 0.2, p + d * 9); G.game.hero_car = null; m.cine_on(); Snd.music("emotion", 1.0)
 	m.shot(p + d * 26 + Vector3.UP * 9, p + Vector3.UP, 38, p + d * 21 + Vector3.UP * 5.5, p + d * 4 + Vector3.UP, 7.0); await m.wait(0.5); await m.black(false, 1.0); if not await m.wait(3.2): return false
 	ro.h.act("idle_neutral_01"); if not await m.conv("p7", {elias = "", roussel = "sur"}): return false
@@ -91,7 +91,7 @@ func a_b() -> bool:
 func a_c() -> bool:
 	if not await m.black(true, 0.4): return false
 	m.release_all(true); m.ambience(9.1, 0.3, 0, 0.4, 0.0); var h := m.hero(); if G.player.car: G.player.exit_forced()
-	m.put_car(h, GAR + Vector3(9, 0, -5), Vector3(-0.5, 0, 1)); m.npc("ines", GAR + Vector3(3.6, 0, 1.0), GAR + Vector3(-3, 0, 4), "other", "", "ines"); var s := m.npc("sandro", GAR + Vector3(-0.2, 0, 3.4), GAR + Vector3(3, 0, 1), "other", "", "sandro"); var g1 := m.npc("goon1", GAR + Vector3(-3.0, 0, 3.4), GAR + Vector3(3, 0, 1), "other"); g1.h.act("idle_angry_01"); m.auto("suv", GAR + Vector3(-7, 0, 6), Vector3(1, 0, -0.4), 0); m.place(GAR + Vector3(2.0, 0, 2.2), s.global_position); m.cine_on(); Snd.music("tension", 1.0)
+	m.put_car(h, GAR + Vector3(9, 0, -5), Vector3(-0.5, 0, 1)); m.npc("ines", GAR + Vector3(3.6, 0, 1.0), GAR + Vector3(-3, 0, 4), "other", "", "ines"); var s := m.npc("sandro", GAR + Vector3(-0.2, 0, 3.4), GAR + Vector3(3, 0, 1), "other", "", "sandro"); var g1 := m.npc("goon1", GAR + Vector3(-3.0, 0, 3.4), GAR + Vector3(3, 0, 1), "other"); g1.h.act("idle_angry_01"); m.auto("suv", GAR + Vector3(-7, 0, 6), Vector3(1, 0, -0.4), 3); m.place(GAR + Vector3(2.0, 0, 2.2), s.global_position); m.cine_on(); Snd.music("tension", 1.0)
 	m.shot(GAR + Vector3(-9, 1.0, 10), GAR + Vector3(0, 1.4, 2.6), 36, GAR + Vector3(-6, 1.3, 8.4), GAR + Vector3(0.6, 1.4, 2.4), 6.0); await m.black(false, 0.7); if not await m.wait(2.0): return false
 	if not await m.conv("a8", {sandro = "sur", ines = "colere"}): return false
 	m.cine_off(PI); return true
@@ -120,7 +120,7 @@ func _coupe(c: Car) -> void: ## surveille l'état de la voiture à livrer
 	G.hud.gauge = {}
 func b_c() -> bool:
 	if not await m.black(true, 0.5): return false
-	G.hud.gauge = {}; m.release_all(true); m.ambience(19.45, 0.42, 0, 0.45, 0.0); G.player.teleport(m.ground(Q17)); G.game.nav.area(Q17); var c := m.auto("coupe", Q17 + Vector3(7, 0, -2), Vector3(-1, 0, 0.3), 5); c.locked = true; var su := m.auto("suv", Q17 + Vector3(-8, 0, -4), Vector3(1, 0, 0.4), 0); su.head_on = true
+	G.hud.gauge = {}; m.release_all(true); m.ambience(19.45, 0.42, 0, 0.45, 0.0); G.player.teleport(m.ground(Q17)); G.game.nav.area(Q17); var c := m.auto("coupe", Q17 + Vector3(7, 0, -2), Vector3(-1, 0, 0.3), 5); c.locked = true; var su := m.auto("suv", Q17 + Vector3(-8, 0, -4), Vector3(1, 0, 0.4), 3); su.head_on = true
 	m.npc("sandro", Q17 + Vector3(1.8, 0, 0.6), Q17, "other", "", "sandro"); m.npc("goon2", Q17 + Vector3(-5, 0, -1.5), Q17, "other"); m.npc("goon3", Q17 + Vector3(-6.5, 0, 0.5), Q17, "other"); m.place(Q17 + Vector3(0.2, 0, 1.4), Q17 + Vector3(1.8, 0, 0.6)); m.cine_on(); Snd.music("tension", 1.0)
 	m.shot(Q17 + Vector3(16, 1.0, 14), Q17 + Vector3(0, 2.4, 0), 36, Q17 + Vector3(11, 1.2, 9), Q17 + Vector3(0, 1.7, 0), 6.5); await m.black(false, 0.8); if not await m.wait(2.6): return false
 	if not await m.conv("b5", {sandro = "sur"}): return false
@@ -234,14 +234,14 @@ func f_b() -> bool:
 	if m.fresh: m.ambience(20.8, 0.6, 0, 0.7, 0.0); m.npc("ines", GAR + Vector3(3.6, 0, -9), GAR, "other", "", "ines"); m.place(GAR + Vector3(2.8, 0, -0.8), GAR + Vector3(6, 0, 30)); G.game.nav.area(GAR + Vector3(10, 0, 20), 80.0); G.hud.fade(false)
 	var i: Npc = m.who("ines"); i.god = true; i.walk_to(m.ground(GAR + Vector3(-1, 0, -9.0)), true); G.traffic.clear_around(GAR, 90); G.player.add_weapon("pompe", 24); G.player.add_weapon("smg", 150); G.player.equip("pompe"); G.player.armor = 60; Snd.music("combat", 0.4); G.hud.help("Vise avec [b]%s[/b], tire avec [b]%s[/b]. Change d'arme avec [b]%s[/b].\nMets-toi à couvert derrière les voitures et les conteneurs." % [G.key("viser"), G.key("tirer"), G.key("arme_suiv")], 9.0)
 	for w in 2:
-		var P := [GAR + Vector3(34 + w * 6, 0, 18), GAR + Vector3(-22, 0, 16 + w * 3)]; for k in P.size(): var c := m.auto("suv", P[k], GAR + Vector3(4, 0, 0) - P[k], 0); c.linear_velocity = c.forward() * 3.0; c.hand = true; c.head_on = true; Snd.at("pneus", c.global_position)
+		var P := [GAR + Vector3(34 + w * 6, 0, 18), GAR + Vector3(-22, 0, 16 + w * 3)]; for k in P.size(): var c := m.auto("suv", P[k], GAR + Vector3(4, 0, 0) - P[k], 3); c.linear_velocity = c.forward() * 3.0; c.hand = true; c.head_on = true; Snd.at("pneus", c.global_position)
 		var A := squad([P[0] + Vector3(-2, 0, 2.6), P[0] + Vector3(2.4, 0, 3), P[0] + Vector3(4, 0, -2.5), P[1] + Vector3(-1, 0, 3), P[1] + Vector3(-3, 0, -2)], ["smg", "pistolet", "pompe"] if w else ["pistolet", "smg"], GAR); for g in A: g.target = G.player; g.alert(false)
 		if not await m.clear_out(A, "Défends le garage"): return false
 		if w == 0 and not await m.wait(2.0): return false
 	return await m.wait(1.2)
 func f_c() -> bool:
 	if not await m.black(true, 0.3): return false
-	m.release_all(true); m.ambience(21.0, 0.75, 0, 0.8, 0.05); G.game.nav.area(GAR + Vector3(10, 0, 20), 80.0); var s0 := GAR + Vector3(14, 0, 22); var su := m.auto("suv", s0, Vector3(1, 0, -0.1), 0); su.head_on = true; var i := m.npc("ines", s0 + Vector3(0.4, 0, -1.9), GAR, "other", "", "ines"); var sa := m.npc("sandro", s0 + Vector3(-0.45, 0, -2.0), GAR, "other", "pistolet", "sandro"); m.npc("goon2", s0 + Vector3(2.4, 0, -1.6), GAR, "other", "smg"); i.h.act("idle_nervous_01"); m.place(GAR + Vector3(4, 0, 2), s0); m.cine_on(); Snd.music("tension", 0.3)
+	m.release_all(true); m.ambience(21.0, 0.75, 0, 0.8, 0.05); G.game.nav.area(GAR + Vector3(10, 0, 20), 80.0); var s0 := GAR + Vector3(14, 0, 22); var su := m.auto("suv", s0, Vector3(1, 0, -0.1), 3); su.head_on = true; var i := m.npc("ines", s0 + Vector3(0.4, 0, -1.9), GAR, "other", "", "ines"); var sa := m.npc("sandro", s0 + Vector3(-0.45, 0, -2.0), GAR, "other", "pistolet", "sandro"); m.npc("goon2", s0 + Vector3(2.4, 0, -1.6), GAR, "other", "smg"); i.h.act("idle_nervous_01"); m.place(GAR + Vector3(4, 0, 2), s0); m.cine_on(); Snd.music("tension", 0.3)
 	m.shot(GAR + Vector3(5.2, 1.6, 3.4), s0 + Vector3(0, 1.4, -2), 26, GAR + Vector3(5.6, 1.6, 4.4), s0 + Vector3(0, 1.4, -2), 5.0); await m.black(false, 0.3); if not await m.talk("f3", 0, 1): return false
 	m.over(sa, G.player, 2); G.cam.at(m.head(sa) + Vector3(-1.2, 0.05, -1.6), m.head(sa) + Vector3(0.2, -0.05, 0), 32); if not await m.talk("f3", 1): return false
 	i.board(su, 1); sa.board(su, 0); Snd.at("portiere", s0); m.leave(su, Vector3(-430, 0, -110), 20.0); m.shot(GAR + Vector3(2.6, 1.3, 0.0), GAR + Vector3(16, 1.2, 24), 40, GAR + Vector3(2.4, 1.4, -0.4), GAR + Vector3(34, 1.0, 14), 4.0); if not await m.wait(3.6): return false
@@ -282,7 +282,7 @@ func g_b() -> bool:
 	if m.fresh: m.ambience(5.2, 1.0, 0.9, 1.0, 0.2, true); var l := lane(Vector3(560, 1, 270), Vector3(1, 0, 0.2)); var k := m.hero(); m.put_car(k, l[0], l[1]); G.player.teleport(l[0]); G.player.enter(k, true); k.head_on = true; G.hud.fade(false); Snd.music("final", 0.5)
 	var h := m.hero(); h.health = 160.0; G.traffic.density = 0.0; G.hud.timer = 170.0; G.police.enabled = false; m.chat("g3")
 	for e in [[Vector3(760, 8, 338), 0], [Vector3(930, 21, 336), 1], [Vector3(1120, 35, 424), 0], [Vector3(1290, 44, 430), 1]]:
-		var l := lane(e[0], Vector3(1, 0, 0.1)); var r: Vector3 = l[1].cross(Vector3.UP); for i in 2: var c := m.auto("suv", l[0] + r * (-0.6 if i == 0 else -5.4) + l[1] * i * 5.0, r, 0); c.hand = true; c.head_on = true
+		var l := lane(e[0], Vector3(1, 0, 0.1)); var r: Vector3 = l[1].cross(Vector3.UP); for i in 2: var c := m.auto("suv", l[0] + r * (-0.6 if i == 0 else -5.4) + l[1] * i * 5.0, r, 3); c.hand = true; c.head_on = true
 		for g in squad([l[0] + l[1] * 4 + r * 2.4, l[0] + l[1] * 7 - r * 4.0], ["smg", "fusil"], l[0] - l[1] * 40): g.target = G.player; g.alert(false); g.acc = 0.55
 	var A := hunters([[Vector3(570, 1, 268), Vector3(1, 0, 0.2)]]); fleet(A); if not await m.goto(Vector3(850, 15, 331), "Force les barrages jusqu'au phare", {r = 22.0, stop = false, car = h}): return false
 	m.chat("g4"); if not await m.goto(Vector3(1240, 42, 404), "Force les barrages jusqu'au phare", {r = 22.0, stop = false, car = h}): return false

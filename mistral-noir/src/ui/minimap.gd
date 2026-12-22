@@ -40,9 +40,11 @@ func _blip(q: Vector2, c: Vector2, R: float, b: Dictionary) -> void:
 func _full() -> void:
 	var sc := size.y / WZ * 1.25 * zoom; var c := size * 0.5; var to := func(w: Vector3) -> Vector2: return c + (Vector2(w.x, w.z) - center) * sc
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.045, 0.085, 0.12)); draw_texture_rect(tex, Rect2(to.call(Vector3(X0, 0, Z0)), Vector2(WX, WZ) * sc), false); for i in route.size() - 1: draw_line(to.call(route[i]), to.call(route[i + 1]), Hud.AMBER, 5.0, true)
+	var seen: Array[Vector2] = []
 	for k in blips:
 		var b: Dictionary = blips[k]; var w: Vector3 = b.p; if b.has("n") and is_instance_valid(b.n): w = b.n.global_position
-		var q: Vector2 = to.call(w); var s: float = b.get("s", 6.0) * 1.7; draw_circle(q, s + 3, Color(0, 0, 0, 0.75)); draw_circle(q, s, b.get("c", Color.WHITE)); if font: draw_string(font, q + Vector2(-s * 0.5, s * 0.7), b.get("t", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, int(s * 1.9), Color.BLACK); draw_string_outline(font, q + Vector2(s + 8, 8), b.get("l", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.8)); draw_string(font, q + Vector2(s + 8, 8), b.get("l", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
+		var q: Vector2 = to.call(w); for z in seen: if absf(q.x - z.x) < 160 and absf(q.y - z.y) < 30: q.y = z.y + 30
+		seen.append(q); var s: float = b.get("s", 6.0) * 1.7; draw_circle(q, s + 3, Color(0, 0, 0, 0.75)); draw_circle(q, s, b.get("c", Color.WHITE)); if font: draw_string(font, q + Vector2(-s * 0.5, s * 0.7), b.get("t", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, int(s * 1.9), Color.BLACK); draw_string_outline(font, q + Vector2(s + 8, 8), b.get("l", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.8)); draw_string(font, q + Vector2(s + 8, 8), b.get("l", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
 	if goal != Vector3.INF: draw_circle(to.call(goal), 12, Hud.AMBER)
 	if way != Vector3.INF: draw_circle(to.call(way), 11, Color(0.75, 0.5, 1))
 	var o: Vector2 = to.call(G.player.pos()); var f: float = -(G.player.car.global_rotation.y if G.player.car else G.player.rotation.y); draw_colored_polygon(PackedVector2Array([o + Vector2(0, -18).rotated(f), o + Vector2(12, 14).rotated(f), o + Vector2(0, 8).rotated(f), o + Vector2(-12, 14).rotated(f)]), Color.WHITE)

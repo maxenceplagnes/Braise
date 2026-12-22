@@ -26,7 +26,7 @@ func _ready() -> void:
 var cars: Array[CarVisual] = []
 func autos(rt) -> void:
 	var ks := ["heros", "berline", "suv", "fourgon", "coupe", "berline", "berline"]; var P := Vector3(-150, 0.15, -124)
-	for i in ks.size(): var c := CarVisual.new(); add_child(c); c.setup(ks[i], CarLib.COLORS[[8, 6, 1, 0, 12, 0, 2][i]], CarLib.METAL[[8, 6, 1, 0, 12, 0, 2][i]], 1 if i == 5 else (2 if i == 6 else 0)); c.position = P + Vector3((i % 4) * 3.4, 0, (i / 4) * 6.5); c.rotation.y = 0.5 if i < 4 else 0.5 + PI; c.set_lights(1.0 if arg("phares", "0") == "1" else 0.0, 0.0, 0, 0, 1.0); cars.append(c); if arg("phares", "0") == "1": c.add_headlights()
+	for i in ks.size(): var c := CarVisual.new(); add_child(c); c.setup(ks[i], CarLib.COLORS[[12, 6, 1, 0, 8, 0, 2][i]], CarLib.METAL[[12, 6, 1, 0, 8, 0, 2][i]], 1 if i == 5 else (2 if i == 6 else 0)); c.position = P + Vector3((i % 4) * 3.4, 0, (i / 4) * 6.5); c.rotation.y = 0.5 if i < 4 else 0.5 + PI; c.set_lights(1.0 if arg("phares", "0") == "1" else 0.0, 0.0, 0, 0, 1.0); cars.append(c); if arg("phares", "0") == "1": c.add_headlights()
 	if arg("choc", "0") == "1": cars[0].hit(Vector3(0.7, 0.6, -1.8), 0.9); cars[0].hit(Vector3(-0.8, 0.6, 0.2), 0.6)
 	if rt: rt.providers.append(self)
 func rt_fill(rt: RTScene) -> void:

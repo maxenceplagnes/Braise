@@ -32,7 +32,9 @@ func _park(c: Vector3) -> void: ## échange les voitures garées proches contre 
 		if k.driver == null and k.global_position.distance_to(ptf(i).origin) < 0.8 and k.health > 95: k.queue_free(); _hide(i, false)
 		else: gone[i] = 1; list.append(k)
 		return
-func make(kind: String, col := -1, t := Transform3D(), liv := 0) -> Car: var c := Car.new(); c.transform = t; add_child(c); c.setup(kind, col, liv); c.add_to_group("autos"); c.reset_physics_interpolation(); return c
+func make(kind: String, col := -1, t := Transform3D(), liv := 0) -> Car:
+	if kind == "heros" and col < 0: col = 12
+	var c := Car.new(); c.transform = t; add_child(c); c.setup(kind, col, liv); c.add_to_group("autos"); c.reset_physics_interpolation(); return c
 func spawn_ai(p: Array, kind := "", col := -1, liv := 0) -> Car: ## p : [arête, sens, voie, u]
 	var R: Roads = G.game.roads; var e: Dictionary = R.edges[p[0]]; var P := R.lane_pts(p[0], p[1], p[2]); var q := P[0].lerp(P[-1], p[3]) if P.size() == 2 else P[clampi(int(p[3] * P.size()), 0, P.size() - 2)]
 	for c in get_tree().get_nodes_in_group("autos"): if c.global_position.distance_to(q) < 13.0: return null

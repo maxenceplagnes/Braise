@@ -182,6 +182,7 @@ func black(on: bool, t := 0.5) -> bool:
 # --- mise en scène ---
 func cine_on() -> void: in_cine = true; skipping = false; G.player.control = false; G.player.god = true; G.hud.letterbox(true); G.hud.clear_sub(); Engine.time_scale = 1.0; G.player.focus_on = false; G.police.enabled = false; if G.player.car: G.player.car.hand = true
 func cine_off(y := INF) -> void:
+	if key: key.visible = false
 	in_cine = false; skipping = false; Snd.hush(); G.hud.clear_sub(); G.player.control = true; G.player.god = bot; G.hud.letterbox(false); G.cam.release(y if y != INF else G.cam.yaw); G.police.enabled = true; dof(0); G.player.h.stop_act(); if G.player.car: G.player.car.hand = false
 	for a in actors: if is_instance_valid(a) and a.h and not a.h.sitting: a.h.stop_act(); a.h.rig.look = 0
 func dof(d: float, near := 0.0) -> void:
@@ -190,6 +191,11 @@ func dof(d: float, near := 0.0) -> void:
 func head(n: Node) -> Vector3: return n.h.bone_world("Head").origin + Vector3.UP * 0.05
 func shot(a: Vector3, b: Vector3, f := 38.0, a2 := Vector3.INF, b2 := Vector3.INF, d := 6.0) -> void: dof(0); G.cam.at(a, b, f, a2, b2, d)
 const TALK := {"": ["gestic_talk_neutral_01", "gestic_talk_neutral_02", "gestic_talk_neutral_03", "gestic_talk_neutral_04", "gestic_talk_relaxed_01"], "colere": ["gestic_talk_angry_01", "gestic_talk_angry_02"], "triste": ["gestic_talk_sad_01"], "sur": ["gestic_talk_self_assured_01", "gestic_talk_self_assured_02"], "peur": ["gestic_talk_nervous_01"]}
+var key: OmniLight3D
+func _key(a: Vector3, p: Vector3, s: Vector3) -> void: ## lumière d'appoint de cinéma : trois quarts face, hors champ, dosée selon l'heure
+	if key == null: key = OmniLight3D.new(); key.omni_range = 4.2; key.omni_attenuation = 1.0; key.light_size = 0.35; key.light_specular = 0.45; key.shadow_enabled = false; add_child(key)
+	var v := (p - a); v.y = 0; v = v.normalized(); var side := v.cross(Vector3.UP); if side.dot(s) > 0: side = -side
+	key.global_position = a + v * 1.25 + side * 0.95 + Vector3.UP * 0.55; key.light_color = Color(1.0, 0.90, 0.78).lerp(Color(0.86, 0.92, 1.0), 0.35); key.light_energy = lerpf(0.10, 0.85, G.sky.night) + 0.25 * smoothstep(0.7, 1.0, G.sky.cover) * (1.0 - G.sky.night); key.visible = true
 func over(sp: Node, li: Node, k := 0) -> void: ## champ-contrechamp par-dessus l'épaule de l'interlocuteur
 	var a := head(sp); var b := head(li); var d := (b - a); d.y = 0; var L0 := maxf(d.length(), 0.8); d /= L0; var s := d.cross(Vector3.UP) * (1.0 if sp.get_instance_id() > li.get_instance_id() else -1.0); var p: Vector3; var f := 24.0
 	match k % 3:
@@ -197,7 +203,7 @@ func over(sp: Node, li: Node, k := 0) -> void: ## champ-contrechamp par-dessus l
 		1: p = a + d * minf(L0 * 0.62, 1.5) + s * 0.42 + Vector3.UP * 0.02; f = 34.0
 		2: p = a + d * 1.9 + s * 1.25 + Vector3.UP * 0.02; f = 23.0
 	var h := Combat.ray(a, p, [], 1); if h: p = a.lerp(h.position, 0.88)
-	G.cam.at(p, a - Vector3.UP * 0.05, f, p + s * 0.10 + d * -0.10, a - Vector3.UP * 0.05, 6.0); G.cam.track(sp); dof(p.distance_to(a) + 0.8)
+	G.cam.at(p, a - Vector3.UP * 0.05, f, p + s * 0.10 + d * -0.10, a - Vector3.UP * 0.05, 6.0); G.cam.track(sp); dof(p.distance_to(a) + 0.8); _key(a, p, s)
 func conv(g: String, mood := {}, from := 0, to := 99, wide := Vector3.INF) -> bool: ## dialogue filmé : cadrages automatiques, gestes, regards
 	var A: Array = G_lines.get(g, []); var prev := ""; var k := 0
 	for i in range(from, mini(to, A.size())):

@@ -2,7 +2,7 @@ class_name CarVisual extends Node3D
 ## Apparence d'une voiture : caisse, roues, feux, déformations, RT.
 var kind := "compacte"; var body := Node3D.new(); var painted: Array[GeometryInstance3D] = []; var wheels: Array[Node3D] = []; var paint := Color.WHITE; var misc := Vector4(); var hits: Array[Vector4] = []; var lights := Vector4(); var spots: Array[SpotLight3D] = []; var info: Dictionary; var wheel_r := 0.33
 func setup(k: String, col: Color, metal := 0.5, livery := 0) -> CarVisual:
-	CarLib.load_all(); kind = k; info = CarLib.info[k]; wheel_r = info.wr; add_child(body); paint = Color(col.r, col.g, col.b, metal); misc = Vector4(randi() % 16, randf() * 0.35, livery, 0)
+	CarLib.load_all(); kind = k; info = CarLib.info[k]; wheel_r = info.wr; add_child(body); paint = Color(col.r, col.g, col.b, metal); misc = Vector4(randi() % 16, randf() * (0.05 if k == "heros" else 0.35), livery, 0)
 	if k == "heros": _hero(); apply(); return self
 	var mi := MeshInstance3D.new(); mi.mesh = CarLib.meshes[k]; body.add_child(mi); painted.append(mi)
 	if livery == 1: var g := MeshInstance3D.new(); g.mesh = CarLib.meshes.gyro; g.position = Vector3(0, info.H - 0.02, 0.15); body.add_child(g); painted.append(g)

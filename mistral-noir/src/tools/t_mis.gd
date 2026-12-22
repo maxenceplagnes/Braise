@@ -5,7 +5,7 @@ func arg(k: String, d := "") -> String:
 	return d
 func _ready() -> void:
 	if arg("vues") != "": RenderingServer.render_loop_enabled = false
-	G.test = true; G.no_save = true; G.cfg.quality = 0; var hud := Hud.new(); add_child(hud); var g := Game.new(); add_child(g); await get_tree().process_frame; await g.boot(); var ms := Missions.new(); add_child(ms); ms.bot = true; ms.fast = arg("lent", "0") == "0"; G.playing = true; G.player.god = true; g.start()
+	G.test = true; G.no_save = true; G.cfg.quality = 0; var hud := Hud.new(); add_child(hud); var g := Game.new(); add_child(g); await get_tree().process_frame; await g.boot(); hud.load_box.visible = false; var ms := Missions.new(); add_child(ms); ms.bot = true; ms.fast = arg("lent", "0") == "0"; G.playing = true; G.player.god = true; g.start()
 	for i in 10: await get_tree().physics_frame
 	var t0 := Time.get_ticks_msec(); var res := []; if arg("q") != "": G.cfg.quality = int(arg("q")); G.apply_gfx()
 	ms.ended.connect(func(i: int, ok: bool) -> void: res.append([i, ok]))

@@ -44,12 +44,12 @@ func objective(t: String) -> void:
 func help(t: String, d := 6.0) -> void: tick_help(t, d)
 func tick_help(t: String, d: float) -> void:
 	var p := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.03, 0.04, 0.055, 0.78); sb.border_width_top = 2; sb.border_color = Color(1, 1, 1, 0.35); sb.content_margin_left = 22; sb.content_margin_right = 22; sb.content_margin_top = 14; sb.content_margin_bottom = 14; p.add_theme_stylebox_override("panel", sb); var r := _rich(23); r.custom_minimum_size = Vector2(420, 0); r.text = t; p.add_child(r); for o in top.get_children(): if o.has_meta("aide"): o.queue_free()
-	p.set_meta("aide", 1); top.add_child(p); pin(p, Control.PRESET_CENTER_RIGHT, -520, -120); p.modulate.a = 0; var tw := create_tween(); tw.set_ignore_time_scale(true); tw.tween_property(p, "modulate:a", 1.0, 0.3); tw.tween_interval(d); tw.tween_property(p, "modulate:a", 0.0, 0.5); tw.tween_callback(p.queue_free)
+	p.set_meta("aide", 1); p.visible = not cine_on; top.add_child(p); pin(p, Control.PRESET_CENTER_RIGHT, -520, -120); p.modulate.a = 0; var tw := create_tween(); tw.set_ignore_time_scale(true); tw.tween_property(p, "modulate:a", 1.0, 0.3); tw.tween_interval(d); tw.tween_property(p, "modulate:a", 0.0, 0.5); tw.tween_callback(p.queue_free)
 func subtitle(who: String, t: String, d: float) -> void:
 	if not G.cfg.subs: sub.text = ""; return
 	sub.text = "[center]%s%s[/center]" % ["[color=#ffc56b][b]%s[/b][/color]  " % who if who != "" else "", t]; sub_t = d
 func clear_sub() -> void: sub.text = ""; sub_t = 0.0
-func letterbox(on: bool) -> void: cine_on = on; play.visible = not on and not hidden
+func letterbox(on: bool) -> void: cine_on = on; play.visible = not on and not hidden; for o in top.get_children(): if o.has_meta("aide"): o.visible = not on
 func set_play(on: bool) -> void: hidden = not on; play.visible = on and not cine_on
 func title_card(num: String, nm: String, sub_t2 := "") -> void:
 	var b := Control.new(); _full(b); top.add_child(b); var v := VBoxContainer.new(); pin(v, Control.PRESET_CENTER_LEFT, 130, -90); v.add_theme_constant_override("separation", -6); b.add_child(v); v.add_child(lab(num, "barlow-condensed-600", 32, AMBER)); v.add_child(lab(nm.to_upper(), "bebas-neue-400", 118)); if sub_t2 != "": v.add_child(lab(sub_t2, "inter-400", 25, Color(1, 1, 1, 0.8)))
@@ -89,8 +89,8 @@ func _draw_play() -> void:
 		if not G.police.seen: _txt(play, "barlow-condensed-600", Vector2(S.x - 48, 112), "RECHERCHE EN COURS", 23, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_RIGHT)
 	if money_t > 0 or pl.car == null and show_w > 0: _txt(play, "bebas-neue-400", Vector2(S.x - 48, 162 if lv > 0 else 84), "%s €" % sep(money_v), 48, Color(0.72, 0.93, 0.66), HORIZONTAL_ALIGNMENT_RIGHT)
 	if pl.car: _speedo(S, pl.car)
-	if pl.weapon != "poings" and (pl.car == null or pl.weapon in ["pistolet", "smg"]): var y := S.y - (52.0 if pl.car == null else 210.0); var w: Dictionary = Combat.W[pl.weapon]; _txt(play, "bebas-neue-400", Vector2(S.x - 118, y), str(pl.mags.get(pl.weapon, 0)), 62, RED if pl.mags.get(pl.weapon, 0) <= w.mag * 0.2 else Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT); _txt(play, "bebas-neue-400", Vector2(S.x - 108, y), str(pl.ammo.get(pl.weapon, 0)), 34, Color(1, 1, 1, 0.6)); _txt(play, "barlow-condensed-600", Vector2(S.x - 48, y - 58), w.n if pl.reload_t <= 0 else "Rechargement…", 25, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
-	if car_t > 0: _txt(play, "bebas-neue-400", Vector2(S.x - 48, S.y - 262), car_txt, 46, Color(1, 1, 1, clampf(car_t, 0, 1)), HORIZONTAL_ALIGNMENT_RIGHT)
+	if pl.weapon != "poings" and (pl.car == null or pl.weapon in ["pistolet", "smg"]): var y := S.y - 52.0; var X := S.x - (0.0 if pl.car == null else 250.0); var w: Dictionary = Combat.W[pl.weapon]; _txt(play, "bebas-neue-400", Vector2(X - 118, y), str(pl.mags.get(pl.weapon, 0)), 62, RED if pl.mags.get(pl.weapon, 0) <= w.mag * 0.2 else Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT); _txt(play, "bebas-neue-400", Vector2(X - 108, y), str(pl.ammo.get(pl.weapon, 0)), 34, Color(1, 1, 1, 0.6)); _txt(play, "barlow-condensed-600", Vector2(X - 48, y - 58), w.n if pl.reload_t <= 0 else "Rechargement…", 25, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+	if car_t > 0: _txt(play, "bebas-neue-400", Vector2(S.x - 48, S.y - 300), car_txt, 46, Color(1, 1, 1, clampf(car_t, 0, 1)), HORIZONTAL_ALIGNMENT_RIGHT)
 	if prompt_txt != "" and pl.control: _prompt(S, prompt_key, prompt_txt)
 	elif pl.prompt_car and pl.car == null and pl.control: _prompt(S, G.key("entrer"), "Monter" if pl.prompt_car.driver == null else "Voler le véhicule")
 	if timer >= 0: _txt(play, "bebas-neue-400", Vector2(S.x * 0.5, 96), "%d:%02d" % [int(timer) / 60, int(timer) % 60], 66, RED if timer < 15 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)

@@ -8,7 +8,8 @@ func _ready() -> void:
 	if G.cfg.rt > 0 and not G.test: var f := FileAccess.open(G.GUARD, FileAccess.WRITE); if f: f.store_string("1"); guard = true
 	var game := Game.new(); game.process_mode = PROCESS_MODE_PAUSABLE; add_child(game); await get_tree().process_frame; await game.boot(); ms = Missions.new(); ms.process_mode = PROCESS_MODE_PAUSABLE; add_child(ms); G.traffic.enabled = true; G.peds.enabled = true; hud.loading(0.97, "Dernières vérifications")
 	for i in 12: await get_tree().process_frame
-	_menu(); await get_tree().create_timer(0.4).timeout; hud.loaded()
+	_menu(); await get_tree().create_timer(0.4).timeout; hud.loaded(); print("Mistral Noir prêt")
+	for a in OS.get_cmdline_user_args(): if a.begins_with("lancer="): _choice(a.get_slice("=", 1))
 func _menu() -> void: state = "menu"; G.playing = true; G.player.control = false; G.player.visible = false; hud.set_play(false); shot_i = -1; shots_t = 0; G.sky.hour = 19.25; G.sky.set_weather(0.38, 0, 0.4, 0.0, true); G.game.free_weather = false; Snd.radio_off = false; Snd.music("theme", 1.5); menu.in_game = false; menu.open("principal")
 func _choice(a: String) -> void:
 	if a == "menu":
