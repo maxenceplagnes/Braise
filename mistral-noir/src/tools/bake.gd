@@ -27,6 +27,7 @@ static func read_meshes(path: String, lods := true) -> Dictionary:
 func meshes() -> void:
 	var d := read_meshes("res://tools/out/props/props"); var lib := {}
 	for k in d: lib[k] = d[k]
+	var ar := read_meshes("res://tools/out/props/armes"); for k in ar: lib[k] = ar[k]
 	var r := MeshLib.new(); r.meshes = lib; print("props ", lib.size(), " ", ResourceSaver.save(r, B + "props.res", ResourceSaver.FLAG_COMPRESS))
 func cars() -> void:
 	var d := read_meshes("res://tools/out/cars/cars"); var r := MeshLib.new(); r.meshes = d; print("cars ", d.size(), " ", ResourceSaver.save(r, B + "cars.res", ResourceSaver.FLAG_COMPRESS))

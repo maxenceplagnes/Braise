@@ -342,7 +342,7 @@ for n in nodes.values():
         n['light'] = 1
         for s in arms:
             o = NL[s['b'] if s['a'] == n['id'] else s['a']]; dx, dz = np.sign(o['x'] - n['x']), np.sign(o['z'] - n['z'])
-            x = n['x'] + dx * (n['hx'] + 1.0) - dz * (s['w'] / 2 + .8) * (1 if dz else 0) + 0 ; z = n['z'] + dz * (n['hz'] + 1.0) + dx * (s['w'] / 2 + .8)
+            x = n['x'] + dx * (n['hx'] + 1.0) + dz * (s['w'] / 2 + .8); z = n['z'] + dz * (n['hz'] + 1.0) - dx * (s['w'] / 2 + .8)
             tl.append([x, z, math.atan2(dx, dz), n['id'], int(s['kind'] == 'h')])
     else: n['light'] = 0
 # ---------- Vieux-Port : bateaux ----------
@@ -448,7 +448,7 @@ def slab(x0, z0, x1, z1, y, st, rad=4.0, base=0.0):
 for si, s in enumerate(segs):
     A, B = NL[s['a']], NL[s['b']]; hor = s['kind'] == 'h'; h = s['w'] / 2; L = s['p1'] - s['p0']; cw = (1 if deg[s['a']] > 2 else 0) + (2 if deg[s['b']] > 2 else 0); cus = (s['lanes'], cw, si * .37 % 1, 0); c = s['c']; a0, a1 = s['p0'], s['p1']; col = (1, 1, 1, RO / 16.)
     if hor: gq([(a0, 0, c + h), (a0, 0, c - h), (a1, 0, c - h), (a1, 0, c + h)], (0, 1, 0), [(h, 0), (-h, 0), (-h, L), (h, L)], (s['w'], L), col, cus)
-    else: gq([(c - h, 0, a1), (c - h, 0, a0), (c + h, 0, a0), (c + h, 0, a1)], (0, 1, 0), [(-h, L), (-h, 0), (h, 0), (h, L)], (s['w'], L), col, cus)
+    else: gq([(c - h, 0, a1), (c - h, 0, a0), (c + h, 0, a0), (c + h, 0, a1)], (0, 1, 0), [(h, L), (h, 0), (-h, 0), (-h, L)], (s['w'], L), col, cus)
 for n in nodes.values(): flat(n['x'] - n['hx'], n['z'] - n['hz'], n['x'] + n['hx'], n['z'] + n['hz'], 0, IN)
 for b in blocks:
     if b['d'] in ('bassin', 'docks'): continue
