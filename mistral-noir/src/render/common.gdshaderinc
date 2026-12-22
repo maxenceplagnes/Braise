@@ -16,7 +16,7 @@ const vec4 LAMP_RECT = vec4(-700.0, -700.0, 2250.0, 1300.0); // x0 z0 largeur pr
 float h11(float p){ p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h22(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
-vec4 rt_irr(vec2 fc){ return vec4(texelFetch(g_rt_gi, ivec2(fc), 0).rgb, g_rt_on); }
+vec4 rt_irr(vec2 fc){ vec3 g = texelFetch(g_rt_gi, ivec2(fc), 0).rgb; g = mix(vec3(dot(g, vec3(0.2126, 0.7152, 0.0722))), g, 0.72); return vec4(g, g_rt_on); } // balance des blancs partielle des ombres
 vec4 rt_rad(vec2 fc, float rough){ vec4 r = texelFetch(g_rt_refl, ivec2(fc), 0); vec3 g = texelFetch(g_rt_gi, ivec2(fc), 0).rgb; return vec4(mix(r.rgb, g, smoothstep(0.38, 0.62, rough)), g_rt_on); }
 vec3 lampmap(vec3 p){ return texture(g_lampmap, (p.xz - LAMP_RECT.xy) / LAMP_RECT.zw).rgb; }
 // lampadaires hors de portée des vraies lumières

@@ -17,7 +17,7 @@ void fragment(){
 	else if (part == 6){ alb = vec3(0.018); rough = 0.95; } else if (part == 7){ alb = vec3(0.55, 0.56, 0.57); metal = 1.0; rough = 0.28; }
 	else if (part == 8){ alb = vec3(0.004); rough = 0.12; float g = smoothstep(0.035, 0.0, abs(length(fract(lp.xz * 9.0) - 0.5) - 0.38)); emi = vec3(0.75, 0.9, 1.0) * g * 0.7; }
 	else if (part == 9){ alb = vec3(0.5); rough = 0.06; metal = 0.8; emi = vec3(0.92, 0.96, 1.0) * lights.x * 26.0; }
-	else if (part == 10){ alb = vec3(0.12, 0.004, 0.004); rough = 0.08; emi = vec3(1.0, 0.02, 0.01) * (lights.x * 1.8 + lights.y * 9.0); }
+	else if (part == 10){ alb = vec3(0.12, 0.004, 0.004); rough = 0.08; emi = vec3(1.0, 0.02, 0.01) * (lights.x * 1.5 + lights.y * 5.0); }
 	else if (part == 11){ alb = vec3(0.25, 0.08, 0.01); rough = 0.08; emi = vec3(1.0, 0.36, 0.02) * (lp.x < 0.0 ? lights.z : lights.w) * blink * 10.0; }
 	else if (part == 12){ alb = vec3(0.85); metal = 1.0; rough = 0.01; } else if (part == 13){ alb = vec3(0.42); metal = 1.0; float r = length(lp.yz); rough = 0.30 + 0.1 * sin(r * 900.0); }
 	else if (part == 14){ alb = vec3(0.58, 0.59, 0.60); metal = 1.0; rough = 0.20; } else if (part == 15){ alb = vec3(0.030, 0.031, 0.034); metal = 0.4; rough = 0.24; }

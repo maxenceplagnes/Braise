@@ -12,6 +12,7 @@ vec3 atmos_core(vec3 d, vec3 s, float turb, float disk){
 vec3 sky_color(vec3 d, vec3 s, vec4 p, float disk){
 	vec3 dd = normalize(vec3(d.x, max(d.y, 0.0), d.z)); vec3 c = atmos_core(dd, s, p.w, disk) * 0.62; float lum = dot(atmos_core(vec3(0.0, 1.0, 0.0), vec3(0.0, max(s.y, 0.05), sqrt(1.0 - 0.0025)), 6.0, 0.0), vec3(0.35)) * smoothstep(-0.12, 0.25, s.y);
 	vec3 ov = vec3(0.62, 0.68, 0.76) * (0.10 + lum * 1.5) * mix(1.15, 0.75, dd.y) * smoothstep(-0.16, 0.12, s.y);
+	c.g = min(c.g, mix(max(c.r, c.b), (c.r + c.b) * 0.5, 0.7) * 1.04); // pas de vert au crépuscule
 	c = mix(c, ov, smoothstep(0.55, 1.0, p.y) * 0.96);
 	vec3 n = vec3(0.0045, 0.0075, 0.0165) * (1.2 - 0.6 * dd.y) + vec3(0.090, 0.046, 0.022) * exp(-dd.y * 5.5) * (0.5 + 0.9 * p.y) + vec3(0.030, 0.019, 0.013) * p.y * (1.0 - 0.5 * dd.y); c += n * p.x; c += vec3(0.75, 0.82, 1.0) * p.z * (0.4 + 0.6 * dd.y);
 	return max(c, vec3(0.0));

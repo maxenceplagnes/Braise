@@ -3,7 +3,7 @@ extends Node
 signal money_changed; signal settings_changed
 var world: World; var sky: Sky3; var rt: RTScene; var player: Player; var hud: Node; var cam: CamRig; var traffic: Traffic; var peds: Peds; var police: Police; var missions: Node; var fx: Fx; var game: Game
 var money := 250; var progress := 0; var stats := {ending = "", contracts = 0, races = {}}; var no_save := false; var test := false; var pad := false; var playing := false
-var cfg := {quality = 2, rt = 2, fsr = 1, fullscreen = true, vsync = true, fps = 0, hdr = false, motion_blur = true, fov = 68, sens = 1.0, invert = false, music = 0.7, sfx = 0.9, voice = 1.0, subs = true, shake = 1.0, aim_assist = true, rumble = true, perf = false}
+var cfg := {quality = 2, rt = 2, fsr = 1, fullscreen = true, vsync = true, fps = 0, hdr = false, motion_blur = true, fov = 68, sens = 1.0, invert = false, music = 0.7, sfx = 0.9, voice = 1.0, subs = true, shake = 1.0, aim_assist = true, rumble = true, perf = false, auto = true}
 const SAVE := "user://partie.json"; const CFG := "user://reglages.json"; const GUARD := "user://rt_essai.flag"
 const KEYS := {
 	avancer = [KEY_W, JOY_AXIS_LEFT_Y, -1], reculer = [KEY_S, JOY_AXIS_LEFT_Y, 1], gauche = [KEY_A, JOY_AXIS_LEFT_X, -1], droite = [KEY_D, JOY_AXIS_LEFT_X, 1],
@@ -16,7 +16,7 @@ func _ready() -> void:
 		if not InputMap.has_action(k): InputMap.add_action(k, 0.25)
 		var a: Array = KEYS[k]
 		if a[0] is String: var e := InputEventMouseButton.new(); e.button_index = {"m1": MOUSE_BUTTON_LEFT, "m2": MOUSE_BUTTON_RIGHT, "wu": MOUSE_BUTTON_WHEEL_UP, "wd": MOUSE_BUTTON_WHEEL_DOWN}[a[0]]; InputMap.action_add_event(k, e)
-		else: var e := InputEventKey.new(); e.physical_keycode = a[0]; InputMap.action_add_event(k, e)
+		else: var e := InputEventKey.new(); e.set("keycode" if a[0] == KEY_M else "physical_keycode", a[0]); InputMap.action_add_event(k, e) # M se déplace sur AZERTY
 		if a.size() > 2: var j := InputEventJoypadMotion.new(); j.axis = a[1]; j.axis_value = a[2]; InputMap.action_add_event(k, j)
 		elif a[1] >= 0: var j := InputEventJoypadButton.new(); j.button_index = a[1]; InputMap.action_add_event(k, j)
 	for p in [["avancer", KEY_UP], ["reculer", KEY_DOWN], ["gauche", KEY_LEFT], ["droite", KEY_RIGHT], ["accel", KEY_UP], ["frein", KEY_DOWN]]: var e := InputEventKey.new(); e.physical_keycode = p[1]; InputMap.action_add_event(p[0], e)
@@ -29,6 +29,7 @@ func key(a: String) -> String: ## libellé de la touche selon la disposition ré
 	var k = KEYS[a][0]
 	if k is String: return {"m1": "Clic gauche", "m2": "Clic droit", "wu": "Molette", "wd": "Molette"}[k]
 	if k == KEY_SPACE: return "Espace"
+	if k == KEY_M: return "M"
 	if k == KEY_SHIFT: return "Maj"
 	if k == KEY_ENTER: return "Entrée"
 	if k == KEY_ESCAPE: return "Échap"

@@ -99,7 +99,13 @@ func _radio_play() -> void:
 	show_radio = 3.5; var T: Array = ST[station].t; if T.is_empty() or mus_name != "": radio.stop(); return
 	if st_pos.has(station) and st_pos[station][0]: radio.stream = st_pos[station][0]; radio.play(st_pos[station][1]); return
 	radio.stream = st("music/" + T.pick_random()); if radio.stream: radio.play(randf_range(0, 60) if randf() < 0.8 else 0.0)
-func _radio_next() -> void: var T: Array = ST[station].t; if T.size() and car: var n: String = T.pick_random(); radio.stream = st("music/" + n); if radio.stream: radio.play()
+func _radio_next() -> void: ## un morceau, puis une fois sur deux l'animateur
+	var T: Array = ST[station].t; if T.is_empty() or car == null: return
+	var dj := range(1, 4).map(func(i: int) -> String: return "dj%d_%d" % [station + 1, i]).filter(func(k: String) -> bool: return lines.has(k) and k != dj_last)
+	if not on_dj and dj.size() and randf() < 0.55: on_dj = true; dj_last = dj.pick_random(); radio.stream = st("voice/" + dj_last)
+	else: on_dj = false; var N := T.filter(func(k: String) -> bool: return k != song); song = (N if N.size() else T).pick_random(); radio.stream = st("music/" + song)
+	if radio.stream: radio.play()
+var on_dj := false; var dj_last := ""; var song := ""
 func music(n: String, fade := 1.5, lp := true) -> void: ## musique de mission ; "" pour arrêter
 	if n == mus_name: return
 	mus_name = n; var old := mus; mus = mus2; mus2 = old; if old.playing: var tw := create_tween(); tw.tween_property(old, "volume_db", -60.0, fade); tw.tween_callback(old.stop)

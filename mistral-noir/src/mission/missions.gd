@@ -189,7 +189,9 @@ func dof(d: float, near := 0.0) -> void:
 	var a: CameraAttributesPractical = G.sky.cam_attr; a.dof_blur_far_enabled = d > 0; if d > 0: a.dof_blur_far_distance = d; a.dof_blur_far_transition = d * 0.9 + 1.0; a.dof_blur_amount = 0.075
 	a.dof_blur_near_enabled = near > 0; if near > 0: a.dof_blur_near_distance = near; a.dof_blur_near_transition = near * 0.5
 func head(n: Node) -> Vector3: return n.h.bone_world("Head").origin + Vector3.UP * 0.05
-func shot(a: Vector3, b: Vector3, f := 38.0, a2 := Vector3.INF, b2 := Vector3.INF, d := 6.0) -> void: dof(0); G.cam.at(a, b, f, a2, b2, d)
+func shot(a: Vector3, b: Vector3, f := 38.0, a2 := Vector3.INF, b2 := Vector3.INF, d := 6.0) -> void:
+	dof(0); G.cam.at(a, b, f, a2, b2, d); if key: key.visible = false
+	for q in alive: var n := who(q); if n and n.get("h") and head(n).distance_to(b) < 1.5 and a.distance_to(b) < 9.0: _key(head(n), a, Vector3.ZERO); return
 const TALK := {"": ["gestic_talk_neutral_01", "gestic_talk_neutral_02", "gestic_talk_neutral_03", "gestic_talk_neutral_04", "gestic_talk_relaxed_01"], "colere": ["gestic_talk_angry_01", "gestic_talk_angry_02"], "triste": ["gestic_talk_sad_01"], "sur": ["gestic_talk_self_assured_01", "gestic_talk_self_assured_02"], "peur": ["gestic_talk_nervous_01"]}
 var key: OmniLight3D
 func _key(a: Vector3, p: Vector3, s: Vector3) -> void: ## lumière d'appoint de cinéma : trois quarts face, hors champ, dosée selon l'heure

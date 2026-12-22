@@ -11,4 +11,5 @@ void fragment(){
 	NORMAL_MAP = texture(tn, UV).xyz; NORMAL_MAP_DEPTH = kind == 2 ? 0.3 : 1.0; ALBEDO = alb; ROUGHNESS = rough; SPECULAR = mix(0.35, 0.42, skin); SSS_STRENGTH = skin * 0.16 * step(float(kind), 1.5); EMISSION = alb * far_lamps(wpos, N, dist);
 	if (kind == 2) BACKLIGHT = alb * 0.4; else if (skin > 0.5) BACKLIGHT = vec3(0.03, 0.007, 0.004) * skin;
 	IRRADIANCE = rt_irr(FRAGCOORD.xy); RADIANCE = rt_rad(FRAGCOORD.xy, rough);
+	if (kind == 1 && UV.x < 0.2 && UV.y > 0.6){ ALBEDO *= vec3(0.75, 0.55, 0.5); SPECULAR = 0.12; ROUGHNESS = 0.6; AO = 0.25; AO_LIGHT_AFFECT = 0.8; IRRADIANCE = vec4(IRRADIANCE.rgb * vec3(0.30, 0.22, 0.20), max(IRRADIANCE.a, 0.0)); RADIANCE = vec4(RADIANCE.rgb * 0.05, RADIANCE.a); SSS_STRENGTH = 0.0; } // intérieur de la bouche
 }
