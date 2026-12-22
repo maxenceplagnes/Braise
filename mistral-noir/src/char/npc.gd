@@ -2,6 +2,7 @@ class_name Npc extends CharacterBody3D
 ## Personnage non joueur : passant, malfrat, policier, allié, acteur de cinématique.
 signal died(n: Npc); signal spotted
 var h: Human; var role := "ped"; var model := ""; var hp := 100.0; var max_hp := 100.0; var weapon := ""; var mag := 0; var crouch_k := 0.0; var car: Car; var dead := false; var st := "flane"; var tm := 0.0; var god := false
+static var tireurs := {} # ennemis en train de tirer sur le joueur
 var from := -1; var to := -1; var goal := Vector3.INF; var way := PackedVector3Array(); var wi := 0; var spd := 1.35; var want := 0.0; var face := Vector3.ZERO; var threat := Vector3(); var target: Node3D; var seen := 0.0; var aware := false; var last_seen := Vector3(); var think := 0.0; var burst := 0; var fire_cd := 0.0; var acc := 1.0; var strafe := 0.0; var react := 0.4; var detect := 0.0; var patrol: Array[Vector3] = []; var pi := 0; var arrest := false; var brave := 0.0; var leader: Node3D; var post := Vector3.INF; var sees := false; var hurt_t := 0.0; var idle_act := ""; var cs: CollisionShape3D; var bark_cd := 0.0; var phys := false; var talk_t := 0.0; var actor := false; var loot := 0; var seat_i := 0; var reload_t := 0.0; var dmg_mul := 1.0; var adv := false; var spawn_p := Vector3()
 func setup(m: String, r := "ped", w := "") -> Npc:
 	model = m; role = r; h = Human.new(); add_child(h); h.setup(m); collision_layer = 4; collision_mask = 1 | 2; floor_max_angle = 1.05; floor_snap_length = 0.35; cs = CollisionShape3D.new(); var c := CapsuleShape3D.new(); c.radius = 0.29; c.height = 1.74; cs.shape = c; cs.position.y = 0.88; add_child(cs); add_to_group("personnes"); set_weapon(w); brave = randf(); think = randf() * 0.4; bark_cd = randf_range(4, 20); return self
@@ -155,6 +156,11 @@ func _combat(dt: float) -> void:
 	if not sees or react > 0 or reload_t > 0 or h.rig.aim < 0.9 or fire_cd > 0: return
 	if role == "cop" and arrest: return
 	var from_p := h.muzzle(); var dir := (aimp - from_p).normalized(); var tv: Vector3 = target.velocity if target is CharacterBody3D else Vector3.ZERO; if target.get("car") and target.car: tv = target.car.linear_velocity
+	if target is Player: # peu de tireurs à la fois : les autres se déplacent ou couvrent
+		var now: float = Time.get_ticks_msec() * 0.001 if not G.test else Engine.get_physics_frames() / 60.0
+		for k in tireurs.keys(): if now - tireurs[k] > 0.7: tireurs.erase(k)
+		if not tireurs.has(get_instance_id()) and tireurs.size() >= [2, 3, 4][clampi(int(G.cfg.dif), 0, 2)]: fire_cd = randf_range(0.25, 0.6); return
+		tireurs[get_instance_id()] = now
 	var err := (0.030 + 0.0011 * L + 0.0035 * tv.length()) / acc * (1.4 if want > 0.5 else 1.0); dir = (dir + Vector3(randf_range(-err, err), randf_range(-err, err) * 0.8, randf_range(-err, err))).normalized(); Combat.fire(weapon, from_p, from_p - dir * 0.2, dir, self, 0.30 if target is Player else 0.7); h.rig.recoil = 1.0; mag -= 1; burst -= 1; fire_cd = w.rate * randf_range(1.0, 1.35)
 	if burst <= 0: burst = randi_range(3, 7) if w.auto else randi_range(1, 3); fire_cd = randf_range(0.55, 1.5)
 	if mag <= 0: reload_t = w.reload + 0.5; mag = w.mag; Snd.at("recharge", from_p, -6)

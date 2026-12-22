@@ -48,3 +48,38 @@ func t_vue_police() -> void:
 	print("à pied ", G.police.foot.size()); await steps(60); await snap("police1", 12)
 func t_lent() -> void:
 	RenderingServer.render_loop_enabled = false; for i in 30: var t0 := Time.get_ticks_usec(); await steps(10); print("pas ", i, " ", (Time.get_ticks_usec() - t0) / 10000, " ms, physique %.1f, process %.1f, navigation %.1f, objets dessinés %d" % [Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000, Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)])
+func t_cretes() -> void: ## une voiture seule sur la route des crêtes, avec relevé du sol
+	RenderingServer.render_loop_enabled = false; var pl := G.player; G.traffic.enabled = false; G.traffic.density = 0.0; pl.god = true; for q in G.traffic.list.duplicate(): q.queue_free()
+	G.traffic.list.clear(); await steps(5)
+	var gates: Array = Free.COURSES[int(arg("course", "1"))].g; var p0: Vector3 = Free.COURSES[int(arg("course", "1"))].p; var l: Array = G.game.roads.nearest_lane(p0); var c := G.traffic.make("heros", -1, Transform3D(Basis.looking_at(l[5]), l[4] + Vector3.UP * 0.4)); await steps(20); pl.enter(c, true); var d := Driver.new(c); d.mode = "route"; d.skill = float(arg("skill", "1.0")); d.max_v = float(arg("vmax", "40")); d.stop_at_end = false; if arg("a", "") != "": var f := arg("a", "").split_floats(","); gates = [Vector3(f[3], f[4], f[5])]; l = G.game.roads.nearest_lane(Vector3(f[0], f[1], f[2])); c.global_transform = Transform3D(Basis.looking_at(l[5]), l[4] + Vector3.UP * 0.4)
+	d.set_path(G.game.roads.tour([c.global_position] + gates)); var t := 0; var h := c.health
+	while t < 60 * 200 and not d.done and not c.wreck:
+		await steps(1); t += 1
+		if c.health < h - 0.5 or t % 300 == 0: print("t %.1f s=%.0f %s v=%.0f lim=%.0f carrosserie %.0f haut %.2f écart %.1f pente %.2f" % [t / 60.0, d.s, c.global_position.snapped(Vector3.ONE * 0.1), c.fwd_speed * 3.6, d.lims[d._seg(d.s)] * 3.6, c.health, c.global_position.y - d.at(d.s).y, Vector2(c.global_position.x - d.at(d.s).x, c.global_position.z - d.at(d.s).z).length(), d.dir_at(d.s).y]); h = c.health
+	print("FIN en %.1f s santé %.0f s=%.0f/%.0f" % [t / 60.0, c.health, d.s, d.total()])
+func t_sol() -> void: ## écart entre le sol solide et la chaussée prévue, sur toutes les routes
+	RenderingServer.render_loop_enabled = false; var R: Roads = G.game.roads; var tot := 0; var bad := 0; var worst := []
+	for e in R.edges.size():
+		var pts: PackedVector3Array = R.lane_pts(e, 1, 0); var mxu := 0.0; var mxd := 0.0; var wh := Vector3(); var nb := 0; var nn := 0; var who := ""
+		for i in range(1, pts.size()):
+			var L := pts[i - 1].distance_to(pts[i]); var dir := (pts[i] - pts[i - 1]).normalized(); var r := dir.cross(Vector3.UP); var k := 0.0
+			while k < L:
+				var q := pts[i - 1] + dir * k; k += 3.0
+				for o: float in [-1.2, 0.0, 1.2]:
+					var a := q + r * o; var h := Combat.ray(a + Vector3.UP * 3.5, a - Vector3.UP * 4.0, [], 1); nn += 1; var dy: float = (h.position.y - a.y) if not h.is_empty() else -9.0
+					if absf(dy) > 0.25: nb += 1
+					if dy > mxu: mxu = dy; wh = a; who = str(h.collider.name) + "/" + str(h.collider.get_parent().name)
+					if dy < mxd: mxd = dy
+		tot += nn; bad += nb
+		if nb > 0: worst.append([nb, nn, e, R.edges[e].name, mxu, mxd, wh.round(), who])
+	worst.sort_custom(func(a, b): return a[0] > b[0]); print("SOL points %d, écarts > 25 cm : %d" % [tot, bad]); for w in worst.slice(0, 22): print("sol ", w)
+func t_duel() -> void: ## joueur moyen : immobile, il abat l'ennemi visible le plus proche toutes les « cadence » secondes
+	var pl := G.player; G.traffic.enabled = false; G.police.enabled = false; pl.global_position = Vector3(-480, 0.3, 150); g_nav(pl.global_position); await steps(120); G.cfg.dif = int(arg("dif", "1")); pl.armor = float(arg("armure", "0")); var cad := float(arg("cadence", "1.6")); var L := []; var nb := int(arg("n", "5"))
+	for i in nb: var n := Npc.new(); n.position = pl.global_position + Vector3(18 + i * 2, 0.2, -10 + i * 5); G.game.add_child(n); n.setup("goon%d" % (i % 4 + 1), "goon", ["pistolet", "smg", "pompe"][i % 3]); L.append(n)
+	L[0].alert(); var t := 0; var nx := 60 * 1.5
+	while t < 60 * 40 and not pl.dead:
+		await steps(1); t += 1; var V := L.filter(func(n): return is_instance_valid(n) and not n.dead)
+		if V.is_empty(): break
+		if t > nx:
+			V = V.filter(func(n): return n.sees); V.sort_custom(func(a, b): return a.global_position.distance_to(pl.global_position) < b.global_position.distance_to(pl.global_position)); if V.size(): V[0].hurt(300, pl, Vector3(1, 0, 0), V[0].global_position + Vector3.UP); nx = t + 60 * cad
+	print("DUEL dif %d : %s en %.1f s, vie %.0f armure %.0f, ennemis restants %d" % [int(G.cfg.dif), "perdu" if pl.dead else "gagné", t / 60.0, pl.hp, pl.armor, L.filter(func(n): return is_instance_valid(n) and not n.dead).size()])

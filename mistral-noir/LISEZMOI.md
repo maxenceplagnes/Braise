@@ -26,6 +26,8 @@ Une manette Xbox ou PlayStation est reconnue sans réglage. Au clavier, les touc
 | Vue / plan / pause | V / M / Échap | Vue / croix haut / Menu |
 | Mode photo | P | |
 
+Une voiture coincée ou tombée à l'eau pendant une course est remise en piste toute seule. La difficulté des combats se règle dans *Réglages > Jeu et commandes*.
+
 La page *Commandes* du menu affiche les touches exactes de votre clavier.
 
 ## Technique

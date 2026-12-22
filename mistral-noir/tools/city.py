@@ -397,6 +397,19 @@ def carve(H, pts, half=9.0, fall=26.0):
     d = np.sqrt(d2); k = 1 - ss(half, fall, d); return H * (1 - k) + (hy - .45) * k
 Hm = carve(Hm, roadpts); cap = np.sqrt((GX - 1462) ** 2 + (GZ - 520) ** 2); k = 1 - ss(20, 46, cap); Hm = Hm * (1 - k) + 47.6 * k
 bas = np.array([690., -30.]); kk = 1 - ss(26, 70, np.sqrt((GX - bas[0]) ** 2 + (GZ - bas[1]) ** 2)); bh = 96.0; Hm = Hm * (1 - kk) + bh * kk
+# déblai : la grille fait 10,4 m, donc chaque nœud d'une maille touchée par la chaussée passe sous elle
+def deblai(H, pts, demi=5.2, marge=.45):
+    S = np.vstack([pts[:-1] + (pts[1:] - pts[:-1]) * t for t in np.linspace(0, 1, 5)[:-1]]); T = np.vstack([pts[1:] - pts[:-1]] * 4); T = T / np.maximum(np.hypot(T[:, 0], T[:, 2]), 1e-6)[:, None]; ok = np.hypot(T[:, 0], T[:, 2]) > .5
+    for o in np.linspace(-demi, demi, 7):
+        x, z = S[ok, 0] - T[ok, 2] * o, S[ok, 2] + T[ok, 0] * o; ix, iz = ((x - TX0) / TS * TN - .5).astype(int), ((z - TZ0) / TS * TN - .5).astype(int)
+        for i, j in ((0, 0), (1, 0), (0, 1), (1, 1)): np.minimum.at(H, (iz + j, ix + i), S[ok, 1] - marge)
+    pres = np.full(H.shape, 1e9)
+    for q in pts: pres = np.minimum(pres, (GX - q[0]) ** 2 + (GZ - q[2]) ** 2)
+    pres = pres < 75 ** 2 # talus : jamais plus de 50 degrés au-dessus de la route
+    for _ in range(9):
+        v = H.copy(); v[1:] = np.minimum(v[1:], H[:-1] + 12); v[:-1] = np.minimum(v[:-1], H[1:] + 12); v[:, 1:] = np.minimum(v[:, 1:], H[:, :-1] + 12); v[:, :-1] = np.minimum(v[:, :-1], H[:, 1:] + 12); H = np.where(pres, v, H)
+    return H
+Hm = deblai(Hm, np.array(crete, float)[12:])
 # îles
 for (ix, iz, ir, ih) in ((-420, 1250, 210, 46), (260, 1560, 260, 64), (900, 1350, 120, 28)):
     d = np.sqrt(((GX - ix) / 1.7) ** 2 + (GZ - iz) ** 2); m = ss(ir, ir * .2, d); Hm = np.maximum(Hm, SEA - 2 + m * (ih * (.55 + .8 * fbm(GX, GZ, .008, 5, 51, True))))

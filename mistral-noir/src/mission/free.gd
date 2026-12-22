@@ -2,6 +2,7 @@ class_name Free extends Node
 ## Balade libre : prochain chapitre, courses, contrats, armurerie, garage.
 var m: Missions; var on := false; var busy := false; var pts: Array = []; var fleet: Array = []
 var DEP := [Vector3.ZERO, Chapters.GAR, Chapters.GAR + Vector3(2, 0, 6), Vector3(-626, 0, 214), Vector3(-12, 0, -575), Chapters.GAR + Vector3(2, 0, 6), Chapters.GAR + Vector3(2, 0, 6), Chapters.GAR + Vector3(2, 0, 6)]
+var perdu := 0
 const COURSES := [
 	{n = "Tour du Vieux-Port", p = Vector3(-26, 0, -300), d = Vector3(0, 0, 1), prix = 2500, g = [Vector3(-20, 0, -110), Vector3(50, 0, -35), Vector3(50, 0, 110), Vector3(50, 0, 215), Vector3(-90, 0, 260), Vector3(-250, 0, 260), Vector3(-330, 0, 110), Vector3(-330, 0, -110), Vector3(-330, 0, -300), Vector3(-170, 0, -350), Vector3(-20, 0, -300)]},
 	{n = "Corniche et crêtes", p = Vector3(500, 0, 266), d = Vector3(1, 0, 0.1), prix = 4000, g = [Vector3(732, 6.7, 334), Vector3(944, 22.5, 341), Vector3(1138, 36, 425), Vector3(1336, 46, 464), Vector3(1456, 51, 393), Vector3(1285, 68, 222), Vector3(1116, 81, 55), Vector3(927, 70, -103), Vector3(735, 35, -264), Vector3(540, 1, -350)]},
@@ -36,26 +37,62 @@ func course(i: int) -> void:
 	if c == null or c.wreck or c.kind in ["fourgon", "compacte"]: c = m.hero()
 	if G.player.car and G.player.car != c: G.player.exit_forced()
 	m.put_car(c, p, d); if G.player.car == null: G.player.enter(c, true)
-	var R: Roads = G.game.roads; var D: Array[Driver] = []; var gates: Array = C.g; var P0 := R.tour([p] + gates)
-	for k in 3: var o := m.auto(["coupe", "heros", "coupe"][k], p + d * (7.0 + 6.0 * k) + r * (-3.6 if k % 2 == 0 else 0.0), d, [2, 4, 6][k]); fleet.append(o); var n := m.npc(["pm13", "pf05", "pm22"][k], o.global_position + Vector3.UP, o.global_position + d * 9, "other"); n.board(o, 0); var q := Driver.new(o); q.mode = "route"; q.skill = 1.08 + 0.07 * k; q.max_v = 0.0; q.set_path(P0); D.append(q); G.hud.map.blips["r%d" % k] = {n = o, p = Vector3.ZERO, c = Color(0.45, 0.85, 1.0), s = 5.0}
+	var R: Roads = G.game.roads; var D: Array[Driver] = []; var gates: Array = C.g.duplicate(); var P0 := R.tour([p] + gates); var jal := _caler(gates, P0); var fin: float = jal[-1]; var P1 := R.tour([p] + C.g + [C.g[0]]); var arr := [false, false, false]; var lent := [0, 0, 0]
+	for k in 3: var o := m.auto(["coupe", "heros", "coupe"][k], p + d * (7.0 + 6.0 * k) + r * (-3.6 if k % 2 == 0 else 0.0), d, [2, 4, 6][k]); o.health = 170.0; fleet.append(o); var n := m.npc(["pm13", "pf05", "pm22"][k], o.global_position + Vector3.UP, o.global_position + d * 9, "other"); n.board(o, 0); var q := Driver.new(o); q.mode = "route"; q.skill = 1.08 + 0.07 * k; q.max_v = 0.0; q.set_path(P1); D.append(q); G.hud.map.blips["r%d" % k] = {n = o, p = Vector3.ZERO, c = Color(0.45, 0.85, 1.0), s = 5.0}
 	G.player.control = false; G.cam.release(atan2(-d.x, -d.z)); m.chat("r1"); await G.hud.fade(false, 0.5); if not await m.wait(2.4): return
 	for k in [3, 2, 1]: G.hud.big(str(k)); Snd.ui("valide"); if not await m.wait(0.9): return
 	G.hud.big("PARTEZ"); Snd.ui("klaxon"); G.player.control = true; for q in D: q.max_v = [38.0, 44.0, 41.0][D.find(q)]
-	Snd.music("horizon" if i == 1 else "neon", 0.4); var t0 := Time.get_ticks_msec(); var gi := 0; var e := 0; var rank := 4
+	Snd.music("horizon" if i == 1 else "neon", 0.4); var gi := 0; var e := 0; var rank := 4
 	while gi < gates.size():
 		m.mark(m.ground(gates[gi]), null, 8.0)
 		while m.run == my and G.player.pos().distance_to(gates[gi]) > 13.0:
 			e += 1; if m.bot and e % 40 == 0: m._bot(m.ground(gates[gi]), c)
-			if e % 15 == 0: rank = 1; for q in D: if q.done or q.total() - q.s < _left(gates, gi) * 1.07: rank += 1
+			for k in 3: if not arr[k] and D[k].s > fin - 12.0: arr[k] = true
+			if e % 30 == 0: for k in 3: _relancer(D[k], lent, k, c)
+			if e % 30 == 0: _en_piste(c, P0, _avance(P0, jal, gi))
+			if e % 15 == 0: rank = 1; var ps := _avance(P0, jal, gi); _peloton(D, arr, ps); for k in 3: if arr[k] or D[k].s > ps: rank += 1
 			G.hud.gauge = {t = "POSITION %d / 4   ·   PORTE %d / %d" % [rank, gi + 1, gates.size()], v = float(gi) / gates.size()}; if G.player.dead or c.wreck: _end(false, "COURSE PERDUE", C.n); m.chat("r3"); return
 			await get_tree().physics_frame
 		if m.run != my: return
 		gi += 1; Snd.ui("valide", 3)
-	var t := (Time.get_ticks_msec() - t0) / 1000.0; var win := D.filter(func(q: Driver) -> bool: return q.done).is_empty(); var rec: float = G.stats.races.get(str(i), 9999.0); if t < rec: G.stats.races[str(i)] = t
+	var t := e / 60.0; var win := not arr.has(true); var rec: float = G.stats.races.get(str(i), 9999.0); if t < rec: G.stats.races[str(i)] = t
 	_end(win, "PREMIER" if win else "BATTU", "%s en %d:%05.2f%s" % [C.n, int(t) / 60, fmod(t, 60.0), "  ·  record" if t < rec else ""], C.prix if win else 0); m.chat("r2" if win else "r3"); G.traffic.density = 1.0
-func _left(gates: Array, gi: int) -> float:
-	var x := G.player.pos().distance_to(gates[gi]); for k in range(gi, gates.size() - 1): x += gates[k].distance_to(gates[k + 1])
-	return x
+func _peloton(D: Array[Driver], arr: Array, ps: float) -> void: ## resserre le peloton : un adversaire échappé lève un peu le pied, un attardé pousse
+	for k in 3: if not arr[k]: D[k].max_v = float([38.0, 44.0, 41.0][k]) * clampf(1.0 - (D[k].s - ps - 35.0) * 0.0018, 0.66, 1.08)
+func _relancer(q: Driver, lent: Array, k: int, pc: Car) -> void: ## un adversaire coincé ou sorti de la route repart sur le tracé
+	var o := q.car; if not is_instance_valid(o): return
+	var x := q.at(q.s); var bad := o.wreck or o.speed < 1.5 or o.global_position.distance_to(x) > 8.0 or o.global_basis.y.y < 0.4; lent[k] = lent[k] + 1 if bad else 0
+	if lent[k] < 6 or pc.global_position.distance_to(x) < 9.0: return
+	for a in fleet: if a != o and is_instance_valid(a) and a.global_position.distance_to(x) < 7.0: return
+	lent[k] = 0; if o.wreck: return
+	o.health = maxf(o.health, 90.0); m.put_car(o, x, q.dir_at(q.s))
+func _en_piste(c: Car, P: PackedVector3Array, x: float) -> void: ## le joueur tombé à l'eau ou coincé hors de la route est remis sur le tracé
+	var q := P[0]; var dv := P[1] - P[0]; var a := 0.0
+	for i in range(1, P.size()):
+		var L := P[i].distance_to(P[i - 1]); if a + L >= x: dv = P[i] - P[i - 1]; q = P[i - 1].lerp(P[i], clampf((x - a) / maxf(L, 0.01), 0, 1)); break
+		a += L
+	var eau := not c.engine_on or c.global_position.y < minf(q.y, 0.0) - 3.0; var hors := c.global_position.distance_to(q) > 9.0 and c.speed < 2.0; perdu = perdu + 1 if eau or hors else 0
+	if perdu < (4 if eau else 12) or c.wreck: return
+	perdu = 0; var h := clampf(c.health, 60.0, 100.0); m.put_car(c, q, dv); c.health = h; if G.player.car != c: G.player.enter(c, true)
+	G.hud.tick_msg("Remis en piste", Hud.AMBER)
+func _caler(gates: Array, P: PackedVector3Array) -> Array: ## pose chaque porte sur le tracé, dans l'ordre ; rend l'abscisse de chacune
+	var j := 0; var x := 0.0; var res := []; var cum := PackedFloat32Array(); for i in P.size(): x += P[i].distance_to(P[i - 1]) if i > 0 else 0.0; cum.append(x)
+	for g in gates.size():
+		var b := 1e9; var bj := j; var t := cum[j] + (1200.0 if g < gates.size() - 1 else 1e9)
+		for i in range(j, P.size()):
+			if cum[i] > t: break
+			var d := P[i].distance_to(gates[g]); if d < b: b = d; bj = i
+		gates[g] = P[bj]; j = bj; res.append(cum[j])
+	return res
+func _avance(P: PackedVector3Array, jal: Array, gi: int) -> float: ## chemin parcouru par le joueur, projeté entre la porte passée et la suivante
+	var a: float = jal[gi - 1] if gi > 0 else 0.0; var b: float = jal[gi]; var x := 0.0; var best := a; var bd := 1e9; var pp := G.player.pos()
+	for i in range(1, P.size()):
+		var L := P[i].distance_to(P[i - 1])
+		if x + L >= a and x <= b:
+			var q := Geometry3D.get_closest_point_to_segment(pp, P[i - 1], P[i]); var d := q.distance_to(pp); if d < bd: bd = d; best = x + q.distance_to(P[i - 1])
+		x += L
+		if x > b: break
+	return clampf(best, a, b)
 func contrat() -> void:
 	var n: int = int(G.stats.contracts); var kind := n % 3; var my := _begin("Contrat"); var gain := 900 + 150 * mini(n, 12); m.chat("k%d" % (kind + 1)); var ok := false
 	match kind:
@@ -67,7 +104,7 @@ func contrat() -> void:
 		2:
 			var l: Array = m.book.lane(Vector3(-200, 0, -440), Vector3(1, 0, 0)); var c := m.auto("coupe", l[0], l[1], 4); fleet.append(c); var v := m.npc("pm14", l[0], l[0] + l[1], "other"); v.board(c, 0); var d := Driver.new(c); d.mode = "route"; d.max_v = 0.0; d.set_path(G.game.roads.tour([l[0], Vector3(180, 0, -440), Vector3(180, 0, -110), Vector3(520, 0, 260), Vector3(1380, 47, 485)])); ok = await m.goto(l[0], "Rattrape le coursier", {r = 45.0, stop = false}); d.max_v = 30.0; m.mark(Vector3.INF, c, 0, 2.2); if ok: m.obj("Arrête le coursier avant le phare")
 			while ok and m.run == my and is_instance_valid(c) and c.health > 32.0 and not c.wreck and not d.done:
-				G.hud.gauge = {t = "COURSIER", v = clampf((c.health - 32.0) / 68.0, 0, 1), c = Hud.RED}
+				m.repecher(d); G.hud.gauge = {t = "COURSIER", v = clampf((c.health - 32.0) / 68.0, 0, 1), c = Hud.RED}
 				if m.bot: c.damage(1.0, G.player)
 				await get_tree().physics_frame
 			ok = ok and m.run == my and not d.done

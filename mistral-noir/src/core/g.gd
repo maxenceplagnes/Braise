@@ -3,7 +3,7 @@ extends Node
 signal money_changed; signal settings_changed
 var world: World; var sky: Sky3; var rt: RTScene; var player: Player; var hud: Node; var cam: CamRig; var traffic: Traffic; var peds: Peds; var police: Police; var missions: Node; var fx: Fx; var game: Game
 var money := 250; var progress := 0; var stats := {ending = "", contracts = 0, races = {}}; var no_save := false; var test := false; var pad := false; var playing := false
-var cfg := {quality = 2, rt = 2, fsr = 1, fullscreen = true, vsync = true, fps = 0, hdr = false, motion_blur = true, fov = 68, sens = 1.0, invert = false, music = 0.7, sfx = 0.9, voice = 1.0, subs = true, shake = 1.0, aim_assist = true, rumble = true, perf = false, auto = true}
+var cfg := {quality = 2, rt = 2, fsr = 1, fullscreen = true, vsync = true, fps = 0, hdr = false, motion_blur = true, fov = 68, sens = 1.0, invert = false, music = 0.7, sfx = 0.9, voice = 1.0, subs = true, shake = 1.0, aim_assist = true, rumble = true, perf = false, auto = true, dif = 1}
 const SAVE := "user://partie.json"; const CFG := "user://reglages.json"; const GUARD := "user://rt_essai.flag"
 const KEYS := {
 	avancer = [KEY_W, JOY_AXIS_LEFT_Y, -1], reculer = [KEY_S, JOY_AXIS_LEFT_Y, 1], gauche = [KEY_A, JOY_AXIS_LEFT_X, -1], droite = [KEY_D, JOY_AXIS_LEFT_X, 1],

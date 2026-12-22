@@ -102,14 +102,14 @@ func chat(g: String, from := 0, to := 99) -> void: talk(g, from, to) ## conversa
 func player_in(c: Car) -> bool: return G.player.car == c
 func into(c: Car, t := "Monte dans la voiture") -> bool:
 	obj(t); mark(Vector3.INF, c, 0, 1.9); if bot: G.player.enter(c, true)
-	var ok := await until(func() -> bool: return G.player.car == c or c.wreck); if not ok: return false
-	if c.wreck: fail("Le véhicule est détruit"); return false
+	var ok := await until(func() -> bool: return G.player.car == c or c.wreck or c.global_position.y < -3.4); if not ok: return false
+	if c.wreck or c.global_position.y < -3.4: fail("Le véhicule est perdu"); return false
 	mark(Vector3.INF); return true
 func goto(p: Vector3, t: String, o := {}) -> bool: ## o : r, car, npc, clean, stop, foot, tmax, watch
 	var r: float = o.get("r", 6.0); var my := run; var c: Car = o.get("car"); var st := ""; var pl := G.player; var ck := 0; var e := 0.0
 	while run == my:
 		var want := "va"
-		if c and c.wreck: fail("Le véhicule est détruit"); return false
+		if c and (c.wreck or c.global_position.y < -3.4): fail("Le véhicule est détruit" if c.wreck else "Le véhicule est à l'eau"); return false
 		if o.has("npc") and (not is_instance_valid(o.npc) or o.npc.dead): fail("%s est mort" % o.get("nom", "Ton équipier")); return false
 		if c and pl.car != c: want = "car"
 		elif o.get("clean", false) and G.police.level > 0: want = "flics"
@@ -174,7 +174,9 @@ func place(p: Vector3, look: Vector3) -> void:
 func hero() -> Car:
 	var c := G.game.hero_car; if c == null or not is_instance_valid(c) or c.wreck: c = G.traffic.make("heros", -1, Transform3D(Basis(), book.GAR + Vector3(9, 0.3, 6))); c.owner_tag = "elias"; c.persistent = true; G.game.hero_car = c
 	return c
-func put_car(c: Car, p: Vector3, dir: Vector3) -> void: c.set_rail(false); c.global_transform = Transform3D(Basis.looking_at(Vector3(dir.x, 0, dir.z).normalized()), ground(p) + Vector3.UP * 0.15); c.linear_velocity = Vector3.ZERO; c.angular_velocity = Vector3.ZERO; c.health = 100.0; c.vis.repair() if c.vis.has_method("repair") else null; c.reset_physics_interpolation()
+func repecher(d: Driver) -> void: ## une voiture de l'histoire tombée à l'eau revient sur son itinéraire
+	var c := d.car; if is_instance_valid(c) and not c.wreck and (not c.engine_on or c.global_position.y < -3.0): var h := c.health; put_car(c, d.at(d.s), d.dir_at(d.s)); c.health = h
+func put_car(c: Car, p: Vector3, dir: Vector3) -> void: c.set_rail(false); c.freeze = false; c.engine_on = true; c.global_transform = Transform3D(Basis.looking_at(Vector3(dir.x, 0, dir.z).normalized()), ground(p) + Vector3.UP * 0.15); c.linear_velocity = Vector3.ZERO; c.angular_velocity = Vector3.ZERO; c.health = 100.0; c.vis.repair() if c.vis.has_method("repair") else null; c.reset_physics_interpolation()
 func ambience(h: float, c := 0.3, r := 0.0, w := 0.4, f := 0.0, storm := false, lock := true) -> void: G.sky.hour = h; G.game.free_weather = not lock; G.sky.set_weather(c, r, w, f, true, storm)
 func black(on: bool, t := 0.5) -> bool:
 	var r := run; if fast: t = 0.02

@@ -24,6 +24,7 @@ func set_rail(on: bool) -> void:
 	if rail == on: return
 	rail = on; freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC; freeze = on
 	if not on: linear_velocity = _pv; angular_velocity = Vector3.ZERO; sleeping = false
+func perdue() -> bool: return wreck or not engine_on or global_position.y < -3.4 ## détruite ou noyée
 func hold_release() -> void: hand = false; brake = 0.0; blink = 0
 func forward() -> Vector3: return -global_basis.z
 func _physics_process(dt: float) -> void:

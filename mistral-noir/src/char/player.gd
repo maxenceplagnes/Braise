@@ -22,7 +22,7 @@ func act_p(a: String) -> bool: return control and not busy and Input.is_action_j
 func act_h(a: String) -> bool: return control and not busy and Input.is_action_pressed(a)
 func _physics_process(dt: float) -> void:
 	if dead: return
-	regen += dt; if regen > 6.0 and hp < 60.0: hp = minf(60.0, hp + dt * 5.0)
+	regen += dt; var cap: float = [100.0, 65.0, 40.0][clampi(int(G.cfg.dif), 0, 2)]; if regen > 5.0 and hp < cap: hp = minf(cap, hp + dt * 6.0)
 	fire_cd -= dt; bloom = move_toward(bloom, 0.0, dt * 2.2); if reload_t > 0: reload_t -= dt; if reload_t <= 0: _reloaded()
 	_focus(dt)
 	if car: _drive(dt)
@@ -101,6 +101,7 @@ func _punch() -> void:
 	tw.tween_property(h.rig, "punch", 0.0, 0.22)
 func hurt(d: float, who: Node, dir: Vector3, at: Vector3, _head := false) -> void:
 	if dead or god: return
+	d *= [0.4, 0.75, 1.2][clampi(int(G.cfg.dif), 0, 2)]
 	regen = 0.0; if armor > 0: var a := minf(armor, d * 0.7); armor -= a; d -= a
 	hp -= d; G.cam.kick(clampf(d / 40.0, 0.1, 0.7)); Input.start_joy_vibration(0, 0.5, 0.8, 0.15); if G.hud: G.hud.damage(who.global_position if who is Node3D else at - dir)
 	if hp <= 0: die(dir, at)

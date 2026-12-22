@@ -31,7 +31,7 @@ func gate(P: Array, t: float, txt: String, c: Car = null) -> bool: ## suite de p
 		while m.run == my and G.player.pos().distance_to(P[i] + Vector3(0, G.player.pos().y - P[i].y, 0)) > 9.0:
 			e += 1; if m.bot and e == 30: m._bot(m.ground(P[i]), c)
 			if G.hud.timer == 0.0 and not m.bot: G.hud.timer = -1; return false
-			if c and (c.wreck or G.player.car == null and e > 900): return false
+			if c and (c.perdue() or G.player.car == null and e > 900): return false
 			await get_tree().physics_frame
 		if m.run != my: return false
 		Snd.ui("valide", 3)
@@ -178,6 +178,7 @@ func d_a() -> bool:
 			far += dt; if say < 0: say = 9.0; m.chat("d4")
 		else: far = maxf(0, far - dt * 2)
 		G.hud.gauge = {t = "MÉFIANCE", v = sus, c = Hud.AMBER if sus < 0.6 else Hud.RED} if far < 0.5 else {t = "VIDAL S'ÉLOIGNE", v = far / 9.0, c = Hud.RED}
+		m.repecher(d)
 		if m.bot: sus = 0; far = 0; if c.global_position.distance_to(P[-1]) > 60.0: d.max_v = 40.0; G.player.car.global_position = c.global_position - c.forward() * 30.0 + Vector3.UP * 0.5; G.player.car.linear_velocity = Vector3.ZERO
 		if sus >= 1.0: m.fail("Vidal t'a repéré"); return false
 		if far >= 9.0: m.fail("Tu as perdu Vidal"); return false
@@ -207,7 +208,7 @@ func e_b() -> bool:
 	var P := R.tour(W)
 	d.set_path(P); d.loop = false; m.obj("Percute la berline de Vidal pour l'arrêter"); m.mark(Vector3.INF, c, 0, 2.3); Snd.music("poursuite", 0.4); m.chat("e2"); G.police.enabled = false; var my := m.run; var far := 0.0; var e := 0.0
 	while m.run == my and is_instance_valid(c) and c.health > 32.0 and not c.wreck:
-		var L := G.player.pos().distance_to(c.global_position); far = far + 1.0 / 60.0 if L > 170.0 else maxf(0, far - 0.05); G.hud.gauge = {t = "VOITURE DE VIDAL", v = clampf((c.health - 32.0) / 68.0, 0, 1), c = Hud.RED}; d.max_v = 27.0 if L < 60 else (22.0 if L < 120 else 17.0); e += 1.0 / 60.0; if m.bot and e > 3.0: c.damage(30, G.player); e = 2.6
+		m.repecher(d); var L := G.player.pos().distance_to(c.global_position); far = far + 1.0 / 60.0 if L > 170.0 else maxf(0, far - 0.05); G.hud.gauge = {t = "VOITURE DE VIDAL", v = clampf((c.health - 32.0) / 68.0, 0, 1), c = Hud.RED}; d.max_v = 27.0 if L < 60 else (22.0 if L < 120 else 17.0); e += 1.0 / 60.0; if m.bot and e > 3.0: c.damage(30, G.player); e = 2.6
 		if far > 14.0: m.fail("Vidal t'a échappé"); return false
 		if d.done: m.fail("Vidal a quitté la ville"); return false
 		await get_tree().physics_frame

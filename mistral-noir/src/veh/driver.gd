@@ -2,6 +2,7 @@ class_name Driver
 ## Conducteur automatique : suit un itinéraire sur rail (circulation lointaine) ou au volant de la physique.
 var car: Car; var mode := "trafic"; var P := PackedVector3Array(); var cum := PackedFloat32Array(); var s := 0.0; var v := 0.0; var cruise := 11.0; var edge := -1; var sens := 1; var lane := 0; var stops := []; var ends := []
 var target: Node3D; var max_v := 30.0; var skill := 1.0; var stuck := 0.0; var back := 0.0; var gap := 99.0; var gap_v := 0.0; var gap_t := 0.0; var shy := 0.0; var panic := 0.0; var side := 0.0; var wait_node := -1; var done := false; var loop := false; var repath := 0.0; var yell := 0.0; var hold := false; var ram := true; var stop_at_end := true; var lims := PackedFloat32Array(); var keep := 0.0; var honk := 0.0; var patience := 0.0; var last_b := -1
+const TOP := 95.0 # les limites de virage ne dépendent pas de max_v, qui change en cours de route
 func _init(c: Car) -> void: car = c; c.ai = self; skill = randf_range(0.85, 1.1)
 func set_path(p: PackedVector3Array, limits := true) -> void:
 	P = PackedVector3Array(); for q in p: if P.is_empty() or P[-1].distance_to(q) > 0.25: P.append(q)
@@ -10,10 +11,12 @@ func set_path(p: PackedVector3Array, limits := true) -> void:
 func _limits() -> void: ## vitesse maximale en chaque point : rayon de courbure puis freinage anticipé
 	var n := P.size(); lims.resize(n); var mu := 9.0 * skill
 	for i in n:
-		lims[i] = max_v; if i <= 1 or i == n - 1: continue
-		var a := P[i] - P[i - 1]; var b := P[i + 1] - P[i]; a.y = 0; b.y = 0; var an := absf(a.signed_angle_to(b, Vector3.UP)); if an > 0.02: var R := minf(a.length() + b.length(), 24.0) * 0.5 / an; lims[i] = clampf(sqrt(mu * maxf(R, 2.0)), 6.5, max_v)
+		lims[i] = TOP; if i <= 1 or i == n - 1: continue
+		var a := P[i] - P[i - 1]; var b := P[i + 1] - P[i]; a.y = 0; b.y = 0; var an := absf(a.signed_angle_to(b, Vector3.UP)); if an > 0.02: var R := minf(a.length() + b.length(), 24.0) * 0.5 / an; lims[i] = clampf(sqrt(mu * maxf(R, 2.0)), 6.5, TOP)
 	if n > 0 and not loop and stop_at_end: lims[n - 1] = 0.0
 	for i in range(n - 2, -1, -1): lims[i] = minf(lims[i], sqrt(lims[i + 1] * lims[i + 1] + 2.0 * 6.0 * skill * (cum[i + 1] - cum[i])))
+func _lim_at(x: float) -> float: ## vitesse permise à l'abscisse x : on accélère en ligne droite, on freine avant le virage
+	var k := _seg(x); var b := lims[mini(k + 1, lims.size() - 1)]; var w := sqrt(b * b + 2.0 * 6.0 * skill * maxf(0.0, cum[mini(k + 1, cum.size() - 1)] - x)); return minf(w, lims[k]) if x - cum[k] < 3.0 else w
 func total() -> float: return cum[-1] if cum.size() else 0.0
 func _seg(d: float) -> int: var i := cum.bsearch(d, false) - 1; return clampi(i, 0, maxi(0, P.size() - 2))
 func at(d: float) -> Vector3:
@@ -84,11 +87,12 @@ func _drive(dt: float) -> void:
 	var p := car.global_position; var spd := car.fwd_speed; v = maxf(0.0, spd); var w := max_v
 	if mode == "poursuite": _chase(dt)
 	if P.size() < 2: car.throttle = 0; car.brake = 1.0; return
-	s = _project(p, maxf(0.0, s - 3.0), 12.0 + v * 0.6); if loop and total() - s < 25.0: var q := P.slice(0, mini(12, P.size() - 1)); var n := P.size(); for x in q: if P[-1].distance_to(x) > 0.25: cum.append(cum[-1] + P[-1].distance_to(x)); P.append(x); lims.append(max_v)
+	s = _project(p, maxf(0.0, s - 3.0), 12.0 + v * 0.6); if loop and total() - s < 25.0: var q := P.slice(0, mini(12, P.size() - 1)); var n := P.size(); for x in q: if P[-1].distance_to(x) > 0.25: cum.append(cum[-1] + P[-1].distance_to(x)); P.append(x); lims.append(TOP)
 	if mode == "trafic": w = _want(dt)
 	else:
-		w = minf(max_v, lims[mini(_seg(s + v * 0.25) + 1, lims.size() - 1)]) if lims.size() == P.size() else max_v; var e := total() - s; if stop_at_end and not loop and mode != "poursuite": w = minf(w, sqrt(maxf(0.0, 2.0 * 5.0 * (e - 2.0)))); done = e < 5.0 and v < 2.0
+		w = minf(max_v, _lim_at(s + v * 0.25)) if lims.size() == P.size() else max_v; var e := total() - s; if stop_at_end and not loop and mode != "poursuite": w = minf(w, sqrt(maxf(0.0, 2.0 * 5.0 * (e - 2.0)))); done = e < 5.0 and v < 2.0
 		elif e < 4.0 and not loop: done = true
+	if mode == "route": w = minf(w, _devant())
 	if hold: w = 0.0
 	var ld := clampf(3.5 + v * (0.52 if mode == "trafic" else 0.46), 4.5, 26.0); var t := at(s + ld)
 	# évitement latéral des obstacles
@@ -105,8 +109,18 @@ func _avoid() -> float: ## décalage latéral (droite +) pour contourner voiture
 	for c in G.get_tree().get_nodes_in_group("autos"):
 		if c == car or (target != null and c == target and ram): continue
 		var d: Vector3 = c.global_position - car.global_position; var a := d.dot(f); if a < 1.0 or a > bd or absf(d.y) > 3: continue
-		var l := d.dot(r); if absf(l) < 2.6: bd = a; best = (l - 3.1 if l > 0 else l + 3.1) if c.police == car.police or not c.police else l - signf(l) * 2.8
-	return clampf(best, -3.4, 3.4)
+		var l := d.dot(r); if absf(l) > 3.2: continue
+		bd = a; if c.police and not car.police: best = l - signf(l) * 2.8; continue
+		best = side + l + (3.25 if l < 0.0 else -3.25) # side : décalage déjà pris, l : écart restant
+		if mode == "route" and best > 1.3: best = side + l - 3.25 # à droite il y a le trottoir ou le ravin : on double par la chaussée
+	return clampf(best, -4.6, 1.3 if mode == "route" else 3.4)
+func _devant() -> float: ## vitesse à ne pas dépasser derrière une voiture plus lente
+	var f := car.forward(); var r := car.global_basis.x; var w := 999.0
+	for c in G.get_tree().get_nodes_in_group("autos"):
+		if c == car: continue
+		var d: Vector3 = c.global_position - car.global_position; var a := d.dot(f); if a < 1.0 or a > 7.0 + v * 0.55 or absf(d.y) > 3 or absf(d.dot(r)) > 1.75: continue
+		w = minf(w, maxf(0.0, c.linear_velocity.dot(f)) + maxf(0.0, a - 5.5) * 0.9)
+	return maxf(w, 3.5)
 func _chase(dt: float) -> void: ## poursuite : par les rues tant que la cible est loin, à vue ensuite
 	repath -= dt; if target == null or not is_instance_valid(target): return
 	var tp: Vector3 = target.global_position; var tv: Vector3 = target.linear_velocity if target is Car else (target.velocity if target is CharacterBody3D else Vector3.ZERO); var d := tp.distance_to(car.global_position)
