@@ -52,11 +52,12 @@ func _land() -> void: # relief simplifié, mer, arbres, monuments
 	print("RT décor : ", m.size(), " triangles, arbres ", world.trees.size()); add_geo("land", t, m)
 func inst(g: String, t: Transform3D, col: Color, head := 0.0, tail := 0.0, mask := 0x02) -> void: inst_list.append([g, t, col, head, tail, mask])
 func obb(t: Transform3D, prev: Transform3D, mask: int) -> void: # t : repère de la boîte unité ; prev : même repère à l'image précédente
-	if obb_list.size() < 24: obb_list.append([t.affine_inverse(), prev * t.affine_inverse(), mask])
+	obb_list.append([t.affine_inverse(), prev * t.affine_inverse(), mask, t.origin.distance_squared_to(cam.global_position)])
 func _process(_dt: float) -> void:
 	if not enabled: return
 	inst_list = []; obb_list = []
 	for p in providers: if is_instance_valid(p): p.rt_fill(self)
+	if obb_list.size() > 24: obb_list.sort_custom(func(a: Array, b: Array) -> bool: return a[3] < b[3]); obb_list.resize(24)
 	fx.push(inst_list, obb_list, sky.sun_dir, sky.sun_col, sky.par, sky.night, sky.wet, sky.off)
 func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set("g_rt_on", 0.0); if sky and sky.we: sky.we.compositor = null

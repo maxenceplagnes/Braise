@@ -5,7 +5,7 @@ const SPEC := { # masse, puissance (kW), vmax m/s, adhérence, transmission arri
 	heros = [1380, 430, 92, 1.55, 1.0, 1.25, 0.52], coupe = [1420, 260, 72, 1.32, 1.0, 1.10, 0.54], compacte = [1120, 90, 52, 1.10, 0.0, 1.0, 0.58], berline = [1520, 150, 62, 1.15, 0.4, 1.0, 0.55], suv = [1850, 170, 56, 1.08, 0.5, 1.0, 0.54], fourgon = [2100, 110, 44, 0.98, 1.0, 1.15, 0.52]}
 var kind := "compacte"; var vis: CarVisual; var spec: Array; var info: Dictionary; var wpos: Array; var travel := 0.24; var comp := PackedFloat32Array([0, 0, 0, 0]); var spin := PackedFloat32Array([0, 0, 0, 0]); var grounded := 0; var slip := PackedFloat32Array([0, 0, 0, 0]); var contact: Array[Vector3] = [Vector3(), Vector3(), Vector3(), Vector3()]
 var throttle := 0.0; var brake := 0.0; var steer := 0.0; var hand := false; var steer_now := 0.0; var gear := 1; var rpm := 900.0; var engine_on := true; var health := 100.0; var burning := 0.0; var wreck := false; var speed := 0.0; var fwd_speed := 0.0; var flipped := 0.0
-var driver: Node = null; var ai: Node = null; var police := false; var rail := false; var head_on := false; var siren := false; var locked := false; var blink := 0; var livery := 0; var name_fr := ""; var last_hit := 0.0; var boost := 0.0; var god := false; var grip_mul := 1.0; var persistent := false; var owner_tag := ""
+var driver: Node = null; var ai = null; var police := false; var rail := false; var head_on := false; var siren := false; var locked := false; var blink := 0; var livery := 0; var name_fr := ""; var last_hit := 0.0; var boost := 0.0; var god := false; var grip_mul := 1.0; var persistent := false; var owner_tag := ""
 var _pv := Vector3(); var _xf := Transform3D(); var _excl: Array[RID] = []; var _q := PhysicsRayQueryParameters3D.new(); var rt_mask := 4; static var _n := 0
 const NAMES := {heros = "Vesper GT", coupe = "Aurès Coupé", compacte = "Cigale", berline = "Montclar", suv = "Estaque 4", fourgon = "Portefaix"}
 func setup(k: String, col := -1, liv := 0) -> Car:
@@ -24,6 +24,7 @@ func set_rail(on: bool) -> void:
 	if rail == on: return
 	rail = on; freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC; freeze = on
 	if not on: linear_velocity = _pv; angular_velocity = Vector3.ZERO; sleeping = false
+func hold_release() -> void: hand = false; brake = 0.0; blink = 0
 func forward() -> Vector3: return -global_basis.z
 func _physics_process(dt: float) -> void:
 	if rail: _wheels_rail(dt); return
@@ -92,10 +93,10 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	var dv := j / mass; if dv < 1.1 or Time.get_ticks_msec() / 1000.0 - last_hit < 0.12: return
 	last_hit = Time.get_ticks_msec() / 1000.0; var f := clampf(dv / 11.0, 0.0, 1.0); _crash.call_deferred(pt, f, ob)
 func _crash(pt: Vector3, f: float, ob: Object) -> void:
-	vis.hit(global_transform.affine_inverse() * pt, f * 1.2); if not god: health -= f * (26.0 if driver == G.player else 34.0)
+	vis.hit(global_transform.affine_inverse() * pt, f * 1.2); if not god: health -= f * (13.0 if driver == G.player else 34.0)
 	crashed.emit(f); if G.fx: G.fx.crash(pt, f, linear_velocity)
-	Snd.at("choc" if f > 0.35 else "tole", pt, linear_to_db(clampf(0.25 + f * 1.2, 0, 1.6)), randf_range(0.85, 1.15)); if ob is Car and ob.ai and ob.ai.has_method("bumped"): ob.ai.bumped(self, f)
-	if ai and ai.has_method("bumped"): ai.bumped(ob, f)
+	Snd.at("choc" if f > 0.35 else "tole", pt, linear_to_db(clampf(0.25 + f * 1.2, 0, 1.6)), randf_range(0.85, 1.15)); if ob is Car and ob.ai: ob.ai.bumped(self, f)
+	if ai: ai.bumped(ob, f)
 func seat(i := 0) -> Transform3D: ## repère local d'assise (bassin)
 	match kind:
 		"heros": return Transform3D(Basis(), [Vector3(0, 0.30, -0.28), Vector3(0.52, 0.34, 0.42), Vector3(-0.52, 0.34, 0.42)][i])
@@ -110,6 +111,6 @@ func _process(dt: float) -> void:
 	if vis.steer: vis.steer.rotation.z = steer_now * -3.2 if false else 0.0
 var _pb := Transform3D()
 func rt_fill(rt: RTScene) -> void:
-	var t := vis.global_transform_i(); rt.inst(kind, t, vis.paint, vis.lights.x, vis.lights.x * 0.3 + vis.lights.y, rt_mask); if G.cam and G.cam.global_position.distance_to(t.origin) < 60: var bx := vis.rt_box(); rt.obb(bx, _pb if _pb != Transform3D() and _pb.origin.distance_to(bx.origin) < 6.0 else bx, rt_mask); _pb = bx
+	var t := vis.global_transform_i(); rt.inst(kind, t, vis.paint, vis.lights.x, vis.lights.x * 0.3 + vis.lights.y, rt_mask); if G.cam and G.cam.cam.global_position.distance_to(t.origin) < 60: var bx := vis.rt_box(); rt.obb(bx, _pb if _pb != Transform3D() and _pb.origin.distance_to(bx.origin) < 6.0 else bx, rt_mask); _pb = bx
 func _enter_tree() -> void: if G.rt: G.rt.providers.append(self)
 func _exit_tree() -> void: if G.rt: G.rt.providers.erase(self)

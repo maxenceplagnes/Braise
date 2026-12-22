@@ -98,7 +98,7 @@ func _landmarks() -> void:
 	var cells := {}
 	for t in city.tlights:
 		var k := Vector2i(int(t[0]) / 200, int(t[1]) / 200); if not cells.has(k): cells[k] = [[], []]
-		cells[k][0].append(Transform3D(Basis(Vector3.UP, t[2]), Vector3(t[0], 0.15, t[1]))); cells[k][1].append(Color(0, t[4], 0, 0))
+		cells[k][0].append(Transform3D(Basis(Vector3.UP, t[2]), Vector3(t[0], 0.15, t[1]))); cells[k][1].append(Color(fmod(t[3] * 7.0, 32.0), t[4], 0, 0))
 	for k in cells: puts("tlight", cells[k][0], [], cells[k][1], 320.0)
 	var stone := Color(0.86, 0.80, 0.70)
 	put("phare", Transform3D(Basis(), Vector3(city.phare[0], city.phare[1], city.phare[2])), Color(0.92, 0.91, 0.88)); put("basilique", Transform3D(Basis(Vector3.UP, 0.4), Vector3(city.basilica[0], city.basilica[1], city.basilica[2])), stone)

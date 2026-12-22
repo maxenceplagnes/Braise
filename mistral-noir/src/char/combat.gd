@@ -26,13 +26,15 @@ static func impact(h: Dictionary, dir: Vector3, dmg: float, who: Node) -> bool:
 		var hd: bool = h.position.y > c.global_position.y + 1.50 - 0.35 * c.crouch_k; c.hurt(dmg * (3.2 if hd else 1.0), who, dir, h.position, hd); return true
 	if c is Car:
 		if G.fx: G.fx.spark(h.position, h.normal, 6)
-		c.damage(dmg * 0.34, who, h.position); Snd.at("impact_metal", h.position, -6, randf_range(0.8, 1.2)); if c.ai and c.ai.has_method("shot_at"): c.ai.shot_at(who)
+		c.damage(dmg * 0.34, who, h.position); Snd.at("impact_metal", h.position, -6, randf_range(0.8, 1.2)); if c.ai: c.ai.shot_at(who)
 		if c.police and who == G.player and G.police: G.police.crime(2.0, h.position)
 		return true
 	if G.fx: G.fx.hole(h.position, h.normal)
 	return false
 static func blast(p: Vector3, r: float, dmg: float, who: Node) -> void: ## explosion
 	for n in G.get_tree().get_nodes_in_group("personnes"): var d: float = n.global_position.distance_to(p); if d < r: n.hurt(dmg * (1.0 - d / r) * 2.0, who, (n.global_position - p).normalized() + Vector3.UP * 0.6, n.global_position + Vector3.UP, false)
-	for c in G.get_tree().get_nodes_in_group("autos"): var d: float = c.global_position.distance_to(p); if d < r and d > 0.1: if c.rail: c.set_rail(false)
-		c.apply_impulse((c.global_position - p).normalized() * c.mass * 6.0 * (1.0 - d / r) + Vector3.UP * c.mass * 2.5 * (1.0 - d / r)) if d < r and d > 0.1 else null; if d < r and d > 0.1: c.damage(dmg * (1.0 - d / r), who)
+	for c in G.get_tree().get_nodes_in_group("autos"):
+		var d: float = c.global_position.distance_to(p); if d >= r or d < 0.1: continue
+		if c.rail: c.set_rail(false)
+		c.apply_impulse((c.global_position - p).normalized() * c.mass * 6.0 * (1.0 - d / r) + Vector3.UP * c.mass * 2.5 * (1.0 - d / r)); c.damage(dmg * (1.0 - d / r), who)
 	if G.cam: G.cam.kick(clampf(1.4 - G.cam.cam.global_position.distance_to(p) / 45.0, 0, 1.2))

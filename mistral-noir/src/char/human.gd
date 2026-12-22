@@ -55,7 +55,7 @@ func upper(n: String) -> void: ## action du haut du corps, "" pour arrêter
 	((tree.tree_root as AnimationNodeBlendTree).get_node(&"upa") as AnimationNodeAnimation).animation = a(n); _up_t = 1.0
 func tick(dt: float) -> void:
 	if dead: return
-	tree.set("parameters/loco/blend_position", clampf(speed, 0, 5.8)); tree.set("parameters/ts/scale", 1.0 if speed < 5.8 else speed / 5.8)
+	var asp := absf(speed); tree.set("parameters/loco/blend_position", clampf(asp, 0, 5.8)); tree.set("parameters/ts/scale", (1.0 if asp < 5.8 else asp / 5.8) * (1.0 if speed >= 0 else -1.0))
 	if act_name != "" and not act_loop: act_t -= dt; if act_t < 0.22: stop_act()
 	var on := act_name != ""; var f := dt * 4.5
 	if act_slot == 1:
@@ -68,6 +68,7 @@ func _process(dt: float) -> void:
 	acc += dt; var c := get_viewport().get_camera_3d(); var d := 10.0 if c == null else c.global_position.distance_to(global_position); var step := 0.0 if d < 28 else (0.033 if d < 60 else (0.08 if d < 120 else 0.3)); if acc < step: return
 	tick(minf(acc, 0.35)); acc = 0.0
 func _pose() -> void:
+	if sitting: root.position = -(global_transform.affine_inverse() * (skel.global_transform * skel.get_bone_global_pose(0).origin) - root.position)
 	if gun_node: gun_node.transform = _gun_xf()
 	if prop_node: var h := skel.get_bone_global_pose(rig.b(prop_bone)); prop_node.transform = Transform3D(h.basis.orthonormalized(), h.origin) * prop_off
 var prop_bone := "L Hand"; var prop_off := Transform3D()
@@ -75,6 +76,7 @@ func prop(kind: String, bone := "L Hand", off := Transform3D()) -> void:
 	if prop_node: prop_node.queue_free(); prop_node = null
 	if kind != "": prop_bone = bone; prop_off = off; var m := MeshInstance3D.new(); m.mesh = item_mesh(kind); root.add_child(m); prop_node = m
 func _gun_xf() -> Transform3D: # l'arme vit sous root ; suit la main hors visée
+	if rig.aim > 0.55: return rig.gun
 	var h := skel.get_bone_global_pose(rig.b("R Hand")); var bb := h.basis.orthonormalized(); var held := Transform3D(Basis(-bb.y, bb.z, -bb.x), h.origin + bb.x * 0.085 + bb.y * 0.035)
 	return held
 func give(kind: String) -> void:

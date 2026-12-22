@@ -453,6 +453,7 @@ for n in nodes.values(): flat(n['x'] - n['hx'], n['z'] - n['hz'], n['x'] + n['hx
 for b in blocks:
     if b['d'] in ('bassin', 'docks'): continue
     slab(b['x0'], b['z0'], b['x1'], b['z1'], .15, SI)
+    for (cx, cz) in ((b['x0'], b['z0']), (b['x1'] - 4.2, b['z0']), (b['x1'] - 4.2, b['z1'] - 4.2), (b['x0'], b['z1'] - 4.2)): flat(cx, cz, cx + 4.2, cz + 4.2, 0, IN)
 # quais du Vieux-Port, promenade, terminal
 PX0, PX1, PZ0 = -83.5, 43.5, -24.0
 flat(PX0, PZ0, PX0 + 6, 248, .12, PR); flat(PX1 - 6, PZ0, PX1, 248, .12, PR); flat(PX0 + 6, PZ0, PX1 - 6, PZ0 + 9, .12, PR)

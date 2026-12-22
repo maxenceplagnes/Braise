@@ -7,7 +7,7 @@ var look := 0.0; var look_dir := Vector3.FORWARD       # repère du squelette (a
 var hand_l: Transform3D; var hand_r: Transform3D; var w_l := 0.0; var w_r := 0.0
 var lean := Vector2.ZERO; var offset := Vector3.ZERO; var fist_r := 0.0; var fist_l := 0.0; var crouch := 0.0; var twist := 0.0
 var gun: Transform3D; var punch := 0.0; var punch_left := false; var foot_l := 0.0; var foot_r := 0.0; var foot_ik := false; var breathe := 0.0
-var sk: Skeleton3D; var done: Callable
+var seat := 0.0; var seat_drop := 0.22; var sk: Skeleton3D; var done: Callable
 func b(n: String) -> int:
 	if not id.has(n): id[n] = sk.find_bone(P + n)
 	return id[n]
@@ -36,6 +36,10 @@ func _process_modification_with_delta(dt: float) -> void:
 		for s in ["L", "R"]: var f := gp(s + " Foot").origin; limb(s + " Thigh", s + " Calf", s + " Foot", f + Vector3(0, 0.33 * crouch, 0), Vector3(0.25 if s == "L" else -0.25, 0, 1), 1.0)
 		for n in ["Spine", "Spine1"]: rot_g(n, Quaternion(Vector3.RIGHT, 0.22 * crouch))
 	if foot_ik: for s in ["L", "R"]: var h := foot_l if s == "L" else foot_r; if absf(h) > 0.004: var f := gp(s + " Foot").origin; limb(s + " Thigh", s + " Calf", s + " Foot", f + Vector3(0, h, 0), Vector3(0.1 if s == "L" else -0.1, 0, 1), 1.0)
+	if seat > 0.01: # assis dans une voiture : jambes allongées vers les pédales
+		var hp := gp("Pelvis").origin
+		for s in ["L", "R"]: var sg := 1.0 if s == "L" else -1.0; limb(s + " Thigh", s + " Calf", s + " Foot", hp + Vector3(sg * 0.13, -seat_drop, 0.72), Vector3(sg * 0.15, 1, 0.2), seat)
+		for n in ["Spine", "Spine1"]: rot_g(n, Quaternion(Vector3.RIGHT, -0.10 * seat))
 	if lean != Vector2.ZERO: rot_g("Spine", Quaternion(Vector3.RIGHT, lean.y) * Quaternion(Vector3.BACK, lean.x))
 	if twist != 0.0: rot_g("Spine1", Quaternion(Vector3.UP, twist))
 	if aim > 0.001:
