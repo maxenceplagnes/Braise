@@ -3376,3 +3376,19 @@ html { overscroll-behavior-x: none; }
 .tab-ghost { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 .tab-peek { position: fixed; top: 42%; z-index: 0; display: grid; justify-items: center; gap: 6px; color: var(--primary); font-size: var(--fs-sm); pointer-events: none; transform: translateX(calc(50% * var(--side))); }
 .tab-peek svg { width: 30px; height: 30px; }
+
+/* ------------------------------------------------ v1.67 : Pronote */
+.ev.off .ev-title, .ev.off .ev-time b { text-decoration: line-through; }
+.ev.off .ev-bar { background: var(--line); }
+.pn-scan { gap: 12px; width: 100%; text-align: left; font: inherit; color: inherit; }
+.pn-scan b, .pn-scan .small { display: block; }
+.pn-link { gap: 12px; }
+.pn-copy { display: flex; margin-top: 8px; }
+.pn-err { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); border-left: 4px solid var(--primary); line-height: 1.4; }
+.pn-code { margin-top: 12px; }
+.pn-code summary, .pn-priv summary { cursor: pointer; padding: 6px 0; }
+.pn-code pre { max-height: 220px; overflow: auto; padding: 10px; border-radius: var(--r-sm); background: var(--surface-2); user-select: all; }
+.pn-priv ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.45; }
+.pn-toggle { width: 100%; gap: 10px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.pn-qr { display: block; width: min(240px, 80%); margin: 12px auto 0; border-radius: var(--r-sm); }
+.pn-pin { width: 100%; padding: 14px; border: 1.5px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font-size: var(--fs-xl); font-weight: 800; letter-spacing: .4em; text-indent: .4em; text-align: center; }

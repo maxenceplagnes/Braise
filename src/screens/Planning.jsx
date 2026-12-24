@@ -36,15 +36,16 @@ export const evTone = (e) => (e.kind === 'holiday' || e.kind === 'info' ? 'info'
 export function EventRow({ e, today, onClick }) {
   const past = e.date < today || (e.date === today && e.end && e.end < new Date().toTimeString().slice(0, 5));
   return (
-    <button class={`ev ${evTone(e)} ${past ? 'past' : ''} ${e.kind === 'course' ? 'course' : ''}`} onClick={onClick}>
+    <button class={`ev ${evTone(e)} ${past ? 'past' : ''} ${e.kind === 'course' ? 'course' : ''} ${e.cancelled ? 'off' : ''}`} onClick={onClick}>
       <span class="ev-time">{e.allDay || !e.start ? <span class="tiny">Journée</span> : <><b>{hhmm(e.start)}</b>{e.end && <span>{hhmm(e.end)}</span>}</>}</span>
       <span class="ev-bar" />
       <SubjIco id={e.subject || (e.kind === 'ds' ? 'autre' : null)} size={26} class="ev-ico" />
       <span class="ev-body">
         <span class="ev-title">{e.kind === 'ds' && <><Glyph e="📝" /> </>}{e.title}{e.weekLetter && <span class="ev-ab">sem. {e.weekLetter}</span>}</span>
         {(e.who || e.room) && <span class="ev-sub">{[e.who, e.room && `salle ${e.room}`].filter(Boolean).join(' · ')}</span>}
-        {(e.check || e.edited || e.repeat?.every) && (
+        {(e.check || e.edited || e.repeat?.every || e.status) && (
           <span class="ev-tags">
+            {e.status && <span class={`chip ${e.cancelled ? 'due' : 'learning'}`}>{e.status.toLowerCase()}</span>}
             {e.check && !e.edited && <span class="chip due">date à vérifier</span>}
             {e.edited && <span class="chip learning">modifié</span>}
             {e.repeat?.every ? <span class="chip new">{e.repeat.every === 1 ? 'chaque semaine' : 'toutes les 2 sem.'}</span> : null}
@@ -337,6 +338,8 @@ function EventSheet({ e, onClose, onEdit }) {
         <div><Icon name="clock" size={16} /> {longDate(e.date).replace(/^./, (c) => c.toUpperCase())}{e.allDay || !e.start ? '' : `, ${timeRange(e)}`}{durationMin(e) ? <span class="faint"> ({fmtDur(durationMin(e))})</span> : null}</div>
         {e.who && <div><Icon name="mic" size={16} /> {e.who}</div>}
         {e.room && <div><Icon name="home" size={16} /> Salle {e.room}</div>}
+        {e.status && <div><Icon name="calendar" size={16} /> <b>{e.status}</b></div>}
+        {e.source === 'pronote' && <div class="tiny faint">D’après Pronote</div>}
         {e.week && <div class="tiny faint">Semaine de colle n° {e.week} · {e.colloscope}</div>}
       </div>
       {e.note && <div class={`card ${e.check ? 'warn-card' : 'tint'} small`} style={{ marginTop: 10, whiteSpace: 'pre-wrap' }}>{e.note}</div>}

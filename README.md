@@ -159,6 +159,18 @@ Les règles de sécurité sont dans `firestore.rules` : à coller dans *Firestor
 - `classes/{code}/docs/{empreinte}` : la bibliothèque d'une classe, visible seulement par ceux qui ont le code (lien d'invitation).
 - `feedback/{id}` : les avis et signalements. Tout le monde peut en envoyer (contenu vérifié par les règles), personne ne peut les relire sauf le créateur de l'appli.
 
+### Pronote (bêta)
+Réglages → Pronote synchronise l'emploi du temps (cette semaine et les 3 suivantes, salles, cours annulés) et les
+notes, avec le QR code de l'espace élève. Un site n'a pas le droit de parler directement à Pronote : chaque élève
+installe son propre **relais**, un Worker Cloudflare gratuit (`relais/pronote-worker.js`). L'appli prépare le code à
+coller et guide l'installation. Le relais ne répond qu'à la clé de son propriétaire (il n'en a que l'empreinte), ne
+contacte que `*.index-education.net` et n'enregistre rien. Le chiffrement se fait sur l'appareil
+(`src/lib/pronoteProto.js`) ; le jeton de connexion n'en sort que vers Pronote et n'est pas synchronisé.
+
+Ce n'est pas un accès officiel : si la connexion casse après une mise à jour de Pronote, regarder d'abord
+`pronoteProto.js`. `tests/lib/fauxpronote.cjs` imite un serveur Pronote (versions 2024 et 2025) pour les tests.
+Les notes sont rapprochées par matière, date et titre (les identifiants de Pronote changent à chaque connexion).
+
 ### Protéger le serveur contre la surcharge
 1. **Règles** : colle `firestore.rules` dans *Firestore → Règles* → *Publier*. Elles imposent les jetons d'écriture
    (`limits/{uid}` : 1 500 écritures et 500 Mo de PDF par compte et par jour), bornent les listes et les avis anonymes.

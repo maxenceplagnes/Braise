@@ -1304,6 +1304,13 @@ export function saveGrade(g) {
   saveKv({ grades: [...(state.kv.grades || []).filter((x) => x.id !== item.id), item] });
   return item;
 }
+/** Pronote : semaines de cours reçues, et liste complète des notes après rapprochement (lib/pronote.js). */
+export function savePronote({ weeks, grades }) {
+  const patch = {};
+  if (weeks?.length) { const ids = new Set(weeks.map((w) => w.id)); patch.pronote = [...(state.kv.pronote || []).filter((w) => !ids.has(w.id)), ...weeks]; }
+  if (grades) patch.grades = grades;
+  if (Object.keys(patch).length) saveKv(patch);
+}
 /** Carnet d'erreurs : ajout, modification, suppression (douce). */
 export function addMistake(m) {
   const item = { ts: Date.now(), ...m, id: `er:${uid()}`, text: String(m.text || '').trim().slice(0, 400), updatedAt: Date.now() };
@@ -2402,6 +2409,7 @@ export async function importBackup(file) {
 
 export async function resetAll() {
   await db.clear();
+  localStorage.removeItem('braise-pronote'); // la connexion à Pronote est effacée avec le reste
   location.reload();
 }
 

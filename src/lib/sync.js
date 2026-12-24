@@ -507,7 +507,7 @@ function toChunks(buffer) {
 // et un gros carnet d'erreurs ne doit pas bloquer toute la synchro. Les données sont rangées en
 // texte JSON (Firestore refuse les tableaux imbriqués et les valeurs « undefined »).
 // meta/state.kvHash donne l'empreinte de chaque liste : on ne relit que ce qui a changé.
-export const LIST_KEYS = ['userCards', 'cardEdits', 'colles', 'purchases', 'programmes', 'events', 'planningEdits', 'colloscopes', 'focus', 'seasons', 'gammes', 'grades', 'mistakes', 'timetable', 'games', 'docsMeta', 'qcmAi', 'cardsAi', 'themes', 'itc', 'philo', 'citations', 'syntheses', 'concours', 'declics', 'ecoutes', 'tournures', 'elements'];
+export const LIST_KEYS = ['userCards', 'cardEdits', 'colles', 'purchases', 'programmes', 'events', 'planningEdits', 'colloscopes', 'focus', 'seasons', 'gammes', 'grades', 'mistakes', 'timetable', 'games', 'docsMeta', 'qcmAi', 'cardsAi', 'themes', 'itc', 'philo', 'citations', 'syntheses', 'concours', 'declics', 'ecoutes', 'tournures', 'elements', 'pronote'];
 /** Parmi elles, celles qui sont des objets { clé: { …, updatedAt } } et non des tableaux. */
 export const MAP_KEYS = ['cardEdits', 'elements'];
 export const emptyOf = (key) => (MAP_KEYS.includes(key) ? {} : []);

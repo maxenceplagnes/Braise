@@ -7,6 +7,7 @@ import { addDays, dayKey, parseDay } from '../lib/dates.js';
 import { Sheet } from '../components/Toasts.jsx';
 import { Icon, Glyph } from '../components/Icon.jsx';
 import { mascotSay } from '../components/Mascot.jsx';
+import { TT_SUBJECTS } from '../lib/timetable.js';
 import { SubjIco } from '../components/Subject.jsx';
 
 export const GRADE_KINDS = [['ds', 'DS'], ['dm', 'DM'], ['interro', 'Interro'], ['blanc', 'Concours blanc']];
@@ -19,6 +20,8 @@ const longDate = (d) => parseDay(d).toLocaleDateString('fr-FR', { day: 'numeric'
 function subjectsOf(s) {
   const base = s.kv.subjects.map((x) => ({ id: x.id, name: x.name, color: x.color }));
   for (const id of ['maths', 'physique', 'anglais', 'francais', 'si']) if (!base.some((x) => x.id === id)) base.push({ id, name: SUBJECT_INFO[id]?.label || id, color: { francais: '#c0607a', si: '#5f7f99' }[id] || '#8a8f9c' });
+  // matières venues de Pronote (informatique, LV2, EPS…)
+  for (const g of s.kv.grades || []) if (!g.deleted && g.pn && !base.some((x) => x.id === g.subject)) base.push({ id: g.subject, name: TT_SUBJECTS.find((x) => x.id === g.subject)?.label || g.subject, color: '#8a8f9c' });
   return base;
 }
 

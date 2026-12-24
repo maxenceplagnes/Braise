@@ -151,8 +151,10 @@ export function planningEvents(kv, from, to, opts = {}) {
   const all = [...applyEdits(gen, kv, opts), ...userEvents(kv, from, to)].filter((e) => e.date >= from && e.date <= to);
   // un DS remplace les cours sur le même créneau
   const ds = all.filter((e) => e.kind === 'ds' && e.start && e.end);
-  const clash = (c) => ds.some((d) => d.date === c.date && d.start < c.end && c.start < d.end);
-  return (ds.length ? all.filter((e) => e.kind !== 'course' || !clash(e)) : all).sort(sortEvents);
+  // et une colle du colloscope n'est pas répétée si Pronote l'affiche aussi comme un cours
+  const colles = all.filter((e) => e.kind === 'colle' && e.start);
+  const clash = (c) => ds.some((d) => d.date === c.date && d.start < c.end && c.start < d.end) || (c.source === 'pronote' && colles.some((d) => d.date === c.date && d.start === c.start));
+  return all.filter((e) => e.kind !== 'course' || !clash(e)).sort(sortEvents);
 }
 
 /** Infos d'une semaine : numéro de colle, vacances, remarques. */
@@ -251,5 +253,5 @@ export const EXPORT_GROUPS = [
   { id: 'course', label: 'Cours', icon: '📚', test: (e) => e.kind === 'course' && e.source !== 'user' },
 ];
 export function exportableEvents(kv, from, to, groups) {
-  return planningEvents(kv, from, to).filter((e) => e.kind !== 'holiday' && EXPORT_GROUPS.some((g) => groups.includes(g.id) && g.test(e)));
+  return planningEvents(kv, from, to).filter((e) => e.kind !== 'holiday' && !e.cancelled && EXPORT_GROUPS.some((g) => groups.includes(g.id) && g.test(e)));
 }

@@ -56,16 +56,25 @@ export const activeSlots = (kv) => (kv.timetable || []).filter((s) => !s.deleted
 const holiday = new Set(HOLIDAYS.map(([d]) => d));
 const onVacation = (d) => VACATIONS.some((v) => v.from <= d && v.to >= d);
 
-/** Cours de l'emploi du temps entre deux dates (incluses). */
+/** Semaines reçues de Pronote (lundi → cours). Une semaine vide n'est pas encore publiée : l'emploi du temps habituel sert. */
+const pronoteWeeks = (kv) => new Map((kv.pronote || []).filter((w) => !w.deleted && w.ev?.length).map((w) => [w.id, w.ev]));
+const pronoteEvent = (e) => ({
+  id: `pn:${e.d}|${e.s}|${e.sj}${e.t ? `|${e.t}` : ''}`, source: 'pronote', kind: 'course', subject: e.sj, courseKind: e.k, date: e.d, start: e.s, end: e.e,
+  title: slotTitle({ title: e.t, subject: e.sj, kind: e.k }), who: e.w || '', room: e.r || '', note: '', weekLetter: null,
+  ...(e.x ? { cancelled: true } : {}), status: e.st || (e.x ? 'Cours annulé' : ''),
+});
+
+/** Cours de l'emploi du temps entre deux dates (incluses). Les semaines reçues de Pronote remplacent les créneaux habituels. */
 export function timetableEvents(kv, from, to) {
-  const slots = activeSlots(kv);
-  if (!slots.length || kv.settings?.ttShow === false) return [];
+  const slots = activeSlots(kv), real = pronoteWeeks(kv);
+  if ((!slots.length && !real.size) || kv.settings?.ttShow === false) return [];
   const start = from < SCHOOL_YEAR.from ? SCHOOL_YEAR.from : from;
   const end = to > SCHOOL_YEAR.to ? SCHOOL_YEAR.to : to;
   const out = [];
   const letters = new Map();
   for (let d = start; d <= end; d = addDays(d, 1)) {
     const dow = (parseDay(d).getDay() + 6) % 7;
+    if (real.has(addDays(d, -dow))) { out.push(...real.get(addDays(d, -dow)).filter((e) => e.d === d).map(pronoteEvent)); continue; }
     if (dow > 5 || holiday.has(d) || onVacation(d)) continue;
     const mon = mondayOf(d);
     if (!letters.has(mon)) letters.set(mon, weekLetter(kv, mon));
@@ -93,15 +102,16 @@ const normTime = (t) => {
 const strip = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 export function guessSubject(text) {
   const t = strip(text);
+  if (/\beps\b|sport|education phys/.test(t)) return 'eps'; // avant « phys »
   if (/math/.test(t)) return 'maths';
   if (/phys|chim|pc\b/.test(t)) return 'physique';
-  if (/\bsi\b|sciences? (de l.)?ing|s\.i\.|industri/.test(t)) return 'si';
+  if (/\bsi\b|\bs2i\b|sciences? (de l.)?ing|s\.i\.|industri/.test(t)) return 'si';
   if (/info|ipt|python|algo/.test(t)) return 'info';
   if (/angl|english|\blv1\b/.test(t)) return 'anglais';
   if (/fran|lettres|\bfr\b|culture g/.test(t)) return 'francais';
   if (/\blv2\b|allem|espag|ital|chinois|arabe|russe|portug/.test(t)) return 'lv2';
-  if (/eps|sport/.test(t)) return 'eps';
-  if (/tipe/.test(t)) return 'tipe';
+  if (/eps/.test(t)) return 'eps';
+  if (/tipe|initiative perso/.test(t)) return 'tipe';
   return 'autre';
 }
 export function guessKind(text) {

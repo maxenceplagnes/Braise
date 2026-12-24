@@ -53,9 +53,12 @@ async function decode(source, canvas, det) {
 
 /**
  * Feuille « Scanner le QR code » : vidéo de la caméra arrière, lecture en continu.
- * onFound({ code, name }) quand un QR code d'invitation est lu.
+ * onFound({ code, name }) quand un QR code d'invitation est lu. Pour un autre genre de QR code :
+ * parse(texte) → ce qu'on y lit ou null, et les textes title, intro, bad.
  */
-export function QrScanSheet({ onClose, onFound }) {
+export function QrScanSheet({ onClose, onFound, parse = parseInvite, title = 'Scanner le QR code',
+  intro = 'Vise le QR code de la classe : sur le téléphone d’un camarade (onglet Classe → nom de la classe → QR code) ou sur une affiche.',
+  bad = 'Ce QR code n’est pas une invitation Epsilon. Vise celui de ta classe (onglet Classe → nom de la classe → QR code).' }) {
   const video = useRef(null);
   const canvas = useRef(null);
   const file = useRef(null);
@@ -64,8 +67,8 @@ export function QrScanSheet({ onClose, onFound }) {
   const done = useRef(false);
 
   const found = (text) => {
-    const inv = parseInvite(text);
-    if (!inv) { setHint('Ce QR code n’est pas une invitation Epsilon. Vise celui de ta classe (onglet Classe → nom de la classe → QR code).'); return false; }
+    const inv = parse(text);
+    if (!inv) { setHint(bad); return false; }
     if (done.current) return true;
     done.current = true;
     onFound(inv);
@@ -122,8 +125,8 @@ export function QrScanSheet({ onClose, onFound }) {
 
   return (
     <Sheet onClose={onClose}>
-      <h2>Scanner le QR code</h2>
-      <p class="small muted" style={{ marginTop: 0 }}>Vise le QR code de la classe : sur le téléphone d’un camarade (onglet Classe → nom de la classe → QR code) ou sur une affiche.</p>
+      <h2>{title}</h2>
+      <p class="small muted" style={{ marginTop: 0 }}>{intro}</p>
       <div class={`qr-cam ${state}`}>
         <video ref={video} muted playsInline autoplay />
         {state === 'live' && <span class="qr-frame" aria-hidden="true" />}

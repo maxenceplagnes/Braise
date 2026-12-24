@@ -49,6 +49,9 @@ export function Timetable({ query }) {
           <h1>Emploi du temps</h1>
         </div>
       </div>
+      {(kv.pronote || []).some((w) => !w.deleted && w.ev?.length) && (
+        <a class="card click row small pn-link" href="#/planning"><span class="ti-ic"><Glyph e="🏫" /></span><span class="grow"><b>Pronote remplit ton planning</b><br /><span class="muted">Les semaines reçues remplacent cet emploi du temps, qui sert pour les autres.</span></span></a>
+      )}
       {!slots.length && (
         <div class="card tt-empty">
           <div class="tt-empty-ic"><Glyph e="🗓️" /></div>
@@ -57,6 +60,7 @@ export function Timetable({ query }) {
           <div class="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
             <button class="btn primary" onClick={() => setImp(true)}><Icon name="image" size={17} /> Importer une photo ou un PDF</button>
             <button class="btn outline" onClick={() => setEdit({ new: true, day: 0, start: '08:00', end: '10:00', weeks: 'all' })}><Icon name="plus" size={17} /> Saisir à la main</button>
+            <a class="btn outline" href="#/pronote"><Glyph e="🏫" /> Depuis Pronote</a>
           </div>
         </div>
       )}
