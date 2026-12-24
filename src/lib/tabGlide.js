@@ -7,7 +7,7 @@ const phone = () => !matchMedia('(min-width: 920px)').matches;
 
 /* ---------- la bulle ---------- */
 // Deux bords, deux ressorts : celui de devant part plus vite, l'autre rattrape. La bulle s'étire puis se reforme, comme une goutte.
-const FRONT = [380, 31], BACK = [170, 21];
+const FRONT = [560, 38], BACK = [270, 27];
 let nav = null, el = null, raf = 0, last = 0;
 let cur = null, goal = null; // { a, b : bords dans le sens du mouvement ; c, d : l'autre axe }
 let va = 0, vb = 0;
@@ -63,41 +63,57 @@ export function startBubble(node) {
 }
 
 /* ---------- glisser d'un onglet à l'autre ---------- */
-const NO_SWIPE = 'input, textarea, select, canvas, [contenteditable], [data-nodrag], .overlay, .vf-card';
+// un champ en cours de saisie, un curseur ou une carte à glisser gardent le doigt pour eux
+const NO_SWIPE = 'input[type=range], input:focus, textarea:focus, canvas, [contenteditable], [data-nodrag], .overlay, .vf-card';
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent);
 let drag = null, slide = null;
 
 const links = () => [...document.querySelectorAll('.app > .nav > a')].filter((a) => a.offsetWidth);
 const path = (h) => (h || '#/').split('?')[0].replace(/\/+$/, '') || '#';
-/** Un bloc qui défile de côté (onglets, tableau, formule) garde le geste pour lui. */
-function sideScroll(e) {
-  for (; e && e !== document.body; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return true;
+/** Un bloc sous le doigt peut-il encore défiler dans ce sens ? Il garde alors le geste (rangée de matières, tableau, formule). */
+function sideScroll(e, dx) {
+  for (; e && e !== document.body; e = e.parentElement) {
+    const max = e.scrollWidth - e.clientWidth;
+    if (max > 2 && (dx < 0 ? e.scrollLeft < max - 2 : e.scrollLeft > 2) && /auto|scroll/.test(getComputedStyle(e).overflowX)) return true;
+  }
   return false;
 }
 
 function start(e) {
   drag = null;
-  if (e.touches.length !== 1 || !phone() || document.body.classList.contains('live-mode')) return;
-  const t = e.touches[0], main = e.target.closest?.('.app > .main');
-  // les bords restent au geste « retour » du téléphone
-  if (!main || t.clientX < 24 || t.clientX > innerWidth - 24 || e.target.closest(NO_SWIPE) || document.querySelector('.overlay')) return;
-  const tabs = links(), i = tabs.findIndex((a) => path(a.hash) === path(location.hash));
-  if (i < 0 || sideScroll(e.target) || String(getSelection?.() || '')) return;
-  drag = { main, tabs, i, x: t.clientX, y: t.clientY, on: false, dx: 0, pts: [] };
+  if (e.touches.length !== 1 || !phone() || document.body.classList.contains('live-mode') || (window.visualViewport?.scale || 1) > 1.05) return;
+  const t = e.touches[0], el = e.target, main = document.querySelector('.app > .main');
+  // la page, mais aussi l'espace vide sous une page courte
+  if (!main || !(main.contains(el) || el === document.documentElement || el === document.body || el.matches?.('.app, #app')) || el.closest(NO_SWIPE) || document.querySelector('.overlay')) return;
+  if (IOS && t.clientX < 16) return; // bord gauche : geste « retour » de l'iPhone (Android intercepte les siens tout seul)
+  const tabs = links();
+  let i = tabs.findIndex((a) => path(a.hash) === path(location.hash));
+  if (i < 0 && document.documentElement.classList.contains('tab-root')) i = tabs.findIndex((a) => a.classList.contains('on'));
+  if (i < 0) return;
+  drag = { main, tabs, i, el, x: t.clientX, y: t.clientY, x0: t.clientX, t0: e.timeStamp, on: false, dx: 0, pts: [[e.timeStamp, t.clientX]] };
+}
+
+/** Le geste part-il de côté ? true : oui, false : non (la page défile), null : trop tôt pour le dire. */
+function sideways(d, dx, dy) {
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  if (ax >= 6 && ax > ay * (ax < 11 ? 1.4 : .9)) return !sideScroll(d.el, dx);
+  return ay > 16 && ay > ax * 1.1 ? false : null;
 }
 
 function move(e) {
   const d = drag;
   if (!d) return;
   if (e.touches.length !== 1) { cancel(); return; }
-  const t = e.touches[0], dx = t.clientX - d.x, dy = t.clientY - d.y;
+  const t = e.touches[0];
   if (!d.on) {
-    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-    if (Math.abs(dy) > Math.abs(dx) * .7 || !e.cancelable) { drag = null; return; }
-    slide?.(); d.on = true; d.x += Math.sign(dx) * 10; d.calm = calm();
+    const dx = t.clientX - d.x, go = sideways(d, dx, t.clientY - d.y);
+    if (go === false) drag = null;
+    if (!go) return;
+    slide?.(); d.on = true; d.x += Math.sign(dx) * 6; d.calm = calm();
     if (!d.calm) { document.documentElement.classList.add('tab-slide'); d.peek = document.createElement('div'); d.peek.className = 'tab-peek'; d.peek.setAttribute('aria-hidden', 'true'); d.main.parentElement.append(d.peek); }
   }
-  e.preventDefault();
-  d.pts.push([e.timeStamp, t.clientX]); if (d.pts.length > 5) d.pts.shift();
+  if (e.cancelable) e.preventDefault();
+  d.pts.push([e.timeStamp, t.clientX]); while (d.pts.length > 2 && e.timeStamp - d.pts[0][0] > 100) d.pts.shift(); // les 100 dernières millisecondes
   const raw = t.clientX - d.x, side = raw < 0 ? 1 : -1, next = d.tabs[d.i + side];
   d.dx = next ? raw : raw * .22; d.next = next; d.side = side; // pas d'onglet de ce côté : ça résiste
   if (d.calm) return;
@@ -116,17 +132,25 @@ function cancel() {
   if (!d?.on) return;
   clean(d); settle();
   if (d.calm) return;
-  const a = d.main.animate([{ transform: `translate3d(${d.dx}px, 0, 0)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2, 1.1, .3, 1)' });
+  const a = d.main.animate([{ transform: `translate3d(${d.dx}px, 0, 0)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2, 1.1, .3, 1)' });
   slide = () => { slide = null; a.cancel(); document.documentElement.classList.remove('tab-slide'); };
   const mine = slide; a.finished.then(() => slide === mine && slide(), () => {});
 }
 function end(e) {
-  const d = drag;
-  if (!d?.on) { drag = null; return; }
-  const [t0, x0] = d.pts[0], [t1, x1] = d.pts[d.pts.length - 1];
-  const v = e.timeStamp - t1 > 90 ? 0 : (x1 - x0) / Math.max(1, t1 - t0); // vitesse au moment de lâcher (px/ms)
-  const back = v * d.dx < 0 && Math.abs(v) > .25; // il est reparti dans l'autre sens : on annule
-  if (!d.next || back || !(Math.abs(d.dx) > innerWidth * .27 || (Math.abs(v) > .32 && Math.abs(d.dx) > 24))) return cancel();
+  const d = drag, p = e.changedTouches?.[0];
+  if (!d) return;
+  const x = p ? p.clientX : d.pts[d.pts.length - 1][1], all = x - d.x0, time = Math.max(1, e.timeStamp - d.t0);
+  if (!d.on) {
+    // geste si rapide que le téléphone n'a presque rien envoyé avant le lâcher
+    if (!p || time > 350 || Math.abs(all) < 24 || !sideways(d, all, p.clientY - d.y)) { drag = null; return; }
+    d.calm = calm(); d.dx = 0; d.side = all < 0 ? 1 : -1; d.next = d.tabs[d.i + d.side]; d.on = true;
+  }
+  const [t0, x0] = d.pts[0], v = (x - x0) / Math.max(8, e.timeStamp - t0); // vitesse à la fin du geste (px/ms)
+  const back = v * all < 0 && Math.abs(v) > .15; // il est reparti dans l'autre sens : on annule
+  // assez loin, ou assez vif (à la fin, ou en moyenne : un pouce ralentit souvent avant de se lever)
+  const far = Math.abs(all) > Math.min(76, innerWidth * .19), quick = Math.abs(all) > 18 && (Math.abs(v) > .25 || Math.abs(all) / time > .22);
+  const down = p && Math.abs(p.clientY - d.y) > Math.abs(all) * 1.3; // finalement un défilement
+  if (!d.next || back || down || d.side !== (all < 0 ? 1 : -1) || !(far || quick)) return cancel();
   drag = null;
   feel('tap', { mute: true });
   if (!d.calm) aim(rectOf(d.next));
@@ -142,7 +166,7 @@ function glide(d) {
   old.style.cssText = `position: absolute; margin: 0; transform: none; left: ${r.left - dx}px; top: ${r.top}px; width: ${r.width}px; height: ${r.height}px`;
   ghost.append(old); main.parentElement.append(ghost); clean(d);
   document.documentElement.classList.add('tab-slide');
-  const opt = { duration: Math.round(180 + 160 * (1 - Math.abs(dx) / W)), easing: 'cubic-bezier(.22, .9, .3, 1)', fill: 'both' };
+  const opt = { duration: Math.round(150 + 110 * (1 - Math.abs(dx) / W)), easing: 'cubic-bezier(.22, .9, .3, 1)', fill: 'both' };
   const a = ghost.animate([{ transform: `translate3d(${dx}px, 0, 0)` }, { transform: `translate3d(${-side * W}px, 0, 0)` }], opt);
   const b = main.animate([{ transform: `translate3d(${dx + side * W}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }], opt);
   slide = () => { slide = null; ghost.remove(); a.cancel(); b.cancel(); document.documentElement.classList.remove('tab-slide'); };

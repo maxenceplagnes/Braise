@@ -22,7 +22,7 @@ const English = lazyScreen(() => import('./screens/English.jsx'), 'English');
 const Colle = lazyScreen(() => import('./screens/Colle.jsx'), 'Colle');
 const EnglishDeck = lazyScreen(() => import('./screens/EnglishDeck.jsx'), 'EnglishDeck');
 const Shop = lazyScreen(() => import('./screens/Shop.jsx'), 'Shop');
-const Colles = lazyScreen(() => import('./screens/Colles.jsx'), 'Colles');
+const Colles = lazyScreen(() => import('./screens/Colles.jsx'), 'Colles', true);
 const ProgrammePage = lazyScreen(() => import('./screens/Colles.jsx'), 'ProgrammePage');
 const FrenchText = lazyScreen(() => import('./screens/Francais.jsx'), 'FrenchText');
 const SciColle = lazyScreen(() => import('./screens/SciColle.jsx'), 'SciColle');
@@ -36,7 +36,7 @@ import { Focus, FocusRunner, FocusNav, FocusPill } from './screens/Focus.jsx';
 import { SearchPalette, openSearch } from './components/Search.jsx';
 import { DropZone } from './components/DropZone.jsx';
 import { Tour } from './components/Tour.jsx';
-const Classe = lazyScreen(() => import('./screens/Classe.jsx'), 'Classe');
+const Classe = lazyScreen(() => import('./screens/Classe.jsx'), 'Classe', true);
 import { ProfileHost, openProfile } from './components/Profile.jsx';
 import { startSocial } from './lib/social.js';
 import { startChat, useChat, unreadCount } from './lib/chat.js';
@@ -52,7 +52,7 @@ const Synthese = lazyScreen(() => import('./screens/Synthese.jsx'), 'Synthese');
 const Ecoute = lazyScreen(() => import('./screens/Ecoute.jsx'), 'Ecoute');
 const Tournures = lazyScreen(() => import('./screens/Tournures.jsx'), 'Tournures');
 const Concours = lazyScreen(() => import('./screens/Concours.jsx'), 'Concours');
-const Outils = lazyScreen(() => import('./screens/Outils.jsx'), 'Outils');
+const Outils = lazyScreen(() => import('./screens/Outils.jsx'), 'Outils', true);
 const Bilan = lazyScreen(() => import('./screens/Bilan.jsx'), 'Bilan');
 const Methodes = lazyScreen(() => import('./screens/Methodes.jsx'), 'Methodes');
 import { MascotHost } from './components/Mascot.jsx';
@@ -163,6 +163,9 @@ export function App() {
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
   }, []);
+
+  // les cinq pages principales : on y change d'onglet en glissant de côté
+  useEffect(() => { document.documentElement.classList.toggle('tab-root', ['', 'library', 'outils', 'cards', 'colles', 'classe', 'chat'].includes(top || '')); }, [top]);
 
   if (!ready && bootError) return <BootError message={bootError} />;
   if (!ready) {

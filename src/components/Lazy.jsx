@@ -5,10 +5,10 @@ import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Skeleton } from './Skeleton.jsx';
 
-const all = [];
+const all = [], tabs = [];
 
 /** Composant qui charge `name` depuis `loader()` au premier affichage. */
-export function lazyScreen(loader, name) {
+export function lazyScreen(loader, name, tab = false) {
   let Comp = null, promise = null, failed = null;
   const load = () => {
     if (!promise) {
@@ -16,7 +16,7 @@ export function lazyScreen(loader, name) {
     }
     return promise;
   };
-  all.push(load);
+  all.push(load); if (tab) tabs.push(load);
   function Lazy(props) {
     const [, setTick] = useState(0);
     const shown = !!Comp; // état au moment de l'affichage : l'écran peut arriver juste avant l'effet, il faut alors réafficher
@@ -43,5 +43,6 @@ export function preloadScreens() {
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
   let i = 0;
   const next = () => { if (i >= all.length) return; const f = all[i++]; f().catch(() => {}).finally(() => idle(next)); };
+  tabs.forEach((f) => f().catch(() => {})); // les onglets du bas d'abord : on peut y glisser tout de suite
   setTimeout(() => idle(next), 2500);
 }

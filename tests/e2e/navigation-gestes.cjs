@@ -130,7 +130,20 @@ async function glisse(sober) {
   await swipe(200, 262, { ms: 6, n: 4 }); await at('#/', 'petit coup rapide vers la droite : onglet de gauche');
   await swipe(100, 330); await at('#/', 'premier onglet : rien à gauche');
   await swipe(300, 240, { dy: 200 }); await at('#/', 'geste vertical : la page défile, rien d’autre');
-  await swipe(8, 200); await at('#/', 'bord de l’écran laissé au téléphone');
+  await T('touchStart', 385, 400); for (let i = 1; i <= 5; i++) await T('touchMove', 385 - i * 12, 400);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await p.waitForTimeout(500); await at('#/', 'geste repris par le téléphone (retour) : on reste');
+  // v1.66 : coups de doigt qui étaient ratés
+  const go = async (m, ...a) => { await swipe(...a); await at('#/library', m); await p.evaluate(() => { location.hash = '#/'; }); await p.waitForTimeout(450); };
+  await go('coup de doigt en biais', 300, 190, { dy: 90, ms: 14 });
+  await go('très rapide, un seul signal', 300, 200, { n: 1, ms: 25 });
+  await go('lent mais assez loin', 300, 210, { ms: 40 });
+  await go('départ près du bord', 384, 270, { ms: 14 });
+  await swipe(300, 215, { dy: 130, ms: 12 }); await at('#/', 'défilement de travers : on reste');
+  const bt = await p.locator('.main a[href="#/telecharger"]').first().boundingBox();
+  await swipe(bt.x + 40, bt.x + 32, { y: bt.y + bt.height / 2, n: 2, ms: 20, dy: 5 }); ok(/#\/telecharger/.test(p.url()), `${tag}doigt qui tremble sur un bouton : le bouton s’ouvre`);
+  await p.evaluate(() => { location.hash = '#/'; }); await p.waitForTimeout(500);
+  await p.locator('.app > .nav > a[href="#/library"]').tap(); await p.waitForTimeout(500);
+  await swipe(300, 180, { y: 740 }); await at('#/outils', 'sous une page courte');
   await p.locator('.app > .nav > a[href="#/outils"]').tap(); await p.waitForTimeout(800); await at('#/outils', 'onglet touché');
   const row = await p.locator('.main .colle-tabs, .main .subtabs, .main .tabs').first().boundingBox();
   await swipe(330, 130, { y: row.y + row.height / 2 }); await at('#/outils', 'rangée de matières : elle défile, l’onglet reste');

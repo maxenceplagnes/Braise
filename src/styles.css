@@ -3367,6 +3367,8 @@ html[data-vt='grow'] .app > .main { max-height: 100dvh; overflow: clip; }
 @media (min-width: 920px) { .nav-bub { border-radius: var(--r-sm); } .nav-bub::before { border-radius: var(--r-sm) var(--r-sm) 40% 40% / var(--r-sm) var(--r-sm) 10px 10px; } }
 @media (prefers-reduced-motion: reduce) { .nav-bub, .nav a svg { transition: none; } }
 html { overscroll-behavior-x: none; }
+/* le navigateur ne garde que le défilement vertical : les gestes de côté nous arrivent tous, tout de suite */
+@media (max-width: 919.98px) { html.tab-root, .tab-root .app, .tab-root .app > .main { touch-action: pan-y pinch-zoom; } }
 /* la page qui sort ne doit pas élargir l'écran (la barre du bas partirait avec) */
 .tab-slide .app { overflow-x: clip; }
 @supports not (overflow: clip) { html.tab-slide { overflow-x: hidden; } }
