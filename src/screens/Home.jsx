@@ -23,6 +23,7 @@ import { flameTier, FLAME_TIERS, levelFor } from '../lib/game.js';
 import { addDays, dayKey, longToday, parseDay, diffDays, prettyDay } from '../lib/dates.js';
 import { currentProgramme, isNextWeek } from '../lib/sciColle.js';
 import { Mascot, MascotSheet, dailyLine, mascotName, stagesOf, stageFor, Typed, TAP_LINES } from '../components/Mascot.jsx';
+import { SubjIco, subjColor } from '../components/Subject.jsx';
 
 const LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
@@ -215,7 +216,7 @@ export function Home() {
                     const subj = kv.subjects.find((x) => x.id === ex.subjectId);
                     return (
                       <a class={`ex-row ${done ? 'done' : ''}`} href={done ? `#/ex/${encodeURIComponent(ex.id)}` : `#/session?s=${encodeURIComponent(ex.subjectId)}`}>
-                        <span class="ex-num" style={subj ? { color: `color-mix(in srgb, ${subj.color} 50%, var(--ink))` } : null}>{ex.num}</span>
+                        <span class="ex-num" style={subj ? { color: `color-mix(in srgb, ${subjColor(subj.id, subj.color)} 72%, var(--ink))` } : null}>{ex.num}</span>
                         <div class="grow">
                           <div class="tiny faint">{subj?.short || subj?.name} · {s.library.chapterMap.get(ex.chapterKey)?.label}</div>
                           <div class="small" style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ex.title || ex.section || 'Exercice'}</div>
@@ -238,7 +239,7 @@ export function Home() {
                 <div class="deck-row">
                   {decks.map(({ subj, c }) => (
                     <a class={`deck-chip ${c.todo ? '' : 'done'}`} href={subj.id === 'anglais' ? '#/deck/anglais' : c.todo ? `#/review/${encodeURIComponent(subj.id)}` : `#/deck/${encodeURIComponent(subj.id)}`}>
-                      <span class="deck-ic" style={{ background: `color-mix(in srgb, ${subj.color} 22%, var(--surface))`, color: subj.color }}><Icon name="cards" size={18} /></span>
+                      <SubjIco subj={subj} size={36} />
                       <div class="grow">
                         <b class="small">{subj.short || subj.name}</b>
                         <div class="tiny muted">{c.todo ? `${c.todo} à revoir` : 'à jour ✓'}</div>
@@ -351,7 +352,7 @@ function DayPlan({ plan, bySubject }) {
         <div class="subj-plan">
           {bySubject.map(({ subj, done, total }) => (
             <div class="sp-row">
-              <span class="sp-dot" style={{ background: subj.color }} />
+              <SubjIco subj={subj} size={24} />
               <b class="small grow">{subj.short || subj.name}</b>
               <span class="meter-sm"><i style={{ width: `${total ? (done / total) * 100 : 0}%`, background: subj.color }} /></span>
               <span class="tiny sp-n">{done}/{total}</span>
@@ -424,7 +425,7 @@ function Mastery() {
       <div class="card stack" style={{ gap: 12 }}>
         {rows.map((r) => (
           <a class="mastery-row" href={`#/library?s=${encodeURIComponent(r.subj.id)}`}>
-            <div class="row between"><b class="small"><span class="sp-dot" style={{ background: r.subj.color }} /> {r.subj.name}</b><span class="tiny faint">{r.exs ? `${r.ex.mastered || 0}/${r.exs} exos` : ''}{r.exs && r.cards ? ' · ' : ''}{r.cards ? `${r.ca.mastered || 0}/${r.cards} cartes` : ''}</span></div>
+            <div class="row between"><b class="small"><SubjIco subj={r.subj} size={20} /> {r.subj.name}</b><span class="tiny faint">{r.exs ? `${r.ex.mastered || 0}/${r.exs} exos` : ''}{r.exs && r.cards ? ' · ' : ''}{r.cards ? `${r.ca.mastered || 0}/${r.cards} cartes` : ''}</span></div>
             {r.exs > 0 && bar(r.ex, r.exs)}
             {r.cards > 0 && bar(r.ca, r.cards)}
           </a>

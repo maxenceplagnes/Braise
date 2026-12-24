@@ -11,6 +11,7 @@ import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { ColumnChart, LineChart, SegBar, Legend, DataTable } from '../components/Charts.jsx';
 import { Grades } from './Grades.jsx';
 import { CARD_MIN_SEC, EX_SEC_PER_STAR, FAST_EX_PER_DAY, CARDS_DAY, EX_DAY, FOCUS_DAY, COLLES_PER_DAY, SUSPECT_DAY, SUSPECT_SHARE, PENALTIES } from '../lib/fair.js';
+import { SubjIco } from '../components/Subject.jsx';
 
 const PERIODS = [[7, '7 j'], [30, '30 j'], [90, '90 j'], [0, 'Tout']];
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -32,7 +33,7 @@ function Filters({ subject, setSubject, period, setPeriod, subjects, showPeriod 
       <div class="tabs" style={{ padding: '2px 2px 6px' }}>
         <button class={`tab ${subject === null ? 'on' : ''}`} onClick={() => setSubject(null)}>Toutes</button>
         {subjects.map((x) => (
-          <button class={`tab ${subject === x.id ? 'on' : ''}`} onClick={() => setSubject(x.id)}><span class="sw" style={{ background: x.color }} />{x.short || x.name}</button>
+          <button class={`tab ${subject === x.id ? 'on' : ''}`} onClick={() => setSubject(x.id)}><SubjIco subj={x} />{x.short || x.name}</button>
         ))}
       </div>
       {showPeriod && (

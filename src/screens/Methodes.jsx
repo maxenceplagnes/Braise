@@ -7,10 +7,11 @@ import { METHODES, METHODE_BY_ID } from '../data/methodes.js';
 import { normRef } from '../lib/refCards.js';
 import { dayKey } from '../lib/dates.js';
 import { MethodCard, methodTopicsFor, Tx } from '../components/Declic.jsx';
-import { Icon, Glyph, Back, Lab } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
+import { SubjIco } from '../components/Subject.jsx';
 
 const DAY = 864e5;
-const SUBJECTS = [['maths', '📐 Maths'], ['physique', '⚛️ Physique-chimie']];
+const SUBJECTS = [['maths', 'Maths'], ['physique', 'Physique-chimie']];
 
 /** Le contenu d'un déclic suivi : celui de la banque, ou celui noté par l'élève. */
 export const declicContent = (d) => (d.ref ? METHODE_BY_ID[d.ref] : d.quand ? { id: d.id, quand: d.quand, declic: d.declic, detail: '' } : null);
@@ -70,7 +71,7 @@ function Hub({ subject: s0 }) {
         </div>
         <a class={`btn ${due ? 'primary' : 'outline'} small`} href="#/methodes/rev"><Icon name="flip" size={15} /> Réviser</a>
       </div>
-      <div class="seg small-seg ph-seg">{SUBJECTS.map(([id, l]) => <button class={subject === id ? 'on' : ''} onClick={() => setSubject(id)}><Lab t={l} /></button>)}</div>
+      <div class="seg small-seg ph-seg">{SUBJECTS.map(([id, l]) => <button class={subject === id ? 'on' : ''} onClick={() => setSubject(id)}><SubjIco id={id} />{l}</button>)}</div>
       {weak.length > 0 && !q && (
         <div class="card tint">
           <h3 style={{ marginTop: 0 }}>À travailler en priorité</h3>

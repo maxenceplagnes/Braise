@@ -9,6 +9,7 @@ import { ClassShelf } from './Account.jsx';
 import { hasMindMap } from './MindMap.jsx';
 import { takeDropped } from '../components/DropZone.jsx';
 import { AiSplitButton, countsLabel } from '../components/AiSplit.jsx';
+import { SubjIco, subjColor } from '../components/Subject.jsx';
 
 const KIND_LABEL = { td: 'Fiche de TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
 const STATUS_COLORS = { mastered: 'var(--st-mastered)', learning: 'var(--st-learning)', due: 'var(--st-due)', new: 'var(--surface-2)' };
@@ -59,7 +60,7 @@ function ImportSheet({ subjectId: initialSubject, onClose, initialFiles = null }
         <div class="tabs" style={{ margin: '4px 0 10px' }}>
           {subjects.map((x) => (
             <button class={`tab ${x.id === subjectId ? 'on' : ''}`} disabled={busy} onClick={() => setSubjectId(x.id)}>
-              <span class="sw" style={{ background: x.color }} />{x.short || x.name}
+              <SubjIco subj={x} />{x.short || x.name}
             </button>
           ))}
         </div>
@@ -145,7 +146,7 @@ function AddSubjectSheet({ onClose }) {
       <p class="small muted">Chaque matière a sa bibliothèque et son propre paquet de cartes. Le découpage repère les « Exercice n » (numérotés 3.17 ou 1, 2, 3…), la difficulté en ★ ou en ●○○, et les encadrés du cours.</p>
       <div class="row wrap" style={{ margin: '14px 0' }}>
         {available.map((p) => (
-          <button class="tab" onClick={() => { addSubject(p); onClose(p.id); }}><span class="sw" style={{ background: p.color }} />{p.name}</button>
+          <button class="tab" onClick={() => { addSubject(p); onClose(p.id); }}><SubjIco subj={p} />{p.name}</button>
         ))}
       </div>
       <div class="row">
@@ -191,7 +192,7 @@ export function Library({ query }) {
       <div class="tabs">
         {s.kv.subjects.map((x) => (
           <button class={`tab ${x.id === subj.id ? 'on' : ''}`} onClick={() => setSubject(x.id)}>
-            <span class="sw" style={{ background: x.color }} />{x.short || x.name}
+            <SubjIco subj={x} />{x.short || x.name}
           </button>
         ))}
         <button class="tab" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Matière</button>
@@ -229,7 +230,7 @@ export function Library({ query }) {
             return (
               <div class="card">
                 <a class="chapter-card" href={`#/chapter/${encodeURIComponent(ch.key)}`} style={{ textDecoration: 'none' }}>
-                  <span class="chapter-num" style={{ background: `linear-gradient(140deg, ${subj.color}, color-mix(in srgb, ${subj.color} 60%, #7d5cf0))` }}>{ch.short}</span>
+                  <span class="chapter-num" style={{ background: subjColor(subj.id, subj.color) }}>{ch.short}</span>
                   <div class="grow">
                     {ch.label !== ch.short && <div class="eyebrow">{ch.label}</div>}
                     <h3 style={{ fontSize: 'var(--fs-lg)' }}>{ch.title || 'Sans titre'}</h3>

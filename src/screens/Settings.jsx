@@ -16,6 +16,7 @@ import { VoiceSettings } from '../components/VoiceHelp.jsx';
 import { getGeminiKey } from '../lib/gemini.js';
 import { reminderSupport, askPermission } from '../lib/reminder.js';
 import { safeImg } from '../lib/safe.js';
+import { SubjIco } from '../components/Subject.jsx';
 
 // Réglages : une page d'accueil (catégories) et une sous-page par catégorie (#/settings?p=…).
 const PAGES = [
@@ -315,7 +316,7 @@ export function Settings({ query }) {
           const n = s.docs.filter((d) => d.subjectId === x.id).length;
           return (
             <div class="set-row">
-              <span class="row"><span style={{ width: 12, height: 12, borderRadius: '50%', background: x.color }} /> <b>{x.name}</b></span>
+              <span class="row"><SubjIco subj={x} size={26} /> <b>{x.name}</b></span>
               <span class="row small muted">{n} document{n > 1 ? 's' : ''}
                 {n === 0 && x.id !== 'maths' && <button class="btn icon ghost" onClick={() => removeSubject(x.id)} aria-label="Retirer"><Icon name="trash" size={16} /></button>}
               </span>

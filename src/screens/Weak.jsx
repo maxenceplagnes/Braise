@@ -6,6 +6,7 @@ import { useStore, getState, programmes, programmeChapters } from '../lib/store.
 import { weakPoints, summary, cardLabel } from '../lib/weak.js';
 import { MathText } from '../components/MathText.jsx';
 import { Icon, Glyph } from '../components/Icon.jsx';
+import { SubjIco } from '../components/Subject.jsx';
 
 const LEVEL = {
   high: { label: 'Priorité', cls: 'wk-high' },
@@ -78,7 +79,7 @@ function ChapterMap({ list, subjects }) {
       </div>
       {bySubj.map(({ sb, rows }) => (
         <div style={{ marginTop: 12 }}>
-          <div class="small" style={{ fontWeight: 800, marginBottom: 8 }}><span class="sw" style={{ background: sb.color }} /> {sb.name}</div>
+          <div class="small" style={{ fontWeight: 800, marginBottom: 8 }}><SubjIco subj={sb} /> {sb.name}</div>
           <div class="wk-map">
             {rows.map((r) => (
               <a class={`wk-tile ${LEVEL[r.level].cls}`} href={`#/chapter/${encodeURIComponent(r.chapter.key)}`} title={`${rowTitle(r)} — ${summary(r) || LEVEL[r.level].label}`}>

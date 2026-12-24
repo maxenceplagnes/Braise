@@ -12,6 +12,7 @@ import { siLinkCode } from '../lib/store.js';
 import { siLinkUrl } from '../lib/siSource.js';
 import { SiSyncCard } from './SI.jsx';
 import { safeHref } from '../lib/safe.js';
+import { SubjIco } from '../components/Subject.jsx';
 
 export const KINDS = [
   ['cours', 'Cours', '📘'],
@@ -46,7 +47,7 @@ const TOOLS = [
   ['#/gammes?tab=physique', '⚛️', 'Physique express', 'Unités, constantes, ordres de grandeur'],
   ['#/gammes', '⚡', 'Gammes de calcul', 'Dérivées, primitives, DL…'],
   ['#/si?tab=formules', '⚙️', 'Formulaire de SI', 'Cinématique, liaisons, automatique…'],
-  ['#/deck/anglais', '🇬🇧', 'Anglais', 'Vocabulaire, grammaire, verbes'],
+  ['#/deck/anglais', '🔤', 'Anglais', 'Vocabulaire, grammaire, verbes'],
 ];
 
 function LinkRow({ l, onDelete, tag }) {
@@ -203,7 +204,7 @@ export function Resources({ query }) {
             </label>
             <div class="chips res-chips" role="group" aria-label="Matière">
               <button class={`chip-btn ${subj === 'all' ? 'on' : ''}`} onClick={() => setSubj('all')}>Toutes</button>
-              {usedSubjects.map((x) => <button class={`chip-btn ${subj === x.id ? 'on' : ''}`} onClick={() => setSubj(x.id)}><span class="sw" style={{ background: x.color }} />{x.short || x.name}</button>)}
+              {usedSubjects.map((x) => <button class={`chip-btn ${subj === x.id ? 'on' : ''}`} onClick={() => setSubj(x.id)}><SubjIco subj={x} size={20} />{x.short || x.name}</button>)}
             </div>
             <div class="chips res-chips" role="group" aria-label="Type">
               <button class={`chip-btn ${kind === 'all' ? 'on' : ''}`} onClick={() => setKind('all')}>Tout</button>
@@ -220,7 +221,7 @@ export function Resources({ query }) {
         )}
         {groups.map((g) => (
           <div class="res-group">
-            <div class="res-gh"><span class="sw" style={{ background: g.subj.color }} />{g.subj.name}<span class="faint"> · {g.list.length}</span></div>
+            <div class="res-gh"><SubjIco subj={g.subj} />{g.subj.name}<span class="faint"> · {g.list.length}</span></div>
             <div class="list res-docs">
               {g.list.map((d) => (
                 <a class="res-doc" href={`#/read/${encodeURIComponent(d.id)}`}>

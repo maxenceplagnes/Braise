@@ -241,6 +241,8 @@ src/
 - 7 tailles de texte (`--fs-xs` à `--fs-2xl`) et 3 arrondis (`--r`, `--r-sm`, `--r-xs`), définis en haut de `styles.css`. Pas de taille écrite à la main, sauf les très gros chiffres.
 - Texte lisible : contraste d'au moins 4,5. Pour un texte coloré, prendre les variantes `--sky-t`, `--mint-t`, `--rose-t`, `--danger`…, pas la couleur vive.
 - Menus et boutons : des icônes (`<Icon>` ou `<Glyph e="📚" />`). Les emojis restent pour la flamme, la mascotte, la boutique et les récompenses.
+- Matière : toujours `<SubjIco id="maths" />` (ou `subj={matière}`), dans `components/Subject.jsx` : un logo et une couleur par matière, les mêmes partout.
+- Le contraste est vérifié par `npm run test:e2e lisibilite` (28 écrans, clair et sombre).
 - Écran secondaire : `<Back href="…">` au-dessus du titre.
 
 Stack : Preact + Vite, pdf.js, IndexedDB, PWA (Workbox), Firebase (optionnel).

@@ -17,6 +17,9 @@ const item = (cat, id) => ITEM_BY_ID[id] || ITEM_BY_ID[DEFAULT_EQUIP[cat]];
 const cos = (m, cat) => item(cat, m?.profile?.cosmetics?.[cat]);
 
 /** Style du pseudo selon la couleur achetée. */
+// jaunes et verts plus foncés : l'initiale blanche reste lisible
+const avColor = (h) => `hsl(${h} 55% ${h > 40 && h < 200 ? 33 : 42}%)`;
+
 export function nameStyle(m) {
   const it = cos(m, 'namefx');
   if (!it || it.id === 'name:default') return null;
@@ -48,7 +51,7 @@ export function FramedAvatar({ m, size = 36, onClick, status }) {
   const photo = safeImg(m?.photo);
   const inner = photo
     ? <img class="avatar" style={st} src={photo} alt="" referrerpolicy="no-referrer" loading="lazy" />
-    : <span class="avatar initial" style={{ ...st, '--av': `hsl(${hue(m?.uid || m?.name)} 55% 52%)` }}>{(m?.name || '?')[0].toUpperCase()}</span>;
+    : <span class="avatar initial" style={{ ...st, '--av': avColor(hue(m?.uid || m?.name)) }}>{(m?.name || '?')[0].toUpperCase()}</span>;
   const Tag = onClick ? 'button' : 'span';
   return (
     <Tag class={`fav frame-${frame} ${onClick ? 'fav-btn' : ''} ${status ? 'has-pres' : ''}`} style={{ '--fs': `${size}px` }} onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined} aria-label={onClick ? `Profil de ${m?.name || ''}` : undefined}>

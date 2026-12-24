@@ -7,6 +7,7 @@ import { addDays, dayKey, parseDay } from '../lib/dates.js';
 import { Sheet } from '../components/Toasts.jsx';
 import { Icon, Glyph } from '../components/Icon.jsx';
 import { mascotSay } from '../components/Mascot.jsx';
+import { SubjIco } from '../components/Subject.jsx';
 
 export const GRADE_KINDS = [['ds', 'DS'], ['dm', 'DM'], ['interro', 'Interro'], ['blanc', 'Concours blanc']];
 const kindLabel = (k) => GRADE_KINDS.find((x) => x[0] === k)?.[1] || 'Note';
@@ -107,7 +108,7 @@ export function Grades({ query }) {
             const sj = subjOf(g.subject);
             return (
               <button class="list-item grade-row" onClick={() => (g.src === 'grade' ? setEdit(g) : (location.hash = `#/colles?tab=suivi`))}>
-                <span class="grade-dot" style={{ background: sj.color }} />
+                <SubjIco subj={sj} size={28} />
                 <div class="grow" style={{ minWidth: 0 }}>
                   <div class="small art-title">{g.title || `${kindLabel(g.kind)} de ${sj.name.toLowerCase()}`}</div>
                   <div class="tiny faint">{g.kind === 'colle' ? 'Colle' : kindLabel(g.kind)} · {shortDate(g.date)}{g.coef && g.coef !== 1 ? ` · coef ${fmt(g.coef)}` : ''}{g.rank ? ` · ${g.rank}${g.rank === 1 ? 'ᵉʳ' : 'ᵉ'}${g.of ? ` / ${g.of}` : ''}` : ''}{g.classAvg != null ? ` · classe ${fmt(g.classAvg)}` : ''}</div>
@@ -316,7 +317,7 @@ function GradeSheet({ g, subs, onClose }) {
               <span class="tiny faint"> {autoWeak ? '(proposé car la note est sous 10 ou sous la moyenne de la classe)' : '(activé d’office sous 10/20)'}</span>
             </span>
           </label>
-          {rescueOn && !validChs.length && <span class="tiny" style={{ color: 'var(--rose)' }}>Choisis au moins un chapitre pour le rattrapage.</span>}
+          {rescueOn && !validChs.length && <span class="tiny" style={{ color: 'var(--rose-t)' }}>Choisis au moins un chapitre pour le rattrapage.</span>}
         </div>
       )}
       <label class="field"><span>Ce que je retiens (facultatif)</span><textarea rows="2" value={f.comment} onInput={up('comment')} placeholder="ex. perdu des points sur les justifications de convergence" /></label>

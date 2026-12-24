@@ -6,9 +6,10 @@ import { useEffect, useState } from 'preact/hooks';
 import { useStore, deckStats } from '../lib/store.js';
 import { SubjectDecks } from './Cards.jsx';
 import { CardImportSheet } from '../components/CardImport.jsx';
-import { Icon, Glyph, Lab } from '../components/Icon.jsx';
+import { Icon, Glyph } from '../components/Icon.jsx';
 import { TOOL_SUBJECTS } from '../components/ToolsLink.jsx';
 import { weekId } from '../lib/tournures.js';
+import { SubjIco, subjColor } from '../components/Subject.jsx';
 
 const DAY = 864e5;
 const todo = (id, sub) => { try { return deckStats(id, null, sub ? { sub } : {}).todo || null; } catch { return null; } };
@@ -176,7 +177,7 @@ export function Outils({ query, cards = false }) {
     return () => removeEventListener('hashchange', on);
   }, []);
   return (
-    <div>
+    <div class="subj-page" style={{ '--sc': subjColor(tab) }}>
       <div class="page-head">
         <div>
           <div class="eyebrow">Boîte à outils</div>
@@ -184,7 +185,7 @@ export function Outils({ query, cards = false }) {
         </div>
       </div>
       <div class="subtabs colle-tabs ol-tabs" ref={bar}>
-        {TOOL_SUBJECTS.map(([id, label]) => <button class={tab === id ? 'on' : ''} onClick={() => go(id)}><Lab t={label} />{dueIn(id) > 0 && <span class="ol-tab-n" title="Cartes à revoir">{dueIn(id)}</span>}</button>)}
+        {TOOL_SUBJECTS.map(([id, label]) => <button class={tab === id ? 'on' : ''} onClick={() => go(id)}><SubjIco id={id} />{label}{dueIn(id) > 0 && <span class="ol-tab-n" title="Cartes à revoir">{dueIn(id)}</span>}</button>)}
       </div>
       <div class="stack" style={{ marginTop: 14 }}>
         {s.kv.subjects.some((x) => decks.includes(x.id)) && (

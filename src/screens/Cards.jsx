@@ -26,6 +26,7 @@ import { cardSpeech } from '../lib/cardSpeech.js';
 import { THEME_BY_ID } from '../data/vocab.js';
 import { GRAMMAR_BY_ID } from '../data/grammar.js';
 import { safeBack } from '../lib/safe.js';
+import { SubjIco } from '../components/Subject.jsx';
 
 /** Compare une réponse écrite à la solution (plusieurs solutions séparées par / ou ;). */
 const simplify = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, "'").replace(/\(.*?\)/g, '').replace(/[^a-z0-9' ]+/g, ' ').replace(/\b(to|a|an|the)\b/g, ' ').replace(/\s+/g, ' ').trim();
@@ -331,7 +332,7 @@ function DeckCard({ subj, c, onAdd }) {
   return (
     <div class="card deck">
       <div class="row" style={{ alignItems: 'flex-start' }}>
-        <span class="deck-ic" style={{ background: `color-mix(in srgb, ${subj.color} 22%, var(--surface))`, color: subj.color }}><Icon name="cards" size={22} /></span>
+        <SubjIco subj={subj} size={42} />
         <div class="grow">
           <h3 style={{ fontSize: 'var(--fs-lg)' }}>{subj.name}</h3>
           <div class="small muted">{c.total ? `${c.total} cartes · ${c.mastered} sues` : 'Paquet vide'}{subj.id === 'anglais' ? ' · vocabulaire (deux sens) et grammaire' : ''}</div>
@@ -660,7 +661,7 @@ export function Review({ subjectId, query }) {
         <span class="tiny faint" style={{ minWidth: 44, textAlign: 'right' }}>{done + 1}/{total}</span>
       </div>
       <div class="row between small muted" style={{ margin: '6px 2px 10px' }}>
-        <span><span class="sw" style={{ background: subj.color }} /> {subj.short || subj.name}{ch ? ` · ${ch.si ? ch.title : ch.label}` : ''}{sub === 'grammar' ? ' · grammaire' : sub === 'vocab' ? ' · vocabulaire' : sub === 'formules' ? ' · formulaire' : ''}{listId ? ` · ${THEME_BY_ID[listId]?.name || GRAMMAR_BY_ID[listId]?.name || ''}` : ''}</span>
+        <span><SubjIco subj={subj} size={20} /> {subj.short || subj.name}{ch ? ` · ${ch.si ? ch.title : ch.label}` : ''}{sub === 'grammar' ? ' · grammaire' : sub === 'vocab' ? ' · vocabulaire' : sub === 'formules' ? ' · formulaire' : ''}{listId ? ` · ${THEME_BY_ID[listId]?.name || GRAMMAR_BY_ID[listId]?.name || ''}` : ''}</span>
         {!s.cardSrs.has(card.id) && <span class="chip new">Nouvelle</span>}
       </div>
       <div class="flash rise" key={card.id + ':' + queue.length}>

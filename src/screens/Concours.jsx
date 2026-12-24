@@ -23,6 +23,7 @@ import { printExam } from '../components/PrintDocs.jsx';
 import { useNow, useWakeLock, useHideTimer, TimeLabel, buzz } from './Colle.jsx';
 import { Md, CodeEditor, Console } from './Info.jsx';
 import { ModelAnswer } from './Philo.jsx';
+import { SubjIco } from '../components/Subject.jsx';
 
 export const EPREUVES = [
   { id: 'maths', name: 'Mathématiques', ico: '📐', type: 'sci', coef: 3 },
@@ -103,7 +104,7 @@ function Hub() {
       <p class="small muted" style={{ marginTop: -6 }}>Une vraie épreuve par matière : sujet complet, barème sur 20, chrono de 1 h à 4 h, et le corrigé seulement à la fin. Passe les cinq épreuves dans la même période pour obtenir ta moyenne de concours blanc.</p>
       {run && (
         <a class="card cb-resume row" style={{ gap: 12 }} href="#/concours/run">
-          <span class="cb-ico"><Glyph e={EP[run.ep]?.ico} /></span>
+          <SubjIco id={run.ep} size={40} />
           <div class="grow"><b>{run.step === 'corr' ? 'Correction à terminer' : 'Épreuve en cours'}</b><div class="tiny muted">{EP[run.ep]?.name} · {durLabel(run.dur)}</div></div>
           <span class="btn primary small">Reprendre</span>
         </a>
@@ -147,7 +148,7 @@ function EpList({ eps, live = true }) {
         const href = ep.type === 'syn' && !done ? '#/concours/e/anglais' : `#/concours/e/${ep.id}`;
         return (
           <a class="list-item" href={live ? href : undefined}>
-            <span class="cb-ico"><Glyph e={ep.ico} /></span>
+            <SubjIco id={ep.id} size={40} />
             <div class="grow">
               <b class="small">{ep.name}</b>
               <div class="tiny faint">coef {ep.coef}{done ? ` · ${prettyDay(dayKey(done.ts))}` : ''}</div>
@@ -191,7 +192,7 @@ function EpDetail({ e }) {
   return (
     <div class="cb-detail">
       <div class="row between" style={{ gap: 8 }}>
-        <b class="small"><Glyph e={ep?.ico} /> {ep?.name}{e.title ? ` · ${e.title}` : ''}</b>
+        <b class="small"><SubjIco id={ep?.id} size={20} /> {ep?.name}{e.title ? ` · ${e.title}` : ''}</b>
         <span class="row" style={{ gap: 6 }}>
           <span class="chip">{note(e.note)}/20</span>
           <button class="btn icon ghost small" aria-label="Supprimer cette épreuve" onClick={() => { if (confirm('Supprimer cette épreuve du concours blanc ?')) deleteConcours(e.id); }}><Icon name="trash" size={14} /></button>
@@ -290,7 +291,7 @@ function Setup({ ep }) {
       <div class="page-head">
         <div>
           <Back href="#/concours">Concours blanc</Back>
-          <div class="eyebrow"><Glyph e={ep.ico} /> Épreuve · coef {ep.coef}</div>
+          <div class="eyebrow"><SubjIco id={ep.id} size={20} /> Épreuve · coef {ep.coef}</div>
           <h1>{ep.name}</h1>
         </div>
       </div>
@@ -368,7 +369,7 @@ function ManualSheet({ ep, onClose }) {
   };
   return (
     <Sheet onClose={onClose}>
-      <h3 style={{ marginTop: 0 }}><Glyph e={ep.ico} /> Note de {ep.name.toLowerCase()}</h3>
+      <h3 style={{ marginTop: 0 }}><SubjIco id={ep.id} size={26} /> Note de {ep.name.toLowerCase()}</h3>
       <p class="small muted">Pour une épreuve passée sur papier ou au lycée : elle compte dans la moyenne de ton concours blanc.</p>
       <label class="small">Note sur 20<input class="input" inputMode="decimal" value={v} onInput={(e) => setV(e.target.value)} placeholder="12,5" /></label>
       <label class="row small" style={{ gap: 8, margin: '10px 0' }}><input type="checkbox" checked={grade} onChange={(e) => setGrade(e.target.checked)} /> L’ajouter aussi à mes notes</label>
@@ -411,7 +412,7 @@ function Run() {
     <div class="stack">
       <div class="session-top">
         <a class="btn icon ghost" href="#/concours" aria-label="Quitter" onClick={quit}><Icon name="close" /></a>
-        <div class="grow small muted"><Glyph e={ep.ico} /> {ep.name} · {run.step === 'run' ? 'épreuve en cours' : 'correction'}</div>
+        <div class="grow small muted"><SubjIco id={ep.id} size={20} /> {ep.name} · {run.step === 'run' ? 'épreuve en cours' : 'correction'}</div>
         {run.step === 'run' && <TimeLabel hide={hideT} onToggle={toggleT} over={left < 600}>{hms(left)}</TimeLabel>}
       </div>
       {run.step === 'run' && run.items.length > 1 && (

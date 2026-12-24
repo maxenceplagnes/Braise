@@ -10,6 +10,7 @@ import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { progName } from './Colles.jsx';
 import { CalendarExportSheet, AddEventToCalendar } from '../components/CalendarExport.jsx';
+import { SubjIco } from '../components/Subject.jsx';
 
 const DAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -38,6 +39,7 @@ export function EventRow({ e, today, onClick }) {
     <button class={`ev ${evTone(e)} ${past ? 'past' : ''} ${e.kind === 'course' ? 'course' : ''}`} onClick={onClick}>
       <span class="ev-time">{e.allDay || !e.start ? <span class="tiny">Journée</span> : <><b>{hhmm(e.start)}</b>{e.end && <span>{hhmm(e.end)}</span>}</>}</span>
       <span class="ev-bar" />
+      <SubjIco id={e.subject || (e.kind === 'ds' ? 'autre' : null)} size={26} class="ev-ico" />
       <span class="ev-body">
         <span class="ev-title">{e.kind === 'ds' && <><Glyph e="📝" /> </>}{e.title}{e.weekLetter && <span class="ev-ab">sem. {e.weekLetter}</span>}</span>
         {(e.who || e.room) && <span class="ev-sub">{[e.who, e.room && `salle ${e.room}`].filter(Boolean).join(' · ')}</span>}
@@ -328,7 +330,7 @@ function EventSheet({ e, onClose, onEdit }) {
   }
   return (
     <Sheet onClose={onClose}>
-      <div class="eyebrow"><Glyph e={info.emoji} /> {KIND_LABEL[e.kind] || 'Événement'} · {n === 0 ? 'aujourd’hui' : n > 0 ? inDays(n) : `il y a ${-n} j`}</div>
+      <div class="eyebrow"><SubjIco id={e.subject || 'autre'} size={22} /> {KIND_LABEL[e.kind] || 'Événement'} · {n === 0 ? 'aujourd’hui' : n > 0 ? inDays(n) : `il y a ${-n} j`}</div>
       <h2 style={{ marginTop: 4 }}>{e.title}</h2>
       <div class="ev-facts">
         <div><Icon name="clock" size={16} /> {longDate(e.date).replace(/^./, (c) => c.toUpperCase())}{e.allDay || !e.start ? '' : `, ${timeRange(e)}`}{durationMin(e) ? <span class="faint"> ({fmtDur(durationMin(e))})</span> : null}</div>
@@ -468,7 +470,7 @@ export function UpcomingCard() {
         return (
           <div class={`up-row ${evTone(e)}`}>
             <span class="up-when"><b>{n === 0 ? 'Auj.' : n === 1 ? 'Demain' : DAYS[dowOf(e.date)].slice(0, 3) + '.'}</b><span>{e.allDay || !e.start ? '' : hhmm(e.start)}</span></span>
-            <span class="ev-bar" />
+            <SubjIco id={e.subject || 'autre'} size={26} />
             <span class="grow small"><b>{e.title}</b>{e.who ? <span class="faint"> · {e.who}</span> : ''}{e.room ? <span class="faint"> · {e.room}</span> : ''}</span>
           </div>
         );

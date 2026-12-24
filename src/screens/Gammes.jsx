@@ -14,6 +14,7 @@ import { Confetti } from '../components/Toasts.jsx';
 import { mascotSay } from '../components/Mascot.jsx';
 import { printNode } from '../lib/print.jsx';
 import { dayKey, addDays } from '../lib/dates.js';
+import { SubjIco } from '../components/Subject.jsx';
 
 // d : formules en taille « display » (fractions lisibles dans les choix)
 const disp = (t) => (t.includes('$$') ? t : t.replace(/\$([^$]+)\$/g, (_, x) => `$\\displaystyle ${x}$`));
@@ -70,8 +71,8 @@ function Hub({ query }) {
         </div>
       </div>
       <div class="seg wide-seg">
-        <button class={tab === 'maths' ? 'on' : ''} onClick={() => go('maths')}><Glyph e="📐" /> Calcul</button>
-        <button class={tab === 'physique' ? 'on' : ''} onClick={() => go('physique')}><Glyph e="⚛️" /> Physique</button>
+        <button class={tab === 'maths' ? 'on' : ''} onClick={() => go('maths')}><SubjIco id="maths" />Calcul</button>
+        <button class={tab === 'physique' ? 'on' : ''} onClick={() => go('physique')}><SubjIco id="physique" />Physique</button>
       </div>
       <div class="card tint gm-sum row" style={{ gap: 12 }}>
         <span class="gm-sum-ic"><Glyph e="⚡" /></span>

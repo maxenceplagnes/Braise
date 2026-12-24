@@ -148,13 +148,13 @@ export function ExercisePlayer({ ex, onRated, position }) {
 
       {hint && ex.hint && (
         <div class="rise">
-          <div class="part-label"><span class="tag" style={{ background: 'var(--lilac-soft)', color: 'var(--lilac)' }}><Icon name="bulb" size={16} /></span> Indication</div>
+          <div class="part-label"><span class="tag" style={{ background: 'var(--lilac-soft)', color: 'var(--lilac-t)' }}><Icon name="bulb" size={16} /></span> Indication</div>
           <Crop part={ex.hint} variant="hint" />
         </div>
       )}
       {corr && ex.correction && (
         <div class="rise">
-          <div class="part-label"><span class="tag" style={{ background: 'var(--mint-soft)', color: 'var(--mint)' }}><Icon name="key" size={16} /></span> Correction{ex.label ? ` — ${ex.label}` : ex.title ? ` — ${ex.title}` : ''}</div>
+          <div class="part-label"><span class="tag" style={{ background: 'var(--mint-soft)', color: 'var(--mint-t)' }}><Icon name="key" size={16} /></span> Correction{ex.label ? ` — ${ex.label}` : ex.title ? ` — ${ex.title}` : ''}</div>
           <Crop part={ex.correction} variant="corr" />
         </div>
       )}

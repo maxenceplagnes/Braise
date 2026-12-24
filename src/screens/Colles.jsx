@@ -19,6 +19,7 @@ import { ColleHub, ColleHistory, subjLabel } from './English.jsx';
 import { printProgramme } from '../components/PrintDocs.jsx';
 import { FrenchHub } from './Francais.jsx';
 import { ToolsLink } from '../components/ToolsLink.jsx';
+import { SubjIco, subjColor } from '../components/Subject.jsx';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const short = (d) => { if (!d) return ''; const [, m, j] = d.split('-').map(Number); return `${j} ${MONTHS[m - 1]}`; };
@@ -58,7 +59,7 @@ export function Colles({ query }) {
   // onglets plus larges que l'écran du téléphone : on garde l'onglet actif visible
   const bar = useTabBar(tab);
   return (
-    <div>
+    <div class="subj-page" style={{ '--sc': subjColor(tab) }}>
       <div class="page-head">
         <div>
           <div class="eyebrow">Colles</div>
@@ -67,11 +68,11 @@ export function Colles({ query }) {
         <a class="btn outline small" href={`#/outils?s=${['maths', 'physique', 'anglais', 'francais'].includes(tab) ? tab : 'tout'}`}><Icon name="tools" size={16} /> Outils</a>
       </div>
       <div class="subtabs colle-tabs" ref={bar}>
-        <button class={tab === 'maths' ? 'on' : ''} onClick={() => go('maths')}><Glyph e="📐" /> Maths</button>
-        <button class={tab === 'physique' ? 'on' : ''} onClick={() => go('physique')}><Glyph e="⚛️" /> Physique</button>
-        <button class={tab === 'anglais' ? 'on' : ''} onClick={() => go('anglais')}><Glyph e="🇬🇧" /> Anglais</button>
-        <button class={tab === 'francais' ? 'on' : ''} onClick={() => go('francais')}><Glyph e="📖" /> Français</button>
-        <button class={tab === 'suivi' ? 'on' : ''} onClick={() => go('suivi')}><Icon name="history" size={16} /> Suivi</button>
+        <button class={tab === 'maths' ? 'on' : ''} onClick={() => go('maths')}><SubjIco id="maths" />Maths</button>
+        <button class={tab === 'physique' ? 'on' : ''} onClick={() => go('physique')}><SubjIco id="physique" />Physique</button>
+        <button class={tab === 'anglais' ? 'on' : ''} onClick={() => go('anglais')}><SubjIco id="anglais" />Anglais</button>
+        <button class={tab === 'francais' ? 'on' : ''} onClick={() => go('francais')}><SubjIco id="francais" />Français</button>
+        <button class={tab === 'suivi' ? 'on' : ''} onClick={() => go('suivi')}><SubjIco id="suivi" />Suivi</button>
       </div>
       {tab === 'maths' ? <MathsSection /> : tab === 'physique' ? <PhysicsSection /> : tab === 'anglais' ? <ColleHub /> : tab === 'francais' ? <FrenchHub /> : <ColleHistory />}
     </div>

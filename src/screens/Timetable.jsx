@@ -10,6 +10,7 @@ import { loadPdfFromBuffer, renderPage } from '../lib/pdf.js';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { hhmm } from './Planning.jsx';
+import { SubjIco } from '../components/Subject.jsx';
 
 const mondayOf = (day) => addDays(day, -((parseDay(day).getDay() + 6) % 7));
 const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -147,7 +148,7 @@ function SlotSheet({ init, onClose }) {
     <Sheet onClose={onClose}>
       <h2>{isNew ? 'Ajouter un cours' : 'Modifier le cours'}</h2>
       <div class="tt-subjects">
-        {TT_SUBJECTS.map((x) => <button class={`chip-btn s-${x.id} ${f.subject === x.id ? 'on' : ''}`} onClick={() => up({ subject: x.id })}><span><Glyph e={x.emoji} /></span> {x.label}</button>)}
+        {TT_SUBJECTS.map((x) => <button class={`chip-btn s-${x.id} ${f.subject === x.id ? 'on' : ''}`} onClick={() => up({ subject: x.id })}><SubjIco id={x.id} /> {x.label}</button>)}
       </div>
       <div class="seg" style={{ marginTop: 10 }}>{TT_KINDS.map((k) => <button class={f.kind === k.id ? 'on' : ''} onClick={() => up({ kind: k.id })}>{k.label}</button>)}</div>
       {f.subject === 'autre' && <label class="field"><span>Intitulé</span><input value={f.title} onInput={(e) => up({ title: e.target.value })} placeholder="ex. Chimie, Soutien, Khôlle blanche" maxLength={40} /></label>}
