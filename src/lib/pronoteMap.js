@@ -77,7 +77,19 @@ export function parseRelayQr(text) {
 /** Au lancement et au retour dans l'appli : au plus une fois par heure, et moins souvent après des échecs. */
 export function due(c, now = Date.now()) {
   if (!c.acc || !c.relay || (c.edt === false && c.notes === false)) return false;
-  if (['refus', 'secu', 'pin2', 'cle', 'hote', 'acces'].includes(c.errorCode)) return false; // il faut faire quelque chose d'abord
+  if (['refus', 'secu', 'pin2', 'cle', 'hote', 'acces', 'partage'].includes(c.errorCode)) return false; // il faut faire quelque chose d'abord
   const wait = c.errorCode === 'ip' ? 12 : c.fails >= 3 ? 6 : 1;
   return now - (c.lastTry || 0) > wait * HOUR;
 }
+
+/** Lien qui passe un relais à d'autres (la clé est après le « # » : elle n'est envoyée à aucun serveur). */
+export const relayLink = (base, relay, by = '') => `${base}#/pronote?r=${new URL(relay.url).host}~${relay.key}${by ? `&p=${encodeURIComponent(by.slice(0, 30))}` : ''}`;
+export function parseRelayLink(u) {
+  const q = new URLSearchParams(String(u || '').split('?').slice(1).join('?')), m = (q.get('r') || '').match(/^([a-z0-9.-]+)~([0-9a-f]{48})$/i);
+  const url = m && cleanRelayUrl(m[1]);
+  return url ? { url, key: m[2], by: (q.get('p') || '').slice(0, 30) } : null;
+}
+/** Le relais partagé par la classe : un lien de la classe comme les autres, reconnu à son identifiant. */
+export const SHARE_ID = 'pronote';
+export const classRelay = (classroom) => parseRelayLink((classroom?.links || []).find((l) => l.id === SHARE_ID)?.u);
+export const sameRelay = (a, b) => !!a && !!b && a.url === b.url && a.key === b.key;

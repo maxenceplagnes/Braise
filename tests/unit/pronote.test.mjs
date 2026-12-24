@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { lib } from './setup.mjs';
 const faux = createRequire(import.meta.url)('../lib/fauxpronote.cjs');
 const P = await lib('pronoteProto.js');
-const { mergeGrades, toWeek, cleanRelayUrl, parseRelayQr, due } = await lib('pronoteMap.js');
+const { mergeGrades, toWeek, cleanRelayUrl, parseRelayQr, due, relayLink, parseRelayLink, classRelay } = await lib('pronoteMap.js');
 const { timetableEvents, guessSubject } = await lib('timetable.js');
 const { planningEvents } = await lib('planning.js');
 
@@ -88,6 +88,14 @@ test('QR codes et adresses du relais', () => {
   assert.equal(cleanRelayUrl('http://epsilon.moi.workers.dev'), null);
   assert.equal(cleanRelayUrl('n’importe quoi'), null);
   assert.deepEqual(parseRelayQr(`EPSILON-RELAIS https://a.b.dev ${'a'.repeat(48)}`), { url: 'https://a.b.dev', key: 'a'.repeat(48) });
+});
+test('relais partagé : le lien garde l’adresse, la clé et le nom ; un lien quelconque ne donne rien', () => {
+  const r = { url: 'https://epsilon.moi.workers.dev', key: 'b'.repeat(48) }, u = relayLink('https://x.fr/Braise/', r, 'Élodie & co');
+  assert.deepEqual(parseRelayLink(u), { ...r, by: 'Élodie & co' });
+  assert.ok(u.indexOf('#') < u.indexOf(r.key) && u.length <= 500);
+  assert.deepEqual(classRelay({ links: [{ id: 'a', u: 'https://y.fr' }, { id: 'pronote', u }] }), { ...r, by: 'Élodie & co' });
+  for (const x of ['', 'https://y.fr/#/pronote', 'https://y.fr/#/pronote?r=http://a~b', undefined]) assert.equal(parseRelayLink(x), null);
+  assert.equal(classRelay(null), null);
 });
 test('matières : EPS n’est pas de la physique', () => {
   const t = { 'EDUCATION PHYSIQUE ET SPORTIVE': 'eps', 'E.P.S': 'autre', 'PHYSIQUE-CHIMIE': 'physique', 'SCIENCES INDUSTRIELLES': 'si', 'S2I': 'si', 'MATHEMATIQUES': 'maths', 'FRANCAIS-PHILOSOPHIE': 'francais', 'INFORMATIQUE': 'info', 'TIPE': 'tipe' };

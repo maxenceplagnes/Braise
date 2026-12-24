@@ -2,6 +2,7 @@
 // tous les documents importés (cours, TD, corrigés…) à lire tels quels, ceux que la classe
 // partage, et les outils de référence de l'appli.
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { SHARE_ID } from '../lib/pronoteMap.js';
 import { useStore, getState, classDocs, addClassDoc, loadClassroom, setClassLinks, setMyLinks, toast } from '../lib/store.js';
 import { uid } from '../lib/db.js';
 import { syncAvailable } from '../lib/sync.js';
@@ -180,7 +181,8 @@ export function Resources({ query }) {
         <div class="list res-links">
           {!classLinks.some((l) => host(l.u) === host(CLASS_SITE.u)) && <LinkRow l={CLASS_SITE} tag="site" />}
           <LinkRow l={{ t: 'Dossier de SI (cours, sujets, corrigés)', u: siLinkUrl(siLinkCode()), sub: 'repris tout seul dans l’appli' }} tag="site" />
-          {classLinks.map((l) => <LinkRow l={l} tag="class" onDelete={isAdmin ? () => delClass(l) : null} />)}
+          {classLinks.some((l) => l.id === SHARE_ID) && <div class="res-link"><a class="res-link-a" href="#/pronote"><span class="res-link-ico"><Glyph e="🏫" /></span><span class="grow" style={{ minWidth: 0 }}><b>Connecter mon Pronote</b><span class="tiny faint">Emploi du temps et notes dans Epsilon</span></span><Icon name="chevron" size={17} /></a></div>}
+          {classLinks.filter((l) => l.id !== SHARE_ID).map((l) => <LinkRow l={l} tag="class" onDelete={isAdmin ? () => delClass(l) : null} />)}
           {myLinks.map((l) => <LinkRow l={l} onDelete={() => delMine(l)} />)}
         </div>
         <a class="si-res" href="#/si"><SiSyncCard compact /></a>

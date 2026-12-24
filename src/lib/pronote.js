@@ -2,9 +2,9 @@
 // La connexion (jeton, clé du relais) reste sur cet appareil ; seuls les cours et les notes rejoignent
 // la synchro du compte, comme ceux qu'on saisit à la main.
 import { connect, openQr, PronoteError } from './pronoteProto.js';
-import { getState, savePronote, toast } from './store.js';
+import { getState, savePronote, setClassLinks, toast } from './store.js';
 import { addDays, dayKey, parseDay } from './dates.js';
-import { cleanRelayUrl, due, mergeGrades, parseRelayQr, toWeek } from './pronoteMap.js';
+import { classRelay, cleanRelayUrl, due, mergeGrades, parseRelayQr, relayLink, sameRelay, SHARE_ID, toWeek } from './pronoteMap.js';
 import { plural } from './recap.js';
 
 export { cleanRelayUrl, parseRelayQr };
@@ -50,6 +50,19 @@ export async function testRelay(url) {
   const d = await viaRelay(relay, { test: 1 });
   if (d.relais !== 'epsilon') throw new PronoteError('relais', 'Cette adresse n’est pas celle de ton relais Epsilon.');
   setConf({ relay, draftKey: undefined, error: null });
+}
+/** Partager son relais avec la classe (admins), ou arrêter. Les liens de la classe suffisent : rien de plus sur le serveur. */
+export function shareRelay(on) {
+  const s = getState(), { relay } = conf(), rest = (s.classroom?.links || []).filter((l) => l.id !== SHARE_ID);
+  const link = on && { id: SHARE_ID, t: 'Connecter mon Pronote', u: relayLink(location.origin + location.pathname, relay, s.user?.name || '') };
+  return setClassLinks(on ? [link, ...rest] : rest, on ? { icon: '🏫', title: 'Relais partagé avec ta classe', text: 'Tes camarades le trouvent dans Réglages → Pronote.', duration: 5000 } : { icon: '🏫', title: 'Relais retiré de la classe' });
+}
+/** Relais de la classe retiré ou remplacé depuis : on n'en change pas sans demander, une autre personne peut l'avoir installé. */
+function checkShared(relay) {
+  if (!relay?.shared) return;
+  const s = getState(), cl = s.classroom;
+  if (s.kv.settings.classCode && (!cl || cl.cached || cl.error)) return; // pas encore à jour : on ne sait pas
+  if (!sameRelay(classRelay(cl), relay)) throw new PronoteError('partage', 'Ta classe ne partage plus ce relais. Choisis-en un autre pour continuer.');
 }
 /** Passer le relais de l'ordinateur au téléphone, par QR code. */
 export const relayQr = () => { const { relay } = conf(); return relay ? `EPSILON-RELAIS ${relay.url} ${relay.key}` : null; };
@@ -134,6 +147,7 @@ export async function syncPronote({ manual = false } = {}) {
     if (!manual && Date.now() - (c.lastTry || 0) < 60_000) return null;
     setConf({ lastTry: Date.now() });
     try {
+      checkShared(c.relay);
       const keep = ({ user, token, nav }) => setConf({ acc: { ...conf().acc, user, token, nav } });
       const s = await connect(c.acc, (d) => viaRelay(c.relay, d), keep);
       const r = await finish(s, false);

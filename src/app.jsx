@@ -187,7 +187,7 @@ export function App() {
     case 'deck': screen = arg === 'anglais' ? <EnglishDeck query={query} /> : <Deck subjectId={arg} />; narrow = true; break;
     case 'review': screen = <Review subjectId={arg} query={query} key={location.hash} />; narrow = true; break;
     case 'settings': screen = <Settings query={query} />; break;
-    case 'pronote': screen = <Pronote />; narrow = true; break;
+    case 'pronote': screen = <Pronote query={query} />; narrow = true; break;
     case 'avis': screen = <Feedback />; narrow = true; break;
     case 'ressources': screen = <Resources query={query} key={location.hash} />; break;
     case 'erreurs': screen = <Mistakes query={query} key={location.hash} />; narrow = true; break;

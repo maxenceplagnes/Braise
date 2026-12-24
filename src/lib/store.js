@@ -2138,7 +2138,7 @@ function setClassroom(cls, members, { cached = false } = {}) {
   const uid = state.user?.uid;
   const prev = state.classroom?.code === cls.code ? state.classroom : null;
   const next = {
-    ...(prev || {}), ...cls, error: null, cached,
+    ...(prev || {}), links: null, pinned: null, ...cls, error: null, cached, // un champ effacé sur le serveur l'est aussi ici
     members: members || prev?.members || null,
     me: { admin: (cls.admins || []).includes(uid), owner: cls.owner === uid },
   };

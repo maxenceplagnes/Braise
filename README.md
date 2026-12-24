@@ -161,11 +161,15 @@ Les règles de sécurité sont dans `firestore.rules` : à coller dans *Firestor
 
 ### Pronote (bêta)
 Réglages → Pronote synchronise l'emploi du temps (cette semaine et les 3 suivantes, salles, cours annulés) et les
-notes, avec le QR code de l'espace élève. Un site n'a pas le droit de parler directement à Pronote : chaque élève
-installe son propre **relais**, un Worker Cloudflare gratuit (`relais/pronote-worker.js`). L'appli prépare le code à
+notes, avec le QR code de l'espace élève. Un site n'a pas le droit de parler directement à Pronote : il faut un
+**relais**, un Worker Cloudflare gratuit (`relais/pronote-worker.js`). Une personne l'installe, puis un admin peut le
+partager avec la classe (un lien de la classe, `id: 'pronote'`) : les autres l'acceptent et scannent leur QR code. L'appli prépare le code à
 coller et guide l'installation. Le relais ne répond qu'à la clé de son propriétaire (il n'en a que l'empreinte), ne
 contacte que `*.index-education.net` et n'enregistre rien. Le chiffrement se fait sur l'appareil
-(`src/lib/pronoteProto.js`) ; le jeton de connexion n'en sort que vers Pronote et n'est pas synchronisé.
+(`src/lib/pronoteProto.js`) et le jeton de connexion n'est pas synchronisé. Attention : beaucoup de serveurs Pronote
+ne chiffrent rien de plus que le HTTPS, donc un relais au code modifié pourrait lire ce qui passe, jeton compris.
+L'appli le dit avant d'accepter le relais de quelqu'un d'autre. Arrêter le partage ne coupe pas à coup sûr ceux qui
+l'ont déjà : pour cela, supprimer le Worker.
 
 Ce n'est pas un accès officiel : si la connexion casse après une mise à jour de Pronote, regarder d'abord
 `pronoteProto.js`. `tests/lib/fauxpronote.cjs` imite un serveur Pronote (versions 2024 et 2025) pour les tests.
