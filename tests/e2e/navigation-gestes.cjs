@@ -90,6 +90,7 @@ async function barre() {
   ok(/#\/outils/.test(p.url()) && /Outils/.test(await p.locator('.app > .nav a.on').innerText()) && await p.locator('h1', { hasText: 'Outils' }).count() === 1, 'onglets tapés très vite : bonne page, bon onglet');
   await p.evaluate(() => { const go = () => { const a = document.getAnimations().filter((x) => x.effect?.pseudoElement); if (a.length) { a.forEach((x) => { x.pause(); x.currentTime = 60; }); window.__a = a; } else requestAnimationFrame(go); }; requestAnimationFrame(go); });
   await p.locator('main a[href^="#/colles"]').first().click({ noWaitAfter: true }); await p.waitForTimeout(500);
+  await p.waitForFunction(() => window.__a && location.hash.startsWith('#/colles') && !document.querySelector('.nav-bub.moving') && !document.getAnimations().some((x) => x.playState === 'running' && x.effect?.target?.closest?.('.nav'))); // la bulle, elle, a le droit de bouger : on attend qu'elle soit posée
   const clip = { x: 0, y: 775, width: 390, height: 69 }, mid = decode(await p.screenshot({ clip }));
   await p.evaluate(() => window.__a.forEach((x) => x.finish())); await p.waitForTimeout(500);
   const end = decode(await p.screenshot({ clip })); let max = 0;
@@ -98,4 +99,48 @@ async function barre() {
   await b.close();
 }
 
-Promise.all([navigation(), gestes(), liens(), petitPaquet(), barre()]).then(() => { console.log(fails ? `${fails} échec(s)` : 'TOUT OK'); process.exit(fails ? 1 : 0); });
+/** v1.65 : bulle de verre sous l'onglet ouvert, et glissement du doigt pour changer d'onglet. */
+async function glisse(sober) {
+  const b = await chromium.launch(); const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await c.addInitScript(() => { for (const k of ['braise-welcome', 'braise-tour', 'braise-welcome-web', 'braise-tour-app']) localStorage.setItem(k, '1'); });
+  await c.route(/googleapis|gstatic|firebaseio|pcloud|google\.com/, (r) => r.abort());
+  const p = await c.newPage(); p.on('pageerror', (e) => { console.log('PAGEERROR', e.message); fails++; });
+  let store = ''; p.on('request', (r) => { if (/\/src\/lib\/store\.js/.test(r.url())) store = r.url(); });
+  await p.goto(U); await p.waitForTimeout(2300);
+  if (sober) { await p.evaluate(`import('${store}').then((m) => m.updateSettings({ sober: true }))`); await p.waitForTimeout(300); }
+  const cdp = await c.newCDPSession(p), T = (type, x, y, timestamp) => cdp.send('Input.dispatchTouchEvent', { type, timestamp, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const swipe = async (from, to, { ms = 16, n = 10, y = 400, dy = 0, back = 0 } = {}) => {
+    let t = Date.now() / 1000; const tick = (k) => { t += k / 1000; return t; }; // la vitesse du geste ne dépend pas de la machine
+    await T('touchStart', from, y, t);
+    for (let i = 1; i <= n; i++) { await T('touchMove', from + (to - from) * i / n, y + dy * i / n, tick(ms)); await p.waitForTimeout(ms); }
+    if (back) for (let i = 1; i <= 6; i++) { await T('touchMove', to + back * i / 6, y, tick(12)); await p.waitForTimeout(12); }
+    await T('touchEnd', 0, 0, tick(8)); await p.waitForTimeout(650);
+  };
+  const tag = sober ? 'sobre, ' : '';
+  // page ouverte, bulle centrée dessus, plus rien qui traîne
+  const at = async (hash, m) => {
+    const s = await p.evaluate(() => { const on = document.querySelector('.app > .nav a.on').getBoundingClientRect(), u = document.querySelector('.nav-bub').getBoundingClientRect(); return { h: location.hash || '#/', gap: Math.abs(on.left + on.width / 2 - u.left - u.width / 2), left: document.querySelectorAll('.tab-ghost, .tab-peek, .tab-slide').length, tr: document.querySelector('.app > .main').style.transform }; });
+    ok(s.h === hash && s.gap < 1.5 && !s.left && !s.tr, `${tag}${m} (${s.h}, bulle à ${s.gap.toFixed(1)} px)`);
+  };
+  await at('#/', 'bulle sur le premier onglet');
+  await p.evaluate(() => { window.__w = 0; window.__off = 0; const f = () => { const n = document.querySelector('.app > .nav').getBoundingClientRect(); window.__off = Math.max(window.__off, Math.abs(n.bottom - innerHeight), innerWidth - 390, scrollX); window.__w = Math.max(window.__w, document.querySelector('.nav-bub').offsetWidth); requestAnimationFrame(f); }; f(); });
+  await swipe(330, 170); await at('#/library', 'glisser vers la gauche : onglet de droite');
+  await swipe(330, 285, { ms: 45 }); await at('#/library', 'petit glissement lent : on reste');
+  await swipe(330, 180, { back: 110 }); await at('#/library', 'le doigt revient en arrière : on reste');
+  await swipe(200, 262, { ms: 6, n: 4 }); await at('#/', 'petit coup rapide vers la droite : onglet de gauche');
+  await swipe(100, 330); await at('#/', 'premier onglet : rien à gauche');
+  await swipe(300, 240, { dy: 200 }); await at('#/', 'geste vertical : la page défile, rien d’autre');
+  await swipe(8, 200); await at('#/', 'bord de l’écran laissé au téléphone');
+  await p.locator('.app > .nav > a[href="#/outils"]').tap(); await p.waitForTimeout(800); await at('#/outils', 'onglet touché');
+  const row = await p.locator('.main .colle-tabs, .main .subtabs, .main .tabs').first().boundingBox();
+  await swipe(330, 130, { y: row.y + row.height / 2 }); await at('#/outils', 'rangée de matières : elle défile, l’onglet reste');
+  for (let i = 0; i < 2; i++) { await T('touchStart', 330, 600); for (let k = 1; k <= 5; k++) { await T('touchMove', 330 - k * 34, 600); await p.waitForTimeout(8); } await T('touchEnd'); await p.waitForTimeout(110); }
+  await p.waitForTimeout(700); await at('#/classe', 'deux glissements coup sur coup');
+  const m = await p.evaluate(() => [window.__off, window.__w]);
+  ok(m[0] < 1, `${tag}barre du bas immobile pendant tous les glissements (${m[0]} px)`);
+  ok(sober ? m[1] < 80 : m[1] > 85, `${tag}bulle ${sober ? 'sans étirement' : 'étirée en mouvement'} (${m[1]} px)`);
+  await p.goBack(); await p.waitForTimeout(700); await at('#/colles', 'retour du téléphone : la bulle suit');
+  await b.close();
+}
+
+Promise.all([navigation(), gestes(), liens(), petitPaquet(), barre()]).then(() => Promise.all([glisse(false), glisse(true)])).then(() => { console.log(fails ? `${fails} échec(s)` : 'TOUT OK'); process.exit(fails ? 1 : 0); });

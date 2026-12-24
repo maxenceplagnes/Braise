@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { useStore } from './lib/store.js';
 import { startNav } from './lib/nav.js';
 import { Icon } from './components/Icon.jsx';
+import { NavBubble } from './components/NavBubble.jsx';
 import { Flame } from './components/Flame.jsx';
 import { levelFor } from './lib/game.js';
 import { isStandalone } from './lib/install.js';
@@ -224,6 +225,7 @@ export function App() {
     <div class="app">
       <div class="titlebar" aria-hidden="true" />
       <nav class="nav">
+        <NavBubble active={activeTab} />
         <div class="brand"><img src="./logo-mark.png" alt="" width="30" height="30" /> Epsilon <Flame streak={Math.max(1, streak)} size={20} animate={false} /></div>
         <button class="nav-search" onClick={openSearch} title="Rechercher partout (Ctrl+K)">
           <Icon name="search" size={18} /><span class="grow">Rechercher</span><kbd>Ctrl K</kbd>

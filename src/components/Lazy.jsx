@@ -19,8 +19,9 @@ export function lazyScreen(loader, name) {
   all.push(load);
   function Lazy(props) {
     const [, setTick] = useState(0);
+    const shown = !!Comp; // état au moment de l'affichage : l'écran peut arriver juste avant l'effet, il faut alors réafficher
     useEffect(() => {
-      if (Comp) return;
+      if (shown) return;
       let live = true;
       load().then(() => live && setTick((t) => t + 1), () => live && setTick((t) => t + 1));
       return () => { live = false; };

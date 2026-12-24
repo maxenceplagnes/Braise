@@ -17,6 +17,10 @@ const mark = (i) => { try { history.replaceState({ ...(history.state || {}), ei:
 /** Remplace l'adresse actuelle (redirection) sans ajouter de page à l'historique. */
 export function navReplace(hash) { replacing = true; location.replace(hash); }
 
+/** Change d'onglet ; `anim()` est appelé juste avant d'afficher la nouvelle page, à la place du fondu. */
+let tabAnim = null;
+export function goTab(hash, anim) { dir = 'tab'; tabAnim = anim; location.hash = hash; }
+
 const calm = () => document.documentElement.dataset.sober === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Remet le défilement à `y`, en attendant que la page soit assez haute ; s'arrête dès qu'on touche l'écran. */
@@ -83,8 +87,10 @@ export function startNav(paint) {
     // entre les onglets du bas : la barre ne bouge pas et l'icône change tout de suite, seule la page apparaît en fondu
     if (way === 'tab') {
       document.documentElement._vt?.skipTransition();
+      const anim = tabAnim; tabAnim = null;
+      anim?.();
       paint(); cancelRestore?.(); scrollTo(0, 0);
-      if (!calm()) requestAnimationFrame(() => document.querySelector('.app > .main')?.animate?.([{ opacity: .35 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' }));
+      if (!anim && !calm()) requestAnimationFrame(() => document.querySelector('.app > .main')?.animate?.([{ opacity: .35 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' }));
       return;
     }
     // même page (onglet, filtre) : pas de transition d'écran
