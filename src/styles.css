@@ -29,7 +29,7 @@
   --star: #e3a234;
   --ice: #5bb4e6;
   /* les mêmes teintes pour du TEXTE : assez foncées pour rester lisibles (contraste 4,5 au moins) */
-  --sky-t: #28699f; --lilac-t: #6550c4; --mint-t: #1d7554; --rose-t: #b33a64; --due-t: #a05118; --danger: #c23434;
+  --sky-t: #28699f; --lilac-t: #6550c4; --mint-t: #1d7554; --rose-t: #b33a64; --due-t: #a05118; --danger: #c23434; --badge: #c4431f;
   /* statuts de maîtrise (palette validée daltonisme, clair) */
   --st-mastered: #2f9e74;
   --st-learning: #8a78d8;
