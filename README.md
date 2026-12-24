@@ -246,7 +246,7 @@ src/
 - Menus et boutons : des icônes (`<Icon>` ou `<Glyph e="📚" />`). Les emojis restent pour la flamme, la mascotte, la boutique et les récompenses.
 - Matière : toujours `<SubjIco id="maths" />` (ou `subj={matière}`), dans `components/Subject.jsx` : un logo et une couleur par matière, les mêmes partout.
 - Le contraste est vérifié par `npm run test:e2e lisibilite` (28 écrans, clair et sombre).
-- Navigation : `lib/nav.js` garde le défilement de chaque page et joue les transitions. Un lien « Retour » porte la classe `back-link` (`<Back>`) ; une redirection passe par `navReplace()`, et `history.replaceState` reçoit toujours `history.state`.
+- Navigation : entre onglets du bas, seule la page apparaît en fondu ; ailleurs, la barre reste fixe au-dessus de la page animée. `lib/nav.js` garde le défilement de chaque page et joue les transitions. Un lien « Retour » porte la classe `back-link` (`<Back>`) ; une redirection passe par `navReplace()`, et `history.replaceState` reçoit toujours `history.state`.
 - Fenêtre : toujours `<Sheet>` (glisser vers le bas, Échap, toucher à côté). `data-nodrag` sur une zone qui gère elle-même le doigt.
 - Sensations : `feel('good')`, `feel('bad')`, `feel('done')`… (`lib/feel.js`), jamais `navigator.vibrate` directement pour une réponse.
 - Attente : `<Skeleton kind="list" />` pour du contenu qui charge ; le rond qui tourne reste pour une action en cours.

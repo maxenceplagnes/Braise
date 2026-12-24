@@ -2,6 +2,7 @@
 const { chromium } = require('playwright');
 const path = require('path');
 const OUT = require('./out.cjs');
+const decode = (b) => require('../lib/png.cjs').read(b).data;
 const U = process.env.U || 'http://localhost:5173/';
 let fails = 0;
 const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) fails++; };
@@ -75,4 +76,26 @@ async function petitPaquet() {
   await b.close();
 }
 
-Promise.all([navigation(), gestes(), liens(), petitPaquet()]).then(() => { console.log(fails ? `${fails} échec(s)` : 'TOUT OK'); process.exit(fails ? 1 : 0); });
+/** La barre du bas reste immobile et au-dessus de la page pendant une transition (v1.63 : la page passait par-dessus). */
+async function barre() {
+  const b = await chromium.launch(); const c = await b.newContext({ viewport: { width: 390, height: 844 } });
+  await c.addInitScript(() => { for (const k of ['braise-welcome', 'braise-tour', 'braise-welcome-web', 'braise-tour-app']) localStorage.setItem(k, '1'); });
+  await c.route(/googleapis|gstatic|firebaseio|pcloud|google\.com/, (r) => r.abort());
+  const p = await c.newPage(); p.on('pageerror', (e) => { console.log('PAGEERROR', e.message); fails++; });
+  await p.goto(U); await p.waitForTimeout(2200);
+  await p.evaluate(() => { window.__vt = 0; new MutationObserver(() => { if (document.documentElement.classList.contains('vt')) window.__vt++; }).observe(document.documentElement, { attributes: true }); });
+  for (const i of [1, 2, 3, 4, 0, 2]) await p.evaluate((k) => document.querySelectorAll('.app > .nav > a[href^="#"]')[k].click(), i);
+  await p.waitForTimeout(700);
+  ok(await p.evaluate(() => window.__vt) === 0, 'entre onglets : la barre ne participe pas à l’animation');
+  ok(/#\/outils/.test(p.url()) && /Outils/.test(await p.locator('.app > .nav a.on').innerText()) && await p.locator('h1', { hasText: 'Outils' }).count() === 1, 'onglets tapés très vite : bonne page, bon onglet');
+  await p.evaluate(() => { const go = () => { const a = document.getAnimations().filter((x) => x.effect?.pseudoElement); if (a.length) { a.forEach((x) => { x.pause(); x.currentTime = 60; }); window.__a = a; } else requestAnimationFrame(go); }; requestAnimationFrame(go); });
+  await p.locator('main a[href^="#/colles"]').first().click({ noWaitAfter: true }); await p.waitForTimeout(500);
+  const clip = { x: 0, y: 775, width: 390, height: 69 }, mid = decode(await p.screenshot({ clip }));
+  await p.evaluate(() => window.__a.forEach((x) => x.finish())); await p.waitForTimeout(500);
+  const end = decode(await p.screenshot({ clip })); let max = 0;
+  for (let i = 0; i < end.length; i++) max = Math.max(max, Math.abs(end[i] - mid[i]));
+  ok(max <= 12, `carte ouverte : barre identique pendant et après (écart ${max}/255)`);
+  await b.close();
+}
+
+Promise.all([navigation(), gestes(), liens(), petitPaquet(), barre()]).then(() => { console.log(fails ? `${fails} échec(s)` : 'TOUT OK'); process.exit(fails ? 1 : 0); });

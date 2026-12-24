@@ -108,7 +108,7 @@ const D = OUT + '/shots17/';
 
   // réglages + recherche
   await p.goto(U + '#/settings'); await p.waitForTimeout(500);
-  ok(/v1\.63/.test(await p.locator('body').innerText()), 'réglages : version');
+  ok(/v1\.64/.test(await p.locator('body').innerText()), 'réglages : version');
   await p.goto(U + '#/settings?p=affichage'); await p.waitForTimeout(400);
   const sw = p.getByRole('button', { name: 'Messages de la mascotte' });
   await sw.click(); await p.waitForTimeout(200);

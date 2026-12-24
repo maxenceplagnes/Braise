@@ -80,13 +80,20 @@ export function startNav(paint) {
     const hero = card && performance.now() - card.at < 700 && card.el.isConnected ? card.el : null;
     card = null;
     const show = async () => { paint(); await tick(); cancelRestore?.(); if (y > 0) restore(y); else scrollTo(0, 0); };
+    // entre les onglets du bas : la barre ne bouge pas et l'icône change tout de suite, seule la page apparaît en fondu
+    if (way === 'tab') {
+      document.documentElement._vt?.skipTransition();
+      paint(); cancelRestore?.(); scrollTo(0, 0);
+      if (!calm()) requestAnimationFrame(() => document.querySelector('.app > .main')?.animate?.([{ opacity: .35 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' }));
+      return;
+    }
     // même page (onglet, filtre) : pas de transition d'écran
     if (way === 'none' || page(from) === page(to) || !document.startViewTransition || document.hidden || calm()) { paint(); cancelRestore?.(); if (y > 0) setTimeout(() => restore(y), 0); else scrollTo(0, 0); return; }
-    const root = document.documentElement, grow = way !== 'back' && way !== 'tab' && hero;
-    root.dataset.vt = way === 'back' ? 'back' : way === 'tab' ? 'tab' : grow ? 'grow' : 'push';
+    const root = document.documentElement, grow = way !== 'back' && hero;
+    root.dataset.vt = way === 'back' ? 'back' : grow ? 'grow' : 'push';
     root.classList.add('vt', 'vt-old');
     if (grow) hero.style.viewTransitionName = 'pg-new';
-    const done = () => { if (root._vt === t) { root.classList.remove('vt', 'vt-old'); delete root.dataset.vt; } };
+    const done = () => { if (root._vt === t) { root._vt = null; root.classList.remove('vt', 'vt-old'); delete root.dataset.vt; } };
     const t = document.startViewTransition(() => { root.classList.remove('vt-old'); if (grow) hero.style.viewTransitionName = ''; return show(); });
     root._vt = t;
     t.ready.catch(() => {}); t.updateCallbackDone.catch(() => {}); t.finished.then(done, done);

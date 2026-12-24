@@ -3251,6 +3251,11 @@ html.vt .toasts { view-transition-name: pg-toasts; }
 ::view-transition-image-pair(root) { isolation: auto; }
 ::view-transition-old(root) { display: none; }
 ::view-transition-new(root) { animation: none; }
+/* la barre du bas et les messages restent immobiles, toujours au-dessus de la page qui bouge */
+::view-transition-group(pg-nav) { z-index: 10; animation: none; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+::view-transition-group(pg-toasts) { z-index: 20; animation: none; }
+::view-transition-old(pg-nav), ::view-transition-old(pg-toasts) { display: none; }
+::view-transition-new(pg-nav), ::view-transition-new(pg-toasts) { animation: none; mix-blend-mode: normal; }
 ::view-transition-old(pg-old) { animation: pg-out .16s ease both; }
 ::view-transition-new(pg-new) { animation: pg-in .26s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes pg-out { to { opacity: 0; transform: translateX(-14px); } }
@@ -3261,14 +3266,12 @@ html.vt .toasts { view-transition-name: pg-toasts; }
 @keyframes pg-show { from { opacity: 0; } }
 html[data-vt='back']::view-transition-old(pg-old) { animation-name: pg-out-r; }
 html[data-vt='back']::view-transition-new(pg-new) { animation-name: pg-in-r; }
-html[data-vt='tab']::view-transition-old(pg-old) { animation: pg-fade .12s ease both; }
-html[data-vt='tab']::view-transition-new(pg-new) { animation: pg-show .2s ease both; }
 /* la carte touchée grandit jusqu'à devenir la page */
 html[data-vt='grow']::view-transition-old(pg-old) { animation: pg-fade .2s ease both; }
 html[data-vt='grow']::view-transition-group(pg-new) { animation-duration: .34s; overflow: clip; border-radius: var(--r); }
 html[data-vt='grow']::view-transition-image-pair(pg-new) { animation: pg-sheet .34s ease both; }
-html[data-vt='grow']::view-transition-old(pg-new) { animation: pg-fade .14s ease both; height: auto; width: 100%; }
-html[data-vt='grow']::view-transition-new(pg-new) { animation: pg-show .24s .08s ease both; height: auto; width: 100%; }
+html[data-vt='grow']::view-transition-old(pg-new) { animation: pg-fade .1s ease both; height: auto; width: 100%; }
+html[data-vt='grow']::view-transition-new(pg-new) { animation: pg-show .16s ease both; height: auto; width: 100%; }
 @keyframes pg-sheet { 0%, 60% { background: var(--surface); } 100% { background: transparent; } }
 html[data-vt='grow'] .app > .main { max-height: 100dvh; overflow: clip; }
 
