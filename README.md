@@ -231,8 +231,17 @@ src/
   vendor/jsQR.js         lecteur de QR code (Apache-2.0), chargé seulement sans BarcodeDetector
   scripts/fetch-news.mjs  récupère les articles d'actualité (GitHub Actions, chaque matin)
   screens/          Aujourd'hui, Séance, Bibliothèque, Cartes, Colles, Stats, Boutique, Réglages
+  components/Icon.jsx  icônes ; `Glyph` / `Lab` (emoji → icône), `Back` (bouton retour), `Level` (difficulté)
+  lib/tabBar.js     barres d'onglets : onglet actif visible, bords fondus quand ça continue
   components/       Flamme, étoiles, anneau de progression, découpe PDF…
 ```
+
+### Règles visuelles
+
+- 7 tailles de texte (`--fs-xs` à `--fs-2xl`) et 3 arrondis (`--r`, `--r-sm`, `--r-xs`), définis en haut de `styles.css`. Pas de taille écrite à la main, sauf les très gros chiffres.
+- Texte lisible : contraste d'au moins 4,5. Pour un texte coloré, prendre les variantes `--sky-t`, `--mint-t`, `--rose-t`, `--danger`…, pas la couleur vive.
+- Menus et boutons : des icônes (`<Icon>` ou `<Glyph e="📚" />`). Les emojis restent pour la flamme, la mascotte, la boutique et les récompenses.
+- Écran secondaire : `<Back href="…">` au-dessus du titre.
 
 Stack : Preact + Vite, pdf.js, IndexedDB, PWA (Workbox), Firebase (optionnel).
 

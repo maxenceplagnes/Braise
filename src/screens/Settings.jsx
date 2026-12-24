@@ -7,7 +7,7 @@ import { syncAvailable } from '../lib/sync.js';
 import { GoogleButton } from './Account.jsx';
 import { openProfile, IdentityEditor } from '../components/Profile.jsx';
 import { Sheet } from '../components/Toasts.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Lab, Back } from '../components/Icon.jsx';
 import { InstallPrompt } from '../components/Install.jsx';
 import { APP_VERSION } from '../lib/version.js';
 import { startTour } from '../components/Tour.jsx';
@@ -50,6 +50,7 @@ export function Settings({ query }) {
       <div>
         <div class="page-head">
           <div>
+            <Back href="#/" mobile>Aujourd’hui</Back>
             <div class="eyebrow">Réglages</div>
             <h1>Ton espace</h1>
           </div>
@@ -57,15 +58,15 @@ export function Settings({ query }) {
         <div class="set-menu">
           {PAGES.map((x) => (
             <a class="card click row set-menu-item" href={`#/settings?p=${x.id}`} data-page={x.id}>
-              <span class="ti-ic">{x.icon}</span>
+              <span class="ti-ic"><Glyph e={x.icon} /></span>
               <div class="grow" style={{ minWidth: 0 }}><b>{x.title}</b><div class="small muted">{x.id === 'compte' && s.user ? `${s.user.name} · ${syncLabel}` : x.sub}</div></div>
               <Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} />
             </a>
           ))}
         </div>
         <div class="set-menu" style={{ marginTop: 18 }}>
-      <button class="card click row tour-invite" style={{ gap: 12, width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit' }} onClick={startTour}><span class="ti-ic">🧭</span><div class="grow"><b>Revoir le tutoriel</b><div class="small muted">La visite guidée de toutes les fonctionnalités</div></div><Icon name="play" size={16} fill stroke={0} /></button>
-      <a class="card click row fb-link" style={{ gap: 12 }} href="#/avis"><span class="ti-ic">💬</span><div class="grow"><b>Donner mon avis · signaler un bug</b><div class="small muted">Ton message arrive directement chez le créateur d’Epsilon</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
+      <button class="card click row tour-invite" style={{ gap: 12, width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit' }} onClick={startTour}><span class="ti-ic"><Glyph e="🧭" /></span><div class="grow"><b>Revoir le tutoriel</b><div class="small muted">La visite guidée de toutes les fonctionnalités</div></div><Icon name="play" size={16} fill stroke={0} /></button>
+      <a class="card click row fb-link" style={{ gap: 12 }} href="#/avis"><span class="ti-ic"><Glyph e="💬" /></span><div class="grow"><b>Donner mon avis · signaler un bug</b><div class="small muted">Ton message arrive directement chez le créateur d’Epsilon</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
       <a class="card click row" style={{ gap: 12 }} href="#/shop"><img src="./hx-coin.png" width="34" height="34" alt="" /><div class="grow"><b>Boutique</b><div class="small muted">Couleurs, flammes, fonds, titres… avec tes HX</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
         </div>
         <p class="tiny faint center" style={{ marginTop: 26 }}>Epsilon · v{APP_VERSION} · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
@@ -76,10 +77,9 @@ export function Settings({ query }) {
   return (
     <div class="set-page">
       <div class="page-head">
-        <a class="btn icon ghost" href="#/settings" aria-label="Retour aux réglages"><Icon name="back" size={20} /></a>
         <div class="grow">
-          <div class="eyebrow">Réglages</div>
-          <h1>{page.icon} {page.title}</h1>
+          <Back href="#/settings">Réglages</Back>
+          <h1>{page.title}</h1>
         </div>
       </div>
 
@@ -88,7 +88,7 @@ export function Settings({ query }) {
       <div class="card">
         {!syncAvailable ? (
           <div class="row" style={{ alignItems: 'flex-start' }}>
-            <span style={{ fontSize: 26 }}>☁️</span>
+            <span style={{ fontSize: 'var(--fs-xl)' }}><Glyph e="☁️" /></span>
             <div class="grow small">
               <b>Tes données restent sur cet appareil.</b>
               <div class="muted">La connexion Google (pour retrouver ta progression sur téléphone et ordinateur) s’active en reliant l’appli à un projet Firebase gratuit — voir le fichier README. En attendant, tu peux exporter une sauvegarde ci-dessous.</div>
@@ -109,7 +109,7 @@ export function Settings({ query }) {
             </div>
             <div class="row" style={{ gap: 8, marginTop: 10 }}>
               <button class="btn outline grow" onClick={() => setIdEdit(true)}><Icon name="edit" size={15} /> Pseudo et photo</button>
-              <button class="btn outline grow" onClick={() => openProfile(s.user.uid)}>👤 Mon profil</button>
+              <button class="btn outline grow" onClick={() => openProfile(s.user.uid)}><Glyph e="👤" /> Mon profil</button>
             </div>
             {leaving && <SignOutSheet onClose={() => setLeaving(false)} />}
             {idEdit && (
@@ -141,7 +141,7 @@ export function Settings({ query }) {
 
       {syncAvailable && (
         <a class="card click row set-link" style={{ marginTop: 12 }} href={st.classCode ? '#/classe?info=1' : '#/classe'}>
-          <span class="tile-ic">🎒</span>
+          <span class="tile-ic"><Glyph e="🎒" /></span>
           <div class="grow"><b>{st.classCode ? (st.className || 'Ma classe') : 'Ma classe'}</b><div class="small muted">{st.classCode ? 'Code, invitation, partage des fiches : dans l’onglet Classe' : 'Rejoindre ou créer ta classe'}</div></div>
           <Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} />
         </a>
@@ -277,7 +277,7 @@ export function Settings({ query }) {
         <>
       <div class="card stack" style={{ gap: 10 }}>
         <div class="small muted">Quand un exercice n’a pas de corrigé, le bouton <b>Corrigé par Gemini</b> ouvre l’app ou le site Gemini avec l’énoncé. Avec une clé gratuite, la correction s’affiche directement dans Epsilon.</div>
-        <div class="small">{getGeminiKey() ? '✅ Réponse dans Epsilon activée sur cet appareil.' : 'Réponse dans Epsilon : pas encore activée.'}</div>
+        <div class="small"><Lab t={getGeminiKey() ? '✅ Réponse dans Epsilon activée sur cet appareil.' : 'Réponse dans Epsilon : pas encore activée.'} /></div>
         <details class="help">
           <summary>{getGeminiKey() ? 'Changer la clé' : 'Activer (2 minutes, gratuit)'}</summary>
           <div style={{ marginTop: 8 }}><GeminiKeyForm onSaved={() => force((x) => x + 1)} /></div>
@@ -424,7 +424,7 @@ function AiCardsSettings() {
       </div>
       {docs.length > 0 && <div class="small">{done} cours sur {docs.length} {done > 1 ? 'ont leurs' : 'a ses'} cartes rédigées.{s.aiCards?.busy ? ' Rédaction en cours…' : ''}</div>}
       {key && docs.length > done && (
-        <button class="btn small primary" disabled={busy || !!s.aiCards?.busy} onClick={all}>{busy || s.aiCards?.busy ? 'Rédaction en cours…' : `✨ Rédiger les cartes de ${docs.length - done} cours`}</button>
+        <button class="btn small primary" disabled={busy || !!s.aiCards?.busy} onClick={all}>{busy || s.aiCards?.busy ? 'Rédaction en cours…' : `Rédiger les cartes de ${docs.length - done} cours`}</button>
       )}
       {!key && <div class="small muted">Il faut une clé Gemini (ci-dessus). Sans clé, Epsilon reprend les cartes rédigées par un camarade de ta classe qui a le même cours.</div>}
       <div class="tiny faint">Le PDF du cours est envoyé à Google avec ta clé (quota gratuit : environ une minute par cours). Les cartes sont gardées dans ton compte et partagées avec ta classe ; tes révisions sont conservées.</div>

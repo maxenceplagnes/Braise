@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, importUserCards, addVocab, toast } from '../lib/store.js';
 import { decodeText, parseTable, buildCards } from '../lib/csvCards.js';
 import { Sheet } from './Toasts.jsx';
-import { Icon } from './Icon.jsx';
+import { Icon, Lab } from './Icon.jsx';
 import { MathText } from './MathText.jsx';
 
 let pendingFile = null;
@@ -102,7 +102,7 @@ export function CardImportSheet({ subjectId: initialSubject = null, onClose }) {
             </>
           )}
           {err && <p class="pseudo-err small" role="alert">{err}</p>}
-          <button class="btn ghost small" style={{ marginTop: 8 }} onClick={() => { setPaste(!paste); setErr(''); }}>{paste ? '📄 Importer un fichier plutôt' : '📋 Coller du texte plutôt'}</button>
+          <button class="btn ghost small" style={{ marginTop: 8 }} onClick={() => { setPaste(!paste); setErr(''); }}><Lab t={paste ? '📄 Importer un fichier plutôt' : '📋 Coller du texte plutôt'} /></button>
           <details class="imp-help">
             <summary>Depuis Anki, Quizlet, Excel…</summary>
             <ul class="small">

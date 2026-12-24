@@ -7,7 +7,7 @@ import {
 import { THEMES, THEME_BY_ID, GROUPS, MIXES } from '../data/vocab.js';
 import { GRAMMAR } from '../data/grammar.js';
 import { statusOf } from '../lib/srs.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { SegBar } from '../components/Charts.jsx';
 import { SpeakBtn, WordEditor, BatchSheet } from './English.jsx';
@@ -36,7 +36,7 @@ export function EnglishDeck({ query }) {
   const g = deckStats('anglais', null, { sub: 'grammar' });
   return (
     <div>
-      <a class="btn ghost small" href="#/outils?s=anglais" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Outils d’anglais</a>
+      <Back href="#/outils?s=anglais">Outils d’anglais</Back>
       <div class="page-head" style={{ marginTop: 4 }}>
         <div>
           <div class="eyebrow">Paquet</div>
@@ -45,11 +45,11 @@ export function EnglishDeck({ query }) {
       </div>
       <div class="choice-row">
         <button class={`choice ${tab === 'vocab' ? 'on' : ''}`} onClick={() => go('vocab')}>
-          <span class="choice-e">🗂️</span><b>Vocabulaire</b>
+          <span class="choice-e"><Glyph e="🗂️" /></span><b>Vocabulaire</b>
           <span class="tiny">{v.todo ? `${v.todo} à revoir` : `${wordCount()} mots`}</span>
         </button>
         <button class={`choice ${tab === 'grammar' ? 'on' : ''}`} onClick={() => go('grammar')}>
-          <span class="choice-e">✍️</span><b>Grammaire</b>
+          <span class="choice-e"><Glyph e="✍️" /></span><b>Grammaire</b>
           <span class="tiny">{g.todo ? `${g.todo} à revoir` : `${g.total} cartes`}</span>
         </button>
       </div>
@@ -91,12 +91,12 @@ function Vocab({ c }) {
         {c.total > 0 && <div style={{ marginTop: 12 }}><Progress c={c} /></div>}
         <div class="dir-pick" role="group" aria-label="Sens de révision">
           <span class="tiny faint">Sens</span>
-          {[['both', '🇬🇧 ⇄ 🇫🇷', 'Les deux'], ['ef', '🇬🇧 → 🇫🇷', 'Anglais → français'], ['fe', '🇫🇷 → 🇬🇧', 'Français → anglais']].map(([k, f, l]) => (
+          {[['both', 'EN ⇄ FR', 'Les deux'], ['ef', 'EN → FR', 'Version'], ['fe', 'FR → EN', 'Thème']].map(([k, f, l]) => (
             <button class={`dir-btn ${(s.kv.settings.vocabDir || 'both') === k ? 'on' : ''}`} onClick={() => updateSettings({ vocabDir: k })} title={l} aria-pressed={(s.kv.settings.vocabDir || 'both') === k}><b>{f}</b><span>{l}</span></button>
           ))}
         </div>
         <p class="tiny faint" style={{ marginTop: 8 }}>{(s.kv.settings.vocabDir || 'both') === 'both'
-          ? 'Chaque mot se révise dans les deux sens : 🇬🇧 → 🇫🇷, puis 🇫🇷 → 🇬🇧 quelques cartes plus loin, chacun à son rythme.'
+          ? 'Chaque mot se révise dans les deux sens : EN → FR, puis FR → EN quelques cartes plus loin, chacun à son rythme.'
           : s.kv.settings.vocabDir === 'fe' ? 'Tu révises seulement du français vers l’anglais (tu écris le mot anglais).' : 'Tu révises seulement de l’anglais vers le français.'} {s.kv.settings.newCardsPerDay ?? 10} nouvelles cartes par jour (réglable).</p>
       </div>
 
@@ -189,7 +189,7 @@ function WordStatus({ id }) {
   const s = useStore();
   const a = s.cardSrs.get(`${id}:ef`), b = s.cardSrs.get(`${id}:fe`);
   const dot = (st) => <i class={`dot ${!st ? 'n' : st.interval >= 21 ? 'm' : st.due <= s.today ? 'd' : 'l'}`} />;
-  return <span class="wstat" title="🇬🇧→🇫🇷 · 🇫🇷→🇬🇧">{dot(a)}{dot(b)}</span>;
+  return <span class="wstat" title="EN→FR · FR→EN">{dot(a)}{dot(b)}</span>;
 }
 
 function ListSheet({ theme, onClose }) {
@@ -204,7 +204,7 @@ function ListSheet({ theme, onClose }) {
   return (
     <Sheet onClose={onClose}>
       <div class="row" style={{ gap: 10 }}>
-        <span style={{ fontSize: 30 }}>{theme.emoji}</span>
+        <span style={{ fontSize: 'var(--fs-2xl)' }}>{theme.emoji}</span>
         <div class="grow"><h2>{theme.name}</h2><div class="small muted">{theme.words.length} mots{theme.mix ? ' · tous les thèmes mélangés' : ''}</div></div>
       </div>
       <div class="row wrap" style={{ gap: 8, marginTop: 14 }}>
@@ -292,7 +292,7 @@ function GrammarSheet({ ch, onClose }) {
   return (
     <Sheet onClose={onClose}>
       <div class="row" style={{ gap: 10 }}>
-        <span style={{ fontSize: 30 }}>{ch.emoji}</span>
+        <span style={{ fontSize: 'var(--fs-2xl)' }}>{ch.emoji}</span>
         <h2 class="grow">{ch.name}</h2>
       </div>
       <div class="rule">{ch.rule}</div>

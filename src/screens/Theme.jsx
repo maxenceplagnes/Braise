@@ -8,11 +8,10 @@ import { THEME_TEXTS, THEME_BY_ID, DRILL, DRILL_TAGS } from '../data/themes-angl
 import { FAULTS, FAULT, BONUS, scoreOf, lint, checkNotes, checkDrill, alignSentences, splitSentences, countWords, normEn, mistakeTypeOf } from '../lib/theme.js';
 import { getGeminiKey, correctTheme } from '../lib/gemini.js';
 import { prettyDay, dayKey } from '../lib/dates.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Lab, Back, Level } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 
 const DURS = [[20 * 60, '20 min'], [25 * 60, '25 min'], [30 * 60, '30 min'], [0, 'Sans chrono']];
-const LEVEL = { facile: '🟢 Facile', moyen: '🟠 Moyen', difficile: '🔴 Difficile' };
 const draftKey = (id) => `braise-theme-draft:${id}`;
 const fid = () => Math.random().toString(36).slice(2, 9);
 const mmss = (s) => `${s < 0 ? '−' : ''}${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, '0')}`;
@@ -46,7 +45,7 @@ function Hub() {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/colles?s=anglais">← Colle d’anglais</a>
+          <Back href="#/outils?s=anglais">Outils d’anglais</Back>
           <div class="eyebrow">Anglais · épreuve écrite</div>
           <h1>Thème</h1>
         </div>
@@ -80,7 +79,7 @@ function Hub() {
                 <a class="list-item" href={`#/theme/t/${t.id}`}>
                   <div class="grow" style={{ minWidth: 0 }}>
                     <div class="small" style={{ fontWeight: 800 }}>{t.title}</div>
-                    <div class="tiny faint">{t.theme} · {LEVEL[t.level]} · {countWords(t.fr.join(' '))} mots</div>
+                    <div class="tiny faint">{t.theme} · <Level l={t.level} /> · {countWords(t.fr.join(' '))} mots</div>
                   </div>
                   {b >= 0 ? <span class="chip done">{fmtNote(b)}/20</span> : <span class="tiny faint">à faire</span>}
                 </a>
@@ -92,11 +91,11 @@ function Hub() {
 
       <div class="row wrap" style={{ gap: 12, alignItems: 'stretch' }}>
         <a class="card grow th-tile" href="#/theme/phrases">
-          <b>✍️ Thème grammatical</b>
+          <b><Glyph e="✍️" /> Thème grammatical</b>
           <span class="small muted">Des phrases courtes, un piège chacune : depuis / il y a, indénombrables, faux amis, « on »…</span>
         </a>
         <a class="card grow th-tile" href="#/theme/libre">
-          <b>📋 Mon texte</b>
+          <b><Glyph e="📋" /> Mon texte</b>
           <span class="small muted">Colle le thème donné par ton prof (et son corrigé si tu l’as) pour t’entraîner dessus.</span>
         </a>
       </div>
@@ -186,11 +185,11 @@ function TextRun({ text }) {
         <div class="card stack" style={{ gap: 12 }}>
           <b>Comment veux-tu t’entraîner ?</b>
           <button class={`th-mode ${st.mode === 'concours' ? 'on' : ''}`} onClick={() => save({ mode: 'concours' })}>
-            <b>⏱️ Comme au concours</b>
+            <b><Glyph e="⏱️" /> Comme au concours</b>
             <span class="small muted">Tout le texte d’un coup, chronométré, puis la correction complète.</span>
           </button>
           <button class={`th-mode ${st.mode === 'phrase' ? 'on' : ''}`} onClick={() => save({ mode: 'phrase' })}>
-            <b>🔎 Phrase par phrase</b>
+            <b><Glyph e="🔎" /> Phrase par phrase</b>
             <span class="small muted">Une phrase à la fois, avec les pièges à repérer et la correction tout de suite.</span>
           </button>
           {st.mode === 'concours' && (
@@ -253,8 +252,8 @@ function Head({ text, right }) {
   return (
     <div class="page-head">
       <div class="grow">
-        <a class="tiny faint" href="#/theme">← Thème</a>
-        <div class="eyebrow">{text.theme} · {LEVEL[text.level]}</div>
+        <Back href="#/theme">Thème</Back>
+        <div class="eyebrow">{text.theme} · <Level l={text.level} /></div>
         <h1>{text.title}</h1>
       </div>
       {right}
@@ -456,12 +455,12 @@ function Correction({ title, head, fr, reference, notes = [], vocab = [], studen
 
 function NotesList({ res, onFault }) {
   if (!res.length) return null;
-  const ico = { ok: '✅', bad: '❌', check: '🔍' };
+  const ico = { ok: ['✅', 'Réussi'], bad: ['❌', 'Raté'], check: ['🔍', 'À vérifier'] };
   return (
     <div class="list">
       {res.map(({ note: n, status }) => (
         <div class="list-item" style={{ alignItems: 'flex-start' }}>
-          <span>{ico[status]}</span>
+          <span class={`th-st ${status}`} role="img" aria-label={ico[status][1]} title={ico[status][1]}><Glyph e={ico[status][0]} /></span>
           <div class="grow small">
             <div><b>« {n.fr} »</b> → <span class="th-en">{n.en}</span></div>
             <div class="tiny muted">{n.rule}</div>
@@ -480,7 +479,7 @@ function LintList({ items, onCount }) {
     <div class="list">
       {items.map((l) => (
         <div class="list-item" style={{ alignItems: 'flex-start' }}>
-          <span>{l.sev === 'err' ? '⛔' : '⚠️'}</span>
+          <span><Glyph e={l.sev === 'err' ? '⛔' : '⚠️'} /></span>
           <div class="grow small">{l.start >= 0 && <b>« {l.text} » </b>}<span class="muted">{l.msg}</span>{l.sev === 'err' && onCount && <span class="tiny faint"> (comptée)</span>}</div>
           {l.sev === 'warn' && onCount && <button class="btn small ghost" onClick={(e) => { onCount(l); e.currentTarget.disabled = true; }}>Faute</button>}
         </div>
@@ -550,7 +549,7 @@ function FreeRun() {
   const frList = useMemo(() => splitSentences(st.fr), [st.fr]);
   const title = (st.fr.trim().split(/\s+/).slice(0, 7).join(' ') || 'Mon texte') + (countWords(st.fr) > 7 ? '…' : '');
   const head = (
-    <div class="page-head"><div class="grow"><a class="tiny faint" href="#/theme">← Thème</a><div class="eyebrow">Mon texte</div><h1>Thème libre</h1></div>
+    <div class="page-head"><div class="grow"><Back href="#/theme">Thème</Back><div class="eyebrow">Mon texte</div><h1>Thème libre</h1></div>
       {st.phase === 'write' && <Clock start={st.start} dur={st.dur} />}</div>
   );
   if (st.phase === 'setup') {
@@ -616,7 +615,7 @@ function Drill() {
   const [tag, setTag] = useState(() => localStorage.getItem('braise-theme-tag') || '');
   const [run, setRun] = useState(null); // { items, i, answers: [{ text, ok, self }] }
   const [val, setVal] = useState('');
-  const head = <div class="page-head"><div class="grow"><a class="tiny faint" href="#/theme">← Thème</a><div class="eyebrow">Anglais · écrit</div><h1>Thème grammatical</h1></div>{run && run.i < run.items.length && <span class="tiny faint">{run.i + 1}/{run.items.length}</span>}</div>;
+  const head = <div class="page-head"><div class="grow"><Back href="#/theme">Thème</Back><div class="eyebrow">Anglais · écrit</div><h1>Thème grammatical</h1></div>{run && run.i < run.items.length && <span class="tiny faint">{run.i + 1}/{run.items.length}</span>}</div>;
   const start = () => { setRun({ items: pickDrill(tag, 10), i: 0, answers: [] }); setVal(''); };
 
   if (!run) {
@@ -684,7 +683,7 @@ function Drill() {
       ) : (
         <>
           <div class={`card ${a.ok ? 'th-ok' : 'th-ref'}`}>
-            <div class="eyebrow">{a.ok ? '✅ Juste' : 'Une traduction attendue'}</div>
+            <div class="eyebrow"><Lab t={a.ok ? '✅ Juste' : 'Une traduction attendue'} /></div>
             <p style={{ margin: '4px 0 0' }}>{it.en}</p>
             <p class="tiny muted" style={{ margin: '6px 0 0' }}>{it.rule}</p>
           </div>

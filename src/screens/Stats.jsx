@@ -1,3 +1,4 @@
+import { useTabBar } from '../lib/tabBar.js';
 import { useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { BADGES, FLAME_TIERS, levelFor, isSuccess, isCard, CARDS_FOR_DAY } from '../lib/game.js';
@@ -6,7 +7,7 @@ import { addDays, parseDay, prettyDay, dayKey } from '../lib/dates.js';
 import { Flame } from '../components/Flame.jsx';
 import { Stars } from '../components/Stars.jsx';
 import { WeakPanel } from './Weak.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { ColumnChart, LineChart, SegBar, Legend, DataTable } from '../components/Charts.jsx';
 import { Grades } from './Grades.jsx';
 import { CARD_MIN_SEC, EX_SEC_PER_STAR, FAST_EX_PER_DAY, CARDS_DAY, EX_DAY, FOCUS_DAY, COLLES_PER_DAY, SUSPECT_DAY, SUSPECT_SHARE, PENALTIES } from '../lib/fair.js';
@@ -225,7 +226,7 @@ function History({ s, subject }) {
         {[['all', 'Tout'], ['ex', 'Exercices'], ['cards', 'Cartes']].map(([k, l]) => <button class={type === k ? 'on' : ''} onClick={() => setType(k)}>{l}</button>)}
       </div>
       {!dayList.length && (
-        <div class="card welcome"><div style={{ fontSize: 40 }}>🕰️</div><h2>Rien pour l’instant</h2><p class="muted small">Chaque exercice et chaque révision de cartes apparaîtra ici, jour par jour.</p></div>
+        <div class="card welcome"><div style={{ fontSize: 40 }}><Glyph e="🕰️" /></div><h2>Rien pour l’instant</h2><p class="muted small">Chaque exercice et chaque révision de cartes apparaîtra ici, jour par jour.</p></div>
       )}
       {dayList.map((d) => {
         const ls = byDay.get(d);
@@ -243,7 +244,7 @@ function History({ s, subject }) {
         return (
           <div>
             <div class="section-title" style={{ marginTop: 18 }}>
-              <h3 style={{ fontSize: 16, textTransform: 'capitalize' }}>{prettyDay(d, s.today) === "aujourd'hui" ? "Aujourd’hui" : prettyDay(d, s.today) === 'hier' ? 'Hier' : longDay(d)}</h3>
+              <h3 style={{ fontSize: 'var(--fs-base)', textTransform: 'capitalize' }}>{prettyDay(d, s.today) === "aujourd'hui" ? "Aujourd’hui" : prettyDay(d, s.today) === 'hier' ? 'Hier' : longDay(d)}</h3>
               <span class="tiny faint">{[exs.length && `${exs.length} exo${exs.length > 1 ? 's' : ''}`, cs.length && `${cs.length} carte${cs.length > 1 ? 's' : ''}`, secs >= 60 && fmtMin(secs)].filter(Boolean).join(' · ')}</span>
             </div>
             <div class="card" style={{ padding: '4px 14px' }}>
@@ -317,7 +318,7 @@ function Trophies({ s }) {
         })}
       </div>
       <div class="card tint" style={{ marginTop: 14 }}>
-        <div class="row"><span style={{ fontSize: 26 }}>❄️</span><div class="small"><b>{game.freezes} gel{game.freezes > 1 ? 's' : ''} de série en réserve</b><div class="muted">Réussir un exercice de difficulté maximale (★★★★★ ou ●●●) en rapporte un, chaque semaine complète aussi (5 max). Ils protègent ta flamme les jours sans travail.</div></div></div>
+        <div class="row"><span style={{ fontSize: 'var(--fs-xl)' }}>❄️</span><div class="small"><b>{game.freezes} gel{game.freezes > 1 ? 's' : ''} de série en réserve</b><div class="muted">Réussir un exercice de difficulté maximale (★★★★★ ou ●●●) en rapporte un, chaque semaine complète aussi (5 max). Ils protègent ta flamme les jours sans travail.</div></div></div>
       </div>
       </div>
       <div class="section-title"><h2>Badges</h2><span class="small faint">{s.badges.length}/{BADGES.length}</span></div>
@@ -346,15 +347,17 @@ export function Stats({ query }) {
   const [tab, setTab] = useState(() => query?.get('tab') || 'overview');
   const [subject, setSubject] = useState(null);
   const [period, setPeriod] = useState(30);
+  const bar = useTabBar(tab);
   return (
     <div>
       <div class="page-head">
         <div>
+          <Back href="#/" mobile>Aujourd’hui</Back>
           <div class="eyebrow">Statistiques</div>
           <h1>Ta progression</h1>
         </div>
       </div>
-      <div class="subtabs">
+      <div class="subtabs colle-tabs" ref={bar}>
         {[['overview', 'chart', 'Vue d’ensemble'], ['grades', 'note', 'Notes'], ['weak', 'bulb', 'Points faibles'], ['history', 'history', 'Historique'], ['trophies', 'trophy', 'Trophées']].map(([k, ic, l]) => (
           <button class={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon name={ic} size={16} /> {l}</button>
         ))}

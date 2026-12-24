@@ -4,7 +4,7 @@ import { useStore, findArticle, addVocab, hasWord, saveColle, saveColleAudio, to
 import { buildColle } from '../lib/colle.js';
 import { THEME_BY_ID } from '../data/vocab.js';
 import { dayKey } from '../lib/dates.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Back } from '../components/Icon.jsx';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { SpeakBtn, WordEditor, colleSheet, fmt } from './English.jsx';
 import { readAloud, canSpeak } from '../lib/speech.js';
@@ -104,7 +104,7 @@ function WordPop({ hit, onClose, article }) {
         <h2 class="grow">{e.en}</h2>
         <SpeakBtn text={e.en} size={20} />
       </div>
-      {e.fr ? <p style={{ fontSize: 18, marginTop: 6 }}>{e.fr}</p> : <p class="small muted" style={{ marginTop: 6 }}>Mot peu courant repéré dans l’article. Cherche sa traduction et ajoute-le à tes cartes.</p>}
+      {e.fr ? <p style={{ fontSize: 'var(--fs-lg)', marginTop: 6 }}>{e.fr}</p> : <p class="small muted" style={{ marginTop: 6 }}>Mot peu courant repéré dans l’article. Cherche sa traduction et ajoute-le à tes cartes.</p>}
       {e.theme && <p class="tiny faint">{THEME_BY_ID[e.theme]?.emoji} {THEME_BY_ID[e.theme]?.name}</p>}
       <div class="row wrap" style={{ marginTop: 16, gap: 8 }}>
         <a class="btn outline small" href={`https://www.wordreference.com/enfr/${encodeURIComponent(keyOf(e.en))}`} target="_blank" rel="noopener"><Icon name="link" size={15} /> WordReference</a>
@@ -129,7 +129,7 @@ export function Colle({ articleId, query }) {
   if (!article) {
     return (
       <div>
-        <a class="btn ghost small" href="#/colles?s=anglais" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Colles d’anglais</a>
+        <Back href="#/colles?s=anglais">Colles d’anglais</Back>
         <div class="card tint" style={{ marginTop: 12 }}>Cet article n’est plus dans la liste d’actualité (elle se renouvelle chaque jour).</div>
       </div>
     );
@@ -138,7 +138,7 @@ export function Colle({ articleId, query }) {
 
   return (
     <div>
-      <a class="btn ghost small" href="#/colles?s=anglais" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Colles d’anglais</a>
+      <Back href="#/colles?s=anglais">Colles d’anglais</Back>
       <div class="eyebrow" style={{ marginTop: 8 }}>{THEME_BY_ID[built.theme]?.emoji} {[article.source, built.date].filter(Boolean).join(' · ')}</div>
       <h1 class="art-h1">{article.title}</h1>
       <div class="small muted">{article.authors?.length ? article.authors.join(' ; ') + ' · ' : ''}{built.analysis.words} mots · {built.analysis.readingMin} min de lecture</div>
@@ -590,7 +590,7 @@ function Eval({ article, built, sheet, rec, notes, durations, saved, onSaved, on
         ))}
       </div>
       <label class="field"><span>Ce que je dois améliorer</span><textarea rows={3} value={self} onInput={(e) => setSelf(e.target.value)} placeholder="Ex. : trop lu mes notes, compte rendu trop long…" /></label>
-      <div class="card tint row between" style={{ marginTop: 14 }}><b>Total</b><b style={{ fontSize: 22 }}>{String(score20).replace('.', ',')}/20</b></div>
+      <div class="card tint row between" style={{ marginTop: 14 }}><b>Total</b><b style={{ fontSize: 'var(--fs-xl)' }}>{String(score20).replace('.', ',')}/20</b></div>
       <button class="btn primary big" style={{ marginTop: 14 }} onClick={() => {
         const maxes = Object.fromEntries(sheet.criteria.map((c) => [c.id, c.max]));
         const sc = Object.fromEntries(sheet.criteria.map((c) => [c.id, scoreOf(c)]));

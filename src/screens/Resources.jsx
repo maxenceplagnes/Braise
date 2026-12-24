@@ -6,7 +6,7 @@ import { useStore, getState, classDocs, addClassDoc, loadClassroom, setClassLink
 import { uid } from '../lib/db.js';
 import { syncAvailable } from '../lib/sync.js';
 import { chapterLabel } from '../lib/library.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { siLinkCode } from '../lib/store.js';
 import { siLinkUrl } from '../lib/siSource.js';
@@ -53,7 +53,7 @@ function LinkRow({ l, onDelete, tag }) {
   return (
     <div class={`res-link ${tag === 'site' ? 'res-site' : ''}`}>
       <a class="res-link-a" href={safeHref(l.u, '#/resources')} target="_blank" rel="noopener noreferrer">
-        <span class={`res-link-ico ${tag === 'site' ? 'site' : ''}`}>{tag === 'site' ? '🏫' : tag === 'class' ? '🎒' : '🌐'}</span>
+        <span class={`res-link-ico ${tag === 'site' ? 'site' : ''}`}><Glyph e={tag === 'site' ? '🏫' : tag === 'class' ? '🎒' : '🌐'} /></span>
         <span class="grow" style={{ minWidth: 0 }}>
           <b class="ellipsis">{l.t || host(l.u)}</b>
           <span class="tiny faint ellipsis">{host(l.u)}{l.sub ? ` · ${l.sub}` : tag === 'class' ? ' · pour toute la classe' : ''}</span>
@@ -94,8 +94,8 @@ function LinkSheet({ canClass, forClass, onClose }) {
       </label>
       {canClass && (
         <div class="seg" role="radiogroup" aria-label="Pour qui" style={{ marginTop: 12 }}>
-          <button role="radio" aria-checked={scope === 'class'} class={scope === 'class' ? 'on' : ''} onClick={() => setScope('class')}>🎒 Toute la classe</button>
-          <button role="radio" aria-checked={scope === 'me'} class={scope === 'me' ? 'on' : ''} onClick={() => setScope('me')}>👤 Juste moi</button>
+          <button role="radio" aria-checked={scope === 'class'} class={scope === 'class' ? 'on' : ''} onClick={() => setScope('class')}><Glyph e="🎒" /> Toute la classe</button>
+          <button role="radio" aria-checked={scope === 'me'} class={scope === 'me' ? 'on' : ''} onClick={() => setScope('me')}><Glyph e="👤" /> Juste moi</button>
         </div>
       )}
       <button class="btn primary big" style={{ width: '100%', marginTop: 14 }} disabled={!url} onClick={save}>Ajouter</button>
@@ -166,6 +166,7 @@ export function Resources({ query }) {
     <div class="resources">
       <div class="page-head">
         <div>
+          <Back href="#/library" mobile>Fiches</Back>
           <div class="eyebrow">Bibliothèque</div>
           <h1>Ressources</h1>
         </div>
@@ -206,13 +207,13 @@ export function Resources({ query }) {
             </div>
             <div class="chips res-chips" role="group" aria-label="Type">
               <button class={`chip-btn ${kind === 'all' ? 'on' : ''}`} onClick={() => setKind('all')}>Tout</button>
-              {KINDS.map(([k, l, i]) => <button class={`chip-btn ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)}>{i} {l}</button>)}
+              {KINDS.map(([k, l, i]) => <button class={`chip-btn ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)}><Glyph e={i} /> {l}</button>)}
             </div>
           </>
         )}
         {docs.length === 0 && (
           <div class="card welcome" style={{ marginTop: 10 }}>
-            <div style={{ fontSize: 36 }}>📄</div>
+            <div style={{ fontSize: 36 }}><Glyph e="📄" /></div>
             <p class="small muted">Aucun document pour l’instant. Importe tes cours, TD et corrigés : ils seront tous ici, à lire tels quels.</p>
             <a class="btn primary" href="#/library?import=1"><Icon name="upload" size={17} /> Importer des PDF</a>
           </div>
@@ -223,7 +224,7 @@ export function Resources({ query }) {
             <div class="list res-docs">
               {g.list.map((d) => (
                 <a class="res-doc" href={`#/read/${encodeURIComponent(d.id)}`}>
-                  <span class={`res-kind k-${d.kind}`} aria-hidden="true">{KIND[d.kind]?.ico || '📄'}</span>
+                  <span class={`res-kind k-${d.kind}`} aria-hidden="true"><Glyph e={KIND[d.kind]?.ico || '📄'} /></span>
                   <span class="grow" style={{ minWidth: 0 }}>
                     <b class="ellipsis">{docTitle(d)}</b>
                     <span class="tiny faint ellipsis">{[KIND_ONE[d.kind], d.chapter != null && chapterLabel(d.chapter), d.chapterTitle, d.pages && `${d.pages} p.`].filter(Boolean).join(' · ')}</span>
@@ -237,11 +238,11 @@ export function Resources({ query }) {
         {docs.length > 0 && !groups.length && !sharedShown.length && <p class="small muted">Aucun document ne correspond.</p>}
         {sharedShown.length > 0 && (
           <div class="res-group">
-            <div class="res-gh">🎒 Partagés par la classe<span class="faint"> · pas encore chez toi</span></div>
+            <div class="res-gh"><Glyph e="🎒" /> Partagés par la classe<span class="faint"> · pas encore chez toi</span></div>
             <div class="list res-docs">
               {sharedShown.map((d) => (
                 <div class="res-doc">
-                  <span class={`res-kind k-${d.kind}`} aria-hidden="true">{KIND[d.kind]?.ico || '📄'}</span>
+                  <span class={`res-kind k-${d.kind}`} aria-hidden="true"><Glyph e={KIND[d.kind]?.ico || '📄'} /></span>
                   <span class="grow" style={{ minWidth: 0 }}>
                     <b class="ellipsis">{docTitle(d)}</b>
                     <span class="tiny faint ellipsis">{[subjName(d.subjectId), KIND_ONE[d.kind], d.chapter != null && chapterLabel(d.chapter), d.chapterTitle].filter(Boolean).join(' · ')}</span>
@@ -259,7 +260,7 @@ export function Resources({ query }) {
         <h2 class="res-h">Outils et références</h2>
         <div class="res-tools">
           {TOOLS.map(([href, ico, t, sub]) => (
-            <a class="card click res-tool" href={href}><span class="res-tool-ico">{ico}</span><span><b>{t}</b><span class="tiny faint">{sub}</span></span></a>
+            <a class="card click res-tool" href={href}><span class="res-tool-ico"><Glyph e={ico} /></span><span><b>{t}</b><span class="tiny faint">{sub}</span></span></a>
           ))}
         </div>
       </section>

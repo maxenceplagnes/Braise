@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { openPdf, renderPage } from '../lib/pdf.js';
 import { useStore } from '../lib/store.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph } from '../components/Icon.jsx';
 
 function Page({ pdf, num, width }) {
   const el = useRef(null);
@@ -35,7 +35,7 @@ export function Reader({ docId }) {
       </div>
       {err && (
         <div class="card center" style={{ padding: 28 }}>
-          <div style={{ fontSize: 34 }}>📄</div>
+          <div style={{ fontSize: 34 }}><Glyph e="📄" /></div>
           <h3 style={{ margin: '8px 0 4px' }}>{doc ? 'PDF absent de cet appareil' : 'Document introuvable'}</h3>
           <p class="small muted">{doc ? 'Ce document a été importé sur un autre appareil. Importe le PDF ici pour le lire.' : 'Il a peut-être été supprimé.'}</p>
           <a class="btn outline" href="#/library" style={{ marginTop: 8 }}>Bibliothèque</a>

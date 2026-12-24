@@ -10,7 +10,7 @@ import { countWords, diffDictation } from '../lib/ecoute.js';
 import { speakParts, stopParts, canSpeak } from '../lib/speech.js';
 import { getGeminiKey, correctTournures } from '../lib/gemini.js';
 import { agoDay, dayKey, prettyDay } from '../lib/dates.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Lab, Back } from '../components/Icon.jsx';
 
 const DRAFT = 'braise-tournures-draft';
 // Brouillons : { [clé]: { key, text, at } }, un par paragraphe commencé (défi de la semaine et
@@ -31,8 +31,8 @@ const libreHref = (c) => `#/tournures/libre/${c.ids.join('.')}~${c.sujet}`;
 const MIN_WORDS = 40;
 const say = (text) => speakParts([{ text, lang: 'en-GB' }], { key: 'tournures', onError: (m) => toast({ icon: '🔇', title: 'Lecture impossible', text: m, duration: 5000 }) });
 const Speak = ({ text }) => (canSpeak() ? <button class="btn icon ghost tn-say" onClick={(e) => { e.preventDefault(); e.stopPropagation(); say(text); }} aria-label="Écouter" title="Écouter"><Icon name="speaker" size={15} /></button> : null);
-const BACK_OUTILS = <a class="btn ghost small" href="#/outils?s=anglais" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Outils d’anglais</a>;
-const BACK = <a class="btn ghost small" href="#/tournures" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Tournures C1</a>;
+const BACK_OUTILS = <Back href="#/outils?s=anglais">Outils d’anglais</Back>;
+const BACK = <Back href="#/tournures">Tournures C1</Back>;
 const history = (s) => (s.kv.tournures || []).filter((x) => !x.deleted);
 const weekly = () => drawChallenge(`defi:${weekId()}`, TOURNURES, SUJETS.length);
 const Dots = ({ n }) => <span class="tn-dots" title={`${Math.min(n, 3)}/3 emplois réussis`}>{[0, 1, 2].map((i) => <i class={i < n ? 'on' : ''} />)}</span>;
@@ -294,7 +294,7 @@ function Result({ item, list, onItem, onRewrite }) {
   const verdict = nFound === 3 ? 'Les trois tournures sont là' : nFound === 2 ? 'Presque : il en manque une' : nFound === 1 ? 'Une seule tournure repérée' : 'Aucune tournure repérée';
   return (
     <div class="tn-page">
-      <a class="btn ghost small" href="#/tournures" style={{ marginLeft: -10 }} onClick={() => stopParts()}><Icon name="back" size={18} /> Tournures C1</a>
+      <Back href="#/tournures" onClick={() => stopParts()}>Tournures C1</Back>
       <div class="page-head" style={{ marginTop: 4 }}>
         <div>
           <div class="eyebrow">{item.mode === 'defi' ? 'Défi de la semaine' : 'Tirage libre'} · vérification</div>
@@ -335,7 +335,7 @@ function Result({ item, list, onItem, onRewrite }) {
       <div class="card ec-gem">
         {gem ? (
           <>
-            <b>✨ Correction de Gemini</b>
+            <b><Glyph e="✨" /> Correction de Gemini</b>
             {gem.bilan && <p class="small">{gem.bilan}</p>}
             {gem.fautes?.length > 0 && (
               <div class="ec-fautes">
@@ -355,7 +355,7 @@ function Result({ item, list, onItem, onRewrite }) {
         ) : hasKey ? (
           <div class="row between wrap" style={{ gap: 8 }}>
             <span class="small"><b>Correction détaillée</b><br /><span class="tiny faint">Gemini vérifie chaque tournure, relève tes fautes et réécrit ton paragraphe</span></span>
-            <button class="btn small" disabled={busy} onClick={gemini}>{busy ? 'Correction…' : '✨ Corriger avec Gemini'}</button>
+            <button class="btn small" disabled={busy} onClick={gemini}><Lab t={busy ? 'Correction…' : '✨ Corriger avec Gemini'} /></button>
           </div>
         ) : <span class="tiny faint">Avec ta clé Gemini (Réglages), tu peux aussi faire vérifier que chaque tournure est bien employée, et obtenir une version réécrite.</span>}
       </div>

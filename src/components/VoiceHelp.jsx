@@ -1,4 +1,5 @@
 // Réglage de la voix qui lit les cartes : automatique, téléphone, voix intégrée, Gemini (avec une clé).
+import { Glyph } from './Icon.jsx';
 import { useState, useEffect } from 'preact/hooks';
 import { getGeminiKey } from '../lib/gemini.js';
 import { voiceEngine, setVoiceEngine, setDeviceVoiceBad, activeEngine, testVoice, isAndroid, voiceRate, setVoiceRate, previewBuiltin, stopParts } from '../lib/speech.js';
@@ -32,9 +33,9 @@ export function VoiceSettings() {
       </div>
       <div class="tiny faint">{help}{engine === 'auto' ? ` En ce moment : ${NAMES[activeEngine()]}.` : ''}</div>
       <button class="btn" onClick={run} disabled={test === 'testing'}>
-        {test === 'testing' ? (dl ? `Téléchargement de la voix… ${Math.round(dl.loaded / 1e6)} Mo` : 'Lecture…') : '🔊 Tester la voix'}
+        {test === 'testing' ? (dl ? `Téléchargement de la voix… ${Math.round(dl.loaded / 1e6)} Mo` : 'Lecture…') : 'Tester la voix'}
       </button>
-      {test && test !== 'testing' && <div class="small">{test === 'ok' ? '✅ Si tu as entendu la phrase, tout est prêt.' : `⚠️ ${test}`}</div>}
+      {test && test !== 'testing' && <div class="small">{test === 'ok' ? 'Si tu as entendu la phrase, tout est prêt.' : test}</div>}
       <b style={{ marginTop: 6 }}>Vitesse</b>
       <div class="seg">
         {[[0.85, 'Lente'], [1, 'Normale'], [1.15, 'Rapide']].map(([r, l]) => <button class={voiceRate() === r ? 'on' : ''} onClick={() => { setVoiceRate(r); force((x) => x + 1); }}>{l}</button>)}
@@ -73,11 +74,11 @@ function VoicePicker() {
               <button type="button" class={`voice-opt ${on ? 'on' : ''}`} data-voice={v.id} onClick={() => listen(lang, v.id)} disabled={!!busy && busy !== v.id}>
                 <span class="voice-name">{on ? '✓ ' : ''}{v.name}</span>
                 <span class="tiny faint grow">{v.desc}</span>
-                <span class="tiny">{busy === v.id ? (dl ? `${Math.round(dl.loaded / 1e6)} Mo…` : '🔊 …') : '▶︎ Écouter'}</span>
+                <span class="tiny">{busy === v.id ? (dl ? `${Math.round(dl.loaded / 1e6)} Mo…` : '…') : '▶︎ Écouter'}</span>
               </button>
             );
           })}
-          {err && VOICES[lang].some((v) => v.id === err.id) && <div class="small">⚠️ {err.message}</div>}
+          {err && VOICES[lang].some((v) => v.id === err.id) && <div class="small"><Glyph e="⚠️" /> {err.message}</div>}
         </div>
       ))}
     </div>

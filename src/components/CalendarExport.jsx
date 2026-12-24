@@ -7,7 +7,7 @@ import { toICS, googleCalendarUrl, exportableEvents, eventTitle, EXPORT_GROUPS }
 import { SCHOOL_YEAR } from '../data/planning.js';
 import { browserInfo, isStandalone } from '../lib/install.js';
 import { addDays, parseDay } from '../lib/dates.js';
-import { Icon } from './Icon.jsx';
+import { Icon, Glyph } from './Icon.jsx';
 import { Sheet } from './Toasts.jsx';
 
 const platform = () => {
@@ -87,7 +87,7 @@ export function CalendarExportSheet({ onClose }) {
       <div class="row wrap cal-groups">
         {EXPORT_GROUPS.map((g) => (
           <button class={`chip-btn ${groups.includes(g.id) ? 'on' : ''}`} aria-pressed={groups.includes(g.id)} onClick={() => toggle(g.id)}>
-            {g.icon} {g.label} · {count(g)}
+            <Glyph e={g.icon} /> {g.label} · {count(g)}
           </button>
         ))}
       </div>

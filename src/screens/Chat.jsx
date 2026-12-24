@@ -5,7 +5,7 @@ import { useStore, loadClassroom, addClassDoc, updateSettings, toast, classError
 import { syncAvailable } from '../lib/sync.js';
 import { allMessages, markRead, loadOlder, sendMessage, editMessage, deleteMessage, react, pinMessage, vote, closePoll, REACTIONS, firstName, mentionsMe } from '../lib/chat.js';
 import { mathToHtml } from '../components/MathText.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Lab } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { GoogleButton, Avatar, JoinClassPanel } from './Account.jsx';
 import { FramedAvatar, Name, openProfile } from '../components/Profile.jsx';
@@ -44,7 +44,7 @@ export function ClassGate() {
   if (!s.kv.settings.classCode) return <JoinClassPanel />;
   if (!s.user) return (
     <div class="stack chat-empty">
-      <div style={{ fontSize: 46 }}>🎒</div>
+      <div style={{ fontSize: 46 }}><Glyph e="🎒" /></div>
       <h1>{s.kv.settings.className || 'Ta classe'}</h1>
       <p class="muted">Connecte-toi pour entrer dans ta classe : discussion, classement de la semaine, fiches partagées et profils de tes camarades.</p>
       <GoogleButton />
@@ -128,7 +128,7 @@ export function ChatRoom({ c }) {
     <div class="chat">
       {pinned && (
         <button class="chat-pin" onClick={() => jump(pinned.id)}>
-          <span>📌</span>
+          <span><Glyph e="📌" /></span>
           <span class="grow" style={{ minWidth: 0 }}><b class="tiny">Épinglé · {pinned.name}</b><span class="small chat-pin-t">{pinned.text}</span></span>
           {isAdmin && <span class="chat-pin-x" role="button" aria-label="Désépingler" onClick={(e) => { e.stopPropagation(); pinMessage(null); }}><Icon name="close" size={15} /></span>}
         </button>
@@ -136,7 +136,7 @@ export function ChatRoom({ c }) {
       <div class="chat-scroll" ref={box} onScroll={onScroll}>
         {!c.ready && <p class="small muted center" style={{ marginTop: 30 }}>Chargement…</p>}
         {c.error && (c.error === 'quota' || c.error === 'lent'
-          ? <div class="card tint small class-down" style={{ margin: '12px 0' }}>⏳ {classErrorText(c.error)}{msgs.length > 0 && ' En attendant, voici les derniers messages enregistrés sur ton appareil.'}</div>
+          ? <div class="card tint small class-down" style={{ margin: '12px 0' }}><Glyph e="⏳" /> {classErrorText(c.error)}{msgs.length > 0 && ' En attendant, voici les derniers messages enregistrés sur ton appareil.'}</div>
           : <div class="card tint small" style={{ margin: '20px 0' }}>Chat indisponible pour le moment ({c.error}). Si ça dure, demande au créateur de l’appli de mettre à jour les règles Firebase.</div>)}
         {c.ready && !c.error && c.hasMore && msgs.length >= 20 && <div class="center"><button class="btn ghost small" onClick={older} disabled={c.loadingOlder}>{c.loadingOlder ? 'Chargement…' : 'Messages plus anciens'}</button></div>}
         {c.ready && !c.error && !msgs.length && (
@@ -148,7 +148,7 @@ export function ChatRoom({ c }) {
         )}
         {c.ready && !c.error && msgs.length > 0 && !tipSeen && (
           <div class="chat-tip">
-            <span>💡 Touche un message (ou garde le doigt dessus) pour répondre, réagir, le <b>modifier</b> ou le <b>supprimer</b>.</span>
+            <span><Glyph e="💡" /> Touche un message (ou garde le doigt dessus) pour répondre, réagir, le <b>modifier</b> ou le <b>supprimer</b>.</span>
             <button class="btn ghost small icon" aria-label="J’ai compris" onClick={() => { localStorage.setItem('braise-chat-tip', '1'); setTipSeen(true); }}><Icon name="close" size={15} /></button>
           </div>
         )}
@@ -188,7 +188,7 @@ export function NotifyToggle() {
       toast({ icon: '🔔', title: 'Notifications du chat activées' });
     } else { updateSettings({ chatNotify: false }); toast({ icon: '🔕', title: 'Notifications du chat coupées', text: 'Le compteur de messages non lus reste affiché.' }); }
   };
-  return <button class="btn ghost small chat-bell" onClick={toggle} title={on ? 'Couper les notifications' : 'Activer les notifications'} aria-pressed={on}>{on ? '🔔' : '🔕'}</button>;
+  return <button class="btn ghost small chat-bell" onClick={toggle} title={on ? 'Couper les notifications' : 'Activer les notifications'} aria-pressed={on}><Glyph e={on ? '🔔' : '🔕'} /></button>;
 }
 
 /** Appui long (téléphone) : ouvre les actions du message, sans attendre le relâchement. */
@@ -226,13 +226,13 @@ function Message({ m, mine, grouped, names, isAdmin, selected, flash, quoted, on
         <div class={`msg-bubble ${m.deleted ? 'deleted' : ''}`} onClick={m.deleted ? undefined : () => { if (!wasLong()) onSelect(); }} {...(m.deleted ? {} : lpHandlers)}
           role={m.deleted ? undefined : 'button'} tabIndex={m.deleted ? undefined : 0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onSelect()}>
           {m.deleted ? (
-            <span class="msg-del">🗑️ <i>{m.deletedBy && m.deletedBy !== m.by ? 'Message supprimé par un admin' : mine ? 'Tu as supprimé ce message' : 'Message supprimé'}</i><span class="msg-meta inline">{hhmm(m.at)}</span></span>
+            <span class="msg-del"><Glyph e="🗑️" /> <i>{m.deletedBy && m.deletedBy !== m.by ? 'Message supprimé par un admin' : mine ? 'Tu as supprimé ce message' : 'Message supprimé'}</i><span class="msg-meta inline">{hhmm(m.at)}</span></span>
           ) : (
             <>
               {m.replyTo && <span class={`msg-quote ${quoted?.deleted ? 'gone' : ''}`} onClick={(e) => { e.stopPropagation(); onJump(m.replyTo.id); }}><b>{m.replyTo.name}</b><span>{quoteText == null ? 'Message supprimé' : quoteText}</span></span>}
               {m.doc && <DocCard d={m.doc} />}
               {m.poll ? <PollCard m={m} isAdmin={isAdmin} html={html} /> : m.text && <div class="msg-text math-text" dangerouslySetInnerHTML={{ __html: html }} />}
-              <span class="msg-meta">{pinnedId === m.id && '📌 '}{m.editedAt ? <span class="msg-edited" title={`Modifié à ${hhmm(m.editedAt)}`}>(modifié) · </span> : ''}{m.pending ? 'envoi…' : hhmm(m.at)}</span>
+              <span class="msg-meta">{pinnedId === m.id && <><Glyph e="📌" /> </>}{m.editedAt ? <span class="msg-edited" title={`Modifié à ${hhmm(m.editedAt)}`}>(modifié) · </span> : ''}{m.pending ? 'envoi…' : hhmm(m.at)}</span>
             </>
           )}
         </div>
@@ -251,7 +251,7 @@ function Message({ m, mine, grouped, names, isAdmin, selected, flash, quoted, on
               {m.text && <button class="btn small ghost" onClick={copy}>Copier</button>}
               {mine && m.text && !m.poll && <button class="btn small ghost" onClick={onEdit}>Modifier</button>}
               {!mine && <button class="btn small ghost" onClick={() => { openProfile(m.by); onSelect(); }}>Profil</button>}
-              {isAdmin && <button class="btn small ghost" onClick={() => { pinMessage(pinnedId === m.id ? null : m); onSelect(); }}>{pinnedId === m.id ? 'Désépingler' : '📌 Épingler'}</button>}
+              {isAdmin && <button class="btn small ghost" onClick={() => { pinMessage(pinnedId === m.id ? null : m); onSelect(); }}><Lab t={pinnedId === m.id ? 'Désépingler' : '📌 Épingler'} /></button>}
               {(mine || isAdmin) && <button class="btn small ghost danger" onClick={() => { if (confirm(mine ? 'Supprimer ce message ?' : `Supprimer le message de ${m.name} ?`)) deleteMessage(m); onSelect(); }}>Supprimer</button>}
             </div>
           </div>
@@ -278,7 +278,7 @@ function DocCard({ d }) {
   const subj = s.kv.subjects.find((x) => x.id === d.subjectId);
   return (
     <span class="msg-doc" onClick={(e) => e.stopPropagation()}>
-      <span class="msg-doc-ic">📄</span>
+      <span class="msg-doc-ic"><Glyph e="📄" /></span>
       <span class="grow" style={{ minWidth: 0 }}>
         <b class="small">{d.name}</b>
         <span class="tiny faint">{[KIND[d.kind], subj?.short || subj?.name || d.subjectId, d.chapter ? `chap. ${d.chapter}` : null].filter(Boolean).join(' · ')}</span>

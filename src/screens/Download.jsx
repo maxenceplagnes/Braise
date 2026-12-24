@@ -141,7 +141,7 @@ export function Download() {
           <span class="dl-os-ico"><OsIcon os={os} size={28} /></span>
           <div class="grow">
             <h2 style={{ margin: 0 }}>Epsilon pour {PLATFORMS.find((p) => p.id === os).name}</h2>
-            <div class="small muted">{state === 'installed' && here ? 'Déjà installée ici ✅' : 'Installation en 30 secondes, environ 3 Mo.'}</div>
+            <div class="small muted">{state === 'installed' && here ? 'Déjà installée ici' : 'Installation en 30 secondes, environ 3 Mo.'}</div>
           </div>
         </div>
         {here && state === 'prompt' && !info.inApp && (

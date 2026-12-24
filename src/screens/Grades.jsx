@@ -5,7 +5,7 @@ import { useStore, getState, saveGrade, deleteGrade, toast, updateSettings, grad
 import { planningEvents, SUBJECT_INFO } from '../lib/planning.js';
 import { addDays, dayKey, parseDay } from '../lib/dates.js';
 import { Sheet } from '../components/Toasts.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph } from '../components/Icon.jsx';
 import { mascotSay } from '../components/Mascot.jsx';
 
 export const GRADE_KINDS = [['ds', 'DS'], ['dm', 'DM'], ['interro', 'Interro'], ['blanc', 'Concours blanc']];
@@ -62,7 +62,7 @@ export function Grades({ query }) {
     <div class="stack">
       {todo.length > 0 && (
         <div class="card tint">
-          <b class="small">📝 DS à noter</b>
+          <b class="small"><Glyph e="📝" /> DS à noter</b>
           <div class="stack" style={{ gap: 6, marginTop: 8 }}>
             {todo.map((e) => (
               <div class="row" style={{ gap: 8 }}>
@@ -87,14 +87,14 @@ export function Grades({ query }) {
             <div class="grade-subj" style={{ '--c': x.color }}>
               <span class="tiny">{x.name}</span>
               <b>{fmt(x.avg)}</b>
-              {s.kv.settings.gradeTargets?.[x.id] != null && <span class="tiny grade-target">🎯 {fmt(s.kv.settings.gradeTargets[x.id])}</span>}
+              {s.kv.settings.gradeTargets?.[x.id] != null && <span class="tiny grade-target"><Glyph e="🎯" /> {fmt(s.kv.settings.gradeTargets[x.id])}</span>}
               <span class={`tiny ${x.trend > 0.3 ? 'up' : x.trend < -0.3 ? 'down' : 'faint'}`}>{x.trend > 0.3 ? `▲ ${fmt(x.trend)}` : x.trend < -0.3 ? `▼ ${fmt(-x.trend)}` : `${x.n} note${x.n > 1 ? 's' : ''}`}</span>
             </div>
           ))}
         </div>
       )}
       <GradeSimulator all={all} per={per} subs={subs} open={query?.get('sim') === '1'} />
-      <a class="card click row mk-link" href="#/erreurs"><span class="tile-ic">📓</span><div class="grow"><b>Carnet d’erreurs</b><div class="small muted">Tes erreurs à ne plus refaire, à relire avant chaque DS</div></div><Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} /></a>
+      <a class="card click row mk-link" href="#/erreurs"><span class="tile-ic"><Glyph e="📓" /></span><div class="grow"><b>Carnet d’erreurs</b><div class="small muted">Tes erreurs à ne plus refaire, à relire avant chaque DS</div></div><Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} /></a>
       {all.length >= 2 && <div class="card"><GradeChart grades={all} subjOf={subjOf} /></div>}
       <label class="row small" style={{ gap: 8 }}>
         <input type="checkbox" checked={withColles} onChange={(e) => setWithColles(e.target.checked)} /> Compter les notes de colles (saisies dans Colle → Suivi)
@@ -111,7 +111,7 @@ export function Grades({ query }) {
                 <div class="grow" style={{ minWidth: 0 }}>
                   <div class="small art-title">{g.title || `${kindLabel(g.kind)} de ${sj.name.toLowerCase()}`}</div>
                   <div class="tiny faint">{g.kind === 'colle' ? 'Colle' : kindLabel(g.kind)} · {shortDate(g.date)}{g.coef && g.coef !== 1 ? ` · coef ${fmt(g.coef)}` : ''}{g.rank ? ` · ${g.rank}${g.rank === 1 ? 'ᵉʳ' : 'ᵉ'}${g.of ? ` / ${g.of}` : ''}` : ''}{g.classAvg != null ? ` · classe ${fmt(g.classAvg)}` : ''}</div>
-                  {g.src === 'grade' && (() => { const r = gradeRescue(g, s); return r && <div class="tiny rescue-tag">🔁 {r.chapters.length ? `Rattrapage jusqu’au ${shortDate(r.until)}` : 'Rattrapage : choisis les chapitres'}</div>; })()}
+                  {g.src === 'grade' && (() => { const r = gradeRescue(g, s); return r && <div class="tiny rescue-tag"><Glyph e="🔁" /> {r.chapters.length ? `Rattrapage jusqu’au ${shortDate(r.until)}` : 'Rattrapage : choisis les chapitres'}</div>; })()}
                 </div>
                 <span class={`chip ${g.v20 >= 14 ? 'mastered' : g.v20 >= 10 ? 'learning' : 'due'}`}>{g.outOf && g.outOf !== 20 ? `${fmt(g.value)}/${fmt(g.outOf)}` : `${fmt(g.v20)}/20`}</span>
               </button>
@@ -164,10 +164,10 @@ function GradeSimulator({ all, per, subs, open: open0 }) {
   }
   const v = what ?? Math.min(20, Math.max(0, Math.round((x > 0 && x <= 20 ? x : cur ?? 10) * 2) / 2));
   const after = (S + v * c) / (W + c);
-  if (!open) return <button class="btn outline" onClick={() => setOpen(true)}>🎯 Simulateur de moyenne</button>;
+  if (!open) return <button class="btn outline" onClick={() => setOpen(true)}><Glyph e="🎯" /> Simulateur de moyenne</button>;
   return (
     <div class="card sim-card">
-      <div class="row between"><b>🎯 Simulateur de moyenne</b><button class="btn ghost small" onClick={() => setOpen(false)} aria-label="Fermer le simulateur"><Icon name="close" size={15} /></button></div>
+      <div class="row between"><b><Glyph e="🎯" /> Simulateur de moyenne</b><button class="btn ghost small" onClick={() => setOpen(false)} aria-label="Fermer le simulateur"><Icon name="close" size={15} /></button></div>
       <div class="row wrap" style={{ gap: 10, marginTop: 10 }}>
         <label class="field grow" style={{ minWidth: 140 }}><span>Matière</span>
           <select value={subj} onChange={(e) => { setSubj(e.target.value); setTargetStr(null); setWhat(null); setCoef(''); }}>
@@ -184,7 +184,7 @@ function GradeSimulator({ all, per, subs, open: open0 }) {
         <div class="sim-what">
           <label class="small" for="sim-range">Et si j’avais <b>{fmt(v)}</b> au prochain DS ?</label>
           <input id="sim-range" type="range" min="0" max="20" step="0.5" value={v} onInput={(e) => setWhat(parseFloat(e.target.value))} aria-label="Note simulée au prochain DS" />
-          <div class="small">Ta moyenne passerait à <b>{fmt(after, 2)}</b> <span class={after >= cur ? 'up' : 'down'}>({after >= cur ? '+' : ''}{fmt(after - cur, 2)})</span>{after >= target ? ' 🎯' : ''}</div>
+          <div class="small">Ta moyenne passerait à <b>{fmt(after, 2)}</b> <span class={after >= cur ? 'up' : 'down'}>({after >= cur ? '+' : ''}{fmt(after - cur, 2)})</span>{after >= target ? ' ✓' : ''}</div>
         </div>
       )}
       <p class="tiny faint" style={{ margin: '8px 0 0' }}>Calcul sur tes notes saisies{all.some((g) => g.src === 'colle') ? ' (colles comprises si la case ci-dessous est cochée)' : ''}, coefficients compris. L’objectif est gardé pour chaque matière.</p>
@@ -320,7 +320,7 @@ function GradeSheet({ g, subs, onClose }) {
         </div>
       )}
       <label class="field"><span>Ce que je retiens (facultatif)</span><textarea rows="2" value={f.comment} onInput={up('comment')} placeholder="ex. perdu des points sur les justifications de convergence" /></label>
-      <p class="tiny faint" style={{ margin: '0 0 10px' }}>🔒 Tes notes ne sont visibles que par toi (elles ne sont jamais publiées dans la classe).</p>
+      <p class="tiny faint" style={{ margin: '0 0 10px' }}><Glyph e="🔒" /> Tes notes ne sont visibles que par toi (elles ne sont jamais publiées dans la classe).</p>
       <div class="stack" style={{ gap: 8 }}>
         <button class="btn primary big" disabled={!ok} onClick={save}>{ok ? 'Enregistrer' : noteOk ? 'Indique la date' : val != null && val > out ? `La note dépasse ${fmt(out)}` : 'Indique ta note'}</button>
         {g.id ? <button class="btn ghost small" onClick={() => { deleteGrade(g.id); onClose(); }}><Icon name="trash" size={15} /> Supprimer</button>

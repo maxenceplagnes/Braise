@@ -8,7 +8,7 @@ import {
   frLines, lineOf, parLines, wordCount, frAutoFiche, frPick,
 } from '../lib/francais.js';
 import { dayKey } from '../lib/dates.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Back, Glyph } from '../components/Icon.jsx';
 import { ToolsLink } from '../components/ToolsLink.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { printFrText } from '../components/PrintDocs.jsx';
@@ -96,7 +96,7 @@ function FrRow({ t, done, onDelete }) {
   return (
     <div class="list-item">
       <a class="grow art-row" href={`#/fr/${encodeURIComponent(t.id)}`}>
-        <span class="art-emoji">{FR_THEME[t.theme]?.emoji || '📖'}</span>
+        <span class="art-emoji">{FR_THEME[t.theme]?.emoji || <Glyph e="📖" />}</span>
         <div class="grow" style={{ minWidth: 0 }}>
           <div class="small art-title">{t.title}</div>
           <div class="tiny faint">{[t.fr ? t.author || 'Texte collé' : FR_THEME[t.theme]?.name, `${n} mots`, `${frLines(t.paragraphs).length} lignes`].filter(Boolean).join(' · ')}</div>
@@ -137,7 +137,7 @@ export function FrenchText({ textId, query }) {
   if (!text) {
     return (
       <div>
-        <a class="btn ghost small" href="#/colles?s=francais" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Colles de français</a>
+        <Back href="#/colles?s=francais">Colles de français</Back>
         <div class="card tint" style={{ marginTop: 12 }}>Ce texte n’existe plus.</div>
       </div>
     );
@@ -146,8 +146,8 @@ export function FrenchText({ textId, query }) {
   const go = (n) => { setTab('text'); setMark(n); setTimeout(() => document.getElementById(`frl-${n}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); };
   return (
     <div>
-      <a class="btn ghost small" href="#/colles?s=francais" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Colles de français</a>
-      <div class="eyebrow" style={{ marginTop: 8 }}>{text.fr ? '📖 Texte collé' : `${FR_THEME[text.theme]?.emoji} ${FR_THEME[text.theme]?.name}`}</div>
+      <Back href="#/colles?s=francais">Colles de français</Back>
+      <div class="eyebrow" style={{ marginTop: 8 }}>{text.fr ? 'Texte collé' : `${FR_THEME[text.theme]?.emoji} ${FR_THEME[text.theme]?.name}`}</div>
       <h1 class="art-h1">{text.title}</h1>
       <div class="small muted">{text.fr ? text.author || 'Auteur non précisé' : AUTHOR} · {wordCount(text.paragraphs)} mots · {lines.length} lignes</div>
       <div class="row wrap" style={{ gap: 8, margin: '14px 0' }}>
@@ -557,7 +557,7 @@ function FrEval({ text, lines, rec, notes, durations, saved, onSaved, onExit }) 
         ))}
       </div>
       <label class="field"><span>Ce que je dois améliorer</span><textarea rows={3} value={self} onInput={(e) => setSelf(e.target.value)} placeholder="Ex. : thèse mal reformulée, pas assez de repères de ligne, exemples trop vagues…" /></label>
-      <div class="card tint row between" style={{ marginTop: 14 }}><b>Total</b><b style={{ fontSize: 22 }}>{String(score20).replace('.', ',')}/20</b></div>
+      <div class="card tint row between" style={{ marginTop: 14 }}><b>Total</b><b style={{ fontSize: 'var(--fs-xl)' }}>{String(score20).replace('.', ',')}/20</b></div>
       <button class="btn primary big" style={{ marginTop: 14 }} onClick={() => {
         const maxes = Object.fromEntries(sheet.criteria.map((c) => [c.id, c.max]));
         const sc = Object.fromEntries(sheet.criteria.map((c) => [c.id, scoreOf(c)]));

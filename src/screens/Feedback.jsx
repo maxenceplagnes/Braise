@@ -5,7 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { useStore, sendFeedback, toast } from '../lib/store.js';
 import * as sync from '../lib/sync.js';
 import { APP_VERSION } from '../lib/version.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back, Lab } from '../components/Icon.jsx';
 
 const TYPES = [
   ['bug', '🐞', 'Un bug', 'Que s’est-il passé ? Sur quel écran ? Qu’est-ce que tu attendais à la place ? (ex. « Quand je rejoins la classe, l’onglet Classe disparaît. »)'],
@@ -41,8 +41,8 @@ export function Feedback() {
   return (
     <div class="stack fb-page">
       <div class="page-head">
-        <a class="btn icon ghost" href="#/settings" aria-label="Retour aux réglages"><Icon name="back" size={20} /></a>
         <div class="grow">
+          <Back href="#/settings">Réglages</Back>
           <h1>Ton avis sur Epsilon</h1>
           <div class="small muted">Un bug, une idée, un avis : ton message arrive directement chez le créateur de l’appli.</div>
         </div>
@@ -50,7 +50,7 @@ export function Feedback() {
 
       {sent ? (
         <div class="card fb-sent center">
-          <div style={{ fontSize: 44 }}>{sent === 'sent' ? '🔥' : '📮'}</div>
+          <div style={{ fontSize: 44 }}><Glyph e={sent === 'sent' ? '🔥' : '📮'} /></div>
           <h2>{sent === 'sent' ? 'Merci, c’est envoyé !' : 'Merci ! Il partira dès que possible'}</h2>
           <p class="small muted">{sent === 'sent' ? 'Chaque message est lu : c’est comme ça qu’Epsilon s’améliore.' : 'Pas de connexion pour l’instant : ton message est gardé sur l’appareil et partira tout seul.'}</p>
           <div class="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
@@ -63,7 +63,7 @@ export function Feedback() {
           <div class="fb-types" role="radiogroup" aria-label="Type de message">
             {TYPES.map(([id, ico, label]) => (
               <button role="radio" aria-checked={type === id} class={`fb-type ${type === id ? 'on' : ''}`} onClick={() => setType(id)}>
-                <span>{ico}</span>{label}
+                <span><Glyph e={ico} /></span>{label}
               </button>
             ))}
           </div>
@@ -121,17 +121,17 @@ function Inbox() {
   };
   return (
     <div class="stack" style={{ gap: 10 }}>
-      <div class="section-title row between"><h2>📬 Avis reçus</h2><button class="btn ghost small" onClick={load}>Actualiser</button></div>
+      <div class="section-title row between"><h2><Glyph e="📬" /> Avis reçus</h2><button class="btn ghost small" onClick={load}>Actualiser</button></div>
       <div class="row wrap" style={{ gap: 6 }}>
         {[['new', 'À traiter'], ['bug', '🐞 Bugs'], ['idee', '💡 Idées'], ['avis', '⭐ Avis'], ['all', 'Tous']].map(([f, l]) => (
-          <button class={`chip-btn ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>{l} · {count(f)}</button>
+          <button class={`chip-btn ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}><Lab t={l} /> · {count(f)}</button>
         ))}
       </div>
       {!shown.length && <div class="card small muted center">Rien ici pour l’instant.</div>}
       {shown.map((x) => (
         <div class={`card fb-item ${x.status === 'done' ? 'done' : ''}`}>
           <div class="row between" style={{ gap: 8 }}>
-            <b>{TYPE[x.type]?.ico} {TYPE[x.type]?.label || x.type}{x.rating ? <span class="fb-rate"> {'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)}</span> : null}</b>
+            <b><Glyph e={TYPE[x.type]?.ico} /> {TYPE[x.type]?.label || x.type}{x.rating ? <span class="fb-rate"> {'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)}</span> : null}</b>
             <span class="tiny faint">{x.createdAt ? new Date(x.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</span>
           </div>
           <p class="fb-text">{x.text}</p>

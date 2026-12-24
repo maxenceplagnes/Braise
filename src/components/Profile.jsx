@@ -8,7 +8,7 @@ import { myPublic, weekOf, weekKey, publishNow, periodOf, monthKey, seasonName, 
 import { Mascot } from './Mascot.jsx';
 import { Flame } from './Flame.jsx';
 import { Sheet } from './Toasts.jsx';
-import { Icon } from './Icon.jsx';
+import { Icon, Glyph } from './Icon.jsx';
 import { PRESENCE, usePresence, presenceText } from '../lib/presence.js';
 import { safeImg } from '../lib/safe.js';
 
@@ -53,7 +53,7 @@ export function FramedAvatar({ m, size = 36, onClick, status }) {
   return (
     <Tag class={`fav frame-${frame} ${onClick ? 'fav-btn' : ''} ${status ? 'has-pres' : ''}`} style={{ '--fs': `${size}px` }} onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined} aria-label={onClick ? `Profil de ${m?.name || ''}` : undefined}>
       {inner}
-      {frame === 'aurum' && size >= 30 && <span class="fav-crown">👑</span>}
+      {frame === 'aurum' && size >= 30 && <span class="fav-crown"><Glyph e="👑" /></span>}
       {frame === 'laurel' && size >= 30 && <span class="fav-laurel" />}
       {/^s\d\d$/.test(frame) && size >= 30 && <span class="fav-orn">{seasonEmoji(`2000-${frame.slice(1)}`)}</span>}
       <PresenceDot st={status} size={size} />
@@ -131,20 +131,20 @@ export function ProfileSheet({ uid, onClose }) {
         </div>
       </div>
       {m.profile?.bio && <p class="prof-bio">{m.profile.bio}</p>}
-      {m.me && m.profile?.hidden && <div class="card tint small" style={{ marginTop: 10 }}>🔒 Ton profil est privé : la classe ne voit que ton nom, ta photo et ta personnalisation.</div>}
+      {m.me && m.profile?.hidden && <div class="card tint small" style={{ marginTop: 10 }}><Glyph e="🔒" /> Ton profil est privé : la classe ne voit que ton nom, ta photo et ta personnalisation.</div>}
       {hiddenForOthers || !st ? (
-        <div class="card tint small center" style={{ marginTop: 14 }}>🔒 {hiddenForOthers ? 'Ce profil est privé.' : 'Pas encore de statistiques publiées.'}</div>
+        <div class="card tint small center" style={{ marginTop: 14 }}><Glyph e="🔒" /> {hiddenForOthers ? 'Ce profil est privé.' : 'Pas encore de statistiques publiées.'}</div>
       ) : (
         <>
           <div class="prof-stats">
             <div class="pstat flame"><Flame streak={Math.max(1, st.streak)} size={30} animate={false} skin={flame?.colors ? flame : undefined} dim={!st.streak} /><b>{st.streak}</b><span>jour{st.streak > 1 ? 's' : ''} de flamme</span></div>
-            <div class="pstat"><span class="pi">🏅</span><b>{st.best}</b><span>record</span></div>
+            <div class="pstat"><span class="pi"><Glyph e="🏅" /></span><b>{st.best}</b><span>record</span></div>
             <div class="pstat"><img class="coin" src="./hx-coin.png" alt="" width="26" height="26" /><b>{fmt(st.hx)}</b><span>HX ({fmt(st.earned)} gagnés)</span></div>
-            <div class="pstat"><span class="pi">⭐</span><b>{fmt(st.xp)}</b><span>XP · niveau {lvl.level}</span></div>
-            <div class="pstat"><span class="pi">📝</span><b>{fmt(st.ex)}</b><span>exercices{st.ex ? ` · ${Math.round((st.ok / st.ex) * 100)} % réussis` : ''}</span></div>
-            <div class="pstat"><span class="pi">🃏</span><b>{fmt(st.cards)}</b><span>cartes révisées</span></div>
-            <div class="pstat"><span class="pi">🍅</span><b>{st.focusMin >= 60 ? `${Math.floor(st.focusMin / 60)} h ${String(st.focusMin % 60).padStart(2, '0')}` : `${st.focusMin} min`}</b><span>de concentration</span></div>
-            <div class="pstat"><span class="pi">📅</span><b>{fmt(st.days)}</b><span>jours de travail</span></div>
+            <div class="pstat"><span class="pi"><Glyph e="⭐" /></span><b>{fmt(st.xp)}</b><span>XP · niveau {lvl.level}</span></div>
+            <div class="pstat"><span class="pi"><Glyph e="📝" /></span><b>{fmt(st.ex)}</b><span>exercices{st.ex ? ` · ${Math.round((st.ok / st.ex) * 100)} % réussis` : ''}</span></div>
+            <div class="pstat"><span class="pi"><Glyph e="🃏" /></span><b>{fmt(st.cards)}</b><span>cartes révisées</span></div>
+            <div class="pstat"><span class="pi"><Icon name="clock" class="gl" /></span><b>{st.focusMin >= 60 ? `${Math.floor(st.focusMin / 60)} h ${String(st.focusMin % 60).padStart(2, '0')}` : `${st.focusMin} min`}</b><span>de concentration</span></div>
+            <div class="pstat"><span class="pi"><Glyph e="📅" /></span><b>{fmt(st.days)}</b><span>jours de travail</span></div>
           </div>
           <div class="prof-week">
             <div><span class="tiny faint">Cette semaine</span><b>{fmt(wk.points)} points</b></div>
@@ -293,7 +293,7 @@ export function ProfileEditor({ onClose }) {
         <div class="badge-pick">
           {BADGES.map((b) => {
             const has = s.badges.includes(b.id);
-            return <button class={`bp ${pick.includes(b.id) ? 'on' : ''}`} disabled={!has} onClick={() => toggle(b.id)} title={b.desc}><span>{has ? b.icon : '🔒'}</span><b>{b.name}</b></button>;
+            return <button class={`bp ${pick.includes(b.id) ? 'on' : ''}`} disabled={!has} onClick={() => toggle(b.id)} title={b.desc}><span><Glyph e={has ? b.icon : '🔒'} /></span><b>{b.name}</b></button>;
           })}
         </div>
       )}

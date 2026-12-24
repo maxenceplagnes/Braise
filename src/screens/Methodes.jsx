@@ -7,7 +7,7 @@ import { METHODES, METHODE_BY_ID } from '../data/methodes.js';
 import { normRef } from '../lib/refCards.js';
 import { dayKey } from '../lib/dates.js';
 import { MethodCard, methodTopicsFor, Tx } from '../components/Declic.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back, Lab } from '../components/Icon.jsx';
 
 const DAY = 864e5;
 const SUBJECTS = [['maths', '📐 Maths'], ['physique', '⚛️ Physique-chimie']];
@@ -57,6 +57,7 @@ function Hub({ subject: s0 }) {
     <div class="stack">
       <div class="page-head">
         <div>
+          <Back href="#/outils?s=maths">Outils</Back>
           <div class="eyebrow">Réflexes d’exercice</div>
           <h1>Méthodes déclic</h1>
         </div>
@@ -69,7 +70,7 @@ function Hub({ subject: s0 }) {
         </div>
         <a class={`btn ${due ? 'primary' : 'outline'} small`} href="#/methodes/rev"><Icon name="flip" size={15} /> Réviser</a>
       </div>
-      <div class="seg small-seg ph-seg">{SUBJECTS.map(([id, l]) => <button class={subject === id ? 'on' : ''} onClick={() => setSubject(id)}>{l}</button>)}</div>
+      <div class="seg small-seg ph-seg">{SUBJECTS.map(([id, l]) => <button class={subject === id ? 'on' : ''} onClick={() => setSubject(id)}><Lab t={l} /></button>)}</div>
       {weak.length > 0 && !q && (
         <div class="card tint">
           <h3 style={{ marginTop: 0 }}>À travailler en priorité</h3>
@@ -128,7 +129,7 @@ function Review() {
   };
   return (
     <div class="stack">
-      <div class="page-head"><div><a class="tiny faint" href="#/methodes">← Méthodes déclic</a><div class="eyebrow">Révision</div><h1>Tes déclics</h1></div></div>
+      <div class="page-head"><div><Back href="#/methodes">Méthodes déclic</Back><div class="eyebrow">Révision</div><h1>Tes déclics</h1></div></div>
       {!m ? (
         <div class="card">
           <h3 style={{ margin: 0 }}>{queue.length ? 'Révision terminée' : 'Rien à réviser'}</h3>
@@ -142,7 +143,7 @@ function Review() {
           {!shown ? <button class="btn primary block" onClick={() => setShown(true)}>Quel est le réflexe ?</button> : (
             <>
               <div class="dc-a rise">
-                <div><b>💡 <Tx text={m.declic} /></b></div>
+                <div><b><Glyph e="💡" /> <Tx text={m.declic} /></b></div>
                 {m.detail && <div class="small muted" style={{ marginTop: 6 }}><Tx text={m.detail} /></div>}
               </div>
               <div class="row" style={{ gap: 8, marginTop: 12 }}>

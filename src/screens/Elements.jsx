@@ -6,7 +6,7 @@ import { useStore, getState, addGammeResult, recordElement } from '../lib/store.
 import { ELEMENTS, FAMILIES, FAMILY, BY_SYM, electronConfig, SCOPES, scopeOf, MNEMOS, COLUMN_FACTS } from '../data/elements.js';
 import { ELEMENT_MODES, pickElements, isMastered, masteryOf } from '../lib/elements.js';
 import { gammesHx } from '../lib/shop.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { mascotSay } from '../components/Mascot.jsx';
 
@@ -74,7 +74,7 @@ function Detail({ e, m }) {
         {e.z <= 36 && e.z > 2 && <div class="tiny faint">soit {c.short}</div>}
         {c.exception && <div class="tiny el-ex">Exception : Klechkowski prévoit {c.klech}</div>}
         {c.valence != null && <div class="tiny muted">{c.valence} électron{c.valence > 1 ? 's' : ''} de valence</div>}
-        <div class="tiny" style={{ marginTop: 4 }}>{isMastered(m) ? '✅ Maîtrisé' : m?.n ? `En cours : ${m.ok}/${m.n} bonnes réponses` : <span class="faint">Pas encore travaillé</span>}</div>
+        <div class="tiny" style={{ marginTop: 4 }}>{isMastered(m) ? '✓ Maîtrisé' : m?.n ? `En cours : ${m.ok}/${m.n} bonnes réponses` : <span class="faint">Pas encore travaillé</span>}</div>
       </div>
     </div>
   );
@@ -99,12 +99,12 @@ export function Elements() {
     <div class="stack el-page">
       <div class="page-head">
         <div>
-          <a class="eyebrow" href="#/gammes?tab=physique">← Physique express</a>
+          <Back href="#/gammes?tab=physique">Physique express</Back>
           <h1>Tableau périodique</h1>
         </div>
       </div>
       <div class="card tint row el-prog" style={{ gap: 12 }}>
-        <span class="gm-sum-ic">⚛️</span>
+        <span class="gm-sum-ic"><Glyph e="⚛️" /></span>
         <div class="grow small">
           <b>{prog.mastered} / {prog.total} éléments maîtrisés</b>
           <div class="progress" style={{ margin: '6px 0 2px' }}><div style={{ width: `${(prog.mastered / prog.total) * 100}%` }} /></div>
@@ -113,7 +113,7 @@ export function Elements() {
       </div>
       <div class="seg wide-seg">{SCOPES.map((x) => <button class={scope === x.id ? 'on' : ''} onClick={() => setScope(x.id)}>{x.name}</button>)}</div>
       <div class="row wrap" style={{ gap: 6 }}>
-        <button class={`chip-btn ${hide ? 'on' : ''}`} onClick={() => { setHide(!hide); setRevealed(new Set()); }}>🙈 Cacher les symboles</button>
+        <button class={`chip-btn ${hide ? 'on' : ''}`} onClick={() => { setHide(!hide); setRevealed(new Set()); }}><Glyph e="🙈" /> Cacher les symboles</button>
         {hide && <span class="tiny faint">Touche une case pour la retourner.</span>}
       </div>
       <PTable inScope={sc.test} onPick={pick} selected={sel} hide={hide} revealed={revealed} mastery={mastery} highlight={hl} />
@@ -126,7 +126,7 @@ export function Elements() {
       <div class="gm-grid">
         {ELEMENT_MODES.map((m) => (
           <a class="gm-tile" href={m.id === 'pos' ? `#/gammes/placer?scope=${scope}` : `#/gammes/run?src=e:${m.id}:${scope}&n=10`}>
-            <span class="gm-ic">{m.icon}</span>
+            <span class="gm-ic"><Glyph e={m.icon} /></span>
             <b>{m.name}</b>
             <span class="tiny faint">{m.desc}</span>
           </a>

@@ -7,13 +7,13 @@ import { sentencesOf, findIdeas, countWords, diffDictation, dictationSentences }
 import { speakParts, stopParts, canSpeak, activeEngine, primeSpeech } from '../lib/speech.js';
 import { getGeminiKey, correctEcoute } from '../lib/gemini.js';
 import { agoDay, dayKey } from '../lib/dates.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Lab, Back } from '../components/Icon.jsx';
 
 const RATE_KEY = 'braise-ecoute-rate';
 const RATES = [[0.85, 'Lente'], [1, 'Normale'], [1.1, 'Rapide'], [1.25, 'Très rapide']];
 const getRate = () => { const r = Number(localStorage.getItem(RATE_KEY)); return RATES.some(([v]) => v === r) ? r : 1; };
 const mmss = (min) => { const s = Math.round(min * 60); return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`; };
-const BACK = <a class="btn ghost small" href="#/outils?s=anglais" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Outils d’anglais</a>;
+const BACK = <Back href="#/outils?s=anglais">Outils d’anglais</Back>;
 
 export function Ecoute({ arg, sub }) {
   useEffect(() => { primeSpeech(); return () => stopParts(); }, []);
@@ -180,7 +180,7 @@ function Listening({ doc, free }) {
 
   const title = (
     <>
-      <a class="btn ghost small" href="#/ecoute" style={{ marginLeft: -10 }} onClick={() => p.stop()}><Icon name="back" size={18} /> Compréhension orale</a>
+      <Back href="#/ecoute" onClick={() => p.stop()}>Compréhension orale</Back>
       <div class="page-head" style={{ marginTop: 4 }}>
         <div>
           <div class="eyebrow">{doc.kind} · {doc.theme}</div>
@@ -286,7 +286,7 @@ function Result({ doc, item, sents, rate, onItem }) {
   const hasKey = !!getGeminiKey();
   return (
     <div class="ec-page">
-      <a class="btn ghost small" href="#/ecoute" style={{ marginLeft: -10 }} onClick={() => p.stop()}><Icon name="back" size={18} /> Compréhension orale</a>
+      <Back href="#/ecoute" onClick={() => p.stop()}>Compréhension orale</Back>
       <div class="page-head" style={{ marginTop: 4 }}>
         <div>
           <div class="eyebrow">{doc.kind} · correction</div>
@@ -316,7 +316,7 @@ function Result({ doc, item, sents, rate, onItem }) {
         <div class="card ec-gem">
           {gem ? (
             <>
-              <div class="row between"><b>✨ Correction de Gemini</b>{gem.note20 != null && <span class="ec-note">{String(gem.note20).replace('.', ',')}/20</span>}</div>
+              <div class="row between"><b><Glyph e="✨" /> Correction de Gemini</b>{gem.note20 != null && <span class="ec-note">{String(gem.note20).replace('.', ',')}/20</span>}</div>
               {gem.bilan && <p class="small">{gem.bilan}</p>}
               {gem.idees?.some((d) => d.statut === 'contresens' || d.statut === 'partielle') && (
                 <ul class="small ec-gem-ideas">
@@ -336,7 +336,7 @@ function Result({ doc, item, sents, rate, onItem }) {
           ) : hasKey ? (
             <div class="row between wrap" style={{ gap: 8 }}>
               <span class="small"><b>Correction détaillée</b><br /><span class="tiny faint">Gemini note sur 20, repère les contresens et les fautes de langue</span></span>
-              <button class="btn small" disabled={busy} onClick={gemini}>{busy ? 'Correction…' : '✨ Corriger avec Gemini'}</button>
+              <button class="btn small" disabled={busy} onClick={gemini}><Lab t={busy ? 'Correction…' : '✨ Corriger avec Gemini'} /></button>
             </div>
           ) : <span class="tiny faint">Avec ta clé Gemini (Réglages), tu peux aussi avoir une note sur 20, les contresens et tes fautes de langue.</span>}
         </div>
@@ -416,7 +416,7 @@ function Dictation({ doc }) {
   };
   const head = (
     <>
-      <a class="btn ghost small" href="#/ecoute" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Compréhension orale</a>
+      <Back href="#/ecoute">Compréhension orale</Back>
       <div class="page-head" style={{ marginTop: 4 }}>
         <div>
           <div class="eyebrow">Dictée · {doc.kind}</div>

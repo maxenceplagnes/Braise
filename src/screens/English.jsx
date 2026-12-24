@@ -11,7 +11,7 @@ import { analyse, a4Excerpt, A4_WORDS } from '../lib/textkit.js';
 import { speak, canSpeak } from '../lib/speech.js';
 import { db } from '../lib/db.js';
 import { dayKey, prettyDay } from '../lib/dates.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph } from '../components/Icon.jsx';
 import { ToolsLink } from '../components/ToolsLink.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { LineChart, DataTable } from '../components/Charts.jsx';
@@ -352,7 +352,7 @@ export function BatchSheet({ onClose }) {
 
 // ---------------- Suivi des colles (toutes matières) ----------------
 export const colleSubject = (c) => c.subject || 'anglais';
-const SUBJ_LABEL = { anglais: '🇬🇧 Anglais', francais: '📖 Français', maths: '📐 Maths', physique: '⚛️ Physique', chimie: '🧪 Chimie', si: '⚙️ SI', info: '💻 Info' };
+const SUBJ_LABEL = { anglais: 'Anglais', francais: 'Français', maths: 'Maths', physique: 'Physique', chimie: 'Chimie', si: 'SI', info: 'Info' };
 export const subjLabel = (id, s) => SUBJ_LABEL[id] || s?.kv.subjects.find((x) => x.id === id)?.short || id;
 const kindLabel = (c) => (c.kind === 'real' ? 'colle en classe' : c.kind === 'exam' ? 'épreuve chronométrée' : c.kind === 'demo' ? 'démo récitée' : 'entraînement');
 const kindIcon = (c) => (c.kind === 'real' ? 'camera' : c.kind === 'exam' ? 'clock' : c.kind === 'demo' ? 'key' : 'mic');
@@ -425,7 +425,7 @@ export function ColleHistory() {
                   <span class="card-mini"><Icon name={kindIcon(c)} size={15} /></span>
                   <div class="grow" style={{ minWidth: 0 }}>
                     <div class="small art-title">{c.title || 'Colle'}</div>
-                    <div class="tiny faint">{subjLabel(colleSubject(c), s)} · {prettyDay(c.date, s.today)} · {kindLabel(c)}{c.demo?.result != null ? ` · démo ${DEMO_RES[c.demo.result].toLowerCase()}` : ''}{c.problem ? ' · ' + c.problem.slice(0, 50) : ''}{c.audio ? ' · 🎧' : ''}</div>
+                    <div class="tiny faint">{subjLabel(colleSubject(c), s)} · {prettyDay(c.date, s.today)} · {kindLabel(c)}{c.demo?.result != null ? ` · démo ${DEMO_RES[c.demo.result].toLowerCase()}` : ''}{c.problem ? ' · ' + c.problem.slice(0, 50) : ''}{c.audio ? ' · enregistré' : ''}</div>
                   </div>
                   {c.score20 != null && <span class={`chip ${c.score20 >= 14 ? 'mastered' : c.score20 >= 10 ? 'learning' : 'due'}`}>{String(c.score20).replace('.', ',')}/20</span>}
                 </button>
@@ -492,7 +492,7 @@ function ColleSheet({ colle, onClose }) {
       {photo && <img src={photo} alt="Notes du colleur" style={{ width: '100%', borderRadius: 14, marginTop: 12 }} />}
       {audio && (
         <div class="card tint" style={{ marginTop: 12 }}>
-          <div class="row between"><div class="eyebrow">🎧 Mon enregistrement</div>
+          <div class="row between"><div class="eyebrow"><Glyph e="🎧" /> Mon enregistrement</div>
             <span class="row" style={{ gap: 2 }}>
               <a class="btn ghost small" href={safeHref(audio.url)} download={`colle-${colle.date}.${(audio.type || '').includes('mp4') ? 'm4a' : 'webm'}`} aria-label="Télécharger"><Icon name="download" size={15} /></a>
               <button class="btn ghost small" onClick={() => { if (confirm('Supprimer l’enregistrement ?')) { deleteColleAudio(colle.id); onClose(); } }} aria-label="Supprimer l’enregistrement"><Icon name="trash" size={15} /></button>
@@ -533,7 +533,7 @@ function RealColleSheet({ onClose }) {
   const [photo, setPhoto] = useState(null);
   const save = async () => {
     const n = parseFloat(note.replace(',', '.'));
-    const c = saveColle({ kind: 'real', subject, date, title: title.trim() || `Colle de ${subjLabel(subject, s).replace(/^\S+\s/, '').toLowerCase()}`, score20: isNaN(n) ? null : Math.max(0, Math.min(20, n)), advice: advice.trim(), problem: problem.trim() });
+    const c = saveColle({ kind: 'real', subject, date, title: title.trim() || `Colle de ${subjLabel(subject, s).toLowerCase()}`, score20: isNaN(n) ? null : Math.max(0, Math.min(20, n)), advice: advice.trim(), problem: problem.trim() });
     if (photo) await db.put('blobs', await shrinkPhoto(photo), `photo:${c.id}`);
     toast({ icon: '📝', title: 'Colle enregistrée', text: 'Relis les recommandations avant la prochaine !' });
     onClose();

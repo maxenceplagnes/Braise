@@ -1,6 +1,6 @@
 // Lien compact vers la boîte à outils d'une matière (depuis l'onglet Colle) :
 // les outils ne s'empilent plus sous les colles.
-import { Icon } from './Icon.jsx';
+import { Icon, Glyph } from './Icon.jsx';
 
 export const TOOL_SUBJECTS = [
   ['maths', '📐 Maths'], ['physique', '⚛️ Physique'], ['anglais', '🇬🇧 Anglais'], ['francais', '📖 Français'],
@@ -19,7 +19,7 @@ const LABEL = { maths: 'de maths', physique: 'de physique-chimie', anglais: 'd�
 export function ToolsLink({ subject }) {
   return (
     <a class="card click ol-link" href={`#/outils?s=${subject}`}>
-      <span class="deck-ic big-ic">🧰</span>
+      <span class="deck-ic big-ic"><Glyph e="🧰" /></span>
       <span class="grow" style={{ minWidth: 0 }}>
         <b>Outils {LABEL[subject] || ''}</b>
         <span class="ol-chips">{(NAMES[subject] || []).map((n) => <span class="chip">{n}</span>)}</span>

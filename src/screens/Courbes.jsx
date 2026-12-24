@@ -6,7 +6,7 @@ import { useStore, getState, addGame, toast } from '../lib/store.js';
 import { sendMessage } from '../lib/chat.js';
 import { Duel, botShot, trace, winScore, BOT_LEVELS, OBST_LEVELS, AIDS, AIM_PART, W, H, HIT } from '../lib/courbes.js';
 import { bestOf } from '../lib/games.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Back } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 
 const PREF = 'braise-courbes';
@@ -57,7 +57,7 @@ function CourbesHome() {
   const local = () => setCfg({ ...base(), players: Array.from({ length: pref.n }, (_, i) => ({ name: (pref.names[i] || '').trim() || `Joueur ${i + 1}` })) });
   return (
     <div class="cb-page">
-      <a class="btn ghost small" href="#/jeux" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Jeux</a>
+      <Back href="#/jeux">Jeux</Back>
       <div class="page-head" style={{ marginTop: 4 }}>
         <div>
           <div class="eyebrow">Jeu de fonctions</div>
@@ -612,7 +612,7 @@ function OnlineDuel({ id }) {
   const s = useStore();
   const code = s.kv.settings.classCode;
   const uid = s.user?.uid;
-  if (!code || !uid) return <div class="cb-page"><a class="btn ghost small" href="#/jeux?game=courbes"><Icon name="back" size={18} /> Duel de courbes</a><p class="muted">Connecte-toi et rejoins ta classe pour jouer en ligne.</p></div>;
+  if (!code || !uid) return <div class="cb-page"><Back href="#/jeux?game=courbes">Duel de courbes</Back><p class="muted">Connecte-toi et rejoins ta classe pour jouer en ligne.</p></div>;
   return <OnlineDuelIn id={id} code={code} uid={uid} />;
 }
 
@@ -622,7 +622,7 @@ function OnlineDuelIn({ id, code, uid }) {
   const players = useLive((cb) => sync.watchPlayers(code, id, cb, failOnline), [code, id]) || [];
   const back = () => { location.hash = '#/jeux?game=courbes'; };
   if (doc === undefined) return <div class="cb-page center" style={{ paddingTop: 60 }}><span class="spinner" /></div>;
-  if (!doc || doc.kind !== 'courbes') return <div class="cb-page"><a class="btn ghost small" href="#/jeux?game=courbes"><Icon name="back" size={18} /> Duel de courbes</a><p class="muted">Cette partie n’existe plus.</p></div>;
+  if (!doc || doc.kind !== 'courbes') return <div class="cb-page"><Back href="#/jeux?game=courbes">Duel de courbes</Back><p class="muted">Cette partie n’existe plus.</p></div>;
   if (doc.state === 'lobby') return <DuelLobby doc={doc} players={players} code={code} uid={uid} onBack={back} />;
   return <DuelGame doc={doc} players={players} code={code} uid={uid} onBack={back} key={`${doc.id}:${doc.idx}`} />;
 }
@@ -641,7 +641,7 @@ function DuelLobby({ doc, players, code, uid, onBack }) {
   const cancel = async () => { try { await sync.deleteQuiz(code, doc.id); } catch (e) { failOnline(e); } onBack(); };
   return (
     <div class="cb-page">
-      <a class="btn ghost small" href="#/jeux?game=courbes" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Duel de courbes</a>
+      <Back href="#/jeux?game=courbes">Duel de courbes</Back>
       <div class="page-head" style={{ marginTop: 4 }}><div><div class="eyebrow">Salle d’attente</div><h1>Duel de {doc.hostName}</h1></div></div>
       <div class="card">
         <div class="small muted">{doc.mode === 'ode' ? 'y′ = f(x, y)' : 'y = f(x)'} · {doc.units} pion{doc.units > 1 ? 's' : ''} par joueur · {AIDE_TXT[doc.aide || 'full']} · obstacles : {(OBST_LEVELS.find((o) => o[0] === (doc.obst || 'normal')) || OBST_LEVELS[1])[1].toLowerCase()} · {ONLINE_TURN} s par tour</div>

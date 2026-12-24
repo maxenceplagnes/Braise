@@ -1,11 +1,12 @@
 // Boîte à outils : tous les outils d'entraînement rangés par matière (oral, écrit
 // et épreuves, entraînement, cours et mémoire, jeux), pour que l'onglet Colle ne
 // garde que les colles. Chaque matière y affiche aussi ses paquets de cartes.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useTabBar } from '../lib/tabBar.js';
+import { useEffect, useState } from 'preact/hooks';
 import { useStore, deckStats } from '../lib/store.js';
 import { SubjectDecks } from './Cards.jsx';
 import { CardImportSheet } from '../components/CardImport.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Lab } from '../components/Icon.jsx';
 import { TOOL_SUBJECTS } from '../components/ToolsLink.jsx';
 import { weekId } from '../lib/tournures.js';
 
@@ -162,11 +163,7 @@ export function Outils({ query, cards = false }) {
   useEffect(() => { const q = query.get('s'); if (q && q !== tab && TOOL_SUBJECTS.some(([id]) => id === q)) setTab(q); }, [query.get('s')]);
   useEffect(() => { try { localStorage.setItem('braise-outils-tab', tab); } catch { /* stockage plein */ } }, [tab]);
   const go = (t) => { setTab(t); history.replaceState(null, '', `#/outils?s=${t}`); };
-  const bar = useRef(null);
-  useEffect(() => {
-    const el = bar.current, on = el?.querySelector('button.on');
-    if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
-  }, [tab]);
+  const bar = useTabBar(tab);
   const groups = toolsFor(tab, s).filter(([, list]) => list.length);
   const decks = deckIds(tab, s.kv.subjects);
   const dueIn = (t) => deckIds(t, s.kv.subjects).reduce((a, id) => a + (s.kv.subjects.some((x) => x.id === id) ? todo(id) || 0 : 0), 0);
@@ -187,7 +184,7 @@ export function Outils({ query, cards = false }) {
         </div>
       </div>
       <div class="subtabs colle-tabs ol-tabs" ref={bar}>
-        {TOOL_SUBJECTS.map(([id, label]) => <button class={tab === id ? 'on' : ''} onClick={() => go(id)}>{label}{dueIn(id) > 0 && <span class="ol-tab-n" title="Cartes à revoir">{dueIn(id)}</span>}</button>)}
+        {TOOL_SUBJECTS.map(([id, label]) => <button class={tab === id ? 'on' : ''} onClick={() => go(id)}><Lab t={label} />{dueIn(id) > 0 && <span class="ol-tab-n" title="Cartes à revoir">{dueIn(id)}</span>}</button>)}
       </div>
       <div class="stack" style={{ marginTop: 14 }}>
         {s.kv.subjects.some((x) => decks.includes(x.id)) && (
@@ -202,7 +199,7 @@ export function Outils({ query, cards = false }) {
             <div class="ol-grid">
               {list.map((x) => (
                 <a class={`ol-tile ${x.cls || ''}`} href={x.href} onClick={x.act === 'import' ? (e) => { e.preventDefault(); setImporting(true); } : undefined}>
-                  <span class="ol-ic">{x.em || <Icon name={x.ico} size={20} />}</span>
+                  <span class="ol-ic">{x.em ? <Glyph e={x.em} /> : <Icon name={x.ico} size={20} />}</span>
                   <span class="ol-txt">
                     <b>{x.t}</b>
                     <span class="tiny muted">{x.d}</span>

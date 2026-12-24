@@ -8,7 +8,7 @@ import { PHILO_THEMES, PHILO_WORKS, PHILO_SUBJECTS, PHILO_FORMATS, PHILO_METHOD,
 import { getGeminiKey, correctPhilo } from '../lib/gemini.js';
 import { prettyDay, dayKey } from '../lib/dates.js';
 import { useEssayTimer, useDraftSaver } from '../lib/essayTimer.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 
 const SUBJ = Object.fromEntries(PHILO_SUBJECTS.map((s) => [s.id, s]));
@@ -61,7 +61,7 @@ function Hub() {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/colles?s=francais">← Colle de français</a>
+          <Back href="#/outils?s=francais">Outils de français</Back>
           <div class="eyebrow">Français-philosophie · écrit</div>
           <h1>Dissertation</h1>
         </div>
@@ -178,7 +178,7 @@ function Work({ id }) {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/philo">← Dissertation</a>
+          <Back href="#/philo">Dissertation</Back>
           <div class="eyebrow">{THEME[w.theme].name}</div>
           <h1>{w.author}</h1>
         </div>
@@ -257,7 +257,7 @@ function Subject({ s }) {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/philo">← Dissertation</a>
+          <Back href="#/philo">Dissertation</Back>
           <div class="eyebrow">{THEME[s.theme].icon} {THEME[s.theme].name}</div>
           <h1>Sujet</h1>
         </div>
@@ -335,7 +335,7 @@ function Exercise({ s, kind, onDone, onQuit }) {
     <div class="stack">
       <div class="page-head">
         <div>
-          <button class="tiny faint ph-back" onClick={() => { if (!text.trim() || confirm('Quitter ? Ton brouillon reste gardé sur cet appareil.')) onQuit(); }}>← Sujet</button>
+          <Back onClick={() => { if (!text.trim() || confirm('Quitter ? Ton brouillon reste gardé sur cet appareil.')) onQuit(); }}>Sujet</Back>
           <div class="eyebrow">{K.label}</div>
           <h1 class="ph-h1">{s.sujet}</h1>
         </div>
@@ -488,7 +488,7 @@ function Citations({ work }) {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/philo">← Dissertation</a>
+          <Back href="#/philo">Dissertation</Back>
           <div class="eyebrow">Français-philo</div>
           <h1>Carnet de citations</h1>
         </div>
@@ -548,7 +548,7 @@ function Review() {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/philo/cit">← Carnet</a>
+          <Back href="#/philo/cit">Carnet</Back>
           <div class="eyebrow">Révision à trous</div>
           <h1>Citations</h1>
         </div>

@@ -5,7 +5,7 @@ import { useStore, getState, addGame } from '../lib/store.js';
 import { publishNow } from '../lib/social.js';
 import { dailyQuestions, dailyPoints, dailyOf, DAILY_N, DAILY_SEC, vfStream, memoryDeck, memoryScore, MEMORY_THEMES, rainCalc, SOLO_GAMES, bestOf, duelStream, DUEL_SEC, approx, intrusRound, INTRUS_N, INTRUS_SEC, intrusPoints, anagramStream, ANAGRAM_SEC, anagramPoints } from '../lib/games.js';
 import { mathToHtml } from '../components/MathText.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { Mascot, mascotSay, MascotSpeech } from '../components/Mascot.jsx';
 import { Courbes } from './Courbes.jsx';
@@ -88,11 +88,11 @@ export function GamesHub({ children }) {
           const cb = inClass ? classBest(s, g.id) : null;
           return (
             <a class={`card click g-tile g-${g.id}`} href={`#/jeux?game=${g.id}`}>
-              <span class="g-ic">{g.icon}</span>
+              <span class="g-ic"><Glyph e={g.icon} /></span>
               <span class="grow" style={{ minWidth: 0 }}>
                 <b>{g.name}</b>
                 <span class="tiny muted g-desc">{g.desc}</span>
-                <span class="tiny g-recs">{mine ? <span>🏅 Toi : <b>{fmt(mine)}</b></span> : <span class="faint">Pas encore joué</span>}{cb && <span> · 👑 {cb.name} : <b>{fmt(cb.score)}</b></span>}</span>
+                <span class="tiny g-recs">{mine ? <span><Glyph e="🏅" /> Toi : <b>{fmt(mine)}</b></span> : <span class="faint">Pas encore joué</span>}{cb && <span> · <Glyph e="👑" /> {cb.name} : <b>{fmt(cb.score)}</b></span>}</span>
               </span>
               <Icon name="chevron" size={18} />
             </a>
@@ -116,10 +116,10 @@ export function Games({ query }) {
   if (game === 'anagram') return <Anagram key={query.get('r') || 'an'} />;
   return (
     <div class="stack">
-      <div class="page-head"><div><div class="eyebrow">Entraînement ludique</div><h1>Jeux</h1></div></div>
+      <div class="page-head"><div><Back href="#/outils?s=tout">Outils</Back><div class="eyebrow">Entraînement ludique</div><h1>Jeux</h1></div></div>
       <GamesHub>
         <a class="card click row g-live-link" href="#/classe?tab=games" style={{ gap: 12 }}>
-          <span class="g-ic">🎮</span>
+          <span class="g-ic"><Glyph e="🎮" /></span>
           <span class="grow"><b>Quiz en direct</b><br /><span class="tiny muted">Avec toute la classe, chacun sur son téléphone</span></span>
           <Icon name="chevron" size={18} />
         </a>
@@ -211,7 +211,7 @@ function Daily() {
         <div class="g-intro">
           <MascotSpeech mood="cheer" text="10 questions, 20 secondes chacune. Plus tu réponds vite, plus tu marques. Seule ta première partie compte pour le classement !" />
           <div class="g-rules">
-            <span>🧮 5 calculs</span><span>⚛️ 3 de physique</span><span>🇬🇧 2 d’anglais</span>
+            <span>🧮 5 calculs</span><span><Glyph e="⚛️" /> 3 de physique</span><span><Glyph e="🇬🇧" /> 2 d’anglais</span>
           </div>
           <button class="btn primary big" onClick={start}>C’est parti !</button>
         </div>
@@ -433,7 +433,7 @@ function Memory() {
         <GameTop title="Memory" />
         <div class="g-intro">
           <MascotSpeech mood="think" text="Retourne les cartes deux par deux et retrouve les paires. Moins de coups et moins de temps = plus de points." />
-          <div class="seg wide-seg">{MEMORY_THEMES.map((x) => <button class={theme === x.id ? 'on' : ''} onClick={() => setTheme(x.id)}>{x.icon} {x.name}</button>)}</div>
+          <div class="seg wide-seg">{MEMORY_THEMES.map((x) => <button class={theme === x.id ? 'on' : ''} onClick={() => setTheme(x.id)}><Glyph e={x.icon} /> {x.name}</button>)}</div>
           {prevBest > 0 && <p class="small faint center">Ton record : {fmt(prevBest)}</p>}
           <button class="btn primary big" onClick={start}>Distribuer les cartes</button>
         </div>
@@ -566,7 +566,7 @@ function Rain() {
         <GameTop title="Pluie de calculs" />
         <div class="g-intro">
           <MascotSpeech mood="cheer" text="Des calculs tombent du ciel ! Tape le résultat pour éclater la goutte avant qu’elle touche le sol. 3 vies, et ça accélère…" />
-          <div class="g-rules"><span>➕ ✖️ ²</span><span>❤️❤️❤️</span><span>⌨️ chiffres</span></div>
+          <div class="g-rules"><span><Glyph e="➕" /> ✖️ ²</span><span>❤️❤️❤️</span><span>⌨️ chiffres</span></div>
           {prevBest > 0 && <p class="small faint center">Ton record : {fmt(prevBest)}</p>}
           <button class="btn primary big" onClick={start}>C’est parti !</button>
         </div>
@@ -747,7 +747,7 @@ function Intrus() {
         <GameTop title="L’intrus" />
         <div class="g-intro">
           <MascotSpeech mood="think" text={`${INTRUS_N} manches : quatre propositions, trois partagent une propriété, la quatrième est l’intrus. Trouve-la en moins de ${INTRUS_SEC} secondes, plus tu es rapide, plus tu marques.`} />
-          <div class="g-rules"><span>🕵️ 4 choix</span><span>⏱ {INTRUS_SEC} s</span><span>⌨️ 1-4</span></div>
+          <div class="g-rules"><span><Glyph e="🕵️" /> 4 choix</span><span><Glyph e="⏱" /> {INTRUS_SEC} s</span><span>⌨️ 1-4</span></div>
           {prevBest > 0 && <p class="small faint center">Ton record : {fmt(prevBest)}</p>}
           <button class="btn primary big" onClick={start}>C’est parti !</button>
         </div>
@@ -872,7 +872,7 @@ function Anagram() {
         <GameTop title="Lettres en vrac" />
         <div class="g-intro">
           <MascotSpeech mood="cheer" text="Un mot anglais a perdu l’ordre de ses lettres ! Tu as sa traduction : remets les lettres dans l’ordre. 90 secondes, plus le mot est long, plus il rapporte. Un indice coûte quelques points, passer coûte 5 secondes." />
-          <div class="g-rules"><span>🔤 lettres</span><span>💡 indice</span><span>⌨️ clavier</span></div>
+          <div class="g-rules"><span><Glyph e="🔤" /> lettres</span><span><Glyph e="💡" /> indice</span><span>⌨️ clavier</span></div>
           {prevBest > 0 && <p class="small faint center">Ton record : {fmt(prevBest)}</p>}
           <button class="btn primary big" onClick={start}>C’est parti !</button>
         </div>
@@ -912,7 +912,7 @@ function Anagram() {
         {item.letters.map((c, k) => <button class={`ana-tile ${used.includes(k) ? 'used' : ''}`} disabled={used.includes(k)} onClick={() => place(k)}>{c}</button>)}
       </div>
       <div class="row center" style={{ gap: 8, marginTop: 6 }}>
-        <button class="btn small outline" onClick={hint}>💡 Indice</button>
+        <button class="btn small outline" onClick={hint}><Glyph e="💡" /> Indice</button>
         <button class="btn small ghost" onClick={() => setUsed([])}>Effacer</button>
         <button class="btn small ghost" onClick={skip}>Passer (−5 s)</button>
       </div>

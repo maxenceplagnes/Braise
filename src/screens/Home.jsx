@@ -16,7 +16,7 @@ import { openSearch } from '../components/Search.jsx';
 import { WeakHome } from './Weak.jsx';
 import { startTour, tourDone } from '../components/Tour.jsx';
 import { useFocus, mmss, remaining } from '../lib/focus.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph } from '../components/Icon.jsx';
 import { HxPill } from './Shop.jsx';
 import { equipped } from '../lib/shop.js';
 import { flameTier, FLAME_TIERS, levelFor } from '../lib/game.js';
@@ -49,7 +49,7 @@ function RescueCard() {
     return (
       <div class="card rescue-card">
         <div class="row" style={{ alignItems: 'flex-start', gap: 12 }}>
-          <span class="tile-ic">🔁</span>
+          <span class="tile-ic"><Glyph e="🔁" /></span>
           <div class="grow" style={{ minWidth: 0 }}>
             <b>Rattrapage · {title} ({fmt(r.v20)}/20)</b>
             <div class="small muted">{names.length
@@ -215,7 +215,7 @@ export function Home() {
                     const subj = kv.subjects.find((x) => x.id === ex.subjectId);
                     return (
                       <a class={`ex-row ${done ? 'done' : ''}`} href={done ? `#/ex/${encodeURIComponent(ex.id)}` : `#/session?s=${encodeURIComponent(ex.subjectId)}`}>
-                        <span class="ex-num" style={subj ? { color: subj.color } : null}>{ex.num}</span>
+                        <span class="ex-num" style={subj ? { color: `color-mix(in srgb, ${subj.color} 50%, var(--ink))` } : null}>{ex.num}</span>
                         <div class="grow">
                           <div class="tiny faint">{subj?.short || subj?.name} · {s.library.chapterMap.get(ex.chapterKey)?.label}</div>
                           <div class="small" style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ex.title || ex.section || 'Exercice'}</div>
@@ -278,7 +278,7 @@ export function Home() {
                 <div class="hb" style={{ order: 6 }}>
                   <div class="section-title"><h2>Article du jour</h2><a class="small" href="#/colles?s=anglais">Colles d’anglais</a></div>
                   <a class="card click art-day" href={`#/colle/${encodeURIComponent(a.id)}`}>
-                    <div class="tiny faint">🇬🇧 {a.source} · {a.words} mots · {Math.max(1, Math.round(a.words / 200))} min</div>
+                    <div class="tiny faint"><Glyph e="🇬🇧" /> {a.source} · {a.words} mots · {Math.max(1, Math.round(a.words / 200))} min</div>
                     <div class="art-day-t">{a.title}</div>
                     <div class="small" style={{ color: 'var(--primary)', fontWeight: 800, marginTop: 6 }}>Lire et préparer la colle →</div>
                   </a>
@@ -330,7 +330,7 @@ function DayPlan({ plan, bySubject }) {
     <div class="card goal-card rise">
       <div class="goal-top">
         <Ring value={plan.total ? plan.done / plan.total : 0}>
-          <span style={{ fontSize: 18 }}>{plan.done}/{plan.total}</span>
+          <span style={{ fontSize: 'var(--fs-lg)' }}>{plan.done}/{plan.total}</span>
         </Ring>
         <div class="grow">
           <h3>{allDone ? 'Séance terminée 🎉' : plan.done ? 'Continue sur ta lancée' : 'Ta séance du jour'}</h3>
@@ -396,7 +396,7 @@ function WeekActivity({ logs, today }) {
         <div class="row wrap tiny muted" style={{ gap: 14, marginTop: 10 }}>
           <span><i class="lg e" /> {tot.ex} exercice{tot.ex > 1 ? 's' : ''}</span>
           <span><i class="lg c" /> {tot.cards} carte{tot.cards > 1 ? 's' : ''}</span>
-          {tot.min >= 1 && <span>⏱ {Math.round(tot.min)} min sur les exos</span>}
+          {tot.min >= 1 && <span><Glyph e="⏱" /> {Math.round(tot.min)} min sur les exos</span>}
         </div>
       </div>
     </>
@@ -495,7 +495,7 @@ function TourInvite() {
   return (
     <div class="hb" style={{ order: 1 }}>
       <div class="card tint tour-invite">
-        <span class="ti-ic">🧭</span>
+        <span class="ti-ic"><Glyph e="🧭" /></span>
         <div class="grow"><b>Découvre tout Epsilon en 2 minutes</b><div class="small muted">Visite guidée de toutes les fonctionnalités.</div></div>
         <div class="row" style={{ gap: 6 }}>
           <button class="btn ghost small" onClick={later}>Plus tard</button>

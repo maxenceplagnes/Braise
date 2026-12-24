@@ -8,7 +8,7 @@ import { planningEvents } from '../lib/planning.js';
 import { addDays, parseDay, diffDays } from '../lib/dates.js';
 import { printNode } from '../lib/print.jsx';
 import { Sheet } from '../components/Toasts.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { MethodSuggestLazy } from '../components/DeclicLazy.jsx';
 
 const SRC = { exercice: 'après l’exercice', gemini: 'relu par Gemini', manuel: '' };
@@ -56,8 +56,8 @@ export function Mistakes({ query }) {
   return (
     <div class="stack mk-page">
       <div class="page-head">
-        <a class="btn icon ghost" href="#/stats?tab=weak" aria-label="Retour"><Icon name="back" size={20} /></a>
         <div class="grow">
+          <Back href="#/stats?tab=weak">Points faibles</Back>
           <h1>Carnet d’erreurs</h1>
           <div class="small muted">Tes erreurs à ne plus refaire, chapitre par chapitre. Relis-le avant chaque DS.</div>
         </div>
@@ -74,7 +74,7 @@ export function Mistakes({ query }) {
       )}
       {ds && open.length > 0 && (
         <div class="card tint mk-ds">
-          <b>📅 {ds.title || 'DS'} {inDaysLabel(diffDays(s.today, ds.date))}</b>
+          <b><Glyph e="📅" /> {ds.title || 'DS'} {inDaysLabel(diffDays(s.today, ds.date))}</b>
           <div class="small muted">Relis ces {open.length} erreur{open.length > 1 ? 's' : ''} la veille : chaque erreur évitée, ce sont des points gagnés.</div>
         </div>
       )}
@@ -84,7 +84,7 @@ export function Mistakes({ query }) {
           <div class="mk-freq">
             {freq.slice(0, 4).map((f) => (
               <div class="mk-bar">
-                <span class="small">{mistakeType(f.type).ico} {mistakeType(f.type).label}</span>
+                <span class="small"><Glyph e={mistakeType(f.type).ico} /> {mistakeType(f.type).label}</span>
                 <span class="mk-track"><i style={{ width: `${Math.round((f.n / freq[0].n) * 100)}%` }} /></span>
                 <b class="small">{f.n}</b>
               </div>
@@ -107,7 +107,7 @@ export function Mistakes({ query }) {
         </div>
       ))}
       {(solved.length > 0 || solvedView) && (
-        <button class="btn ghost small" onClick={() => setSolvedView(!solvedView)}>{solvedView ? '← Erreurs à revoir' : `Erreurs réglées (${solved.length})`}</button>
+        <button class="btn ghost small" onClick={() => setSolvedView(!solvedView)}>{solvedView ? 'Erreurs à revoir' : `Erreurs réglées (${solved.length})`}</button>
       )}
       {dsNotes.length > 0 && !solvedView && (
         <div class="stack" style={{ gap: 8 }}>
@@ -136,11 +136,11 @@ function MistakeItem({ m, onEdit }) {
   return (
     <div class={`card mk-item ${m.solved ? 'solved' : ''}`}>
       <div class="row between" style={{ gap: 8 }}>
-        <span class="mk-type">{t.ico} {t.label}</span>
+        <span class="mk-type"><Glyph e={t.ico} /> {t.label}</span>
         <span class="tiny faint">{[m.exNum ? `ex. ${m.exNum}` : '', shortDate(m.ts), SRC[m.src] || ''].filter(Boolean).join(' · ')}</span>
       </div>
       {m.text ? <p class="mk-text">{m.text}</p> : <p class="mk-text faint">(pas de détail)</p>}
-      {m.fix && <p class="mk-fix">✅ {m.fix}</p>}
+      {m.fix && <p class="mk-fix"><Glyph e="✅" /> {m.fix}</p>}
       <div class="row wrap" style={{ gap: 6 }}>
         {m.solved
           ? <button class="btn ghost small" onClick={() => updateMistake(m.id, { solved: false })}>À revoir</button>
@@ -193,7 +193,7 @@ export function MistakeTypes({ value, onChange }) {
   return (
     <div class="mk-types" role="radiogroup" aria-label="Type d’erreur">
       {MISTAKE_TYPES.map((t) => (
-        <button type="button" role="radio" aria-checked={value === t.id} class={`chip-btn ${value === t.id ? 'on' : ''}`} title={t.hint} onClick={() => onChange(value === t.id ? '' : t.id)}>{t.ico} {t.label}</button>
+        <button type="button" role="radio" aria-checked={value === t.id} class={`chip-btn ${value === t.id ? 'on' : ''}`} title={t.hint} onClick={() => onChange(value === t.id ? '' : t.id)}><Glyph e={t.ico} /> {t.label}</button>
       ))}
     </div>
   );
@@ -238,7 +238,7 @@ export function MistakesBeforeDs() {
   const when = parseDay(ds.date).toLocaleDateString('fr-FR', { weekday: 'long' });
   return (
     <a class="card click row mk-home" href={`#/erreurs?s=${encodeURIComponent(ds.subject)}`}>
-      <span class="tile-ic">📓</span>
+      <span class="tile-ic"><Glyph e="📓" /></span>
       <div class="grow" style={{ minWidth: 0 }}>
         <b>{ds.title || 'DS'} {diffDays(s.today, ds.date) <= 1 ? inDaysLabel(diffDays(s.today, ds.date)) : when}</b>
         <div class="small muted">Relis tes {n} erreur{n > 1 ? 's' : ''} à ne plus refaire</div>

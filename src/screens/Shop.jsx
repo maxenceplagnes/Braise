@@ -1,4 +1,5 @@
 // Boutique : dépenser ses HX en éléments cosmétiques.
+import { Glyph, Back } from '../components/Icon.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import { useStore, buyItem, equipItem, toast } from '../lib/store.js';
 import { CATEGORIES, ITEMS, equipped, FREEZE_ITEM, SEASON_COSMETICS } from '../lib/shop.js';
@@ -76,7 +77,7 @@ export function Shop() {
       <button class={`shop-item ${it.gold ? 'gold' : ''} ${it.season ? 'season' : ''} ${on ? 'on' : ''} ${!has && (it.season || it.price > balance) ? 'locked' : ''}`} onClick={() => setOpen(it.id)}>
         <Preview item={it} />
         <span class="si-name">{it.name}</span>
-        <span class="si-price">{on ? '✓ Équipé' : has ? 'Possédé' : it.season ? <>🔒 Podium</> : <><Coin size={14} /> {it.price.toLocaleString('fr-FR')}</>}</span>
+        <span class="si-price">{on ? '✓ Équipé' : has ? 'Possédé' : it.season ? <><Glyph e="🔒" /> Podium</> : <><Coin size={14} /> {it.price.toLocaleString('fr-FR')}</>}</span>
       </button>
     );
   };
@@ -96,6 +97,7 @@ export function Shop() {
       {party && <Confetti skin={party.cat === 'confetti' ? party : undefined} key={party.id} />}
       <div class="page-head">
         <div>
+          <Back href="#/" mobile>Aujourd’hui</Back>
           <div class="eyebrow">Boutique</div>
           <h1>Dépense tes HX</h1>
         </div>
@@ -140,7 +142,7 @@ export function Shop() {
           )}
           {cat.profile && !CATEGORIES[ci - 1]?.profile && (
             <div class="shop-profile-head" id="shop-profile">
-              <h2>👤 Personnalise ton profil</h2>
+              <h2><Glyph e="👤" /> Personnalise ton profil</h2>
               <p class="small muted">Ce que tes camarades voient en ouvrant ton profil, dans le chat et dans le classement.</p>
             </div>
           )}
@@ -160,7 +162,7 @@ export function Shop() {
                 ? <button class="btn outline big" disabled>✓ Équipé</button>
                 : <button class="btn primary big" onClick={() => { equipItem(item.id); setOpen(null); }}>Équiper</button>
             ) : item.season ? (
-              <button class="btn outline big" disabled>🔒 Finis sur le podium de la saison</button>
+              <button class="btn outline big" disabled><Glyph e="🔒" /> Finis sur le podium de la saison</button>
             ) : (
               <button class="btn primary big" disabled={balance < item.price} onClick={() => buy(item)}>
                 {balance < item.price ? <>Encore {(item.price - balance).toLocaleString('fr-FR')} HX à gagner</> : <>Acheter pour <Coin size={18} /> {item.price.toLocaleString('fr-FR')}</>}

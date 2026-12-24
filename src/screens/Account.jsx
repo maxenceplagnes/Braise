@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useStore, getState, signIn, createClass, joinClass, leaveClass, inviteLink, prettyCode, normCode, classDocs, addClassDoc, updateSettings, ensureSubject, toast, loadClassroom, classErrorText, makeAdmin, removeAdmin, removeMember, readmitMember, renameClass, transferOwner, unshareClassDoc, renameMember, PSEUDO_MAX } from '../lib/store.js';
 import { syncAvailable, isAppAdmin } from '../lib/sync.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph } from '../components/Icon.jsx';
 import { InstallWelcome, copyAppLink } from '../components/Install.jsx';
 import { isStandalone, browserInfo, chromeIntent } from '../lib/install.js';
 import { Sheet } from '../components/Toasts.jsx';
@@ -61,8 +61,8 @@ export function Welcome({ route }) {
         {cls && <div class="chip done" style={{ margin: '0 auto' }}>Invitation : {cls}</div>}
         <ul class="welcome-list">
           <li><span>🔥</span><div><b>Un peu chaque jour</b><br />Exercices de tes fiches de TD et cartes de révision, reproposés au bon moment.</div></li>
-          <li><span>🎤</span><div><b>Colles et planning</b><br />Simulations de colle, colloscope et DS de la classe.</div></li>
-          <li><span>☁️</span><div><b>Ta progression partout</b><br />Connecte-toi avec Google pour la retrouver sur ton téléphone et ton ordinateur.</div></li>
+          <li><span><Glyph e="🎤" /></span><div><b>Colles et planning</b><br />Simulations de colle, colloscope et DS de la classe.</div></li>
+          <li><span><Glyph e="☁️" /></span><div><b>Ta progression partout</b><br />Connecte-toi avec Google pour la retrouver sur ton téléphone et ton ordinateur.</div></li>
         </ul>
         <GoogleButton />
         <button class="btn ghost" onClick={skip}>Plus tard (tout reste sur ce téléphone)</button>
@@ -81,7 +81,7 @@ export function Join({ query }) {
   const already = s.kv.settings.classCode === code;
   return (
     <div class="stack" style={{ maxWidth: 460, margin: '30px auto 0', textAlign: 'center' }}>
-      <div style={{ fontSize: 46 }}>🎒</div>
+      <div style={{ fontSize: 46 }}><Glyph e="🎒" /></div>
       <h1>{already ? `Tu es dans ${name || 'la classe'}` : `Rejoindre ${name || 'la classe'}`}</h1>
       <p class="muted">Tu auras accès aux fiches partagées par tes camarades (cours, TD, corrigés) : un appui suffit pour les ajouter, sans rien importer.</p>
       {code.length < 8 ? <div class="card tint">Ce lien d’invitation est incomplet.</div> : already ? (
@@ -124,7 +124,7 @@ export function JoinClassPanel() {
   const ok = normCode(code).length >= 8;
   return (
     <div class="stack chat-empty join-panel">
-      <div style={{ fontSize: 46 }}>🎒</div>
+      <div style={{ fontSize: 46 }}><Glyph e="🎒" /></div>
       <h1>Rejoins ta classe</h1>
       <p class="muted">Discussion, classement de la semaine, fiches partagées et jeux avec tes camarades.</p>
       <div class="card join-card">
@@ -138,7 +138,7 @@ export function JoinClassPanel() {
         <button class="btn outline big join-scan" onClick={() => setScan(true)}><Icon name="qr" size={19} /> Scanner un QR code</button>
       </div>
       <p class="small muted">Le code et le QR code sont chez tes camarades : onglet Classe → nom de la classe.</p>
-      <button class="btn ghost" onClick={() => setCreating(true)}><Icon name="plus" size={17} /> Personne ne l’a encore créée ? Créer ma classe</button>
+      <button class="btn ghost wrap-txt" onClick={() => setCreating(true)}><Icon name="plus" size={17} /> Personne ne l’a encore créée ? Créer ma classe</button>
       {scan && <QrScanSheet onClose={() => setScan(false)} onFound={(inv) => { setScan(false); join(inv.code, inv.name); }} />}
       {creating && <CreateSheet onClose={() => setCreating(false)} />}
     </div>
@@ -238,7 +238,7 @@ export function ClassInfoSheet({ onClose }) {
   return (
     <Sheet onClose={onClose}>
       <div class="cinfo-head">
-        <span class="tile-ic lg">🎒</span>
+        <span class="tile-ic lg"><Glyph e="🎒" /></span>
         <div class="grow" style={{ minWidth: 0 }}>
           {renaming == null ? (
             <h2 style={{ margin: 0 }}>{name}</h2>
@@ -273,7 +273,7 @@ export function ClassInfoSheet({ onClose }) {
           <button class={`switch ${st.showOnline !== false ? 'on' : ''}`} onClick={() => updateSettings({ showOnline: st.showOnline === false })} aria-label="Montrer quand je suis en ligne" />
         </div>
         <a class="set-row link-row" href={CLASS_SITE.u} target="_blank" rel="noopener noreferrer">
-          <span class="small"><b>🏫 Site de la classe</b><br /><span class="tiny faint">{CLASS_SITE.u.replace(/^https:\/\/|\/$/g, '')}</span></span>
+          <span class="small"><b><Glyph e="🏫" /> Site de la classe</b><br /><span class="tiny faint">{CLASS_SITE.u.replace(/^https:\/\/|\/$/g, '')}</span></span>
           <Icon name="external" size={16} />
         </a>
         <a class="set-row link-row" href="#/ressources" onClick={onClose}>
@@ -299,7 +299,7 @@ export function Avatar({ m, size = 36 }) {
   const st = { width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.42)}px` };
   return safeImg(m.photo)
     ? <img class="avatar" style={st} src={safeImg(m.photo)} alt="" referrerpolicy="no-referrer" loading="lazy" />
-    : <span class="avatar initial" style={{ ...st, '--av': `hsl(${hue(m.uid || m.name)} 55% 52%)` }}>{(m.name || '?')[0].toUpperCase()}</span>;
+    : <span class="avatar initial" style={{ ...st, '--av': `hsl(${hue(m.uid || m.name)} 55% 40%)` }}>{(m.name || '?')[0].toUpperCase()}</span>;
 }
 
 function seenLabel(ts) {
@@ -412,7 +412,7 @@ export function MembersPanel() {
           : 'Les admins peuvent retirer des élèves et nommer d’autres admins.'}
       </p>
       {c.error && (c.error === 'quota' || c.error === 'lent'
-        ? <div class="card tint small class-down">⏳ {classErrorText(c.error)}{all && ' Liste enregistrée sur ton appareil :'}</div>
+        ? <div class="card tint small class-down"><Glyph e="⏳" /> {classErrorText(c.error)}{all && ' Liste enregistrée sur ton appareil :'}</div>
         : !all && <div class="card tint small">Liste des membres indisponible ({c.error}).</div>)}
       {!all && !c.error && <p class="small muted">Chargement…</p>}
       {all && (
@@ -436,8 +436,8 @@ export function MembersPanel() {
                 </button>
                 {open === m.uid && renaming !== m.uid && (
                   <div class="member-actions row wrap">
-                    <button class="btn small outline" onClick={() => openProfile(m.uid)}>👤 Voir le profil</button>
-                    {acts.map((a) => <button class={`btn small ${a.cls}`} disabled={busy} onClick={() => (a.rename ? setRenaming(m.uid) : (!a.confirm || confirm(a.confirm)) && run(a.f, m))}>{a.icon} {a.label}</button>)}
+                    <button class="btn small outline" onClick={() => openProfile(m.uid)}><Glyph e="👤" /> Voir le profil</button>
+                    {acts.map((a) => <button class={`btn small ${a.cls}`} disabled={busy} onClick={() => (a.rename ? setRenaming(m.uid) : (!a.confirm || confirm(a.confirm)) && run(a.f, m))}><Glyph e={a.icon} /> {a.label}</button>)}
                   </div>
                 )}
                 {open === m.uid && renaming === m.uid && <RenameForm m={m} onDone={() => { setRenaming(null); setOpen(null); }} />}
@@ -516,7 +516,7 @@ export function ClassDocsCard() {
     if (loginLater) return null;
     return (
       <div class="card class-docs-card rise">
-        <div class="class-docs-ico">🎒</div>
+        <div class="class-docs-ico"><Glyph e="🎒" /></div>
         <div class="grow">
           <b>Récupère les fiches de {cls}</b>
           <div class="small muted">Connecte-toi pour voir les cours, TD et corrigés partagés par ta classe et les ajouter en un geste.</div>
@@ -563,7 +563,7 @@ export function ClassDocsCard() {
   const fresh = seen.size > 0; // déjà vu des fiches de cette classe : ce sont des nouveautés
   return (
     <div class="card class-docs-card rise">
-      <div class="class-docs-ico">📚</div>
+      <div class="class-docs-ico"><Glyph e="📚" /></div>
       <div class="grow">
         <b>{fresh ? `${todo.length} nouvelle${todo.length > 1 ? 's' : ''} fiche${todo.length > 1 ? 's' : ''} dans ${cls}` : `${cls} partage ${todo.length} fiche${todo.length > 1 ? 's' : ''}`}</b>
         <div class="small muted">{[...bySubject].map(([id, n]) => `${subjName(id)} · ${n}`).join('   ')}</div>
@@ -596,7 +596,7 @@ export function ClassShelf({ subjectId, onSubject }) {
     classDocs().then(setList).catch((e) => { console.warn(e); setErr(e.message); });
   }, [code, s.user]);
   if (!syncAvailable || !code) return null;
-  if (!s.user) return <div class="card tint small" style={{ marginTop: 12 }}>🎒 Connecte-toi (Réglages → Compte) pour voir les fiches partagées par {s.kv.settings.className || 'ta classe'}.</div>;
+  if (!s.user) return <div class="card tint small" style={{ marginTop: 12 }}><Glyph e="🎒" /> Connecte-toi (Réglages → Compte) pour voir les fiches partagées par {s.kv.settings.className || 'ta classe'}.</div>;
   if (err) return <div class="card tint small" style={{ marginTop: 12 }}>Fiches de la classe indisponibles pour le moment ({err}).</div>;
   if (!list) return null;
   const mine = new Set(s.docs.map((d) => d.id));
@@ -626,7 +626,7 @@ export function ClassShelf({ subjectId, onSubject }) {
   return (
     <div class="card class-shelf" style={{ marginTop: 12 }}>
       <div class="row between">
-        <h3>🎒 Fiches de {s.kv.settings.className || 'la classe'}</h3>
+        <h3><Glyph e="🎒" /> Fiches de {s.kv.settings.className || 'la classe'}</h3>
         {here.length > 1 && <button class="btn small primary" onClick={addAll} disabled={Object.values(busy).some(Boolean)}>Tout ajouter</button>}
       </div>
       {here.length ? [...groups].map(([k, docs]) => (

@@ -8,7 +8,7 @@ import { ChatRoom, ClassGate, NotifyToggle } from './Chat.jsx';
 import { MembersPanel, ClassInfoSheet } from './Account.jsx';
 import { FramedAvatar, Name, openProfile, memberData } from '../components/Profile.jsx';
 import { usePresence, onlineCount } from '../lib/presence.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph } from '../components/Icon.jsx';
 import { GamesPanel } from './Live.jsx';
 
 const TABS = [['chat', 'Discussion', 'chat'], ['rank', 'Classement', 'trophy'], ['games', 'Jeux', 'game'], ['members', 'Membres', 'gear']];
@@ -32,7 +32,7 @@ export function Classe({ query }) {
     <div class={`classe ${tab === 'chat' ? 'full' : ''}`}>
       <header class="chat-head">
         <button class="class-title-btn grow" onClick={() => setInfo(true)} aria-haspopup="dialog" title="Infos de la classe, invitation, code">
-          <span class="chat-ic">🎒</span>
+          <span class="chat-ic"><Glyph e="🎒" /></span>
           <span class="grow" style={{ minWidth: 0 }}>
             <span class="chat-title">{cls.name || s.kv.settings.className || 'Ma classe'} <Icon name="back" size={15} class="title-chev" /></span>
             <span class="chat-sub tiny">{members.length ? `${members.length} membre${members.length > 1 ? 's' : ''}` : 'Classe'}{nOn > 0 && <> · <span class="pres pres-on inline" style={{ '--pd': '8px' }} /> {nOn} en ligne</>}{cls.me?.owner ? ' · tu es le créateur' : cls.me?.admin ? ' · admin' : ''} · infos et invitation</span>
@@ -60,11 +60,11 @@ export function Classe({ query }) {
 }
 
 const CATS = [
-  { id: 'points', label: 'Points', unit: 'pts', get: (w) => w.points, icon: '🏆' },
-  { id: 'ex', label: 'Exercices', unit: 'exos', get: (w) => w.ex, icon: '📝' },
+  { id: 'points', label: 'Points', unit: 'pts', get: (w) => w.points, icon: 'trophy' },
+  { id: 'ex', label: 'Exercices', unit: 'exos', get: (w) => w.ex, icon: 'note' },
   { id: 'cards', label: 'Cartes', unit: 'cartes', get: (w) => w.cards, icon: '🃏' },
-  { id: 'focus', label: 'Concentration', unit: 'min', get: (w) => w.focus, icon: '🍅' },
-  { id: 'flame', label: 'Flamme', unit: 'j', get: (w, m) => m.stats?.streak || 0, icon: '🔥' },
+  { id: 'focus', label: 'Concentration', unit: 'min', get: (w) => w.focus, icon: 'clock' },
+  { id: 'flame', label: 'Flamme', unit: 'j', get: (w, m) => m.stats?.streak || 0, icon: 'flame' },
 ];
 
 function Ranking({ query }) {
@@ -116,7 +116,7 @@ function Ranking({ query }) {
           <span class="tiny">+{SEASON_PARTICIPATION_HX} HX pour tous dès {SEASON_MIN_POINTS} pts</span>
         </div>
       )}
-      <div class="seg rank-cats">{CATS.filter((x) => !(s.kv.settings.sober && x.id === 'flame')).map((x) => <button class={cat === x.id ? 'on' : ''} onClick={() => setCat(x.id)}>{x.icon} {x.label}</button>)}</div>
+      <div class="seg rank-cats">{CATS.filter((x) => !(s.kv.settings.sober && x.id === 'flame')).map((x) => <button class={cat === x.id ? 'on' : ''} onClick={() => setCat(x.id)}><Icon name={x.icon} size={15} /> {x.label}</button>)}</div>
       {cat === 'points' && <p class="tiny faint rank-note">1 point par point d’XP (exercices et cartes) et par minute de concentration.{month ? ' Les récompenses de la saison se jouent sur les points.' : ''}</p>}
       {cat === 'flame' && <p class="tiny faint rank-note">Série de jours de travail en cours.</p>}
       {last && cat === 'points' && (
@@ -128,7 +128,7 @@ function Ranking({ query }) {
       )}
       {champ && champ.p > 0 && cat === 'points' && (
         <button class="champ" onClick={() => openProfile(champ.m.uid)}>
-          <span>👑</span><span class="grow">{month ? `Champion·ne de la ${seasonName(shiftMonth(key, -1)).toLowerCase()}` : 'Champion·ne de la semaine dernière'} : <b><Name m={champ.m} /></b></span><b class="small">{champ.p.toLocaleString('fr-FR')} pts</b>
+          <span><Glyph e="👑" /></span><span class="grow">{month ? `Champion·ne de la ${seasonName(shiftMonth(key, -1)).toLowerCase()}` : 'Champion·ne de la semaine dernière'} : <b><Name m={champ.m} /></b></span><b class="small">{champ.p.toLocaleString('fr-FR')} pts</b>
         </button>
       )}
       {!ranked.length ? (
@@ -156,7 +156,7 @@ function Ranking({ query }) {
           {myIdx === 0 && ranked.length > 1 && <p class="small center rank-gap">Tu mènes {month ? 'la saison' : 'la semaine'} avec <b>{val(ranked[0].v - ranked[1].v)}</b> d’avance 🔥</p>}
         </>
       )}
-      {s.kv.settings.profile?.hidden && <p class="tiny faint center" style={{ marginTop: 10 }}>🔒 Ton profil est privé : les autres ne te voient pas dans le classement{month ? ' (et tu ne peux pas gagner le podium de la saison)' : ''}.</p>}
+      {s.kv.settings.profile?.hidden && <p class="tiny faint center" style={{ marginTop: 10 }}><Glyph e="🔒" /> Ton profil est privé : les autres ne te voient pas dans le classement{month ? ' (et tu ne peux pas gagner le podium de la saison)' : ''}.</p>}
       <p class="tiny faint center" style={{ marginTop: 12 }}>Touche un camarade pour voir son profil. Les chiffres des autres se mettent à jour quand ils ouvrent Epsilon.</p>
     </div>
   );

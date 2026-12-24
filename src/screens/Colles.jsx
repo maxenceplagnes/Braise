@@ -1,6 +1,7 @@
 // Onglet « Colle » : maths (programme de la semaine, démonstrations, exercices),
 // physique (chapitres au choix), anglais (articles d'actualité), français (textes de réflexion) et suivi.
 // Les autres outils (épreuves, QCM, gammes, méthodes…) sont rangés par matière dans Outils.
+import { useTabBar } from '../lib/tabBar.js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   useStore, programmes, programmeById, programmeChapters, setProgrammeChapters, importProgrammePdf,
@@ -10,7 +11,7 @@ import { currentProgramme, demoHistory, demoLevel, isNextWeek } from '../lib/sci
 import { matchTopics, bankProgramme } from '../lib/courseQuestion.js';
 import { db } from '../lib/db.js';
 import { dayKey } from '../lib/dates.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { MathText } from '../components/MathText.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { Sheet } from '../components/Toasts.jsx';
@@ -55,11 +56,7 @@ export function Colles({ query }) {
   useEffect(() => { if (query.get('s') === 'info') location.replace('#/outils?s=info'); }, [query.get('s')]);
   const go = (t) => { setTab(t); localStorage.setItem('braise-colle-tab', t); history.replaceState(null, '', `#/colles?s=${t}`); };
   // onglets plus larges que l'écran du téléphone : on garde l'onglet actif visible
-  const bar = useRef(null);
-  useEffect(() => {
-    const el = bar.current, on = el?.querySelector('button.on');
-    if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
-  }, [tab]);
+  const bar = useTabBar(tab);
   return (
     <div>
       <div class="page-head">
@@ -70,10 +67,10 @@ export function Colles({ query }) {
         <a class="btn outline small" href={`#/outils?s=${['maths', 'physique', 'anglais', 'francais'].includes(tab) ? tab : 'tout'}`}><Icon name="tools" size={16} /> Outils</a>
       </div>
       <div class="subtabs colle-tabs" ref={bar}>
-        <button class={tab === 'maths' ? 'on' : ''} onClick={() => go('maths')}>📐 Maths</button>
-        <button class={tab === 'physique' ? 'on' : ''} onClick={() => go('physique')}>⚛️ Physique</button>
-        <button class={tab === 'anglais' ? 'on' : ''} onClick={() => go('anglais')}>🇬🇧 Anglais</button>
-        <button class={tab === 'francais' ? 'on' : ''} onClick={() => go('francais')}>📖 Français</button>
+        <button class={tab === 'maths' ? 'on' : ''} onClick={() => go('maths')}><Glyph e="📐" /> Maths</button>
+        <button class={tab === 'physique' ? 'on' : ''} onClick={() => go('physique')}><Glyph e="⚛️" /> Physique</button>
+        <button class={tab === 'anglais' ? 'on' : ''} onClick={() => go('anglais')}><Glyph e="🇬🇧" /> Anglais</button>
+        <button class={tab === 'francais' ? 'on' : ''} onClick={() => go('francais')}><Glyph e="📖" /> Français</button>
         <button class={tab === 'suivi' ? 'on' : ''} onClick={() => go('suivi')}><Icon name="history" size={16} /> Suivi</button>
       </div>
       {tab === 'maths' ? <MathsSection /> : tab === 'physique' ? <PhysicsSection /> : tab === 'anglais' ? <ColleHub /> : tab === 'francais' ? <FrenchHub /> : <ColleHistory />}
@@ -161,8 +158,8 @@ function MathsSection() {
           <div class="eyebrow">{progName(cur)} · {isNextWeek(cur, s.today) ? 'semaine prochaine · à préparer ce week-end' : cur.from && cur.from <= s.today && s.today <= cur.to ? 'cette semaine' : weekLabel(cur)}</div>
           <h2 style={{ marginTop: 4 }}>{cur.title}</h2>
           <div class="row wrap small muted" style={{ gap: 10, marginTop: 6 }}>
-            <span>✍️ {st.mastered}/{st.total} démos sues</span>
-            <span>📝 {nEx ? `${nEx} exercices de ta fiche` : cur.bank?.length ? `${cur.bank.length} exercices types` : 'aucun exercice lié'}</span>
+            <span><Glyph e="✍️" /> {st.mastered}/{st.total} démos sues</span>
+            <span><Glyph e="📝" /> {nEx ? `${nEx} exercices de ta fiche` : cur.bank?.length ? `${cur.bank.length} exercices types` : 'aucun exercice lié'}</span>
           </div>
           <div class="meter-sm" style={{ marginTop: 10, width: '100%' }}><i style={{ width: `${(st.mastered / Math.max(1, st.total)) * 100}%` }} /></div>
           <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
@@ -198,20 +195,20 @@ export function ProgrammePage({ id }) {
   const [edit, setEdit] = useState(false);
   const [bankOpen, setBankOpen] = useState(null);
   const hasPdf = useHasBlob(id, !!prog?.progSegments?.length);
-  if (!prog) return <div><a class="btn ghost small" href="#/colles?s=maths" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Colles</a><p class="muted">Programme introuvable.</p></div>;
+  if (!prog) return <div><Back href="#/colles?s=maths">Colles</Back><p class="muted">Programme introuvable.</p></div>;
   const back = `#/colles?s=${prog.subject === 'maths' || !prog.subject ? 'maths' : 'physique'}`;
   const chs = programmeChapters(prog).map((k) => s.library.chapterMap.get(k)).filter(Boolean);
   const builtin = !String(prog.id).startsWith('prog:');
   return (
     <div class="stack">
       <div>
-        <a class="btn ghost small" href={back} style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Colles</a>
+        <Back href={back}>Colles</Back>
         <div class="eyebrow" style={{ marginTop: 8 }}>{subjLabel(prog.subject || 'maths', s)} · {progName(prog)}{prog.from ? ` · semaine ${weekLabel(prog)}` : ''}</div>
         <h1 class="art-h1">{prog.title}</h1>
         <div class="row wrap" style={{ gap: 8, marginTop: 12 }}>
           <a class="btn primary" href={`#/sci?prog=${encodeURIComponent(prog.id)}`}><Icon name="mic" size={17} /> Lancer une colle</a>
           {!builtin && <button class="btn outline" onClick={() => setEdit(true)}><Icon name="edit" size={16} /> Modifier</button>}
-          <button class="btn ghost" onClick={() => printProgramme(prog, `${subjLabel(prog.subject || 'maths', s).replace(/^\S+\s/, '')} · ${progName(prog)}${prog.from ? ` · semaine ${weekLabel(prog)}` : ''}`)}><Icon name="print" size={16} /> Imprimer</button>
+          <button class="btn ghost" onClick={() => printProgramme(prog, `${subjLabel(prog.subject || 'maths', s)} · ${progName(prog)}${prog.from ? ` · semaine ${weekLabel(prog)}` : ''}`)}><Icon name="print" size={16} /> Imprimer</button>
         </div>
       </div>
 
@@ -444,7 +441,7 @@ function PhysicsSection() {
         </div>
       ) : (
         <div class="card welcome">
-          <h3>Pas encore de fiches de {subjLabel(subject, s).replace(/^\S+\s/, '').toLowerCase()}</h3>
+          <h3>Pas encore de fiches de {subjLabel(subject, s).toLowerCase()}</h3>
           <p class="small muted">Importe les fiches de TD (et le cours) de tes chapitres : Epsilon y prendra les exercices et les encadrés « à retenir » pour composer tes colles.</p>
           <a class="btn primary" href="#/library?import=1"><Icon name="upload" size={18} /> Importer des fiches</a>
         </div>

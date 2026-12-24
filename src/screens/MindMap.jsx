@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { buildTree, layout, defaultOpen, allHeads } from '../lib/mindmap.js';
 import { statusOf } from '../lib/srs.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Back } from '../components/Icon.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 
@@ -163,11 +163,11 @@ export function MindMap({ chapterKey }) {
     a.click();
   };
 
-  if (!ch) return <div><a class="btn ghost" href="#/library"><Icon name="back" /> Bibliothèque</a><p class="muted">Chapitre introuvable.</p></div>;
+  if (!ch) return <div><Back href="#/library">Bibliothèque</Back><p class="muted">Chapitre introuvable.</p></div>;
   if (!cards.length) {
     return (
       <div class="stack">
-        <a class="btn ghost small" href={`#/chapter/${encodeURIComponent(chapterKey)}`} style={{ marginLeft: -10, alignSelf: 'flex-start' }}><Icon name="back" size={18} /> {ch.label}</a>
+        <Back href={`#/chapter/${encodeURIComponent(chapterKey)}`}>{ch.label}</Back>
         <div class="card tint">Pas encore de carte mentale : importe le <b>cours</b> de ce chapitre (Epsilon y repère les parties et les encadrés : définitions, théorèmes, « À retenir »…).</div>
       </div>
     );

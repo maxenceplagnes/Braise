@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore, importFiles, isChapterActive, setChapterActive, addSubject } from '../lib/store.js';
 import { SUBJECT_PRESETS, chapterLabel } from '../lib/library.js';
 import { statusOf } from '../lib/srs.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { dayKey } from '../lib/dates.js';
 import { ClassShelf } from './Account.jsx';
@@ -108,13 +108,13 @@ function ImportSheet({ subjectId: initialSubject, onClose, initialFiles = null }
           {reports.map((r) => (
             <div class="card flat">
               <div class="row">
-                <span style={{ fontSize: 22 }}>{r.status === 'ok' ? '✅' : r.status === 'duplicate' ? '♻️' : '⚠️'}</span>
+                <span style={{ fontSize: 'var(--fs-xl)' }}><Glyph e={r.status === 'ok' ? '✅' : r.status === 'duplicate' ? '♻️' : '⚠️'} /></span>
                 <div class="grow">
                   <b class="small" style={{ wordBreak: 'break-word' }}>{r.name}</b>
                   {r.status === 'ok' && (
                     <div class="small muted">
                       {KIND_LABEL[r.kind]} · {chapterLabel(r.chapter)}{r.chapterTitle ? ` (${r.chapterTitle})` : ''}<br />
-                      {countsLabel(r.counts) || 'Aucun exercice détecté'}{r.ai ? ' · ✨ découpé par Gemini' : ''}
+                      {countsLabel(r.counts) || 'Aucun exercice détecté'}{r.ai ? ' · découpé par Gemini' : ''}
                     </div>
                   )}
                   {r.status === 'ok' && !countsLabel(r.counts) && (
@@ -205,7 +205,7 @@ export function Library({ query }) {
 
       {subj.id === 'si' && (
         <a class="res-entry si-entry" href="#/si">
-          <span class="res-entry-ico">⚙️</span>
+          <span class="res-entry-ico"><Glyph e="⚙️" /></span>
           <span class="grow" style={{ minWidth: 0 }}><b>Espace SI</b><span class="tiny faint ellipsis">Sujets question par question, cours, formulaire · dossier de la classe synchronisé</span></span>
           <Icon name="chevron" size={17} />
         </a>
@@ -214,7 +214,7 @@ export function Library({ query }) {
 
       {chapters.length === 0 ? (
         <div class="card welcome" style={{ marginTop: 12 }}>
-          <div style={{ fontSize: 40 }}>📄</div>
+          <div style={{ fontSize: 40 }}><Glyph e="📄" /></div>
           <h2>Aucune fiche en {subj.name.toLowerCase()}</h2>
           <p class="muted small">Importe le cours, la feuille de TD d’un chapitre et son corrigé pour commencer.</p>
           <button class="btn primary" onClick={() => setImporting(true)}><Icon name="upload" size={18} /> Importer des PDF</button>
@@ -232,7 +232,7 @@ export function Library({ query }) {
                   <span class="chapter-num" style={{ background: `linear-gradient(140deg, ${subj.color}, color-mix(in srgb, ${subj.color} 60%, #7d5cf0))` }}>{ch.short}</span>
                   <div class="grow">
                     {ch.label !== ch.short && <div class="eyebrow">{ch.label}</div>}
-                    <h3 style={{ fontSize: 19 }}>{ch.title || 'Sans titre'}</h3>
+                    <h3 style={{ fontSize: 'var(--fs-lg)' }}>{ch.title || 'Sans titre'}</h3>
                     <div class="small muted">{[c.total && `${c.total} exercices`, nHint && `${nHint} indications`, nCorr && `${nCorr} corrigés`, nCards && `${nCards} cartes`].filter(Boolean).join(' · ') || 'Rien de détecté'}</div>
                   </div>
                 </a>

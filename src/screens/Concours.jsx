@@ -13,7 +13,7 @@ import { MISTAKE_TYPES } from '../lib/mistakes.js';
 import { bootPython, runPython, testPython, stopPython } from '../lib/python.js';
 import { ITC_CHAPTERS } from '../data/itc.js';
 import { PHILO_SUBJECTS, PHILO_THEMES } from '../data/philo.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { Stars } from '../components/Stars.jsx';
 import { GeminiButton } from '../components/Gemini.jsx';
@@ -95,7 +95,7 @@ function Hub() {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/colles">← Colles</a>
+          <Back href="#/outils?s=tout">Outils</Back>
           <div class="eyebrow">Conditions réelles</div>
           <h1>Concours blanc</h1>
         </div>
@@ -103,7 +103,7 @@ function Hub() {
       <p class="small muted" style={{ marginTop: -6 }}>Une vraie épreuve par matière : sujet complet, barème sur 20, chrono de 1 h à 4 h, et le corrigé seulement à la fin. Passe les cinq épreuves dans la même période pour obtenir ta moyenne de concours blanc.</p>
       {run && (
         <a class="card cb-resume row" style={{ gap: 12 }} href="#/concours/run">
-          <span class="cb-ico">{EP[run.ep]?.ico}</span>
+          <span class="cb-ico"><Glyph e={EP[run.ep]?.ico} /></span>
           <div class="grow"><b>{run.step === 'corr' ? 'Correction à terminer' : 'Épreuve en cours'}</b><div class="tiny muted">{EP[run.ep]?.name} · {durLabel(run.dur)}</div></div>
           <span class="btn primary small">Reprendre</span>
         </a>
@@ -133,7 +133,7 @@ function Hub() {
           </div>
         </div>
       )}
-      <p class="tiny faint center">🔒 Tes notes restent à toi : elles ne sont jamais publiées, et il n’y a pas de classement de classe.</p>
+      <p class="tiny faint center"><Glyph e="🔒" /> Tes notes restent à toi : elles ne sont jamais publiées, et il n’y a pas de classement de classe.</p>
     </div>
   );
 }
@@ -147,7 +147,7 @@ function EpList({ eps, live = true }) {
         const href = ep.type === 'syn' && !done ? '#/concours/e/anglais' : `#/concours/e/${ep.id}`;
         return (
           <a class="list-item" href={live ? href : undefined}>
-            <span class="cb-ico">{ep.ico}</span>
+            <span class="cb-ico"><Glyph e={ep.ico} /></span>
             <div class="grow">
               <b class="small">{ep.name}</b>
               <div class="tiny faint">coef {ep.coef}{done ? ` · ${prettyDay(dayKey(done.ts))}` : ''}</div>
@@ -191,7 +191,7 @@ function EpDetail({ e }) {
   return (
     <div class="cb-detail">
       <div class="row between" style={{ gap: 8 }}>
-        <b class="small">{ep?.ico} {ep?.name}{e.title ? ` · ${e.title}` : ''}</b>
+        <b class="small"><Glyph e={ep?.ico} /> {ep?.name}{e.title ? ` · ${e.title}` : ''}</b>
         <span class="row" style={{ gap: 6 }}>
           <span class="chip">{note(e.note)}/20</span>
           <button class="btn icon ghost small" aria-label="Supprimer cette épreuve" onClick={() => { if (confirm('Supprimer cette épreuve du concours blanc ?')) deleteConcours(e.id); }}><Icon name="trash" size={14} /></button>
@@ -216,10 +216,10 @@ function EpDetail({ e }) {
 function SessionView({ id }) {
   const list = useConcours();
   const s = list.find((x) => x.id === id && x.type === 'session');
-  if (!s) return <div class="stack"><a class="tiny faint" href="#/concours">← Concours blanc</a><div class="card small">Ce concours blanc n’existe plus.</div></div>;
+  if (!s) return <div class="stack"><Back href="#/concours">Concours blanc</Back><div class="card small">Ce concours blanc n’existe plus.</div></div>;
   return (
     <div class="stack">
-      <div class="page-head"><div><a class="tiny faint" href="#/concours">← Concours blanc</a><h1>Concours blanc n°{s.n}</h1></div></div>
+      <div class="page-head"><div><Back href="#/concours">Concours blanc</Back><h1>Concours blanc n°{s.n}</h1></div></div>
       <SessionCard s={s} eps={episOf(list, s.id)} live={openSession(list)?.id === s.id} />
       <button class="btn ghost small" onClick={() => { if (confirm('Supprimer ce concours blanc et ses épreuves ? (Les notes ajoutées à l’onglet Notes restent.)')) { episOf(list, s.id).forEach((e) => deleteConcours(e.id)); deleteConcours(s.id); location.hash = '#/concours'; } }}><Icon name="trash" size={15} /> Supprimer ce concours blanc</button>
     </div>
@@ -289,8 +289,8 @@ function Setup({ ep }) {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/concours">← Concours blanc</a>
-          <div class="eyebrow">{ep.ico} Épreuve · coef {ep.coef}</div>
+          <Back href="#/concours">Concours blanc</Back>
+          <div class="eyebrow"><Glyph e={ep.ico} /> Épreuve · coef {ep.coef}</div>
           <h1>{ep.name}</h1>
         </div>
       </div>
@@ -368,7 +368,7 @@ function ManualSheet({ ep, onClose }) {
   };
   return (
     <Sheet onClose={onClose}>
-      <h3 style={{ marginTop: 0 }}>{ep.ico} Note de {ep.name.toLowerCase()}</h3>
+      <h3 style={{ marginTop: 0 }}><Glyph e={ep.ico} /> Note de {ep.name.toLowerCase()}</h3>
       <p class="small muted">Pour une épreuve passée sur papier ou au lycée : elle compte dans la moyenne de ton concours blanc.</p>
       <label class="small">Note sur 20<input class="input" inputMode="decimal" value={v} onInput={(e) => setV(e.target.value)} placeholder="12,5" /></label>
       <label class="row small" style={{ gap: 8, margin: '10px 0' }}><input type="checkbox" checked={grade} onChange={(e) => setGrade(e.target.checked)} /> L’ajouter aussi à mes notes</label>
@@ -402,7 +402,7 @@ function Run() {
     return { ...r, step: 'corr', times, spent: Math.min(r.dur * 60, Math.floor((t - r.t0) / 1000)) };
   });
   useEffect(() => { if (run?.step === 'run' && left <= 0) hand(true); }, [run?.step === 'run' && left <= 0]);
-  if (!run) return <div class="stack"><a class="tiny faint" href="#/concours">← Concours blanc</a><div class="card small">Aucune épreuve en cours.</div></div>;
+  if (!run) return <div class="stack"><Back href="#/concours">Concours blanc</Back><div class="card small">Aucune épreuve en cours.</div></div>;
   const ep = EP[run.ep];
   const go = (i) => update((r) => { const t = Date.now(); return { ...r, cur: i, last: t, times: { ...r.times, [r.cur]: (r.times[r.cur] || 0) + (t - r.last) / 1000 } }; });
   const quit = (e) => { e.preventDefault(); if (confirm(run.step === 'run' ? 'Abandonner l’épreuve ? Rien ne sera enregistré.' : 'Quitter sans enregistrer la correction ?')) { if (run.ep === 'info') stopPython(); writeRun(null); location.hash = '#/concours'; } };
@@ -411,7 +411,7 @@ function Run() {
     <div class="stack">
       <div class="session-top">
         <a class="btn icon ghost" href="#/concours" aria-label="Quitter" onClick={quit}><Icon name="close" /></a>
-        <div class="grow small muted">{ep.ico} {ep.name} · {run.step === 'run' ? 'épreuve en cours' : 'correction'}</div>
+        <div class="grow small muted"><Glyph e={ep.ico} /> {ep.name} · {run.step === 'run' ? 'épreuve en cours' : 'correction'}</div>
         {run.step === 'run' && <TimeLabel hide={hideT} onToggle={toggleT} over={left < 600}>{hms(left)}</TimeLabel>}
       </div>
       {run.step === 'run' && run.items.length > 1 && (
@@ -466,10 +466,10 @@ function QuickMistake({ subjectId, chapterKey, exId, label }) {
   const [open, setOpen] = useState(false);
   const [type, setType] = useState('calcul');
   const [text, setText] = useState('');
-  if (!open) return <button class="btn ghost small" onClick={() => setOpen(true)}>📓 Noter une erreur</button>;
+  if (!open) return <button class="btn ghost small" onClick={() => setOpen(true)}><Glyph e="📓" /> Noter une erreur</button>;
   return (
     <div class="cb-mk">
-      <div class="row wrap" style={{ gap: 6 }}>{MISTAKE_TYPES.map((t) => <button class={`btn small ${type === t.id ? 'toggled' : 'ghost'}`} onClick={() => setType(t.id)}>{t.ico} {t.label}</button>)}</div>
+      <div class="row wrap" style={{ gap: 6 }}>{MISTAKE_TYPES.map((t) => <button class={`btn small ${type === t.id ? 'toggled' : 'ghost'}`} onClick={() => setType(t.id)}><Glyph e={t.ico} /> {t.label}</button>)}</div>
       <textarea class="input" rows="2" maxLength={400} value={text} onInput={(e) => setText(e.target.value)} placeholder="Ce qui s’est passé, et ce qu’il fallait faire" />
       <div class="row" style={{ gap: 8 }}>
         <button class="btn primary small" disabled={!text.trim()} onClick={() => { addMistake({ subjectId, chapterKey, exId, type, text: `${label} : ${text.trim()}`, src: 'concours' }); toast({ icon: '📓', title: 'Ajoutée au carnet d’erreurs', duration: 1800 }); setText(''); setOpen(false); }}>Ajouter au carnet</button>
@@ -505,7 +505,7 @@ function SciCorr({ run, exs, update }) {
             <CopyPhotos ex={ex} hasCorrection={!!ex.correction} />
             <div class="row between wrap" style={{ gap: 8, marginTop: 10 }}>
               <b class="small">Tes points</b>
-              <button class="btn ghost small" onClick={() => fromGemini(i, ex)}>✨ Reprendre la note de Gemini</button>
+              <button class="btn ghost small" onClick={() => fromGemini(i, ex)}><Glyph e="✨" /> Reprendre la note de Gemini</button>
             </div>
             <PointsPicker max={it.max} value={run.pts[i]} onChange={(p) => setPts(i, p)} />
             <QuickMistake subjectId={ex.subjectId} chapterKey={ex.chapterKey} exId={ex.id} label={`Concours blanc, ex. ${ex.num}`} />

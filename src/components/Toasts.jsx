@@ -1,3 +1,4 @@
+import { Glyph } from './Icon.jsx';
 import { getState } from '../lib/store.js';
 import { equipped } from '../lib/shop.js';
 import { useStore } from '../lib/store.js';
@@ -8,7 +9,7 @@ export function Toasts() {
     <div class="toasts">
       {toasts.map((t) => (
         <div class={`toast ${t.href ? 'click' : ''}`} key={t.id} onClick={t.href ? () => { location.hash = t.href; } : undefined} role={t.href ? 'button' : undefined}>
-          <span class="ic">{t.icon}</span>
+          <span class="ic"><Glyph e={t.icon} /></span>
           <div>
             <b>{t.title}</b>
             {t.text && <div class="small muted">{t.text}</div>}

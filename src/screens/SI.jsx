@@ -8,7 +8,7 @@ import { SI_TOPICS, SI_TOPIC, SI_FORMULA_COUNT } from '../data/si-formules.js';
 import { statusOf } from '../lib/srs.js';
 import { prettyDay } from '../lib/dates.js';
 import { mathToHtml } from '../components/MathText.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back, Lab } from '../components/Icon.jsx';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { printNode } from '../lib/print.jsx';
 import { ExercisePlayer } from './Session.jsx';
@@ -137,6 +137,7 @@ function Hub({ query }) {
     <div class="stack si-page">
       <div class="page-head">
         <div>
+          <Back href="#/library">Fiches</Back>
           <div class="eyebrow">Matière</div>
           <h1>Sciences de l’ingénieur</h1>
         </div>
@@ -144,7 +145,7 @@ function Hub({ query }) {
       <SiSyncCard />
       <div class="seg" role="tablist" aria-label="Sciences de l’ingénieur">
         {[['sujets', '📐 Sujets'], ['cours', '📘 Cours'], ['formules', 'ƒ Formules']].map(([id, l]) => (
-          <button role="tab" aria-selected={tab === id} class={tab === id ? 'on' : ''} onClick={() => go(id)}>{l}</button>
+          <button role="tab" aria-selected={tab === id} class={tab === id ? 'on' : ''} onClick={() => go(id)}><Lab t={l} /></button>
         ))}
       </div>
       {tab === 'sujets' && <SubjectsTab s={s} chapters={chapters} subjects={subjects} />}
@@ -159,7 +160,7 @@ function Empty({ s }) {
   const busy = st.status === 'checking' || st.status === 'downloading';
   return (
     <div class="card welcome">
-      <div style={{ fontSize: 40 }}>{busy ? '⏳' : '📂'}</div>
+      <div style={{ fontSize: 40 }}><Glyph e={busy ? '⏳' : '📂'} /></div>
       <h2>{busy ? 'Les documents arrivent…' : 'Rien pour l’instant'}</h2>
       <p class="muted small">{busy ? 'Le dossier de SI de la classe est en train d’être récupéré. Tu peux continuer à utiliser l’appli.' : 'Dès que le professeur dépose un cours, un sujet ou un corrigé dans le dossier de la classe, il apparaît ici tout seul.'}</p>
     </div>
@@ -225,7 +226,7 @@ function CoursesTab({ s, chapters }) {
                   const n = (d.parsed?.items || []).filter((it) => it.role === 'card').length;
                   return (
                     <a class="list-item" href={`#/read/${d.id}`}>
-                      <span class="res-link-ico">📘</span>
+                      <span class="res-link-ico"><Glyph e="📘" /></span>
                       <div class="grow" style={{ minWidth: 0 }}>
                         <div class="small ellipsis" style={{ fontWeight: 700 }}>{d.si.title || d.name}</div>
                         <div class="tiny faint">{d.parsed?.pages} pages{n ? ` · ${n} parties en cartes` : ' · à lire'}</div>
@@ -301,12 +302,12 @@ function FormulaSheet({ topicId }) {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="eyebrow" href="#/si?tab=formules">← Formulaire de SI</a>
+          <Back href="#/si?tab=formules">Formulaire de SI</Back>
           <h1>{t.name}</h1>
         </div>
       </div>
       <div class="row wrap" style={{ gap: 8 }}>
-        <button class={`chip-btn ${hide ? 'on' : ''}`} onClick={() => { setHide(!hide); setShown(new Set()); }}>🙈 Cacher les formules</button>
+        <button class={`chip-btn ${hide ? 'on' : ''}`} onClick={() => { setHide(!hide); setShown(new Set()); }}><Glyph e="🙈" /> Cacher les formules</button>
         <span class="grow" />
         <button class="btn ghost small" onClick={print}><Icon name="print" size={16} /> Imprimer</button>
         <a class="btn primary small" href={`#/gammes/run?src=s:${t.id}&n=10`}>Me tester</a>
@@ -364,7 +365,7 @@ function SubjectRun({ id, query }) {
   return (
     <div class="si-run">
       <div class="row between si-run-top">
-        <a class="eyebrow" href="#/si">← {ch?.title || 'SI'}</a>
+        <Back href="#/si">{ch?.title || 'SI'}</Back>
         <span class="tiny faint">{idx + 1} / {g.list.length}</span>
       </div>
       <div class="si-qnav" role="tablist" aria-label="Questions du sujet">

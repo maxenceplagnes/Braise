@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useInstall, promptInstall, browserInfo, BROWSER_NAME, chromeIntent, edgeLink, alreadyInstalled, iosVersion, safariLink } from '../lib/install.js';
 import { toast } from '../lib/store.js';
-import { Icon } from './Icon.jsx';
+import { Icon, Glyph } from './Icon.jsx';
 import { Sheet } from './Toasts.jsx';
 import { Flame } from './Flame.jsx';
 
@@ -218,7 +218,7 @@ export function InstallWelcome({ onContinue }) {
         <h1>{done || already ? 'Epsilon est installé' : 'Installe Epsilon'}</h1>
         {done || already ? (
           <div class="card tint">
-            <b>✅ {done ? 'C’est fait !' : 'Elle est déjà sur ce ' + where + '.'}</b>
+            <b><Glyph e="✅" /> {done ? 'C’est fait !' : 'Elle est déjà sur ce ' + where + '.'}</b>
             <div class="small" style={{ marginTop: 4 }}>Ouvre Epsilon depuis {os === 'ios' || os === 'android' ? 'l’icône 🔥 de ton écran d’accueil (ou du tiroir d’applis)' : 'le menu Démarrer, le Dock ou le dossier Applications'} : c’est là que tu te connecteras avec Google.</div>
           </div>
         ) : (
@@ -250,7 +250,7 @@ export function InstallPrompt({ variant = 'card', onDismiss }) {
   // déjà installée sur cet appareil (on est dans le navigateur) : pas de carte sur l'accueil
   if (variant === 'card' && localStorage.getItem('braise-installed')) return null;
   if (state === 'installed') {
-    return variant === 'row' ? <div class="small muted">✅ Epsilon est installé sur cet appareil.</div> : null;
+    return variant === 'row' ? <div class="small muted"><Glyph e="✅" /> Epsilon est installé sur cet appareil.</div> : null;
   }
   const act = async () => {
     if (state === 'prompt' && !browserInfo().inApp) await promptInstall();

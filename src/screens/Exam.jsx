@@ -6,7 +6,7 @@ import { useStore, getState, logReview, saveColle } from '../lib/store.js';
 import { pickExercises } from '../lib/sciColle.js';
 import { RATINGS } from '../lib/srs.js';
 import { dayKey } from '../lib/dates.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Back } from '../components/Icon.jsx';
 import { GeminiButton } from '../components/Gemini.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { Stars } from '../components/Stars.jsx';
@@ -66,7 +66,7 @@ export function Exam({ query }) {
   const printSubject = (withCorr) => {
     const strong = pool.filter((e) => e.statement && (e.stars == null || e.stars >= 2));
     const picked = pickExercises(strong.length >= count ? strong : pool.filter((e) => e.statement), getState().srs, { count, today: getState().today });
-    printExam(picked, { dur, subject: subjLabel(subject, s).replace(/^\S+\s/, ''), withCorr });
+    printExam(picked, { dur, subject: subjLabel(subject, s), withCorr });
   };
 
   const save = async () => {
@@ -103,11 +103,8 @@ export function Exam({ query }) {
     const toggle = (k) => setSel((x) => { const n = new Set(x); if (n.has(k)) n.delete(k); else n.add(k); return n; });
     return (
       <div class="stack">
-        <div class="session-top">
-          <a class="btn icon ghost" href={back} aria-label="Retour"><Icon name="back" /></a>
-          <div class="grow small muted">Épreuve chronométrée</div>
-        </div>
         <div>
+          <Back href={back}>Retour</Back>
           <h1>Épreuve chronométrée</h1>
           <p class="small muted">Comme en DS : tu as un temps limité, pas d’indication, et le corrigé n’apparaît qu’une fois la copie rendue.</p>
         </div>

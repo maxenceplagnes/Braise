@@ -9,7 +9,7 @@ import { PHYS_QUIZZES, PHYS_BANKS, CONSTANTS, CONST_CATS } from '../data/physiqu
 import { SI_BANKS, SI_TOPIC } from '../data/si-formules.js';
 import { gammesHx } from '../lib/shop.js';
 import { mathToHtml } from '../components/MathText.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { mascotSay } from '../components/Mascot.jsx';
 import { printNode } from '../lib/print.jsx';
@@ -54,7 +54,7 @@ function Hub({ query }) {
     const b = best(list, src, mode);
     return (
       <a class={`gm-tile ${g.id === 'mix' ? 'mix' : ''}`} href={href}>
-        <span class="gm-ic">{g.icon}</span>
+        <span class="gm-ic"><Glyph e={g.icon} /></span>
         <b>{g.name}</b>
         <span class="tiny faint">{b ? `record : ${b}` : sub || 'pas encore joué'}</span>
       </a>
@@ -64,16 +64,17 @@ function Hub({ query }) {
     <div class="stack">
       <div class="page-head">
         <div>
+          <Back href={`#/outils?s=${tab === 'physique' ? 'physique' : 'maths'}`}>Outils</Back>
           <div class="eyebrow">Entraînement express</div>
           <h1>Gammes</h1>
         </div>
       </div>
       <div class="seg wide-seg">
-        <button class={tab === 'maths' ? 'on' : ''} onClick={() => go('maths')}>📐 Calcul</button>
-        <button class={tab === 'physique' ? 'on' : ''} onClick={() => go('physique')}>⚛️ Physique</button>
+        <button class={tab === 'maths' ? 'on' : ''} onClick={() => go('maths')}><Glyph e="📐" /> Calcul</button>
+        <button class={tab === 'physique' ? 'on' : ''} onClick={() => go('physique')}><Glyph e="⚛️" /> Physique</button>
       </div>
       <div class="card tint gm-sum row" style={{ gap: 12 }}>
-        <span class="gm-sum-ic">⚡</span>
+        <span class="gm-sum-ic"><Glyph e="⚡" /></span>
         <div class="grow small">
           <b>{week.length ? `${week.length} série${week.length > 1 ? 's' : ''} cette semaine · ${okWeek} bonnes réponses` : 'Quelques minutes par jour suffisent'}</b>
           <div class="tiny muted">1 HX pour 5 bonnes réponses ({hxToday}/20 aujourd’hui)</div>
@@ -101,7 +102,7 @@ function Hub({ query }) {
             {PHYS_QUIZZES.map((p) => tile(p, `p:${p.id}`, `n${count}`, `#/gammes/run?src=p:${p.id}&n=${count}`, p.desc))}
           </div>
           <a class="card click row el-link" href="#/gammes/elements" style={{ gap: 12 }}>
-            <span class="tile-ic">⚛️</span>
+            <span class="tile-ic"><Glyph e="⚛️" /></span>
             <div class="grow">
               <b>Tableau périodique</b>
               <div class="tiny muted">Apprendre les éléments : tableau interactif, symboles, familles, configurations, placer les éléments</div>
@@ -109,7 +110,7 @@ function Hub({ query }) {
             <Icon name="chevron" size={18} />
           </a>
           <a class="card click row" href="#/gammes/constantes" style={{ gap: 12 }}>
-            <span class="tile-ic">📋</span>
+            <span class="tile-ic"><Glyph e="📋" /></span>
             <div class="grow">
               <b>Fiche des constantes</b>
               <div class="tiny muted">{CONSTANTS.length} constantes à connaître, avec leurs unités · mode « cache » pour s’interroger</div>
@@ -261,12 +262,12 @@ function ConstSheet() {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="eyebrow" href="#/gammes?tab=physique">← Physique express</a>
+          <Back href="#/gammes?tab=physique">Physique express</Back>
           <h1>Constantes à connaître</h1>
         </div>
       </div>
       <div class="row wrap" style={{ gap: 8 }}>
-        <button class={`chip-btn ${hide ? 'on' : ''}`} onClick={() => { setHide(!hide); setShown(new Set()); }}>🙈 Cacher les valeurs</button>
+        <button class={`chip-btn ${hide ? 'on' : ''}`} onClick={() => { setHide(!hide); setShown(new Set()); }}><Glyph e="🙈" /> Cacher les valeurs</button>
         <button class={`chip-btn ${mustOnly ? 'on' : ''}`} onClick={() => setMustOnly(!mustOnly)}>★ Par cœur seulement</button>
         <span class="grow" />
         <button class="btn ghost small" onClick={print}><Icon name="print" size={16} /> Imprimer</button>

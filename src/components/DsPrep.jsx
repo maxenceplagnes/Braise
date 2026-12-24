@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks';
 import { useStore, dsPreps, setDsPrep, planStatus, deckStats, toast, guessDsChapters } from '../lib/store.js';
 import { parseDay } from '../lib/dates.js';
 import { Sheet } from './Toasts.jsx';
-import { Icon } from './Icon.jsx';
+import { Icon, Glyph } from './Icon.jsx';
 
 const wd = (d) => parseDay(d).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
 const leftLabel = (n) => (n === 1 ? 'demain' : `dans ${n} jours`);
@@ -64,7 +64,7 @@ function PrepOne({ p }) {
   return (
     <div class={`card prep-card ${p.eve ? 'is-eve' : ''}`}>
       <div class="row" style={{ alignItems: 'flex-start', gap: 12 }}>
-        <span class="tile-ic">📝</span>
+        <span class="tile-ic"><Glyph e="📝" /></span>
         <div class="grow" style={{ minWidth: 0 }}>
           <b>{p.eve ? `Veille du ${p.ev.title || 'DS'}` : `${p.ev.title || 'DS'} ${leftLabel(p.left)}`}</b>
           <div class="small muted">{p.eve

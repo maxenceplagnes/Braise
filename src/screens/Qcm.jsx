@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, getState, addGammeResult, aiQcmChapter, dropAiQcm, toast } from '../lib/store.js';
 import { buildQcm, qcmNote, qcmChapter, QCM_CHAPTERS, QCM_BILAN } from '../lib/qcm.js';
 import { mathToHtml } from '../components/MathText.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back, Lab } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { mascotSay } from '../components/Mascot.jsx';
 import { printNode } from '../lib/print.jsx';
@@ -65,9 +65,9 @@ function Hub() {
   };
   return (
     <div class="stack">
-      <div class="page-head"><div><div class="eyebrow">Façon DS</div><h1>QCM de cours</h1></div></div>
+      <div class="page-head"><div><Back href="#/outils?s=maths">Outils</Back><div class="eyebrow">Façon DS</div><h1>QCM de cours</h1></div></div>
       <div class="card tint row qcm-intro" style={{ gap: 12 }}>
-        <span class="qcm-intro-ic">☑️</span>
+        <span class="qcm-intro-ic"><Glyph e="☑️" /></span>
         <div class="grow small">
           <b>Comme les QCM du prof, avec des questions inédites</b>
           <div class="tiny muted">10 questions, une seule bonne réponse sur quatre. Barème : juste +2, faux −2/3, blanc 0. Note sur 20 et corrigé commenté.</div>
@@ -75,7 +75,7 @@ function Hub() {
       </div>
       {pendingCh && (
         <a class="card click row" href={`#/qcm?ch=${pending.ch}`} style={{ gap: 12 }}>
-          <span class="tile-ic">✏️</span>
+          <span class="tile-ic"><Glyph e="✏️" /></span>
           <div class="grow"><b>Reprendre ton QCM en cours</b><div class="tiny muted">{pendingCh.name} · {Object.keys(pending.answers || {}).length}/{pending.questions.length} cochées</div></div>
           <Icon name="chevron" size={18} />
         </a>
@@ -90,7 +90,7 @@ function Hub() {
           const st = stat(c.id);
           return (
             <button class={`card click qcm-ch ${c.id === 'bilan' ? 'bilan' : ''}`} onClick={() => go(c.id)}>
-              <span class="qcm-ch-ic">{c.icon}</span>
+              <span class="qcm-ch-ic"><Glyph e={c.icon} /></span>
               <span class="grow" style={{ minWidth: 0, textAlign: 'left' }}>
                 <span class="tiny faint">{c.n ? `Chapitre ${c.n}` : 'Tous les chapitres'}</span>
                 <b class="qcm-ch-name">{c.name}</b>
@@ -104,7 +104,7 @@ function Hub() {
       {autos.length > 0 && (
         <>
           <div class="section-title"><h2>Tes autres chapitres</h2></div>
-          <p class="tiny muted qcm-auto-note">Pas besoin d’attendre le QCM du prof : les questions sont tirées de tes cours importés{hasKey ? ', et Gemini peut écrire un sujet plus varié (✨).' : '. Avec ta clé Gemini (Réglages), il peut aussi en écrire un plus varié.'}</p>
+          <p class="tiny muted qcm-auto-note">Pas besoin d’attendre le QCM du prof : les questions sont tirées de tes cours importés{hasKey ? ', et Gemini peut écrire un sujet plus varié.' : '. Avec ta clé Gemini (Réglages), il peut aussi en écrire un plus varié.'}</p>
           <div class="qcm-chapters">
             {autos.map((c) => {
               const st = stat(c.id);
@@ -112,20 +112,20 @@ function Hub() {
               return (
                 <div class={`card qcm-ch auto ${ready ? 'click' : 'off'}`} role={ready ? 'button' : undefined} tabIndex={ready ? 0 : undefined}
                   onClick={() => ready && go(c.id)} onKeyDown={(e) => ready && e.key === 'Enter' && go(c.id)}>
-                  <span class="qcm-ch-ic">{c.icon}</span>
+                  <span class="qcm-ch-ic"><Glyph e={c.icon} /></span>
                   <span class="grow" style={{ minWidth: 0, textAlign: 'left' }}>
                     <span class="tiny faint">{c.subject} · {c.label}</span>
                     <b class="qcm-ch-name">{c.name}</b>
                     <span class="tiny muted">
                       {!ready ? (hasKey ? 'Pas assez de questions tirées du cours : fais écrire le sujet par Gemini' : 'Pas assez de questions tirées du cours pour l’instant')
-                        : `${c.count} questions${c.ai ? ' · ✨ Gemini' : ''} · ${st ? `meilleure note ${fmtNote(st.best)}/20` : 'pas encore fait'}`}
+                        : `${c.count} questions${c.ai ? ' · Gemini' : ''} · ${st ? `meilleure note ${fmtNote(st.best)}/20` : 'pas encore fait'}`}
                     </span>
                     {hasKey && (
                       <span class="qcm-ai-row">
                         <button class={`btn small ${ready ? 'ghost' : 'outline'} qcm-ai`} disabled={!!busy}
                           title={c.ai ? 'Gemini réécrit le sujet de ce chapitre (le texte du cours est envoyé à Google)' : 'Gemini écrit un sujet à partir de ton cours (le texte du cours est envoyé à Google)'}
                           onClick={(e) => { e.stopPropagation(); writeAi(c); }}>
-                          {busy === c.key ? '✨ Gemini écrit le sujet…' : c.ai ? '✨ Nouveau sujet Gemini' : '✨ Sujet écrit par Gemini'}
+                          <Lab t={busy === c.key ? '✨ Gemini écrit le sujet…' : c.ai ? '✨ Nouveau sujet Gemini' : '✨ Sujet écrit par Gemini'} />
                         </button>
                         {c.ai > 0 && !busy && (
                           <button class="btn small ghost" title="Oublier le sujet Gemini" aria-label="Oublier le sujet Gemini" onClick={(e) => { e.stopPropagation(); if (confirm('Oublier le sujet écrit par Gemini pour ce chapitre ?')) dropAiQcm(c.key); }}>
@@ -209,7 +209,7 @@ function Sheet({ ch, token }) {
         <a class="btn icon ghost" href="#/qcm" aria-label="Quitter"><Icon name="close" size={22} /></a>
         <b class="small">QCM · {c.short}</b>
         <span class="grow" />
-        {left != null && !st.done && <span class={`quiz-meta ${left <= 60 ? 'g-hurry' : ''}`}>⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}
+        {left != null && !st.done && <span class={`quiz-meta ${left <= 60 ? 'g-hurry' : ''}`}><Glyph e="⏱" /> {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}
         {!st.done && <span class="tiny faint">{answered}/{qs.length}</span>}
         <button class="btn icon ghost" title="Imprimer" aria-label="Imprimer" onClick={() => printNode(<QcmPrint title={title} qs={qs} answers={st.done ? st.answers : null} />, title)}><Icon name="print" size={20} /></button>
       </div>

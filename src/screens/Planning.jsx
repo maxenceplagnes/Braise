@@ -6,7 +6,7 @@ import { planningEvents, weekInfo, mondayOf, groupsOf, colleEvents, colloscopes,
 import { SCHOOL_YEAR } from '../data/planning.js';
 import { activeSlots, hasAB, weekLetter } from '../lib/timetable.js';
 import { addDays, dayKey, diffDays, parseDay, inDays } from '../lib/dates.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { progName } from './Colles.jsx';
 import { CalendarExportSheet, AddEventToCalendar } from '../components/CalendarExport.jsx';
@@ -39,7 +39,7 @@ export function EventRow({ e, today, onClick }) {
       <span class="ev-time">{e.allDay || !e.start ? <span class="tiny">Journée</span> : <><b>{hhmm(e.start)}</b>{e.end && <span>{hhmm(e.end)}</span>}</>}</span>
       <span class="ev-bar" />
       <span class="ev-body">
-        <span class="ev-title">{e.kind === 'ds' && '📝 '}{e.title}{e.weekLetter && <span class="ev-ab">sem. {e.weekLetter}</span>}</span>
+        <span class="ev-title">{e.kind === 'ds' && <><Glyph e="📝" /> </>}{e.title}{e.weekLetter && <span class="ev-ab">sem. {e.weekLetter}</span>}</span>
         {(e.who || e.room) && <span class="ev-sub">{[e.who, e.room && `salle ${e.room}`].filter(Boolean).join(' · ')}</span>}
         {(e.check || e.edited || e.repeat?.every) && (
           <span class="ev-tags">
@@ -107,6 +107,7 @@ export function Planning({ query }) {
     <div class="stack planning planning-wide">
       <div class="page-head" style={{ marginBottom: 6 }}>
         <div>
+          <Back href="#/" mobile>Aujourd’hui</Back>
           <div class="eyebrow">Planning{info.ecolle ? ` · semaine de colle ${info.ecolle}` : ''}</div>
           <h1>{weekTitle(monday)}</h1>
         </div>
@@ -130,10 +131,11 @@ export function Planning({ query }) {
         })}
       </div>
       <div class="row between plan-chips" style={{ gap: 8, marginTop: -4 }}>
+        <button class="chip-btn on" onClick={() => setEditing({ new: true, date: days.includes(today) ? today : monday })} aria-label="Ajouter un événement"><Icon name="plus" size={15} stroke={2.6} /> Ajouter</button>
         <button class="chip-btn" onClick={() => setGroupSheet(true)}>
           <Icon name="mic" size={14} /> {group ? `Groupe ${group}` : 'Mon groupe de colle'}
         </button>
-        <button class="chip-btn" onClick={() => setCalSheet(true)}><Icon name="calendar" size={14} /> Ajouter à mon agenda</button>
+        <button class="chip-btn" onClick={() => setCalSheet(true)}><Icon name="calendar" size={14} /> Vers mon agenda</button>
         <span class="grow" />
         {monday !== mondayOf(today) && <button class="chip-btn" onClick={() => setMonday(mondayOf(today))}>Aujourd’hui</button>}
         <a class="chip-btn" href="#/edt"><Icon name="calendar" size={14} /> {activeSlots(kv).length ? `Emploi du temps${hasAB(kv) ? ` · sem. ${weekLetter(kv, monday)}` : ''}` : 'Emploi du temps'}</a>
@@ -141,7 +143,7 @@ export function Planning({ query }) {
 
       {!activeSlots(kv).length && !st.ttHint && (
         <div class="card tint tt-hint">
-          <span style={{ fontSize: 26 }}>🗓️</span>
+          <span style={{ fontSize: 'var(--fs-xl)' }}><Glyph e="🗓️" /></span>
           <div class="grow"><b>Ajoute ton emploi du temps</b><div class="small muted">Tes cours s’afficheront chaque semaine ici. Une photo suffit.</div></div>
           <a class="btn primary small" href="#/edt">Ajouter</a>
           <button class="btn ghost small icon" onClick={() => updateSettings({ ttHint: true })} aria-label="Masquer"><Icon name="close" size={15} /></button>
@@ -157,11 +159,11 @@ export function Planning({ query }) {
 
       {info.vacation && (
         <div class="vac-banner">
-          <span style={{ fontSize: 26 }}>{info.vacation.emoji}</span>
+          <span style={{ fontSize: 'var(--fs-xl)' }}>{info.vacation.emoji}</span>
           <div><b>{info.vacation.name}</b><div class="tiny">du {longDate(info.vacation.from)} au {longDate(info.vacation.to)}</div></div>
         </div>
       )}
-      {info.note && <div class="card tint small">📌 {info.note}</div>}
+      {info.note && <div class="card tint small"><Glyph e="📌" /> {info.note}</div>}
       {group && !info.covered && !info.fullVacation && monday >= '2027-01-31' && monday <= SCHOOL_YEAR.to && (
         <div class="card tint small">Le colloscope de cette semaine n’est pas encore là. Quand tu as celui du 2e semestre, <button class="link" onClick={() => fileRef.current?.click()}>importe le PDF</button> : tes colles se rempliront toutes seules.</div>
       )}
@@ -195,7 +197,6 @@ export function Planning({ query }) {
       <PlanningSettings onGroup={() => setGroupSheet(true)} onImport={() => fileRef.current?.click()} onExport={() => setCalSheet(true)} busy={busy} />
       <input ref={fileRef} type="file" accept="application/pdf" hidden onChange={(e) => importColl(e.target.files[0])} />
 
-      <button class="fab" onClick={() => setEditing({ new: true, date: days.includes(today) ? today : monday })} aria-label="Ajouter un événement"><Icon name="plus" size={26} stroke={2.6} /></button>
 
       {open && <EventSheet e={open} onClose={() => setOpen(null)} onEdit={() => { setEditing({ e: open }); setOpen(null); }} />}
       {editing && <EventEditor init={editing} onClose={() => setEditing(null)} />}
@@ -327,7 +328,7 @@ function EventSheet({ e, onClose, onEdit }) {
   }
   return (
     <Sheet onClose={onClose}>
-      <div class="eyebrow">{info.emoji} {KIND_LABEL[e.kind] || 'Événement'} · {n === 0 ? 'aujourd’hui' : n > 0 ? inDays(n) : `il y a ${-n} j`}</div>
+      <div class="eyebrow"><Glyph e={info.emoji} /> {KIND_LABEL[e.kind] || 'Événement'} · {n === 0 ? 'aujourd’hui' : n > 0 ? inDays(n) : `il y a ${-n} j`}</div>
       <h2 style={{ marginTop: 4 }}>{e.title}</h2>
       <div class="ev-facts">
         <div><Icon name="clock" size={16} /> {longDate(e.date).replace(/^./, (c) => c.toUpperCase())}{e.allDay || !e.start ? '' : `, ${timeRange(e)}`}{durationMin(e) ? <span class="faint"> ({fmtDur(durationMin(e))})</span> : null}</div>
@@ -490,7 +491,7 @@ export function PlanningSetupCard() {
   return (
     <div class="card setup-card">
       <div class="row" style={{ alignItems: 'flex-start', gap: 12 }}>
-        <span class="tile-ic">📅</span>
+        <span class="tile-ic"><Glyph e="📅" /></span>
         <div class="grow" style={{ minWidth: 0 }}>
           <b>Complète ton planning</b>
           <div class="small muted">Tes colles s’ajoutent toutes seules (colleur, heure, salle) dès que tu as choisi ton groupe.</div>

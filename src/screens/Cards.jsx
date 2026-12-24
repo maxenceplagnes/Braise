@@ -6,7 +6,7 @@ import {
 import { CARD_RATINGS, statusOf } from '../lib/srs.js';
 import { flameTier } from '../lib/game.js';
 import { inDays, prettyDay } from '../lib/dates.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Lab, Back } from '../components/Icon.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { MathText } from '../components/MathText.jsx';
 import { courseQuestion, courseEyebrow } from '../lib/courseQuestion.js';
@@ -128,7 +128,7 @@ function VocabFront({ card }) {
   const ef = card.dir === 'ef';
   return (
     <div class="flash-front">
-      <div class="eyebrow">{ef ? '🇬🇧 Anglais → français 🇫🇷' : '🇫🇷 Français → anglais 🇬🇧'}</div>
+      <div class="eyebrow">{ef ? 'Anglais → français' : 'Français → anglais'}</div>
       <div class="flash-q vocab-q">{ef ? card.en : card.fr}</div>
       <div class="flash-prompt">{ef ? 'Traduis en français' : 'Comment le dire en anglais ?'}</div>
     </div>
@@ -333,7 +333,7 @@ function DeckCard({ subj, c, onAdd }) {
       <div class="row" style={{ alignItems: 'flex-start' }}>
         <span class="deck-ic" style={{ background: `color-mix(in srgb, ${subj.color} 22%, var(--surface))`, color: subj.color }}><Icon name="cards" size={22} /></span>
         <div class="grow">
-          <h3 style={{ fontSize: 19 }}>{subj.name}</h3>
+          <h3 style={{ fontSize: 'var(--fs-lg)' }}>{subj.name}</h3>
           <div class="small muted">{c.total ? `${c.total} cartes · ${c.mastered} sues` : 'Paquet vide'}{subj.id === 'anglais' ? ' · vocabulaire (deux sens) et grammaire' : ''}</div>
         </div>
         {c.todo > 0 && <span class="chip due">{c.todo} à revoir</span>}
@@ -341,8 +341,8 @@ function DeckCard({ subj, c, onAdd }) {
       {c.total > 0 && <div style={{ marginTop: 12 }}><DeckBar c={c} /></div>}
       {subj.id === 'anglais' ? (
         <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
-          <a class={`btn small ${c.vocab.todo ? 'primary' : 'outline'}`} href={c.vocab.todo ? '#/review/anglais?sub=vocab' : '#/deck/anglais'}>🗂️ Vocabulaire{c.vocab.todo ? ` · ${c.vocab.todo}` : ''}</a>
-          <a class={`btn small ${c.grammar.todo ? 'primary' : 'outline'}`} href={c.grammar.todo ? '#/review/anglais?sub=grammar' : '#/deck/anglais?tab=grammar'}>✍️ Grammaire{c.grammar.todo ? ` · ${c.grammar.todo}` : ''}</a>
+          <a class={`btn small ${c.vocab.todo ? 'primary' : 'outline'}`} href={c.vocab.todo ? '#/review/anglais?sub=vocab' : '#/deck/anglais'}><Glyph e="🗂️" /> Vocabulaire{c.vocab.todo ? ` · ${c.vocab.todo}` : ''}</a>
+          <a class={`btn small ${c.grammar.todo ? 'primary' : 'outline'}`} href={c.grammar.todo ? '#/review/anglais?sub=grammar' : '#/deck/anglais?tab=grammar'}><Glyph e="✍️" /> Grammaire{c.grammar.todo ? ` · ${c.grammar.todo}` : ''}</a>
           <a class="btn small ghost" href="#/deck/anglais">Listes & réglages</a>
         </div>
       ) : (
@@ -400,13 +400,13 @@ export function AiCardsBar({ subjectId, chKey = null }) {
   if (running || busy) {
     body = <><span class="ai-spin" aria-hidden="true" /> <span>Gemini rédige les cartes{s.aiCards?.name ? <> de <b>{s.aiCards.name.replace(/\.pdf$/i, '')}</b></> : null}… (environ une minute par cours)</span></>;
   } else if (missing.length && key) {
-    body = <><span>✨ {missing.length} cours {chKey ? '' : `sur ${docs.length} `}avec des questions automatiques, moins précises.</span>
+    body = <><span><Glyph e="✨" /> {missing.length} cours {chKey ? '' : `sur ${docs.length} `}avec des questions automatiques, moins précises.</span>
       <button class="btn small primary ai-go" onClick={() => go(missing, true)}>Faire rédiger par Gemini</button></>;
   } else if (missing.length) {
     body = <><span>Les questions automatiques peuvent être imprécises (formules mal lues dans le PDF). Avec une <b>clé Gemini gratuite</b>, Epsilon fait rédiger chaque carte à partir de tes cours, et toute ta classe en profite.</span>
       <a class="btn small outline ai-go" href="#/settings?p=ia">Ajouter ma clé Gemini</a></>;
   } else {
-    body = <><span>✨ Questions et réponses rédigées par Gemini à partir de {done.length > 1 ? `tes ${done.length} cours` : 'ton cours'}.</span>
+    body = <><span><Glyph e="✨" /> Questions et réponses rédigées par Gemini à partir de {done.length > 1 ? `tes ${done.length} cours` : 'ton cours'}.</span>
       {key && <button class="btn small ghost ai-go" onClick={() => confirm(`Faire réécrire les cartes ${chKey ? 'de ce chapitre' : `de ${docs.length > 1 ? `tes ${docs.length} cours` : 'ce cours'}`} par Gemini ? Ta progression est gardée.`) && go(docs, true)}>Réécrire</button>}</>;
   }
   return (
@@ -439,7 +439,7 @@ export function Deck({ subjectId }) {
   if (loose.length) groups.push({ key: '', name: 'Mes cartes sans chapitre', list: loose });
   // cartes importées (CSV, Anki…) : un groupe par lot
   const lots = [...new Set(shown.filter((x) => !x.chapterKey && !x.vocab && x.set).map((x) => x.set))];
-  for (const lot of lots) groups.push({ key: `set:${lot}`, name: `📥 ${lot}`, list: shown.filter((x) => !x.chapterKey && !x.vocab && x.set === lot) });
+  for (const lot of lots) groups.push({ key: `set:${lot}`, name: lot, list: shown.filter((x) => !x.chapterKey && !x.vocab && x.set === lot) });
   const vocab = shown.filter((x) => x.vocab);
   const vThemes = [...new Set(vocab.map((x) => x.theme || ''))];
   for (const t of vThemes) {
@@ -451,7 +451,7 @@ export function Deck({ subjectId }) {
 
   return (
     <div>
-      <a class="btn ghost small" href={`#/outils?s=${toolsTabOf(subjectId)}`} style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Outils</a>
+      <Back href={`#/outils?s=${toolsTabOf(subjectId)}`}>Outils</Back>
       <div class="page-head" style={{ marginTop: 4 }}>
         <div>
           <div class="eyebrow">Paquet</div>
@@ -474,12 +474,12 @@ export function Deck({ subjectId }) {
             <Icon name="play" size={15} fill stroke={0} /> {chKey ? 'Réviser ce chapitre' : 'Réviser'}
           </a>
         </div>
-        <button class="linkish small deck-import" style={{ marginTop: 10 }} onClick={() => setImporting(true)}>📥 Importer des cartes (CSV, Anki, Quizlet)</button>
+        <button class="linkish small deck-import" style={{ marginTop: 10 }} onClick={() => setImporting(true)}><Glyph e="📥" /> Importer des cartes</button>
       </div>
       <AiCardsBar subjectId={subjectId} chKey={chKey || null} />
       {groups.map((g) => (
         <div>
-          <div class="section-title" style={{ marginTop: 18 }}><h3 class="muted" style={{ fontSize: 15 }}>{g.name}</h3><span class="tiny faint">{g.list.length}</span></div>
+          <div class="section-title" style={{ marginTop: 18 }}><h3 class="muted" style={{ fontSize: 'var(--fs-base)' }}>{g.name}</h3><span class="tiny faint">{g.list.length}</span></div>
           <div class="card" style={{ padding: '4px 14px' }}>
             <div class="list">
               {g.list.map((card) => {
@@ -487,7 +487,7 @@ export function Deck({ subjectId }) {
                 const [cls, label] = STATUS[statusOf(st, s.today)];
                 return (
                   <button class="list-item as-btn" onClick={() => setOpen(card.id)}>
-                    <span class="card-mini">{card.vocab ? (card.dir === 'ef' ? '🇬🇧' : '🇫🇷') : <Icon name={card.auto ? 'doc' : 'edit'} size={15} />}</span>
+                    <span class="card-mini">{card.vocab ? (card.dir === 'ef' ? 'EN' : 'FR') : <Icon name={card.auto ? 'doc' : 'edit'} size={15} />}</span>
                     <div class="grow" style={{ textAlign: 'left' }}>
                       <div class="small" style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cardTitle(card)}</div>
                       {card.auto && card.context && <div class="tiny faint" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.context}</div>}
@@ -505,7 +505,7 @@ export function Deck({ subjectId }) {
       ))}
       {!cards.length && (
         <div class="card welcome" style={{ marginTop: 14 }}>
-          <div style={{ fontSize: 40 }}>🃏</div>
+          <div style={{ fontSize: 40 }}><Glyph e="🃏" /></div>
           <h2>Paquet vide</h2>
           <p class="muted small">Importe un cours de {subj.name.toLowerCase()} (ses encadrés deviennent des cartes), crée ta première carte, ou <button class="linkish small" onClick={() => setImporting(true)}>importe tes cartes Anki, Quizlet ou CSV</button>.</p>
         </div>

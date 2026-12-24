@@ -1,4 +1,5 @@
 // Récupération des fiches du compte sur un nouvel appareil : progression, puis fiches introuvables.
+import { Glyph } from './Icon.jsx';
 import { useStore, syncNow } from '../lib/store.js';
 
 export function SyncFiles({ compact = false }) {
@@ -9,7 +10,7 @@ export function SyncFiles({ compact = false }) {
     return (
       <div class={`card tint sync-files ${compact ? 'compact' : ''}`} role="status" aria-live="polite">
         <div class="row between" style={{ gap: 8 }}>
-          <b class="small">☁️ Récupération de tes fiches · {f.done}/{f.total}</b>
+          <b class="small"><Glyph e="☁️" /> Récupération de tes fiches · {f.done}/{f.total}</b>
         </div>
         <div class="sync-bar"><i style={{ width: `${Math.round((f.done / Math.max(1, f.total)) * 100)}%` }} /></div>
         <div class="tiny faint" style={{ marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</div>

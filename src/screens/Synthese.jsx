@@ -9,10 +9,9 @@ import { checkSynthese, countWords, SYN_GRID } from '../lib/synthese.js';
 import { getGeminiKey, correctSynthese } from '../lib/gemini.js';
 import { prettyDay, dayKey } from '../lib/dates.js';
 import { useEssayTimer, useDraftSaver } from '../lib/essayTimer.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back, Level } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 
-const LEVEL = { facile: '🟢 Facile', moyen: '🟠 Moyen', difficile: '🔴 Difficile' };
 const draftKey = (id) => `braise-syn-draft:${id}`;
 const readDraft = (id) => { try { return JSON.parse(localStorage.getItem(draftKey(id)) || 'null'); } catch { return null; } };
 const writeDraft = (id, v) => { try { if (v) localStorage.setItem(draftKey(id), JSON.stringify(v)); else localStorage.removeItem(draftKey(id)); } catch { /* stockage plein */ } };
@@ -39,7 +38,7 @@ function Hub() {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/colles?s=anglais">← Colle d’anglais</a>
+          <Back href="#/outils?s=anglais">Outils d’anglais</Back>
           <div class="eyebrow">Anglais · épreuve écrite</div>
           <h1>Synthèse de documents</h1>
         </div>
@@ -83,7 +82,7 @@ function Hub() {
                 <a class="list-item" href={`#/synthese/d/${d.id}?f=${fmt}`}>
                   <div class="grow" style={{ minWidth: 0 }}>
                     <div class="small"><b>{d.title}</b></div>
-                    <div class="tiny faint">{d.topic} · {d.docs.length} documents · {LEVEL[d.level]}</div>
+                    <div class="tiny faint">{d.topic} · {d.docs.length} documents · <Level l={d.level} /></div>
                   </div>
                   {n > 0 && <span class="chip done">{n} essai{n > 1 ? 's' : ''}</span>}
                 </a>
@@ -195,7 +194,7 @@ function Run({ d }) {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/synthese">← Synthèse</a>
+          <Back href="#/synthese">Synthèse</Back>
           <div class="eyebrow">{F.name} · {F.words} mots</div>
           <h1>{d.title}</h1>
         </div>
@@ -212,9 +211,9 @@ function Run({ d }) {
         </select>
       </div>
       <div class="subtabs">
-        <button class={tab === 'docs' ? 'on' : ''} onClick={() => setTab('docs')}>📄 Dossier</button>
-        <button class={tab === 'notes' ? 'on' : ''} onClick={() => setTab('notes')}>🗒️ Notes</button>
-        <button class={tab === 'write' ? 'on' : ''} onClick={() => setTab('write')}>✍️ Ma synthèse</button>
+        <button class={tab === 'docs' ? 'on' : ''} onClick={() => setTab('docs')}><Glyph e="📄" /> Dossier</button>
+        <button class={tab === 'notes' ? 'on' : ''} onClick={() => setTab('notes')}><Glyph e="🗒️" /> Notes</button>
+        <button class={tab === 'write' ? 'on' : ''} onClick={() => setTab('write')}><Glyph e="✍️" /> Ma synthèse</button>
       </div>
       {tab === 'docs' && <div class="stack syn-docs">{d.docs.map((x) => <Doc doc={x} />)}</div>}
       {tab === 'notes' && (
@@ -281,7 +280,7 @@ function Result({ id }) {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/synthese">← Synthèse</a>
+          <Back href="#/synthese">Synthèse</Back>
           <div class="eyebrow">{F.name} · {prettyDay(dayKey(it.ts))}</div>
           <h1>{d?.title || 'Synthèse'}</h1>
         </div>

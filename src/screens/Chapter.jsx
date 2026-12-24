@@ -4,7 +4,7 @@ import { AiSplitButton } from '../components/AiSplit.jsx';
 import { statusOf, RATINGS } from '../lib/srs.js';
 import { prettyDay } from '../lib/dates.js';
 import { Stars } from '../components/Stars.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { chapterProgress, ProgressBar } from './Library.jsx';
 import { hasMindMap } from './MindMap.jsx';
@@ -26,7 +26,7 @@ function DocSheet({ doc, onClose }) {
       <h2 style={{ wordBreak: 'break-word' }}>{doc.name}</h2>
       <p class="small muted">{doc.parsed?.pages} pages · {(doc.size / 1024).toFixed(0)} Ko · {[counts.statement && `${counts.statement} énoncés`, counts.hint && `${counts.hint} indications`, counts.correction && `${counts.correction} corrections`, counts.card && `${counts.card} cartes`].filter(Boolean).join(', ') || 'rien de détecté'}</p>
       {doc.si ? (
-        <p class="small muted">⚙️ Synchronisé depuis le dossier de SI de la classe ({doc.si.chapter}). Il se met à jour tout seul quand le professeur le modifie.</p>
+        <p class="small muted"><Glyph e="⚙️" /> Synchronisé depuis le dossier de SI de la classe ({doc.si.chapter}). Il se met à jour tout seul quand le professeur le modifie.</p>
       ) : <>
       <div class="set-row">
         <span>Type de document</span>
@@ -39,7 +39,7 @@ function DocSheet({ doc, onClose }) {
       <div class="set-row">
         {doc.aiPlan ? (
           <>
-            <span class="small"><b>✨ Découpé par Gemini</b><br /><span class="tiny faint">La mise en page n’était pas reconnue par l’algorithme</span></span>
+            <span class="small"><b><Glyph e="✨" /> Découpé par Gemini</b><br /><span class="tiny faint">La mise en page n’était pas reconnue par l’algorithme</span></span>
             <button class="btn ghost small" disabled={busy} onClick={async () => { setBusy(true); await dropAiSplit(doc.id); setBusy(false); }}>Découpage automatique</button>
           </>
         ) : (
@@ -65,7 +65,7 @@ export function Chapter({ chapterKey }) {
   const ch = s.library.chapterMap.get(chapterKey);
   const [docSheet, setDocSheet] = useState(null);
   const [edit, setEdit] = useState(false);
-  if (!ch) return <div><a class="btn ghost" href="#/library"><Icon name="back" /> Bibliothèque</a><p class="muted">Chapitre introuvable.</p></div>;
+  if (!ch) return <div><Back href="#/library">Bibliothèque</Back><p class="muted">Chapitre introuvable.</p></div>;
   const active = isChapterActive(ch.key);
   const c = chapterProgress(ch, s.srs, s.today);
   const td = ch.docs.find((d) => d.kind === 'cours') || ch.docs.find((d) => d.kind === 'td');
@@ -85,7 +85,7 @@ export function Chapter({ chapterKey }) {
 
   return (
     <div class="chapter-page">
-      <a class="btn ghost small" href="#/library" style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Bibliothèque</a>
+      <Back href="#/library">Bibliothèque</Back>
       <div class="page-head" style={{ marginTop: 4 }}>
         <div>
           <div class="eyebrow">{ch.label}</div>
@@ -136,7 +136,7 @@ export function Chapter({ chapterKey }) {
       )}
       {groups.map((g) => (
         <div>
-          <div class="section-title" style={{ marginTop: 18 }}><h3 class="muted" style={{ fontSize: 15 }}>{g.name}</h3></div>
+          <div class="section-title" style={{ marginTop: 18 }}><h3 class="muted" style={{ fontSize: 'var(--fs-base)' }}>{g.name}</h3></div>
           <div class="card" style={{ padding: '4px 14px' }}>
             <div class="list">
               {g.items.map((ex) => {
@@ -148,7 +148,7 @@ export function Chapter({ chapterKey }) {
                     <div class="grow">
                       <div class="small" style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ex.title || (ex.statement ? '' : 'Énoncé manquant')}</div>
                       {edit ? (
-                        <div class="stars" style={{ fontSize: 22, gap: 4 }}>
+                        <div class="stars" style={{ fontSize: 'var(--fs-xl)', gap: 4 }}>
                           {Array.from({ length: ex.scale || 5 }, (_, k) => k + 1).map((i) => <span class={i <= (ex.stars || 0) ? '' : 'off'} style={{ cursor: 'pointer' }} onClick={() => setStarsOverride(ex.id, i)}>★</span>)}
                         </div>
                       ) : (

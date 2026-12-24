@@ -5,7 +5,7 @@ import { exName } from '../lib/library.js';
 import { useStore, getState, programmes, programmeChapters } from '../lib/store.js';
 import { weakPoints, summary, cardLabel } from '../lib/weak.js';
 import { MathText } from '../components/MathText.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph } from '../components/Icon.jsx';
 
 const LEVEL = {
   high: { label: 'Priorité', cls: 'wk-high' },
@@ -55,9 +55,9 @@ function WeakRow({ r, rank, subj }) {
       {open && (
         <div class="wk-body">
           <ul class="wk-items">
-            {r.demos.slice(0, 4).map((d) => <li><span class="wk-ic">🎤</span><span class="grow"><MathText text={d.demo.title || ''} /></span><em>{d.why}</em></li>)}
-            {r.ex.slice(0, 4).map((x) => <li><span class="wk-ic">📝</span><a class="grow" href={`#/ex/${encodeURIComponent(x.ex.id)}`}>{x.ex.label ? exName(x.ex) : `Exercice ${x.ex.num}${x.ex.title ? ` · ${x.ex.title}` : ''}`}</a><em>{x.why}</em></li>)}
-            {r.cards.slice(0, 4).map((x) => <li><span class="wk-ic">🃏</span><span class="grow"><MathText text={cardLabel(x.card)} /></span><em>{x.why}</em></li>)}
+            {r.demos.slice(0, 4).map((d) => <li><span class="wk-ic"><Glyph e="🎤" /></span><span class="grow"><MathText text={d.demo.title || ''} /></span><em>{d.why}</em></li>)}
+            {r.ex.slice(0, 4).map((x) => <li><span class="wk-ic"><Glyph e="📝" /></span><a class="grow" href={`#/ex/${encodeURIComponent(x.ex.id)}`}>{x.ex.label ? exName(x.ex) : `Exercice ${x.ex.num}${x.ex.title ? ` · ${x.ex.title}` : ''}`}</a><em>{x.why}</em></li>)}
+            {r.cards.slice(0, 4).map((x) => <li><span class="wk-ic"><Glyph e="🃏" /></span><span class="grow"><MathText text={cardLabel(x.card)} /></span><em>{x.why}</em></li>)}
           </ul>
           {(r.ex.length > 4 || r.cards.length > 4 || r.demos.length > 4) && <div class="tiny faint">… et {Math.max(0, r.ex.length - 4) + Math.max(0, r.cards.length - 4) + Math.max(0, r.demos.length - 4)} autre(s)</div>}
           <Actions r={r} />
@@ -99,7 +99,7 @@ function MistakesLink({ subject }) {
   const n = useStore((s) => (s.kv.mistakes || []).filter((m) => !m.deleted && !m.solved && (!subject || m.subjectId === subject)).length);
   return (
     <a class="card click row mk-link" href={`#/erreurs${subject ? `?s=${encodeURIComponent(subject)}` : ''}`}>
-      <span class="tile-ic">📓</span>
+      <span class="tile-ic"><Glyph e="📓" /></span>
       <div class="grow"><b>Carnet d’erreurs</b><div class="small muted">{n ? `${n} erreur${n > 1 ? 's' : ''} à ne plus refaire` : 'Note ce qui coince pour ne pas le refaire en DS'}</div></div>
       <Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} />
     </a>

@@ -8,7 +8,7 @@ import { liveSources, sourceLabel, buildLive, liveScores, answerPoints, LIVE_DUR
 import { mathToHtml } from '../components/MathText.jsx';
 import { FramedAvatar } from '../components/Profile.jsx';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Lab, Back } from '../components/Icon.jsx';
 import { mascotSay, MascotSpeech } from '../components/Mascot.jsx';
 import { GamesHub } from './Games.jsx';
 
@@ -44,7 +44,7 @@ export function GamesPanel({ query }) {
     <GamesHub>
       <div class="section-title"><h2>En direct avec la classe</h2></div>
       <div class="card live-hero">
-        <div class="live-hero-ic">🎮</div>
+        <div class="live-hero-ic"><Glyph e="🎮" /></div>
         <div class="grow">
           <h2 style={{ margin: 0 }}>Quiz en direct</h2>
           <p class="small muted" style={{ margin: '4px 0 0' }}>Lance un quiz pour toute la classe : chacun répond sur son téléphone, les plus rapides marquent le plus de points. Parfait la veille d’une colle !</p>
@@ -59,7 +59,7 @@ export function GamesPanel({ query }) {
             <a class="card click row live-row" href={`#/jeux?game=courbes&duel=${encodeURIComponent(q.id)}`} style={{ gap: 12 }}>
               <span class="live-dot" />
               <div class="grow" style={{ minWidth: 0 }}>
-                <b class="small">📈 Duel de courbes</b>
+                <b class="small"><Glyph e="📈" /> Duel de courbes</b>
                 <div class="tiny muted">par {q.hostName} · {q.state === 'lobby' ? 'salle d’attente : rejoins vite !' : 'partie en cours'}</div>
               </div>
               <span class="btn small primary">{q.state === 'lobby' && q.host !== s.user.uid ? 'Rejoindre' : 'Voir'}</span>
@@ -81,7 +81,7 @@ export function GamesPanel({ query }) {
           <div class="section-title"><h2>Terminés récemment</h2></div>
           {done.map((q) => (
             <a class="card click row live-row" href={quizUrl(q.id)} style={{ gap: 12 }}>
-              <span>🏁</span>
+              <span><Glyph e="🏁" /></span>
               <div class="grow" style={{ minWidth: 0 }}><b class="small">{q.title}</b><div class="tiny muted">par {q.hostName} · voir le podium</div></div>
               <Icon name="chevron" size={16} />
             </a>
@@ -129,7 +129,7 @@ function SetupSheet({ onClose }) {
         <span class="small"><b>Je joue aussi</b><span class="tiny muted"> : tu réponds depuis ton écran et tu es au classement</span></span>
       </label>
       <div class="seg wide-seg" style={{ marginTop: 10 }}>
-        <button class={mode === 'classic' ? 'on' : ''} onClick={() => setMode('classic')}>🎮 Classique</button>
+        <button class={mode === 'classic' ? 'on' : ''} onClick={() => setMode('classic')}><Glyph e="🎮" /> Classique</button>
         <button class={mode === 'survie' ? 'on' : ''} onClick={() => setMode('survie')}>💀 Survie</button>
       </div>
       <p class="tiny muted" style={{ margin: '6px 2px 0' }}>{mode === 'survie' ? 'Une mauvaise réponse (ou pas de réponse) et c’est l’élimination. Le dernier debout gagne !' : 'Tout le monde joue jusqu’au bout, les plus rapides marquent le plus.'}</p>
@@ -138,7 +138,7 @@ function SetupSheet({ onClose }) {
           <div>
             <div class="tiny faint" style={{ margin: '10px 2px 6px', fontWeight: 800 }}>{g.group}</div>
             <div class="row wrap" style={{ gap: 6 }}>
-              {g.items.map((it) => <button class={`chip-btn ${src === it.id ? 'on' : ''}`} onClick={() => setSrc(it.id)}><span>{it.icon}</span> {it.name}</button>)}
+              {g.items.map((it) => <button class={`chip-btn ${src === it.id ? 'on' : ''}`} onClick={() => setSrc(it.id)}><span><Glyph e={it.icon} /></span> {it.name}</button>)}
             </div>
           </div>
         ))}
@@ -196,7 +196,7 @@ function QuizView({ id }) {
 
   if (quiz === undefined) return <div class="card center" style={{ marginTop: 16 }}><span class="spinner sm" /> Connexion au quiz…</div>;
   if (!quiz) return <div class="card" style={{ marginTop: 16 }}>Ce quiz n’existe plus. <a href="#/classe?tab=games">Retour aux jeux</a></div>;
-  const back = <a class="btn ghost small" href="#/classe?tab=games" style={{ marginLeft: -8 }}><Icon name="back" size={16} /> Jeux</a>;
+  const back = <Back href="#/classe?tab=games">Jeux</Back>;
   return (
     <div class="live">
       <div class="row between" style={{ marginTop: 8 }}>
@@ -374,7 +374,7 @@ function PlayerView({ quiz, players, me, clock, code }) {
       <div class="stack">
         <Question quiz={quiz} clock={clock} />
         {mine != null || late ? (
-          <div class="card center live-wait">{mine != null ? <><div class="live-big">✓</div><b>Réponse envoyée</b><p class="small muted">On attend les autres…</p></> : <><div class="live-big">⏱</div><b>Temps écoulé</b></>}</div>
+          <div class="card center live-wait">{mine != null ? <><div class="live-big">✓</div><b>Réponse envoyée</b><p class="small muted">On attend les autres…</p></> : <><div class="live-big"><Glyph e="⏱" /></div><b>Temps écoulé</b></>}</div>
         ) : (
           <div class="live-choices">{q.choices.map((c, i) => <button class={`lc lc-${i}`} onClick={() => answer(i)}><span class="lc-s">{SHAPES[i]}</span><M t={c} d /></button>)}</div>
         )}
@@ -413,7 +413,7 @@ function Results({ quiz, scores, host = false }) {
   return (
     <div class="stack center">
       {scores.length > 0 && <Confetti />}
-      <h1 class="live-title">{quiz.mode === 'survie' ? '💀 Fin de la survie' : '🏁 Podium'}</h1>
+      <h1 class="live-title"><Lab t={quiz.mode === 'survie' ? '💀 Fin de la survie' : '🏁 Podium'} /></h1>
       {quiz.mode === 'survie' && scores[0] && <p class="small muted">{scores[0].out == null ? `${(scores[0].name || '').split(' ')[0]} a survécu jusqu’au bout !` : `Dernier debout : ${(scores[0].name || '').split(' ')[0]}`}</p>}
       {scores.length ? <Podium scores={scores} me={me} /> : <p class="muted">Personne n’a joué.</p>}
       {rank >= 0 && <MascotSpeech kind={rank === 0 ? 'quiz-win' : 'quiz-done'} size={90} text={rank === 0 ? undefined : `${rank + 1}ᵉ sur ${scores.length}, avec ${scores[rank].correct} bonne${scores[rank].correct > 1 ? 's' : ''} réponse${scores[rank].correct > 1 ? 's' : ''} sur ${quiz.n}. Bien joué !`} />}

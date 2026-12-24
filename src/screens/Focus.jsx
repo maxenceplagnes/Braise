@@ -8,7 +8,7 @@ import {
 } from '../lib/focus.js';
 import { SOUNDS, MUSICS, previewSound, stopSound, nowPlaying, prepareSound } from '../lib/ambience.js';
 import { addDays } from '../lib/dates.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 
 const PHASE = { work: 'Concentration', break: 'Pause', idle: 'Prêt' };
 
@@ -198,7 +198,7 @@ export function Controls({ st, compact = false }) {
     <div class="row" style={{ gap: 8, justifyContent: 'center' }}>
       {st.paused
         ? <button class={`btn primary ${sm}`} onClick={resume}><Icon name="play" size={compact ? 14 : 18} fill stroke={0} /> Reprendre</button>
-        : <button class={`btn outline ${sm}`} onClick={pause}>⏸ Pause</button>}
+        : <button class={`btn outline ${sm}`} onClick={pause}><Glyph e="⏸" /> Pause</button>}
       {st.phase === 'break'
         ? <button class={`btn ghost ${sm}`} onClick={startWork} title="Passer la pause">Passer ⏭</button>
         : <button class={`btn ghost ${sm}`} onClick={() => stop(logFocus)} title="Arrêter (le temps déjà fait compte)"><Icon name="stop" size={compact ? 14 : 16} /> {compact ? '' : 'Arrêter'}</button>}
@@ -266,6 +266,7 @@ export function Focus() {
       {dim && running && <NightClock st={st} left={left} total={total} from={dialRef} onWake={() => setDim(false)} />}
       <div class="page-head">
         <div>
+          <Back href="#/" mobile>Aujourd’hui</Back>
           <div class="eyebrow">Mode concentration</div>
           <h1>Une chose à la fois</h1>
         </div>
@@ -375,9 +376,9 @@ function AmbienceCard({ st }) {
       </div>
       {a.ambience !== 'none' && (
         <label class="amb-vol">
-          <span aria-hidden="true">🔈</span>
+          <span aria-hidden="true"><Glyph e="🔈" /></span>
           <input type="range" min="0.05" max="1" step="0.05" value={a.ambVol} onInput={(e) => setAmbience({ ambVol: Number(e.target.value) })} aria-label="Volume de l’ambiance" />
-          <span aria-hidden="true">🔊</span>
+          <span aria-hidden="true"><Glyph e="🔊" /></span>
         </label>
       )}
       <div class="tiny faint" style={{ marginTop: 6 }}>{a.ambience === 'none' ? 'Choisis une musique ou un fond sonore si ça t’aide à te concentrer : il se lance avec le minuteur et se coupe pendant les pauses.' : `${a.ambience.startsWith('m:') ? 'Composée en direct, elle ne se répète jamais. ' : ''}Se lance avec le minuteur et se coupe pendant les pauses.${!running && nowPlaying() ? ` (aperçu de ${a.ambience.startsWith('m:') ? 15 : 7} secondes)` : ''}`}</div>

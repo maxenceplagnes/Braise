@@ -7,7 +7,7 @@ import { TT_SUBJECTS, TT_KINDS, TT_DAYS, subjectOf, kindOf, slotTitle, weekLette
 import { addDays, parseDay } from '../lib/dates.js';
 import { getGeminiKey, askGemini, shareToGemini, copyImage, copyText, isMobile, GEMINI_WEB } from '../lib/gemini.js';
 import { loadPdfFromBuffer, renderPage } from '../lib/pdf.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { hhmm } from './Planning.jsx';
 
@@ -44,13 +44,13 @@ export function Timetable({ query }) {
     <div class="stack tt">
       <div class="page-head">
         <div>
-          <a class="eyebrow" href="#/planning">← Planning</a>
+          <Back href="#/planning">Planning</Back>
           <h1>Emploi du temps</h1>
         </div>
       </div>
       {!slots.length && (
         <div class="card tt-empty">
-          <div class="tt-empty-ic">🗓️</div>
+          <div class="tt-empty-ic"><Glyph e="🗓️" /></div>
           <b>Ajoute tes cours une fois pour toutes</b>
           <p class="small muted">Ils apparaîtront chaque semaine dans ton planning, avec la salle et le professeur, sauf pendant les vacances et les jours fériés. Les semaines A / B sont gérées.</p>
           <div class="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
@@ -147,7 +147,7 @@ function SlotSheet({ init, onClose }) {
     <Sheet onClose={onClose}>
       <h2>{isNew ? 'Ajouter un cours' : 'Modifier le cours'}</h2>
       <div class="tt-subjects">
-        {TT_SUBJECTS.map((x) => <button class={`chip-btn s-${x.id} ${f.subject === x.id ? 'on' : ''}`} onClick={() => up({ subject: x.id })}><span>{x.emoji}</span> {x.label}</button>)}
+        {TT_SUBJECTS.map((x) => <button class={`chip-btn s-${x.id} ${f.subject === x.id ? 'on' : ''}`} onClick={() => up({ subject: x.id })}><span><Glyph e={x.emoji} /></span> {x.label}</button>)}
       </div>
       <div class="seg" style={{ marginTop: 10 }}>{TT_KINDS.map((k) => <button class={f.kind === k.id ? 'on' : ''} onClick={() => up({ kind: k.id })}>{k.label}</button>)}</div>
       {f.subject === 'autre' && <label class="field"><span>Intitulé</span><input value={f.title} onInput={(e) => up({ title: e.target.value })} placeholder="ex. Chimie, Soutien, Khôlle blanche" maxLength={40} /></label>}
@@ -247,8 +247,8 @@ function ImportSheet({ onClose, hasSlots }) {
           <input ref={input} type="file" accept="image/*,application/pdf" hidden onChange={(e) => pick(e.target.files[0])} />
           {(png || pasteOnly) && (
             <div class="stack" style={{ gap: 8, marginTop: 12 }}>
-              {!png ? null : key ? <button class="btn primary big" disabled={busy} onClick={viaApi}>{busy ? <><span class="spinner sm" /> Gemini lit ton emploi du temps…</> : '✨ Lire avec Gemini'}</button>
-                : <button class="btn primary big" onClick={viaApp}>✨ Envoyer à Gemini</button>}
+              {!png ? null : key ? <button class="btn primary big" disabled={busy} onClick={viaApi}>{busy ? <><span class="spinner sm" /> Gemini lit ton emploi du temps…</> : <><Glyph e="✨" /> Lire avec Gemini</>}</button>
+                : <button class="btn primary big" onClick={viaApp}><Glyph e="✨" /> Envoyer à Gemini</button>}
               {png && <button class="btn ghost small" onClick={() => { setPng(null); setUrl(null); }}>Changer d’image</button>}
               {!key && (
                 <>
@@ -262,7 +262,7 @@ function ImportSheet({ onClose, hasSlots }) {
           {!png && !pasteOnly && !key && <p class="tiny faint" style={{ marginTop: 10 }}>Tu as déjà la réponse de Gemini ? <button class="link" onClick={() => setPasteOnly(true)}>La coller</button></p>}
         </>
       )}
-      {err && <div class="card tint small" style={{ marginTop: 10 }}>⚠️ {err}</div>}
+      {err && <div class="card tint small" style={{ marginTop: 10 }}><Glyph e="⚠️" /> {err}</div>}
       {found && (
         <>
           <p class="small muted">{found.length} cours trouvés. Vérifie-les : tu pourras les corriger ensuite dans la grille.</p>

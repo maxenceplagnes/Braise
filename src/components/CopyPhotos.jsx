@@ -9,7 +9,7 @@ import { mistakeType } from '../lib/mistakes.js';
 import { MathText } from './MathText.jsx';
 import { Crop } from './Crop.jsx';
 import { Sheet } from './Toasts.jsx';
-import { Icon } from './Icon.jsx';
+import { Icon, Glyph } from './Icon.jsx';
 
 const key = (exId) => `copy:${exId}`;
 const MAX = 1600;
@@ -119,12 +119,12 @@ function CopyCheck({ r, onAdd }) {
         <>
           <div class="row between" style={{ marginTop: 10 }}>
             <b class="small">{r.erreurs.length} erreur{r.erreurs.length > 1 ? 's' : ''}</b>
-            {left.length > 1 && <button class="btn outline small" onClick={() => onAdd(left)}>📓 Tout ajouter au carnet</button>}
+            {left.length > 1 && <button class="btn outline small" onClick={() => onAdd(left)}><Glyph e="📓" /> Tout ajouter au carnet</button>}
           </div>
           {r.erreurs.map((e, i) => (
             <div class="cc-err">
               <div class="row between" style={{ gap: 8 }}>
-                <span class="mk-type">{mistakeType(e.type).ico} {mistakeType(e.type).label}{e.ou ? <span class="faint"> · {e.ou}</span> : null}</span>
+                <span class="mk-type"><Glyph e={mistakeType(e.type).ico} /> {mistakeType(e.type).label}{e.ou ? <span class="faint"> · {e.ou}</span> : null}</span>
                 {added.has(i) ? <span class="tiny faint">✓ dans le carnet</span> : <button class="btn ghost small" onClick={() => onAdd([i])}>+ Carnet</button>}
               </div>
               <div class="small"><MathText text={e.erreur} /></div>
@@ -132,8 +132,8 @@ function CopyCheck({ r, onAdd }) {
             </div>
           ))}
         </>
-      ) : <div class="small" style={{ marginTop: 8 }}>✅ Aucune erreur relevée.</div>}
-      {r.conseil && <div class="cc-tip small">💡 <MathText text={r.conseil} /></div>}
+      ) : <div class="small" style={{ marginTop: 8 }}><Glyph e="✅" /> Aucune erreur relevée.</div>}
+      {r.conseil && <div class="cc-tip small"><Glyph e="💡" /> <MathText text={r.conseil} /></div>}
       <div class="tiny faint" style={{ marginTop: 6 }}>Correction indicative de Gemini : en cas de doute, le corrigé du prof fait foi.</div>
     </div>
   );
@@ -236,7 +236,7 @@ function CompareSheet({ ex, list, urls, index, setIndex, onRemove, onClose }) {
           <button class="btn ghost small grow" onClick={onClose}>Fermer</button>
         </div>
       </div>
-      <p class="tiny faint center" style={{ marginTop: 8 }}>🔒 Tes photos restent sur cet appareil.</p>
+      <p class="tiny faint center" style={{ marginTop: 8 }}><Glyph e="🔒" /> Tes photos restent sur cet appareil.</p>
     </Sheet>
   );
 }

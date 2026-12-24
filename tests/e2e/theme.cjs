@@ -64,7 +64,7 @@ const AI = {
   ok(/Since \+ durée/.test(corr), 'relecture : since + durée');
   ok(/majuscule/.test(corr), 'relecture : majuscule de nationalité');
   ok(await p.locator('mark.th-mark.err').count() >= 2, 'passages soulignés');
-  ok(/❌/.test(corr) && /✅/.test(corr), 'pièges : réussis et manqués');
+  ok(await p.locator(".th-st.bad").count() > 0 && await p.locator(".th-st.ok").count() > 0, 'pièges : réussis et manqués');
   ok(/« Il y a dix ans »/.test(corr) && /ten years ago/.test(corr), 'piège « il y a » expliqué');
   ok(/Référence :/.test(corr) && /Toi :/.test(corr), 'phrase par phrase : toi / référence (alignées)');
   const note1 = parseFloat((await p.locator('.th-note b').innerText()).replace(',', '.'));

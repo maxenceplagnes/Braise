@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, saveItc, toast } from '../lib/store.js';
 import { ITC_CHAPTERS, ITC_BY_ID, SQL_EXERCISES, SQL_SCHEMA, SQL_TABLES, SQL_COURS } from '../data/itc.js';
 import { pyState, onPyState, bootPython, runPython, testPython, runSql, stopPython } from '../lib/python.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 
 const ORDER = [...ITC_CHAPTERS.flatMap((c) => c.exercises.map((e) => e.id)), ...SQL_EXERCISES.map((e) => e.id)];
@@ -78,7 +78,7 @@ function Hub() {
     const ids = c.exercises.map((e) => e.id), n = okCount(ids);
     return (
       <a class="list-item" href={`#/info/c/${c.id}`}>
-        <span class="itc-ic">{c.icon}</span>
+        <span class="itc-ic"><Glyph e={c.icon} /></span>
         <div class="grow" style={{ minWidth: 0 }}>
           <div class="small"><b>{c.title}</b></div>
           <div class="tiny faint">{ids.length} exercices</div>
@@ -92,7 +92,7 @@ function Hub() {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/colles?s=info">← Colles</a>
+          <Back href="#/outils?s=info">Outils</Back>
           <div class="eyebrow">Informatique commune (ITC)</div>
           <h1>Python & SQL</h1>
         </div>
@@ -100,7 +100,7 @@ function Hub() {
 
       <div class="card itc-hero">
         <div class="row" style={{ alignItems: 'flex-start', gap: 14 }}>
-          <span class="deck-ic big-ic itc-big">🐍</span>
+          <span class="deck-ic big-ic itc-big"><Glyph e="🐍" /></span>
           <div class="grow">
             <h3>Coder pour de vrai, corrigé tout de suite</h3>
             <p class="small muted" style={{ marginTop: 4 }}>
@@ -128,7 +128,7 @@ function Hub() {
           <div class="list">
             {ITC_CHAPTERS.filter((c) => c.year === 2).map(row)}
             <a class="list-item" href="#/info/sql">
-              <span class="itc-ic">🗃️</span>
+              <span class="itc-ic"><Glyph e="🗃️" /></span>
               <div class="grow"><div class="small"><b>Bases de données (SQL)</b></div><div class="tiny faint">{sqlIds.length} requêtes</div></div>
               <span class={`chip ${sqlOk === sqlIds.length ? 'done' : sqlOk ? 'due' : 'new'}`}>{sqlOk}/{sqlIds.length}</span>
             </a>
@@ -146,9 +146,9 @@ function Chapter({ ch }) {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/info">← Informatique</a>
+          <Back href="#/info">Informatique</Back>
           <div class="eyebrow">{ch.year === 1 ? '1re année' : '2e année'}</div>
-          <h1>{ch.icon} {ch.title}</h1>
+          <h1>{ch.title}</h1>
         </div>
       </div>
       <Cours lines={ch.cours} />
@@ -329,8 +329,8 @@ function PyExercise({ ex }) {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href={`#/info/c/${ch.id}`}>← {ch.title}</a>
-          <div class="eyebrow">{ch.icon} Python · {ch.exercises.findIndex((e) => e.id === ex.id) + 1}/{ch.exercises.length}</div>
+          <Back href={`#/info/c/${ch.id}`}>{ch.title}</Back>
+          <div class="eyebrow">Python · {ch.exercises.findIndex((e) => e.id === ex.id) + 1}/{ch.exercises.length}</div>
           <h1>{ex.title} {rec?.ok && <span class="chip done" style={{ verticalAlign: 'middle' }}>✓ réussi</span>}</h1>
         </div>
       </div>
@@ -389,7 +389,7 @@ function Results({ res, ex, next }) {
     <div class={`card ${res.passed ? 'itc-pass' : ''}`}>
       {res.passed ? (
         <div class="row wrap" style={{ gap: 10 }}>
-          <b class="grow">✅ Tous les tests passent.</b>
+          <b class="grow"><Glyph e="✅" /> Tous les tests passent.</b>
           {next && <a class="btn primary small" href={exHref(next)}>Exercice suivant →</a>}
         </div>
       ) : d.error ? (
@@ -439,7 +439,7 @@ function PySandbox() {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/info">← Informatique</a>
+          <Back href="#/info">Informatique</Back>
           <div class="eyebrow">Python 3 · sur ton appareil</div>
           <h1>Bac à sable</h1>
         </div>
@@ -508,9 +508,9 @@ function SqlChapter() {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/info">← Informatique</a>
+          <Back href="#/info">Informatique</Back>
           <div class="eyebrow">2e année</div>
-          <h1>🗃️ Bases de données (SQL)</h1>
+          <h1><Glyph e="🗃️" /> Bases de données (SQL)</h1>
         </div>
       </div>
       <Cours lines={SQL_COURS} />
@@ -549,8 +549,8 @@ function SqlExercise({ ex }) {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/info/sql">← SQL</a>
-          <div class="eyebrow">🗃️ SQL · {i + 1}/{SQL_EXERCISES.length}</div>
+          <Back href="#/info/sql">SQL</Back>
+          <div class="eyebrow"><Glyph e="🗃️" /> SQL · {i + 1}/{SQL_EXERCISES.length}</div>
           <h1>{ex.title} {rec?.ok && <span class="chip done" style={{ verticalAlign: 'middle' }}>✓ réussi</span>}</h1>
         </div>
       </div>
@@ -572,7 +572,7 @@ function SqlExercise({ ex }) {
             <>
               {res.ok ? (
                 <div class="row wrap" style={{ gap: 10, marginBottom: 8 }}>
-                  <b class="grow">✅ C’est exactement le résultat attendu.</b>
+                  <b class="grow"><Glyph e="✅" /> C’est exactement le résultat attendu.</b>
                   {next && <a class="btn primary small" href={exHref(next)}>Suivant →</a>}
                 </div>
               ) : (
@@ -615,7 +615,7 @@ function SqlSandbox() {
     <div class="stack">
       <div class="page-head">
         <div>
-          <a class="tiny faint" href="#/info/sql">← SQL</a>
+          <Back href="#/info/sql">SQL</Back>
           <div class="eyebrow">SQLite · sur ton appareil</div>
           <h1>Bac à sable SQL</h1>
         </div>

@@ -10,7 +10,7 @@ import { mathToHtml } from './MathText.jsx';
 /** Texte avec formules, en ligne (MathText est un bloc). */
 export const Tx = ({ text }) => <span class="math-inline" dangerouslySetInnerHTML={{ __html: mathToHtml(text) }} />;
 import { Sheet } from './Toasts.jsx';
-import { Icon } from './Icon.jsx';
+import { Icon, Glyph } from './Icon.jsx';
 
 export const declicBase = (subjectId) => (subjectId === 'maths' ? 'maths' : subjectId === 'physique' || subjectId === 'chimie' ? 'physique' : null);
 
@@ -40,7 +40,7 @@ export function MethodCard({ m, open: open0 = false, compact = false }) {
       </button>
       {open && (
         <div class="dc-a rise">
-          <div class="small"><b>💡 <Tx text={m.declic} /></b></div>
+          <div class="small"><b><Glyph e="💡" /> <Tx text={m.declic} /></b></div>
           {m.detail && <div class="small muted" style={{ marginTop: 6 }}><Tx text={m.detail} /></div>}
           {!compact && (
             <div class="row" style={{ marginTop: 8, gap: 8 }}>
@@ -116,7 +116,7 @@ export function MethodSuggest({ ex }) {
   const list = groups.flatMap((g) => g.list.map(([id, quand, declic, detail]) => ({ id: `${g.subject}:${id}`, subject: g.subject, quand, declic, detail }))).slice(0, 6);
   return (
     <div class="dc-suggest">
-      <div class="tiny faint" style={{ margin: '8px 0 6px' }}>💡 Le réflexe qui manquait est peut-être là :</div>
+      <div class="tiny faint" style={{ margin: '8px 0 6px' }}><Glyph e="💡" /> Le réflexe qui manquait est peut-être là :</div>
       {list.map((m) => <MethodCard m={m} />)}
     </div>
   );

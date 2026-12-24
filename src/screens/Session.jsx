@@ -4,7 +4,7 @@ import { RATINGS } from '../lib/srs.js';
 import { GeminiButton } from '../components/Gemini.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { Stars } from '../components/Stars.jsx';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph } from '../components/Icon.jsx';
 import { Flame } from '../components/Flame.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { flameTier } from '../lib/game.js';
@@ -46,7 +46,7 @@ export function LastTime({ ex }) {
   const older = past.slice(-6, -1);
   return (
     <div class={`last-time ${r.tone}`} title={`Fait ${past.length} fois`}>
-      <span class="lt-ico" aria-hidden="true">🕘</span>
+      <span class="lt-ico" aria-hidden="true"><Glyph e="🕘" /></span>
       <span class="lt-text">La dernière fois, <b>{agoDay(dayKey(last.ts))}</b> : <span class={`lt-pill ${r.tone}`}>{r.label}</span>{[aid, dur(last.durationSec)].filter(Boolean).map((t) => <span class="lt-meta"> · {t}</span>)}</span>
       {older.length > 0 && (
         <span class="lt-hist" aria-label={`Avant : ${older.map((l) => RATINGS[l.rating]?.label).join(', ')}`}>
@@ -110,8 +110,8 @@ export function ExercisePlayer({ ex, onRated, position }) {
             const b = boostChapters().get(ex.chapterKey);
             if (!b) return null;
             return b.kind === 'prep'
-              ? <span class="chip rescue prep" title={`Au programme du ${b.prep.ev.title || 'DS'}`}>📝 Révision DS</span>
-              : <span class="chip rescue" title="Ce chapitre était dans un DS raté : il revient en priorité">🔁 Rattrapage DS</span>;
+              ? <span class="chip rescue prep" title={`Au programme du ${b.prep.ev.title || 'DS'}`}><Glyph e="📝" /> Révision DS</span>
+              : <span class="chip rescue" title="Ce chapitre était dans un DS raté : il revient en priorité"><Glyph e="🔁" /> Rattrapage DS</span>;
           })()}
           {ex.label ? ex.section && <b>{ex.section}</b> : (ex.title || ex.section) && <span>{ex.title || ex.section}</span>}
           {position && <span class="faint">· {position}</span>}
@@ -341,7 +341,7 @@ export function Drill({ query }) {
       <div class="session-top">
         <a class="btn icon ghost" href={back} aria-label="Quitter"><Icon name="close" /></a>
         <div class="progress"><div style={{ width: `${(summary.count / Math.max(1, total)) * 100}%` }} /></div>
-        <span class="small muted" style={{ whiteSpace: 'nowrap', maxWidth: '40vw', overflow: 'hidden', textOverflow: 'ellipsis' }}>🎯 {title}</span>
+        <span class="small muted" style={{ whiteSpace: 'nowrap', maxWidth: '40vw', overflow: 'hidden', textOverflow: 'ellipsis' }}><Glyph e="🎯" /> {title}</span>
       </div>
       <ExercisePlayer ex={current} onRated={onRated} position={`${summary.count + 1} / ${total}`} />
     </div>

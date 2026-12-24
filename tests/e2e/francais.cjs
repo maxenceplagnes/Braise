@@ -65,7 +65,7 @@ async function wraps(p) {
     ok(saved.length === 1 && saved[0].frId === 'lenteur' && saved[0].score20 > 0 && saved[0].durations.parts.length === 3, `colle enregistrée (${JSON.stringify(saved[0] && { s: saved[0].score20, p: saved[0].durations.parts })})`);
     // suivi
     await p.goto(U + '#/colles?s=suivi'); await p.waitForTimeout(500);
-    ok(await p.locator('text=📖 Français').count() > 0, 'suivi : colle de français');
+    ok(await p.locator('main .faint', { hasText: 'Français ·' }).count() > 0, 'suivi : colle de français');
     ok(await p.locator('.list-item', { hasText: 'Thèse' }).count() === 0, 'suivi sans erreur');
     await p.locator('button.list-item', { hasText: 'Éloge du temps perdu' }).click(); await p.waitForTimeout(300);
     ok(await p.locator('.sheet', { hasText: 'Exemples culturels' }).count() === 1, 'détail : critères français');

@@ -6,7 +6,7 @@ import { useStore, getState, programmeById, programmeChapters, programmes, saveC
 import { pickDemo, pickExercises, pickBank, pickCourseCard, demoHistory } from '../lib/sciColle.js';
 import { RATINGS } from '../lib/srs.js';
 import { dayKey } from '../lib/dates.js';
-import { Icon } from '../components/Icon.jsx';
+import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { MathText } from '../components/MathText.jsx';
 import { GeminiButton } from '../components/Gemini.jsx';
 import { CourseBack } from '../components/CourseBack.jsx';
@@ -125,7 +125,7 @@ function QuestionBlock({ c, proof, setProof, onReroll, locked }) {
       <section class="card sci-block q-block">
         <div class="row between"><div class="eyebrow">Question de cours · {prog.virtual ? demo.topic : progName(prog)}</div>{!locked && <button class="btn ghost small" onClick={onReroll} title={prog.virtual ? 'Une autre question' : 'Une autre démonstration'}><Icon name="shuffle" size={15} /></button>}</div>
         {prog.virtual
-          ? <div class="flash-q" style={{ fontSize: 19, margin: '8px 0 2px', lineHeight: 1.4 }}><MathText text={demo.statement} /></div>
+          ? <div class="flash-q" style={{ fontSize: 'var(--fs-lg)', margin: '8px 0 2px', lineHeight: 1.4 }}><MathText text={demo.statement} /></div>
           : <div style={{ marginTop: 6 }}><DemoStatement prog={prog} demo={demo} /></div>}
         {demo.answer && (proof
           ? <div class="card tint" style={{ marginTop: 12 }}><div class="eyebrow">Réponse attendue</div><div style={{ marginTop: 6 }}><MathText text={demo.answer} /></div></div>
@@ -154,7 +154,7 @@ function CourseCardBlock({ card, locked, onReroll, proof, setProof }) {
         </div>
       ) : (
         <>
-          <div class="flash-q" style={{ fontSize: 19, margin: '8px 0 2px', lineHeight: 1.4 }}><MathText text={cq.q} /></div>
+          <div class="flash-q" style={{ fontSize: 'var(--fs-lg)', margin: '8px 0 2px', lineHeight: 1.4 }}><MathText text={cq.q} /></div>
           {cq.hint && <div class="small muted">{cq.hint}</div>}
         </>
       )}
@@ -193,14 +193,14 @@ export function SciColle({ query }) {
   const subject = c.subject;
   const back = c.prog ? `#/prog/${encodeURIComponent(c.prog.id)}` : `#/colles?s=${subject === 'maths' ? 'maths' : 'physique'}`;
   const items = [...c.exercises.map((ex) => ({ ex })), ...c.bank.map((b) => ({ b }))];
-  const title = c.prog ? `${progName(c.prog)} · ${c.prog.title}` : `Colle de ${subjLabel(subject, s).replace(/^\S+\s/, '').toLowerCase()} · ${c.chKeys.map((k) => s.library.chapterMap.get(k)?.short || k.split(':')[1]).join(', ')}`;
+  const title = c.prog ? `${progName(c.prog)} · ${c.prog.title}` : `Colle de ${subjLabel(subject, s).toLowerCase()} · ${c.chKeys.map((k) => s.library.chapterMap.get(k)?.short || k.split(':')[1]).join(', ')}`;
   const toggle = (k, f) => setUsed((u) => ({ ...u, [k]: { ...(u[k] || {}), [f]: !u[k]?.[f] } }));
   const hasQ = !!(c.demo || c.card);
 
   if (!items.length && !hasQ) {
     return (
       <div>
-        <a class="btn ghost small" href={back} style={{ marginLeft: -10 }}><Icon name="back" size={18} /> Retour</a>
+        <Back href={back}>Retour</Back>
         <div class="card tint" style={{ marginTop: 12 }}>Rien à proposer : aucun exercice ni question de cours dans les chapitres choisis. Relie un chapitre de ta bibliothèque au programme, ou importe la fiche de TD.</div>
       </div>
     );
@@ -238,7 +238,7 @@ export function SciColle({ query }) {
         <div class="pop"><Flame streak={getState().game.streak} size={96} /></div>
         <h1>Colle terminée !</h1>
         <p class="muted">{fmt(total)} au tableau · +10 HX{demoRes === 2 ? ' · démonstration sue 💪' : demoRes === 0 ? ' · la démo reviendra vite' : ''}</p>
-        {rec.url && <p class="tiny faint">🎧 Enregistrement gardé dans ton suivi (sur ce téléphone).</p>}
+        {rec.url && <p class="tiny faint"><Glyph e="🎧" /> Enregistrement gardé dans ton suivi (sur ce téléphone).</p>}
         <div class="stack" style={{ maxWidth: 360, margin: '18px auto 0' }}>
           <button class="btn primary big" onClick={() => { rec.reset(); setC(compose(query)); setStep('ready'); setSaved(null); setUsed({}); setRates({}); setDemoRes(null); setProof(false); setNote(''); setNotes(''); }}><Icon name="shuffle" size={18} /> Une autre colle</button>
           <a class="btn outline" href="#/colles?s=suivi">Voir mon suivi</a>
@@ -294,7 +294,7 @@ export function SciColle({ query }) {
           <p class="small muted">Sois honnête : Epsilon s’en sert pour reposer en priorité ce qui n’est pas encore acquis.</p>
           {rec.url && (
             <div class="card tint" style={{ marginTop: 10 }}>
-              <b class="small">🎧 Réécoute-toi</b>
+              <b class="small"><Glyph e="🎧" /> Réécoute-toi</b>
               <p class="tiny faint" style={{ margin: '2px 0 6px' }}>Clarté, hésitations, ce que tu annonces avant d’écrire : écoute un passage avant de te noter.</p>
               <audio controls src={rec.url} style={{ width: '100%' }} />
             </div>

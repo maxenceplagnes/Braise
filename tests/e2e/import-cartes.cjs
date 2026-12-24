@@ -39,7 +39,7 @@ const SE = (f) => `import(performance.getEntriesByType('resource').map((e) => e.
   ok(/#\/deck\/maths/.test(p.url()), 'ouvre le paquet');
   ok(await p.locator('.toast:has-text("3 cartes importées")').count() === 1, 'message : 3 cartes importées');
   const groups = await p.locator('.section-title h3').allInnerTexts();
-  ok(groups.includes('📥 Analyse') && groups.includes('📥 Algèbre'), `rangées par lot (${groups.join(' | ')})`);
+  ok(groups.some((g) => g.trim() === "Analyse") && groups.some((g) => g.trim() === "Algèbre"), `rangées par lot (${groups.join(' | ')})`);
   await p.screenshot({ path: D + 'v134-deck.png' });
 
   // ---------- 2. même fichier : doublons ignorés (depuis le paquet)
