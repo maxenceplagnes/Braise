@@ -8,6 +8,7 @@ import { Duel, botShot, trace, winScore, BOT_LEVELS, OBST_LEVELS, AIDS, AIM_PART
 import { bestOf } from '../lib/games.js';
 import { Icon, Back } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
+import { Skeleton } from '../components/Skeleton.jsx';
 
 const PREF = 'braise-courbes';
 const PREF0 = { mode: 'fx', units: 2, level: 'moyen', n: 2, names: [], timer: 0, aide: 'full', obst: 'normal' };
@@ -593,7 +594,7 @@ function OnlineLobbyIn({ code, uid, pref, busy, setBusy, maxP, setMaxP, tell, se
         <button class="btn primary" style={{ width: '100%' }} disabled={busy} onClick={create}>{busy ? 'Création…' : 'Créer une partie'}</button>
         <p class="tiny faint" style={{ marginBottom: 0 }}>Avec les réglages ci-dessus (type de tir, pions, aide à la visée, obstacles). {ONLINE_TURN} secondes par tour.</p>
       </div>
-      {list === undefined && <div class="card center"><span class="spinner sm" /></div>}
+      {list === undefined && <Skeleton kind="card" />}
       {duels.map((q) => (
         <a class="card click row live-row cb-duel-row" href={duelUrl(q.id)} style={{ gap: 12, marginTop: 8 }}>
           <span class="live-dot" />

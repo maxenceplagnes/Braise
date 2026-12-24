@@ -10,6 +10,7 @@ import { SpeakBtn, WordEditor, colleSheet, fmt } from './English.jsx';
 import { readAloud, canSpeak } from '../lib/speech.js';
 import { printArticle } from '../components/PrintDocs.jsx';
 import { safeHref } from '../lib/safe.js';
+import { plural } from '../lib/recap.js';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const keyOf = (en) => en.toLowerCase().replace(/^(a|an|the|to)\s+/, '').replace(/\s*\(.*?\)\s*/g, ' ').split(/\s*\/\s*/)[0].replace(/…/g, '').trim();
@@ -269,7 +270,7 @@ export function ColleFiche({ article, built: b, onReroll, compact = false }) {
         <section class="card">
           <div class="row between wrap" style={{ gap: 8 }}>
             <h3>Vocabulaire de l’article</h3>
-            {missing.length > 0 && <button class="btn small primary" onClick={() => { const n = addVocab(missing.map((e) => ({ ...e, source: article.id }))); toast({ icon: '🃏', title: `${n} mots ajoutés`, text: 'Deux cartes par mot' }); }}>Tout ajouter ({missing.length})</button>}
+            {missing.length > 0 && <button class="btn small primary" onClick={() => { const n = addVocab(missing.map((e) => ({ ...e, source: article.id }))); toast({ icon: '🃏', title: plural(n, 'mot ajouté', 'mots ajoutés'), text: 'Deux cartes par mot' }); }}>Tout ajouter ({missing.length})</button>}
           </div>
           <div class="list" style={{ marginTop: 4 }}>
             {lex.map((e) => (

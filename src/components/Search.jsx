@@ -11,6 +11,7 @@ import { startTour } from './Tour.jsx';
 import { CourseBack } from './CourseBack.jsx';
 import { Crop } from './Crop.jsx';
 import { MathText } from './MathText.jsx';
+import { plural } from '../lib/recap.js';
 
 const subs = new Set();
 export const openSearch = () => subs.forEach((f) => f(true));
@@ -77,6 +78,7 @@ const PAGES = [
   ['Ajouter le planning à mon agenda', '#/planning?agenda=1', 'calendar', 'agenda google calendrier iphone outlook ics exporter synchroniser colles ds rappel'],
   ['Emploi du temps', '#/edt', 'calendar', 'emploi du temps edt cours horaires semaine a b salle prof importer'],
   ['Statistiques', '#/stats', 'chart', 'progression activite'],
+  ['Bilan de la semaine', '#/bilan', 'image', 'resume semaine dimanche image partager recap'],
   ['Points faibles', '#/stats?tab=weak', 'bulb', 'lacunes revoir retravailler faiblesses difficultes carte des chapitres'],
   ['Historique', '#/stats?tab=history', 'history', 'journal'],
   ['Trophées et badges', '#/stats?tab=trophies', 'trophy', 'niveau badges'],
@@ -114,7 +116,7 @@ function buildIndex(s) {
   const subjName = (id) => s.kv.subjects.find((x) => x.id === id)?.short || s.kv.subjects.find((x) => x.id === id)?.name || id;
   for (const [title, href, icon, kw] of PAGES) out.push({ type: 'page', title, href, icon, text: kw });
   for (const ch of s.library.chapters) {
-    const sub = `${subjName(ch.subjectId)} · ${ch.exercises.filter((e) => e.statement).length} exercices · ${ch.cards.length} cartes`;
+    const sub = `${subjName(ch.subjectId)} · ${plural(ch.exercises.filter((e) => e.statement).length, 'exercice')} · ${ch.cards.length} cartes`;
     out.push({ type: 'chapter', title: `${ch.label}${ch.title ? ` · ${ch.title}` : ''}`, sub, href: `#/chapter/${encodeURIComponent(ch.key)}`, text: subjName(ch.subjectId) });
     if (ch.subjectId !== 'anglais' && ch.cards.some((c) => c.auto)) out.push({ type: 'chapter', title: `Carte mentale · ${ch.title || ch.label}`, sub: ch.label, href: `#/mindmap/${encodeURIComponent(ch.key)}`, text: 'carte mentale mindmap', icon: 'mindmap' });
   }

@@ -7,6 +7,7 @@ import { ITC_CHAPTERS, ITC_BY_ID, SQL_EXERCISES, SQL_SCHEMA, SQL_TABLES, SQL_COU
 import { pyState, onPyState, bootPython, runPython, testPython, runSql, stopPython } from '../lib/python.js';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
+import { plural } from '../lib/recap.js';
 
 const ORDER = [...ITC_CHAPTERS.flatMap((c) => c.exercises.map((e) => e.id)), ...SQL_EXERCISES.map((e) => e.id)];
 const draftKey = (id) => `braise-itc-draft:${id}`;
@@ -81,7 +82,7 @@ function Hub() {
         <span class="itc-ic"><Glyph e={c.icon} /></span>
         <div class="grow" style={{ minWidth: 0 }}>
           <div class="small"><b>{c.title}</b></div>
-          <div class="tiny faint">{ids.length} exercices</div>
+          <div class="tiny faint">{plural(ids.length, 'exercice')}</div>
         </div>
         <span class={`chip ${n === ids.length ? 'done' : n ? 'due' : 'new'}`}>{n}/{ids.length}</span>
       </a>

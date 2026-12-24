@@ -13,6 +13,7 @@ import { FramedAvatar, Name, openProfile } from '../components/Profile.jsx';
 import { usePresence, presenceText } from '../lib/presence.js';
 import { CLASS_SITE } from './Resources.jsx';
 import { safeImg } from '../lib/safe.js';
+import { Skeleton } from '../components/Skeleton.jsx';
 
 const KIND_LABEL = { td: 'TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
 
@@ -223,6 +224,8 @@ export function ClassInfoSheet({ onClose }) {
   const st = s.kv.settings;
   const c = s.classroom || {};
   const [qr, setQr] = useState(() => /[?&]qr=1/.test(location.hash));
+  // fenêtre déjà ouverte : un lien vers le QR code (recherche) l'affiche aussi
+  useEffect(() => { const f = () => { if (/[?&]qr=1/.test(location.hash)) setQr(true); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const [renaming, setRenaming] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (st.classCode && s.user) loadClassroom(); }, []);
@@ -414,7 +417,7 @@ export function MembersPanel() {
       {c.error && (c.error === 'quota' || c.error === 'lent'
         ? <div class="card tint small class-down"><Glyph e="⏳" /> {classErrorText(c.error)}{all && ' Liste enregistrée sur ton appareil :'}</div>
         : !all && <div class="card tint small">Liste des membres indisponible ({c.error}).</div>)}
-      {!all && !c.error && <p class="small muted">Chargement…</p>}
+      {!all && !c.error && <Skeleton kind="list" n={2} />}
       {all && (
         <div class="list members-list">
           {active.map((m, i) => {

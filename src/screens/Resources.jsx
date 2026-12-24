@@ -13,6 +13,7 @@ import { siLinkUrl } from '../lib/siSource.js';
 import { SiSyncCard } from './SI.jsx';
 import { safeHref } from '../lib/safe.js';
 import { SubjIco } from '../components/Subject.jsx';
+import { Skeleton } from '../components/Skeleton.jsx';
 
 export const KINDS = [
   ['cours', 'Cours', '📘'],
@@ -254,7 +255,7 @@ export function Resources({ query }) {
             </div>
           </div>
         )}
-        {inClass && shared === null && <p class="tiny faint">Chargement des documents de la classe…</p>}
+        {inClass && shared === null && <Skeleton kind="list" n={2} />}
       </section>
 
       <section class="res-sec">
@@ -266,7 +267,7 @@ export function Resources({ query }) {
         </div>
       </section>
 
-      {adding && <LinkSheet canClass={inClass && isAdmin} forClass={adding === 'class'} onClose={() => { setAdding(null); if (query?.get('lien')) history.replaceState(null, '', '#/ressources'); }} />}
+      {adding && <LinkSheet canClass={inClass && isAdmin} forClass={adding === 'class'} onClose={() => { setAdding(null); if (query?.get('lien')) history.replaceState(history.state, '', '#/ressources'); }} />}
     </div>
   );
 }

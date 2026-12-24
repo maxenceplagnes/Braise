@@ -4,9 +4,10 @@ import { useState } from 'preact/hooks';
 import { aiSplitDoc, toast } from '../lib/store.js';
 import { getGeminiKey } from '../lib/gemini.js';
 import { Icon } from './Icon.jsx';
+import { plural } from '../lib/recap.js';
 
 const STEP = { read: 'Lecture du PDF…', scan: 'Document scanné : préparation des pages…', ai: 'Gemini lit le document…', cut: 'Découpage des exercices…' };
-export const countsLabel = (c) => [c.statement && `${c.statement} énoncés`, c.hint && `${c.hint} indications`, c.correction && `${c.correction} corrections`, c.card && `${c.card} cartes de révision`].filter(Boolean).join(' · ');
+export const countsLabel = (c) => [c.statement && `${c.statement} énoncés`, c.hint && `${c.hint} indications`, c.correction && `${c.correction} corrections`, c.card && `${plural(c.card, 'carte')} de révision`].filter(Boolean).join(' · ');
 
 export function AiSplitButton({ docId, label = 'Découper avec Gemini', onDone, onNavigate }) {
   const [step, setStep] = useState(null);

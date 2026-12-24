@@ -163,13 +163,13 @@ export function Outils({ query, cards = false }) {
   });
   useEffect(() => { const q = query.get('s'); if (q && q !== tab && TOOL_SUBJECTS.some(([id]) => id === q)) setTab(q); }, [query.get('s')]);
   useEffect(() => { try { localStorage.setItem('braise-outils-tab', tab); } catch { /* stockage plein */ } }, [tab]);
-  const go = (t) => { setTab(t); history.replaceState(null, '', `#/outils?s=${t}`); };
+  const go = (t) => { setTab(t); history.replaceState(history.state, '', `#/outils?s=${t}`); };
   const bar = useTabBar(tab);
   const groups = toolsFor(tab, s).filter(([, list]) => list.length);
   const decks = deckIds(tab, s.kv.subjects);
   const dueIn = (t) => deckIds(t, s.kv.subjects).reduce((a, id) => a + (s.kv.subjects.some((x) => x.id === id) ? todo(id) || 0 : 0), 0);
   const [importing, setImporting] = useState(() => cards && query.get('import') === '1');
-  const closeImport = () => { setImporting(false); if (cards) history.replaceState(null, '', `#/outils?s=${tab}`); };
+  const closeImport = () => { setImporting(false); if (cards) history.replaceState(history.state, '', `#/outils?s=${tab}`); };
   // #/cards?import=1 alors que l'écran est déjà ouvert (glisser-déposer, recherche) : on rouvre l'import
   useEffect(() => {
     const on = () => { if (/^#\/cards\?(.*&)?import=1/.test(location.hash)) setImporting(true); };

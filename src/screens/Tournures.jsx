@@ -11,6 +11,7 @@ import { speakParts, stopParts, canSpeak } from '../lib/speech.js';
 import { getGeminiKey, correctTournures } from '../lib/gemini.js';
 import { agoDay, dayKey, prettyDay } from '../lib/dates.js';
 import { Icon, Glyph, Lab, Back } from '../components/Icon.jsx';
+import { plural } from '../lib/recap.js';
 
 const DRAFT = 'braise-tournures-draft';
 // Brouillons : { [clé]: { key, text, at } }, un par paragraphe commencé (défi de la semaine et
@@ -117,7 +118,7 @@ function Home() {
           {drafts.map((d) => (
             <a class="row between" href={libreHref(d)}>
               <span class="small ellipsis">{SUJETS[d.sujet][0]}</span>
-              <span class="tiny faint" style={{ whiteSpace: 'nowrap' }}>{countWords(d.text)} mots</span>
+              <span class="tiny faint" style={{ whiteSpace: 'nowrap' }}>{plural(countWords(d.text), 'mot')}</span>
             </a>
           ))}
         </div>
@@ -201,7 +202,7 @@ function Write({ mode, want = [], sujet = null, attemptId }) {
   const typed = useRef(false); // rien n'est écrit tant qu'on n'a pas touché au texte
   useEffect(() => { if (!item && typed.current) writeDraft(draftKey, text); }, [text, draftKey, item]);
   // l'adresse retient le tirage : revenir en arrière ou recharger retombe sur le même exercice
-  useEffect(() => { if (mode === 'libre' && !item) window.history.replaceState(null, '', libreHref(setup)); }, [draftKey]);
+  useEffect(() => { if (mode === 'libre' && !item) window.history.replaceState(history.state, '', libreHref(setup)); }, [draftKey]);
   const live = useMemo(() => detectTournures(text, list).at, [text, setup]);
   const n = countWords(text);
 
@@ -248,7 +249,7 @@ function Write({ mode, want = [], sujet = null, attemptId }) {
         ))}
       </div>
       <div class="card" style={{ marginTop: 12 }}>
-        <div class="row between"><b class="small">Ton paragraphe</b><span class={`tiny ${n >= MIN_WORDS ? 'faint' : 'muted'}`}>{n} mots · vise 120 à 180</span></div>
+        <div class="row between"><b class="small">Ton paragraphe</b><span class={`tiny ${n >= MIN_WORDS ? 'faint' : 'muted'}`}>{plural(n, 'mot')} · vise 120 à 180</span></div>
         <textarea class="input tn-text" rows={10} placeholder="Write a well-argued paragraph in English…" value={text} onInput={(e) => { typed.current = true; setText(e.currentTarget.value); }} spellcheck={false} />
         <div class="row wrap" style={{ gap: 8, marginTop: 10, alignItems: 'center' }}>
           <button class="btn primary" disabled={n < MIN_WORDS} onClick={check}><Icon name="check" size={16} /> Vérifier mes tournures</button>

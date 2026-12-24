@@ -15,6 +15,8 @@ import { MistakePrompt } from './Mistakes.jsx';
 import { DeclicLauncher } from '../components/DeclicLazy.jsx';
 import { exName } from '../lib/library.js';
 import { safeBack } from '../lib/safe.js';
+import { feel } from '../lib/feel.js';
+import { EndCard, useSessionStart } from '../components/EndCard.jsx';
 
 function useTimer(key) {
   const [t, setT] = useState(0);
@@ -78,6 +80,7 @@ export function ExercisePlayer({ ex, onRated, position }) {
     setBusy(true);
     const res = await logReview({ exId: ex.id, rating, usedHint: hint, usedCorrection: corr, durationSec: elapsed });
     setBusy(false);
+    feel(rating >= 2 ? 'good' : 'tap');
     if (rating <= 1 && getState().kv.settings.mistakePrompt !== false) setAsked({ res, rating });
     else onRated(res);
   };
@@ -192,6 +195,7 @@ function mascotReact(res) {
 function rewardToasts(res, last = false) {
   if (!last) mascotReact(res);
     if (res.freezeEarned) toast({ icon: '❄️', title: 'Gel de série gagné !', text: res.log.stars === 5 ? 'Exercice le plus difficile réussi, chapeau.' : 'Une semaine complète, bravo.' });
+  if (res.newBadges.length) feel('badge');
   for (const b of res.newBadges) toast({ icon: b.icon, title: `Badge : ${b.name}`, text: b.desc });
   if (res.streakUp) toast({ icon: '🔥', title: `${res.streak} jour${res.streak > 1 ? 's' : ''} d’affilée !`, text: flameTier(res.streak).name });
 }
@@ -203,6 +207,7 @@ export function Session({ query }) {
   const pending = (id = sid) => planStatus(id).items.filter((x) => !x.done).map((x) => x.ex.id);
   const [queue, setQueue] = useState(() => pending());
   const [summary, setSummary] = useState({ count: 0, xp: 0, rewards: [] });
+  const { start } = useSessionStart();
   const total = useMemo(() => planStatus(sid).total, [queue.length === 0, queue.length > 0 && queue[queue.length - 1]]);
   const exercises = useStore((s) => s.library.exercises);
   const game = useStore((s) => s.game);
@@ -214,7 +219,6 @@ export function Session({ query }) {
 
   const current = queue[0] && exercises.get(queue[0]);
   const doneCount = planStatus(sid).done;
-  const subjName = (id) => getState().kv.subjects.find((x) => x.id === id)?.name || id;
   const more = (n) => { const had = new Set(queue); if (addExtraToPlan(n, sid)) { const add = pending().filter((id) => !had.has(id)); setQueue((q) => [...q, ...add]); toast({ icon: '➕', title: `${add.length} exercice${add.length > 1 ? 's' : ''} en plus`, duration: 1600 }); } else toast({ icon: '📭', title: 'Plus rien en réserve', text: 'Active d’autres chapitres ou importe de nouvelles fiches.' }); };
   const others = sid ? planBySubject().filter((x) => x.subj.id !== sid && x.done < x.total) : [];
 
@@ -234,19 +238,19 @@ export function Session({ query }) {
         {summary.count > 0 && <Confetti />}
         {summary.count > 0 ? <MascotSpeech kind={summary.count >= 6 ? 'series-big' : 'series-done'} /> : <div class="pop"><Flame streak={game.streak} size={110} /></div>}
         <h1>{summary.count ? 'Séance terminée !' : 'Rien à faire pour l’instant'}</h1>
-        <p class="muted">{summary.count ? `${summary.count} exercice${summary.count > 1 ? 's' : ''} ${getState().kv.settings.sober ? '' : ` · +${summary.xp} XP · ${game.streak} jour${game.streak > 1 ? 's' : ''} d’affilée`}` : 'Ta séance du jour est déjà faite. Tu peux en faire autant que tu veux en plus : l’objectif n’est pas une limite.'}</p>
+        {summary.count > 0 ? <EndCard start={start} xp={summary.xp} /> : <p class="muted">{'Ta séance du jour est déjà faite. Tu peux en faire autant que tu veux en plus : l’objectif n’est pas une limite.'}</p>}
         <div class="reward-list">
           {summary.rewards.map((r, i) => (
             <div class="reward rise" style={{ animationDelay: `${i * 0.12}s` }}><span class="ic">{r.ic}</span><b>{r.t}</b></div>
           ))}
         </div>
-        <div class="stack" style={{ maxWidth: 360, margin: '0 auto' }}>
+        <div class="stack" style={{ maxWidth: 360, margin: '18px auto 0' }}>
           <a class="btn primary big" href="#/">Retour à l’accueil</a>
           {others.map((o) => (
             <a class="btn outline" href={`#/session?s=${encodeURIComponent(o.subj.id)}`}><Icon name="play" size={15} fill stroke={0} /> Continuer en {o.subj.name} ({o.total - o.done})</a>
           ))}
           <div class="row" style={{ gap: 8 }}>
-            <button class="btn outline grow" onClick={() => more(1)}><Icon name="plus" size={16} /> Encore un{sid ? ` (${subjName(sid)})` : ''}</button>
+            <button class="btn outline grow" onClick={() => more(1)}><Icon name="plus" size={16} /> Encore un</button>
             <button class="btn outline grow" onClick={() => more(3)}><Icon name="plus" size={16} /> 3 de plus</button>
           </div>
         </div>
@@ -312,6 +316,7 @@ export function Drill({ query }) {
   const [queue, setQueue] = useState(() => ids.filter((id) => exercises.has(id)));
   const [total] = useState(queue.length);
   const [summary, setSummary] = useState({ count: 0, xp: 0, ok: 0 });
+  const { start } = useSessionStart();
   useEffect(() => {
     document.body.classList.add('session-mode');
     return () => document.body.classList.remove('session-mode');
@@ -323,7 +328,7 @@ export function Drill({ query }) {
         {summary.count > 0 && <Confetti />}
         {summary.count > 0 ? <MascotSpeech kind="series-done" /> : <div class="pop"><Flame streak={game.streak} size={100} /></div>}
         <h1>{summary.count ? 'Point faible attaqué !' : 'Rien à retravailler ici'}</h1>
-        <p class="muted">{summary.count ? `${summary.count} exercice${summary.count > 1 ? 's' : ''} · ${summary.ok} réussi${summary.ok > 1 ? 's' : ''} · +${summary.xp} XP. Epsilon les reproposera au bon moment.` : 'Ces exercices ne sont plus dans ta bibliothèque.'}</p>
+        {summary.count > 0 ? <EndCard start={start} xp={summary.xp} /> : <p class="muted">Ces exercices ne sont plus dans ta bibliothèque.</p>}
         <div class="stack" style={{ maxWidth: 360, margin: '20px auto 0' }}>
           <a class="btn primary big" href={back}>Retour aux points faibles</a>
           <a class="btn outline" href="#/">Accueil</a>

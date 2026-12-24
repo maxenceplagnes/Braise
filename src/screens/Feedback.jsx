@@ -6,6 +6,7 @@ import { useStore, sendFeedback, toast } from '../lib/store.js';
 import * as sync from '../lib/sync.js';
 import { APP_VERSION } from '../lib/version.js';
 import { Icon, Glyph, Back, Lab } from '../components/Icon.jsx';
+import { Skeleton } from '../components/Skeleton.jsx';
 
 const TYPES = [
   ['bug', '🐞', 'Un bug', 'Que s’est-il passé ? Sur quel écran ? Qu’est-ce que tu attendais à la place ? (ex. « Quand je rejoins la classe, l’onglet Classe disparaît. »)'],
@@ -107,7 +108,7 @@ function Inbox() {
   const load = () => sync.listFeedback().then(setList).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
   if (err) return <div class="card tint small">Avis reçus indisponibles ({err}).</div>;
-  if (!list) return <div class="card small muted">Chargement des avis reçus…</div>;
+  if (!list) return <Skeleton kind="list" />;
   const count = (f) => list.filter((x) => (f === 'all' ? true : f === 'new' ? x.status !== 'done' : x.type === f)).length;
   const shown = list.filter((x) => (filter === 'all' ? true : filter === 'new' ? x.status !== 'done' : x.type === filter));
   const setStatus = async (x, status) => {

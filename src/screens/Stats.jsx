@@ -1,5 +1,5 @@
 import { useTabBar } from '../lib/tabBar.js';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { BADGES, FLAME_TIERS, levelFor, isSuccess, isCard, CARDS_FOR_DAY } from '../lib/game.js';
 import { RATINGS, CARD_RATINGS, statusOf } from '../lib/srs.js';
@@ -11,6 +11,7 @@ import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { ColumnChart, LineChart, SegBar, Legend, DataTable } from '../components/Charts.jsx';
 import { Grades } from './Grades.jsx';
 import { CARD_MIN_SEC, EX_SEC_PER_STAR, FAST_EX_PER_DAY, CARDS_DAY, EX_DAY, FOCUS_DAY, COLLES_PER_DAY, SUSPECT_DAY, SUSPECT_SHARE, PENALTIES } from '../lib/fair.js';
+import { subjectOf } from '../lib/recap.js';
 import { SubjIco } from '../components/Subject.jsx';
 
 const PERIODS = [[7, '7 j'], [30, '30 j'], [90, '90 j'], [0, 'Tout']];
@@ -19,13 +20,6 @@ const short = (d) => { const x = parseDay(d); return `${x.getDate()}/${x.getMont
 const longDay = (d) => { const x = parseDay(d); return `${x.toLocaleDateString('fr-FR', { weekday: 'long' })} ${x.getDate()} ${MONTHS[x.getMonth()]}`; };
 const fmtMin = (sec) => (sec < 3600 ? `${Math.round(sec / 60)} min` : `${Math.floor(sec / 3600)} h ${String(Math.round((sec % 3600) / 60)).padStart(2, '0')}`);
 const ST = { mastered: 'var(--st-mastered)', learning: 'var(--st-learning)', due: 'var(--st-due)' };
-
-/** Matière d'une tentative (exercice « maths:3:3.1 », carte « card:maths:… » ou carte perso). */
-function subjectOf(l, s) {
-  if (l.exId) return l.exId.split(':')[0];
-  if (l.cardId?.startsWith('card:')) return l.cardId.split(':')[1];
-  return s.cards.get(l.cardId)?.subjectId || (s.kv.userCards || []).find((c) => c.id === l.cardId)?.subjectId || null;
-}
 
 function Filters({ subject, setSubject, period, setPeriod, subjects, showPeriod = true }) {
   return (
@@ -123,6 +117,7 @@ function Overview({ s, subject, period }) {
       <div class="card" style={{ marginTop: 14 }}>
         <div class="row between wrap" style={{ gap: 10 }}>
           <div><h3>Activité</h3><div class="tiny faint">{fmtMin(secs)} de travail sur la période{focusMin ? ` · ${fmtMin(focusMin * 60)} de concentration` : ''}</div></div>
+          <a class="btn small outline" href="#/bilan"><Icon name="image" size={15} /> Bilan de la semaine</a>
           <div class="seg small-seg">
             {[['ex', 'Exercices'], ['cards', 'Cartes'], ['min', 'Minutes'], ['focus', 'Concentration']].map(([k, l]) => <button class={metric === k ? 'on' : ''} onClick={() => setMetric(k)}>{l}</button>)}
           </div>
@@ -346,6 +341,7 @@ export function Stats({ query }) {
   const s0 = useStore();
   const s = { ...s0, dayOf };
   const [tab, setTab] = useState(() => query?.get('tab') || 'overview');
+  useEffect(() => { if (query?.get('tab')) setTab(query.get('tab')); }, [query?.get('tab')]);
   const [subject, setSubject] = useState(null);
   const [period, setPeriod] = useState(30);
   const bar = useTabBar(tab);

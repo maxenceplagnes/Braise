@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "oxlint src",
-    "test": "node --test tests/unit/*.test.mjs",
+    "test": "oxlint src --quiet && node --test tests/unit/*.test.mjs",
     "test:e2e": "node tests/e2e/run.mjs"
   },
   "dependencies": {

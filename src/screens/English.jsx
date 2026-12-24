@@ -18,6 +18,7 @@ import { LineChart, DataTable } from '../components/Charts.jsx';
 import { MathText } from '../components/MathText.jsx';
 import { FR_SHEET } from '../lib/francais.js';
 import { safeHref } from '../lib/safe.js';
+import { navReplace } from '../lib/nav.js';
 
 /** Grille de colle avec les barèmes choisis par l'utilisateur. */
 export function colleSheet(settings) {
@@ -40,7 +41,7 @@ const shortDate = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.t
 // ---------------- Ancien onglet « Anglais » : redirection vers l'onglet Colle ----------------
 export function English({ query }) {
   const tab = query.get('tab');
-  location.replace(tab === 'vocab' ? '#/deck/anglais' : tab === 'history' ? '#/colles?s=suivi' : '#/colles?s=anglais');
+  navReplace(tab === 'vocab' ? '#/deck/anglais' : tab === 'history' ? '#/colles?s=suivi' : '#/colles?s=anglais');
   return null;
 }
 
@@ -344,7 +345,7 @@ export function BatchSheet({ onClose }) {
       </label>
       <div class="row between" style={{ marginTop: 16 }}>
         <span class="tiny faint">{items.length} mot{items.length > 1 ? 's' : ''} reconnu{items.length > 1 ? 's' : ''}</span>
-        <button class="btn primary" disabled={!items.length} onClick={() => { const n = addVocab(items.map((i) => ({ ...i, theme: theme || null }))); toast({ icon: '🃏', title: `${n} mot${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''}`, text: n < items.length ? `${items.length - n} déjà présent(s)` : 'Deux cartes par mot' }); onClose(); }}>Ajouter</button>
+        <button class="btn primary" disabled={!items.length} onClick={() => { const n = addVocab(items.map((i) => ({ ...i, theme: theme || null }))); toast({ icon: '🃏', title: `${n} mot${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''}`, text: n < items.length ? `${items.length - n} déjà dans ton paquet` : 'Deux cartes par mot' }); onClose(); }}>Ajouter</button>
       </div>
     </Sheet>
   );

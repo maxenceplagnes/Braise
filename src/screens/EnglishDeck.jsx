@@ -11,6 +11,7 @@ import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { SegBar } from '../components/Charts.jsx';
 import { SpeakBtn, WordEditor, BatchSheet } from './English.jsx';
+import { plural } from '../lib/recap.js';
 
 const ST = [['mastered', 'var(--st-mastered)', 'sues'], ['learning', 'var(--st-learning)', 'en cours'], ['due', 'var(--st-due)', 'à revoir']];
 function Progress({ c }) {
@@ -83,7 +84,7 @@ function Vocab({ c }) {
         <div class="row between wrap" style={{ gap: 10 }}>
           <div>
             <h3>{wordCount()} mots en révision</h3>
-            <div class="small muted">{actives.length} liste{actives.length > 1 ? 's' : ''} · {mine.length} mot{mine.length > 1 ? 's' : ''} perso · {c.mastered} cartes sues</div>
+            <div class="small muted">{actives.length} liste{actives.length > 1 ? 's' : ''} · {mine.length} mot{mine.length > 1 ? 's' : ''} perso · {plural(c.mastered, 'carte sue', 'cartes sues')}</div>
           </div>
           {c.todo > 0 ? <a class="btn primary" href="#/review/anglais?sub=vocab"><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.todo}</a>
             : c.total > 0 ? <span class="small muted">✓ À jour</span> : null}
@@ -141,7 +142,7 @@ function Vocab({ c }) {
                 <button class={`theme-tile ${active[t.id] ? 'on' : ''}`} onClick={() => setOpen(t.id)}>
                   <span class="te">{t.emoji}</span>
                   <span class="tn">{t.name}</span>
-                  <span class="tiny faint">{t.words.length} mots{active[t.id] ? ' · ✓ apprise' : ''}</span>
+                  <span class="tiny faint">{plural(t.words.length, 'mot')}{active[t.id] ? ' · ✓ apprise' : ''}</span>
                 </button>
               ))}
             </div>
@@ -205,7 +206,7 @@ function ListSheet({ theme, onClose }) {
     <Sheet onClose={onClose}>
       <div class="row" style={{ gap: 10 }}>
         <span style={{ fontSize: 'var(--fs-2xl)' }}>{theme.emoji}</span>
-        <div class="grow"><h2>{theme.name}</h2><div class="small muted">{theme.words.length} mots{theme.mix ? ' · tous les thèmes mélangés' : ''}</div></div>
+        <div class="grow"><h2>{theme.name}</h2><div class="small muted">{plural(theme.words.length, 'mot')}{theme.mix ? ' · tous les thèmes mélangés' : ''}</div></div>
       </div>
       <div class="row wrap" style={{ gap: 8, marginTop: 14 }}>
         {on ? (
@@ -251,7 +252,7 @@ function Grammar({ c }) {
         <div class="row between wrap" style={{ gap: 10 }}>
           <div>
             <h3>{c.total} cartes de grammaire</h3>
-            <div class="small muted">{c.mastered} sues · {c.new} jamais vues</div>
+            <div class="small muted">{plural(c.mastered, 'sue')} · {c.new} jamais vue{c.new > 1 ? 's' : ''}</div>
           </div>
           {c.todo > 0 ? <a class="btn primary" href="#/review/anglais?sub=grammar"><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.todo}</a>
             : c.total > 0 ? <span class="small muted">✓ À jour</span> : null}
@@ -270,7 +271,7 @@ function Grammar({ c }) {
                   <span class="art-emoji">{g.emoji}</span>
                   <div class="grow" style={{ minWidth: 0 }}>
                     <div class="small" style={{ fontWeight: 800 }}>{g.name}</div>
-                    <div class="tiny faint">{off[g.id] ? `${g.cards.length} cartes · désactivé` : `${seen}/${st.total} vues · ${st.mastered} sues`}</div>
+                    <div class="tiny faint">{off[g.id] ? `${plural(g.cards.length, 'carte')} · désactivé` : `${seen}/${st.total} vues · ${plural(st.mastered, 'sue')}`}</div>
                   </div>
                 </button>
                 {!off[g.id] && st.due > 0 && <a class="chip due" href={`#/review/anglais?sub=grammar&list=${g.id}`}>{st.due}</a>}

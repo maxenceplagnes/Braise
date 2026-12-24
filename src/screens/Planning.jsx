@@ -64,6 +64,7 @@ export function Planning({ query }) {
   const [editing, setEditing] = useState(() => (query.get('add') ? { new: true, date: today } : null));
   const [groupSheet, setGroupSheet] = useState(false);
   const [calSheet, setCalSheet] = useState(() => query.get('agenda') === '1');
+  useEffect(() => { if (query.get('agenda') === '1') setCalSheet(true); }, [query.get('agenda')]);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
   const touch = useRef(null);

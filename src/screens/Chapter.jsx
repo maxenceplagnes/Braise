@@ -8,6 +8,7 @@ import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { chapterProgress, ProgressBar } from './Library.jsx';
 import { hasMindMap } from './MindMap.jsx';
+import { plural } from '../lib/recap.js';
 
 const STATUS = {
   new: ['new', 'Nouveau'],
@@ -24,7 +25,7 @@ function DocSheet({ doc, onClose }) {
   return (
     <Sheet onClose={onClose}>
       <h2 style={{ wordBreak: 'break-word' }}>{doc.name}</h2>
-      <p class="small muted">{doc.parsed?.pages} pages · {(doc.size / 1024).toFixed(0)} Ko · {[counts.statement && `${counts.statement} énoncés`, counts.hint && `${counts.hint} indications`, counts.correction && `${counts.correction} corrections`, counts.card && `${counts.card} cartes`].filter(Boolean).join(', ') || 'rien de détecté'}</p>
+      <p class="small muted">{plural(doc.parsed?.pages || 0, 'page')} · {(doc.size / 1024).toFixed(0)} Ko · {[counts.statement && `${counts.statement} énoncés`, counts.hint && `${counts.hint} indications`, counts.correction && `${counts.correction} corrections`, counts.card && plural(counts.card, 'carte')].filter(Boolean).join(', ') || 'rien de détecté'}</p>
       {doc.si ? (
         <p class="small muted"><Glyph e="⚙️" /> Synchronisé depuis le dossier de SI de la classe ({doc.si.chapter}). Il se met à jour tout seul quand le professeur le modifie.</p>
       ) : <>
@@ -96,7 +97,7 @@ export function Chapter({ chapterKey }) {
       <div class="card">
         <ProgressBar c={c} />
         <div class="row between wrap" style={{ marginTop: 12, gap: 12 }}>
-          <span class="small muted">{c.total} exercices · {c.mastered} maîtrisés · {c.new} jamais faits</span>
+          <span class="small muted">{plural(c.total, 'exercice')} · {plural(c.mastered, 'maîtrisé')} · {c.new} jamais fait{c.new > 1 ? 's' : ''}</span>
           <label class="row small" style={{ gap: 8, fontWeight: 700 }}>
             <span class="muted">Au programme</span>
             <button class={`switch ${active ? 'on' : ''}`} onClick={() => setChapterActive(ch.key, !active)} aria-pressed={active} />
@@ -105,7 +106,7 @@ export function Chapter({ chapterKey }) {
         <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
           {hasMindMap(ch) && <a class="btn small primary" href={`#/mindmap/${encodeURIComponent(ch.key)}`}><Icon name="mindmap" size={16} /> Carte mentale</a>}
           {td && <a class="btn small" href={`#/read/${td.id}`}><Icon name="read" size={16} /> Lire le cours</a>}
-          {nCards > 0 && <a class="btn small" href={`#/review/${encodeURIComponent(ch.subjectId)}?chapter=${encodeURIComponent(ch.key)}`}><Icon name="cards" size={16} /> {nCards} cartes</a>}
+          {nCards > 0 && <a class="btn small" href={`#/review/${encodeURIComponent(ch.subjectId)}?chapter=${encodeURIComponent(ch.key)}`}><Icon name="cards" size={16} /> {plural(nCards, 'carte')}</a>}
           {ch.docs.map((d) => (
             <button class="btn small outline" onClick={() => setDocSheet(d)}><Icon name="doc" size={16} /> {KIND_LABEL[d.kind]}</button>
           ))}

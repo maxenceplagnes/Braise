@@ -10,6 +10,7 @@ import { getGeminiKey, correctTheme } from '../lib/gemini.js';
 import { prettyDay, dayKey } from '../lib/dates.js';
 import { Icon, Glyph, Lab, Back, Level } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
+import { plural } from '../lib/recap.js';
 
 const DURS = [[20 * 60, '20 min'], [25 * 60, '25 min'], [30 * 60, '30 min'], [0, 'Sans chrono']];
 const draftKey = (id) => `braise-theme-draft:${id}`;
@@ -380,7 +381,7 @@ function Correction({ title, head, fr, reference, notes = [], vocab = [], studen
           <div class="th-note"><b>{fmtNote(sc.note20)}</b><span>/20</span></div>
           <div class="grow">
             <div class="small"><b>≈ {fmtNote(sc.note8)}/8</b> au thème de Mines-Ponts</div>
-            <div class="tiny faint">{countWords(student)} mots écrits · texte : {frWords} mots{attempt.secs ? ` · ${Math.round(attempt.secs / 60)} min` : ''}</div>
+            <div class="tiny faint">{plural(countWords(student), 'mot écrit', 'mots écrits')} · texte : {frWords} mots{attempt.secs ? ` · ${Math.round(attempt.secs / 60)} min` : ''}</div>
             <div class="row wrap" style={{ gap: 4, marginTop: 6 }}>
               {Object.entries(sc.by).map(([k, n]) => <span class="chip">{n} {FAULT[k]?.label.toLowerCase()}</span>)}
               {sc.bonus > 0 && <span class="chip done">{sc.bonus} trouvaille{sc.bonus > 1 ? 's' : ''}</span>}
@@ -442,7 +443,7 @@ function Correction({ title, head, fr, reference, notes = [], vocab = [], studen
 
       <div class="card stack" style={{ gap: 8 }}>
         <button class="btn outline th-wrap" disabled={sentCarnet || !faults.some((f) => f.kind !== 'trouvaille')} onClick={toCarnet}><Icon name="note" size={16} /> {sentCarnet ? 'Fautes ajoutées au carnet' : 'Mettre mes fautes dans le carnet d’erreurs'}</button>
-        {vocab.length > 0 && <button class="btn outline th-wrap" onClick={() => { addVocab(vocab.map((v) => ({ ...v, source: `Thème · ${title}` }))); toast({ icon: '🗂️', title: 'Vocabulaire ajouté à tes cartes d’anglais', duration: 2200 }); }}><Icon name="cards" size={16} /> Ajouter le vocabulaire du texte ({vocab.length} mots) à mes cartes</button>}
+        {vocab.length > 0 && <button class="btn outline th-wrap" onClick={() => { addVocab(vocab.map((v) => ({ ...v, source: `Thème · ${title}` }))); toast({ icon: '🗂️', title: 'Vocabulaire ajouté à tes cartes d’anglais', duration: 2200 }); }}><Icon name="cards" size={16} /> Ajouter le vocabulaire du texte ({plural(vocab.length, 'mot')}) à mes cartes</button>}
         <div class="row wrap" style={{ gap: 8 }}>
           <button class="btn ghost grow" onClick={onRestart}><Icon name="refresh" size={16} /> Refaire</button>
           <a class="btn primary grow" href="#/theme">Autre texte</a>
@@ -580,7 +581,7 @@ function FreeRun() {
           <textarea rows={14} lang="en" spellcheck={false} value={st.text} maxLength={8000} onInput={(e) => save({ text: e.target.value })} placeholder="Write your translation here…" />
         </label>
         <div class="row between wrap" style={{ gap: 8 }}>
-          <span class="tiny faint">{n} mots · texte : {countWords(st.fr)} mots</span>
+          <span class="tiny faint">{plural(n, 'mot')} · texte : {countWords(st.fr)} mots</span>
           <div class="row" style={{ gap: 8 }}>
             <button class="btn ghost" onClick={() => save({ phase: 'setup' })}>Modifier le texte</button>
             <button class="btn primary" disabled={n < 5} onClick={() => save({ phase: 'correct', secs: Math.round((Date.now() - st.start) / 1000) })}><Icon name="check" size={17} /> Terminer et corriger</button>

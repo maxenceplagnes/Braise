@@ -15,6 +15,7 @@ import { mascotSay } from '../components/Mascot.jsx';
 import { printNode } from '../lib/print.jsx';
 import { dayKey, addDays } from '../lib/dates.js';
 import { SubjIco } from '../components/Subject.jsx';
+import { feel } from '../lib/feel.js';
 
 // d : formules en taille « display » (fractions lisibles dans les choix)
 const disp = (t) => (t.includes('$$') ? t : t.replace(/\$([^$]+)\$/g, (_, x) => `$\\displaystyle ${x}$`));
@@ -40,6 +41,7 @@ export function Gammes({ arg, query }) {
 function Hub({ query }) {
   const s = useStore();
   const [tab, setTab] = useState(query.get('tab') === 'physique' ? 'physique' : 'maths');
+  useEffect(() => { if (query.get('tab') === 'physique') setTab('physique'); }, [query.get('tab')]);
   const [dur, setDur] = useState(() => Number(localStorage.getItem('braise-gamme-dur')) || 300);
   const [count, setCount] = useState(() => Number(localStorage.getItem('braise-quiz-n')) || 10);
   const list = s.kv.gammes || [];
@@ -48,7 +50,7 @@ function Hub({ query }) {
   const okWeek = week.reduce((a, g) => a + (g.ok || 0), 0);
   const todayOk = list.filter((g) => !g.deleted && g.day === today).reduce((a, g) => a + (g.ok || 0), 0);
   const hxToday = Math.min(20, Math.floor(todayOk / 5));
-  const go = (t) => { setTab(t); history.replaceState(null, '', `#/gammes?tab=${t}`); };
+  const go = (t) => { setTab(t); history.replaceState(history.state, '', `#/gammes?tab=${t}`); };
   const setD = (d) => { setDur(d); localStorage.setItem('braise-gamme-dur', String(d)); };
   const setN = (n) => { setCount(n); localStorage.setItem('braise-quiz-n', String(n)); };
   const tile = (g, src, mode, href, sub) => {
@@ -173,6 +175,7 @@ function Runner({ query }) {
     if (picked != null || ended || !q) return;
     const good = q.choices[i] === q.a;
     const st = { ok: stats.ok + (good ? 1 : 0), total: stats.total + 1, mistakes: good ? stats.mistakes : [...stats.mistakes, { q: q.q, a: q.a, pick: q.choices[i], x: q.x }] };
+    feel(good ? 'good' : 'bad');
     setStats(st); setPicked(i);
     if (q.el) recordElement(q.el, good);
     if (good) setTimeout(() => advance(st), 420);

@@ -20,6 +20,8 @@ import { printProgramme } from '../components/PrintDocs.jsx';
 import { FrenchHub } from './Francais.jsx';
 import { ToolsLink } from '../components/ToolsLink.jsx';
 import { SubjIco, subjColor } from '../components/Subject.jsx';
+import { navReplace } from '../lib/nav.js';
+import { plural } from '../lib/recap.js';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const short = (d) => { if (!d) return ''; const [, m, j] = d.split('-').map(Number); return `${j} ${MONTHS[m - 1]}`; };
@@ -54,8 +56,8 @@ export function Colles({ query }) {
   const [tab, setTab] = useState(() => { const t = query.get('s') || localStorage.getItem('braise-colle-tab') || 'maths'; return t === 'info' ? 'maths' : t; });
   useEffect(() => { const q = query.get('s'); if (q && q !== tab) setTab(q); }, [query.get('s')]);
   // l'informatique (pas de colle) a rejoint la boîte à outils
-  useEffect(() => { if (query.get('s') === 'info') location.replace('#/outils?s=info'); }, [query.get('s')]);
-  const go = (t) => { setTab(t); localStorage.setItem('braise-colle-tab', t); history.replaceState(null, '', `#/colles?s=${t}`); };
+  useEffect(() => { if (query.get('s') === 'info') navReplace('#/outils?s=info'); }, [query.get('s')]);
+  const go = (t) => { setTab(t); localStorage.setItem('braise-colle-tab', t); history.replaceState(history.state, '', `#/colles?s=${t}`); };
   // onglets plus larges que l'écran du téléphone : on garde l'onglet actif visible
   const bar = useTabBar(tab);
   return (
@@ -160,7 +162,7 @@ function MathsSection() {
           <h2 style={{ marginTop: 4 }}>{cur.title}</h2>
           <div class="row wrap small muted" style={{ gap: 10, marginTop: 6 }}>
             <span><Glyph e="✍️" /> {st.mastered}/{st.total} démos sues</span>
-            <span><Glyph e="📝" /> {nEx ? `${nEx} exercices de ta fiche` : cur.bank?.length ? `${cur.bank.length} exercices types` : 'aucun exercice lié'}</span>
+            <span><Glyph e="📝" /> {nEx ? `${plural(nEx, 'exercice')} de ta fiche` : cur.bank?.length ? `${cur.bank.length} exercices types` : 'aucun exercice lié'}</span>
           </div>
           <div class="meter-sm" style={{ marginTop: 10, width: '100%' }}><i style={{ width: `${(st.mastered / Math.max(1, st.total)) * 100}%` }} /></div>
           <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
@@ -240,7 +242,7 @@ export function ProgrammePage({ id }) {
               {chs.map((ch) => (
                 <a class="list-item" href={`#/chapter/${encodeURIComponent(ch.key)}`}>
                   <span class="card-mini"><Icon name="book" size={15} /></span>
-                  <div class="grow"><div class="small" style={{ fontWeight: 800 }}>{ch.label}{ch.title ? ` · ${ch.title}` : ''}</div><div class="tiny faint">{ch.exercises.filter((e) => e.statement).length} exercices</div></div>
+                  <div class="grow"><div class="small" style={{ fontWeight: 800 }}>{ch.label}{ch.title ? ` · ${ch.title}` : ''}</div><div class="tiny faint">{plural(ch.exercises.filter((e) => e.statement).length, 'exercice')}</div></div>
                 </a>
               ))}
             </div>
@@ -335,7 +337,7 @@ function LinksSheet({ prog, onClose }) {
           {chapters.map((c) => (
             <button class="list-item as-btn" onClick={() => toggle(c.key)}>
               <span class={`checkbox ${sel.has(c.key) ? 'on' : ''}`}>{sel.has(c.key) && <Icon name="check" size={14} stroke={3} />}</span>
-              <div class="grow"><div class="small" style={{ fontWeight: 800 }}>{c.label}{c.title ? ` · ${c.title}` : ''}</div><div class="tiny faint">{c.exercises.filter((e) => e.statement).length} exercices</div></div>
+              <div class="grow"><div class="small" style={{ fontWeight: 800 }}>{c.label}{c.title ? ` · ${c.title}` : ''}</div><div class="tiny faint">{plural(c.exercises.filter((e) => e.statement).length, 'exercice')}</div></div>
             </button>
           ))}
         </div>
@@ -426,7 +428,7 @@ function PhysicsSection() {
                 <span class={`checkbox ${sel.has(c.key) ? 'on' : ''}`}>{sel.has(c.key) && <Icon name="check" size={14} stroke={3} />}</span>
                 <div class="grow" style={{ minWidth: 0 }}>
                   <div class="small" style={{ fontWeight: 800 }}>{c.label}{c.title ? ` · ${c.title}` : ''}</div>
-                  <div class="tiny faint">{c.exercises.filter((e) => e.statement).length} exercices · {c.cards.length} encadrés de cours</div>
+                  <div class="tiny faint">{plural(c.exercises.filter((e) => e.statement).length, 'exercice')} · {c.cards.length} encadrés de cours</div>
                 </div>
               </button>
             ))}
@@ -436,7 +438,7 @@ function PhysicsSection() {
               <span class="small muted">Exercices :</span>
               {[1, 2, 3].map((n) => <button class={`tab ${count === n ? 'on' : ''}`} onClick={() => setCount(n)}>{n}</button>)}
             </div>
-            <span class="tiny faint">{sel.size} chapitre{sel.size > 1 ? 's' : ''} · {nEx} exercices · {nBank + nCards} questions de cours</span>
+            <span class="tiny faint">{sel.size} chapitre{sel.size > 1 ? 's' : ''} · {plural(nEx, 'exercice')} · {nBank + nCards} questions de cours</span>
           </div>
           <button class="btn primary big" style={{ marginTop: 14, width: '100%' }} disabled={!sel.size || !nEx} onClick={start}><Icon name="mic" size={18} /> Générer la colle</button>
         </div>

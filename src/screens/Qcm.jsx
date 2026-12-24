@@ -12,6 +12,7 @@ import { mascotSay } from '../components/Mascot.jsx';
 import { printNode } from '../lib/print.jsx';
 import { autoQcmChapters, autoQcmChapter, buildAutoQcm, MIN_AUTO } from '../lib/qcmAuto.js';
 import { getGeminiKey } from '../lib/gemini.js';
+import { plural } from '../lib/recap.js';
 
 const disp = (t) => (t.includes('$$') ? t : t.replace(/\$([^$]+)\$/g, (_, x) => `$\\displaystyle ${x}$`));
 // Espace insécable avant ? ! : ; (typographie française) : jamais de « ? » seul en début de ligne.
@@ -118,7 +119,7 @@ function Hub() {
                     <b class="qcm-ch-name">{c.name}</b>
                     <span class="tiny muted">
                       {!ready ? (hasKey ? 'Pas assez de questions tirées du cours : fais écrire le sujet par Gemini' : 'Pas assez de questions tirées du cours pour l’instant')
-                        : `${c.count} questions${c.ai ? ' · Gemini' : ''} · ${st ? `meilleure note ${fmtNote(st.best)}/20` : 'pas encore fait'}`}
+                        : `${plural(c.count, 'question')}${c.ai ? ' · Gemini' : ''} · ${st ? `meilleure note ${fmtNote(st.best)}/20` : 'pas encore fait'}`}
                     </span>
                     {hasKey && (
                       <span class="qcm-ai-row">

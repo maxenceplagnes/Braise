@@ -17,12 +17,15 @@ import { getGeminiKey } from '../lib/gemini.js';
 import { reminderSupport, askPermission } from '../lib/reminder.js';
 import { safeImg } from '../lib/safe.js';
 import { SubjIco } from '../components/Subject.jsx';
+import { navReplace } from '../lib/nav.js';
+import { feel, canVibrate } from '../lib/feel.js';
+import { plural } from '../lib/recap.js';
 
 // Réglages : une page d'accueil (catégories) et une sous-page par catégorie (#/settings?p=…).
 const PAGES = [
   { id: 'compte', icon: '👤', title: 'Compte et classe', sub: 'Connexion Google, synchronisation, profil' },
   { id: 'affichage', icon: '🎨', title: 'Affichage', sub: 'Thème, taille du texte, mode sobre, mascotte' },
-  { id: 'son', icon: '🔊', title: 'Son et voix', sub: 'Lecture à voix haute : voix, timbre, vitesse' },
+  { id: 'son', icon: '🔊', title: 'Son et voix', sub: 'Petits sons, vibrations, lecture à voix haute' },
   { id: 'revisions', icon: '📚', title: 'Révisions et colles', sub: 'Objectifs du jour, nouvelles cartes, carnet d’erreurs, colles' },
   { id: 'rappels', icon: '🔔', title: 'Rappel quotidien', sub: 'Notification pour ne pas oublier de travailler' },
   { id: 'ia', icon: '✨', title: 'Gemini (IA)', sub: 'Clé gratuite : corrigés, découpage, voix' },
@@ -43,7 +46,7 @@ export function Settings({ query }) {
   const page = PAGES.find((x) => x.id === (ALIASES[raw] || raw));
   useEffect(() => { if (wantId && s.user) setIdEdit(true); }, [wantId, !!s.user]);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [page?.id]);
-  const closeId = () => { document.activeElement?.blur?.(); setIdEdit(false); if (wantId) location.replace('#/settings?p=compte'); };
+  const closeId = () => { document.activeElement?.blur?.(); setIdEdit(false); if (wantId) navReplace('#/settings?p=compte'); };
   const syncLabel = { idle: 'Prêt', syncing: 'Synchronisation…', ok: 'À jour', error: 'Erreur', loading: 'Chargement…', signedout: 'Non connecté' }[s.sync.status];
 
   if (!page) {
@@ -193,7 +196,23 @@ export function Settings({ query }) {
         </>
       )}
 
-      {page.id === 'son' && <VoiceSettings />}
+      {page.id === 'son' && (
+        <>
+          <div class="card" style={{ paddingTop: 4, paddingBottom: 4, marginBottom: 12 }}>
+            <div class="set-row">
+              <div><b>Petits sons</b><div class="small muted">{st.sober ? 'Coupés en mode sobre' : 'Bonne réponse, fin de séance, badge'}</div></div>
+              <button class={`switch ${st.sounds !== false && !st.sober ? 'on' : ''}`} role="switch" aria-checked={st.sounds !== false && !st.sober} aria-label="Petits sons" disabled={!!st.sober} onClick={() => { updateSettings({ sounds: st.sounds === false }); if (st.sounds === false) feel('good'); }} />
+            </div>
+            {canVibrate() && (
+              <div class="set-row">
+                <div><b>Vibrations</b><div class="small muted">{st.sober ? 'Coupées en mode sobre' : 'Légères, quand tu réponds ou changes d’onglet'}</div></div>
+                <button class={`switch ${st.haptics !== false && !st.sober ? 'on' : ''}`} role="switch" aria-checked={st.haptics !== false && !st.sober} aria-label="Vibrations" disabled={!!st.sober} onClick={() => updateSettings({ haptics: st.haptics === false })} />
+              </div>
+            )}
+          </div>
+          <VoiceSettings />
+        </>
+      )}
 
       {page.id === 'revisions' && (
         <>
@@ -263,7 +282,7 @@ export function Settings({ query }) {
         </div>
         {st.hiddenProgrammes && Object.keys(st.hiddenProgrammes).length > 0 && (
           <div class="set-row">
-            <div><b>Programmes masqués</b><div class="small muted">{Object.keys(st.hiddenProgrammes).length} programme(s) de colle</div></div>
+            <div><b>Programmes masqués</b><div class="small muted">{plural(Object.keys(st.hiddenProgrammes).length, 'programme')} de colle</div></div>
             <button class="btn small outline" onClick={() => updateSettings({ hiddenProgrammes: {} })}>Réafficher</button>
           </div>
         )}

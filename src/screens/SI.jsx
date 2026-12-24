@@ -12,6 +12,7 @@ import { Icon, Glyph, Back, Lab } from '../components/Icon.jsx';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { printNode } from '../lib/print.jsx';
 import { ExercisePlayer } from './Session.jsx';
+import { plural } from '../lib/recap.js';
 
 const M = ({ t, class: c = '' }) => <span class={`mt ${c}`} dangerouslySetInnerHTML={{ __html: mathToHtml(t) }} />;
 const ago = (ts) => {
@@ -125,7 +126,7 @@ export function SI({ arg, sub, query }) {
 function Hub({ query }) {
   const s = useStore();
   const [tab, setTab] = useState(['sujets', 'cours', 'formules'].includes(query.get('tab')) ? query.get('tab') : 'sujets');
-  const go = (t) => { setTab(t); history.replaceState(null, '', `#/si?tab=${t}`); };
+  const go = (t) => { setTab(t); history.replaceState(history.state, '', `#/si?tab=${t}`); };
   const chapters = s.library.chapters.filter((c) => c.subjectId === 'si');
   const subjects = useMemo(() => siSubjects(s), [s.library]);
   const formulasDue = useMemo(() => {
@@ -219,7 +220,7 @@ function CoursesTab({ s, chapters }) {
         const nCards = ch.cards.length;
         return (
           <div>
-            <div class="section-title row between"><h2>{ch.title}</h2>{nCards > 0 && <a class="btn small primary" href={`#/review/si?chapter=${encodeURIComponent(ch.key)}&back=${encodeURIComponent('#/si?tab=cours')}`}><Icon name="cards" size={15} /> {nCards} cartes</a>}</div>
+            <div class="section-title row between"><h2>{ch.title}</h2>{nCards > 0 && <a class="btn small primary" href={`#/review/si?chapter=${encodeURIComponent(ch.key)}&back=${encodeURIComponent('#/si?tab=cours')}`}><Icon name="cards" size={15} /> {plural(nCards, 'carte')}</a>}</div>
             <div class="card" style={{ padding: '4px 14px' }}>
               <div class="list">
                 {docs.map((d) => {
@@ -229,7 +230,7 @@ function CoursesTab({ s, chapters }) {
                       <span class="res-link-ico"><Glyph e="📘" /></span>
                       <div class="grow" style={{ minWidth: 0 }}>
                         <div class="small ellipsis" style={{ fontWeight: 700 }}>{d.si.title || d.name}</div>
-                        <div class="tiny faint">{d.parsed?.pages} pages{n ? ` · ${n} parties en cartes` : ' · à lire'}</div>
+                        <div class="tiny faint">{plural(d.parsed?.pages || 0, 'page')}{n ? ` · ${n} parties en cartes` : ' · à lire'}</div>
                       </div>
                       <Icon name="chevron" size={16} />
                     </a>

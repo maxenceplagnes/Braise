@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'preact/hooks';
+import { useSheetDrag } from '../lib/gestures.js';
 import { Glyph } from './Icon.jsx';
 import { getState } from '../lib/store.js';
 import { equipped } from '../lib/shop.js';
@@ -50,10 +52,27 @@ export function Confetti({ count = 60, skin }) {
   );
 }
 
+const openSheets = [];
+/** Fenêtre : se ferme en la tirant vers le bas, en touchant à côté, ou avec Échap. */
 export function Sheet({ onClose, children }) {
+  const box = useRef(null);
+  const leave = useSheetDrag(box, onClose);
+  const go = useRef(leave); go.current = leave;
+  useEffect(() => {
+    const me = {}, before = document.activeElement;
+    openSheets.push(me);
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || openSheets[openSheets.length - 1] !== me) return;
+      const f = document.activeElement;
+      if (/^(INPUT|TEXTAREA)$/.test(f?.tagName) && f.value && box.current?.contains(f)) { f.blur(); return; } // rien de tapé ne se perd
+      go.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => { openSheets.splice(openSheets.indexOf(me), 1); window.removeEventListener('keydown', onKey); if (/^(BUTTON|A)$/.test(before?.tagName) && before.isConnected) before.focus({ preventScroll: true }); };
+  }, []);
   return (
-    <div class="overlay" onClick={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div class="sheet" role="dialog">
+    <div class="overlay" onClick={(e) => e.target === e.currentTarget && leave()}>
+      <div class="sheet" role="dialog" aria-modal="true" ref={box}>
         <div class="grab" />
         {children}
       </div>

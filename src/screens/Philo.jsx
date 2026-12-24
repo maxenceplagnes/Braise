@@ -10,6 +10,7 @@ import { prettyDay, dayKey } from '../lib/dates.js';
 import { useEssayTimer, useDraftSaver } from '../lib/essayTimer.js';
 import { Icon, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
+import { plural } from '../lib/recap.js';
 
 const SUBJ = Object.fromEntries(PHILO_SUBJECTS.map((s) => [s.id, s]));
 const THEME = Object.fromEntries(PHILO_THEMES.map((t) => [t.id, t]));
@@ -386,7 +387,7 @@ function Attempt({ a, s, open, onToggle }) {
       {open && (
         <div class="stack" style={{ gap: 10, marginTop: 10 }}>
           <pre class="ph-text">{a.text}</pre>
-          <p class="tiny faint" style={{ margin: 0 }}>{words(a.text)} mots{a.secs ? ` · ${Math.round(a.secs / 60)} min` : ''}</p>
+          <p class="tiny faint" style={{ margin: 0 }}>{plural(words(a.text), 'mot')}{a.secs ? ` · ${Math.round(a.secs / 60)} min` : ''}</p>
           {a.kind === 'intro' && (
             <div>
               <div class="eyebrow" style={{ marginBottom: 6 }}>Grille de l’introduction</div>

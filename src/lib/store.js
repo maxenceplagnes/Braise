@@ -522,6 +522,7 @@ export function applyTheme(theme = state.kv.settings.theme) {
   const st = state.kv.settings;
   const sober = !!st.sober;
   root.dataset.sober = sober ? '1' : '';
+  try { localStorage.setItem('braise-theme', theme); } catch { /* rien */ }
   try { localStorage.setItem('braise-sober', sober ? 'true' : 'false'); } catch { /* rien */ }
   const ts = textScale(st.textSize);
   root.style.setProperty('--ts', String(ts));

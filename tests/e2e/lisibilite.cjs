@@ -8,7 +8,7 @@ const U = process.env.U || 'http://localhost:5173/';
 let fails = 0;
 const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) fails++; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const ROUTES = ['', 'outils?s=maths', 'outils?s=physique', 'outils?s=anglais', 'outils?s=francais', 'outils?s=info', 'outils?s=si', 'outils?s=tout', 'colles?s=maths', 'colles?s=francais', 'library', 'stats', 'stats?tab=grades', 'planning', 'classe', 'settings', 'focus', 'deck/anglais', 'session', 'jeux', 'gammes', 'concours', 'info', 'philo', 'theme', 'tournures', 'methodes', 'edt'];
+const ROUTES = ['', 'outils?s=maths', 'outils?s=physique', 'outils?s=anglais', 'outils?s=francais', 'outils?s=info', 'outils?s=si', 'outils?s=tout', 'colles?s=maths', 'colles?s=francais', 'library', 'stats', 'stats?tab=grades', 'bilan', 'planning', 'classe', 'settings', 'focus', 'deck/anglais', 'session', 'jeux', 'gammes', 'concours', 'info', 'philo', 'theme', 'tournures', 'methodes', 'edt'];
 (async () => {
   const b = await chromium.launch();
   for (const theme of ['light', 'dark']) {
@@ -18,7 +18,7 @@ const ROUTES = ['', 'outils?s=maths', 'outils?s=physique', 'outils?s=anglais', '
       await c.route(/googleapis|gstatic|firebaseio|pcloud|google\.com/, (r) => r.abort());
       const p = await c.newPage();
       p.on('pageerror', (e) => { console.log('PAGEERROR', e.message); fails++; });
-      for (const r of routes) { await p.goto(U + '#/' + r); await sleep(r ? 700 : 1800); await p.waitForTimeout(50); }
+      for (const r of routes) { await p.goto(U + '#/' + r); await sleep(r ? 700 : 1800); await p.waitForTimeout(50); if (await p.locator('.guard-card').count()) { console.log('FAIL', `écran planté : #/${r}`); fails++; } }
       await c.close();
     };
     await Promise.all([0, 1, 2].map((k) => part(['', ...ROUTES.filter((_, i) => i && i % 3 === k)])));

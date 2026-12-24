@@ -24,6 +24,7 @@ import { addDays, dayKey, longToday, parseDay, diffDays, prettyDay } from '../li
 import { currentProgramme, isNextWeek } from '../lib/sciColle.js';
 import { Mascot, MascotSheet, dailyLine, mascotName, stagesOf, stageFor, Typed, TAP_LINES } from '../components/Mascot.jsx';
 import { SubjIco, subjColor } from '../components/Subject.jsx';
+import { weekRecap, fmtMin, plural } from '../lib/recap.js';
 
 const LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
@@ -67,6 +68,26 @@ function RescueCard() {
       </div>
     );
   });
+}
+
+/** Dimanche soir et lundi : le bilan de la semaine est prêt (une fois ouvert ou fermé, il ne revient pas). */
+function WeekCard() {
+  const s = useStore();
+  const today = dayKey(), dow = (parseDay(today).getDay() + 6) % 7;
+  const monday = dow === 6 ? addDays(today, -6) : dow === 0 ? addDays(today, -7) : null;
+  const [seen, setSeen] = useState(() => localStorage.getItem('braise-bilan'));
+  if (!monday || seen === monday) return null;
+  const r = weekRecap(s, monday);
+  if (r.empty) return null;
+  const max = Math.max(1, ...r.days.map((d) => d.min));
+  return (
+    <div class="card bilan-card rise">
+      <span class="bilan-bars" aria-hidden="true">{r.days.map((d) => <i style={{ height: `${Math.round((d.min / max) * 100)}%`, opacity: d.n ? 1 : .25 }} />)}</span>
+      <div class="grow"><b>Ton bilan est prêt</b><div class="small muted">{fmtMin(r.min)} · {plural(r.active, 'jour')} sur 7</div></div>
+      <a class="btn primary small" href={`#/bilan?w=${monday}`}>Voir</a>
+      <button class="btn icon ghost small" aria-label="Masquer" onClick={() => { localStorage.setItem('braise-bilan', monday); setSeen(monday); }}><Icon name="close" size={16} /></button>
+    </div>
+  );
 }
 
 export function Home() {
@@ -119,6 +140,7 @@ export function Home() {
       )}
 
       <SyncFiles compact />
+      <WeekCard />
       <PlanningSetupCard />
       <ClassDocsCard />
       <DsPrepCard />
@@ -210,7 +232,7 @@ export function Home() {
 
             {plan.items.length > 0 && (
               <div class="hb" style={{ order: 7 }}>
-                <div class="section-title"><h2>Au programme</h2><span class="small faint">{plan.done}/{plan.total} faits</span></div>
+                <div class="section-title"><h2>Au programme</h2><span class="small faint">{plan.done}/{plan.total} fait{plan.done > 1 ? 's' : ''}</span></div>
                 <div class="ex-list">
                   {plan.items.map(({ ex, done, state }) => {
                     const subj = kv.subjects.find((x) => x.id === ex.subjectId);

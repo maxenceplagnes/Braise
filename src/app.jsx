@@ -2,6 +2,7 @@ import { startPresence } from './lib/presence.js';
 const Resources = lazyScreen(() => import('./screens/Resources.jsx'), 'Resources');
 import { useEffect, useState } from 'preact/hooks';
 import { useStore } from './lib/store.js';
+import { startNav } from './lib/nav.js';
 import { Icon } from './components/Icon.jsx';
 import { Flame } from './components/Flame.jsx';
 import { levelFor } from './lib/game.js';
@@ -51,6 +52,7 @@ const Ecoute = lazyScreen(() => import('./screens/Ecoute.jsx'), 'Ecoute');
 const Tournures = lazyScreen(() => import('./screens/Tournures.jsx'), 'Tournures');
 const Concours = lazyScreen(() => import('./screens/Concours.jsx'), 'Concours');
 const Outils = lazyScreen(() => import('./screens/Outils.jsx'), 'Outils');
+const Bilan = lazyScreen(() => import('./screens/Bilan.jsx'), 'Bilan');
 const Methodes = lazyScreen(() => import('./screens/Methodes.jsx'), 'Methodes');
 import { MascotHost } from './components/Mascot.jsx';
 import { Ambience } from './lib/ambience.js';
@@ -58,6 +60,8 @@ import { safeImg } from './lib/safe.js';
 import { Guard } from './components/Guard.jsx';
 import { OtherAccount } from './components/AccountGuard.jsx';
 import { lazyScreen, preloadScreens } from './components/Lazy.jsx';
+import { startFeel } from './lib/feel.js';
+import { Skeleton } from './components/Skeleton.jsx';
 
 /** Le stockage de l'appareil ne répond pas : on l'explique, avec de quoi s'en sortir. */
 function BootError({ message }) {
@@ -86,11 +90,8 @@ function useRoute() {
     return { parts: path.split('/').filter(Boolean).map(decodePart), query: new URLSearchParams(qs || '') };
   };
   const [r, setR] = useState(read);
-  useEffect(() => {
-    const on = () => { setR(read()); window.scrollTo({ top: 0 }); };
-    window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
-  }, []);
+  useEffect(() => startNav(() => setR(read())), []);
+  useEffect(startFeel, []);
   return r;
 }
 
@@ -164,7 +165,7 @@ export function App() {
 
   if (!ready && bootError) return <BootError message={bootError} />;
   if (!ready) {
-    return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh' }}><img class="splash-logo" src="./logo-mark.png" alt="Epsilon" width="88" height="88" /></div>;
+    return <div class="app"><main class="main"><Skeleton /></main></div>;
   }
 
   let screen, wide = false, narrow = false;
@@ -174,6 +175,7 @@ export function App() {
     case 'drill': screen = <Drill query={query} key={location.hash} />; break;
     case 'library': screen = <Library query={query} />; break;
     case 'chapter': screen = <Chapter chapterKey={arg} />; break;
+    case 'bilan': screen = <Bilan query={query} key={query.get('w') || ''} />; narrow = true; break;
     case 'progress':
     case 'stats': screen = <Stats query={query} />; wide = true; break;
     case 'cards': screen = <Outils query={query} cards key={`cards${query.get('t') || query.get('import') || ''}`} />; break;
@@ -216,7 +218,7 @@ export function App() {
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />; wide = true;
   }
-  const activeTab = ['chapter', 'read', 'mindmap', 'si'].includes(top) ? 'library' :  ['colle', 'fr', 'prog', 'sci', 'english'].includes(top) ? 'colles' : ['outils', 'cards', 'deck', 'review', 'exam', 'gammes', 'theme', 'info', 'philo', 'synthese', 'ecoute', 'tournures', 'concours', 'methodes', 'qcm', 'jeux'].includes(top) ? 'outils' : top === 'progress' || top === 'erreurs' ? 'stats' : top === 'avis' ? 'settings' : top || '';
+  const activeTab = ['chapter', 'read', 'mindmap', 'si'].includes(top) ? 'library' :  ['colle', 'fr', 'prog', 'sci', 'english'].includes(top) ? 'colles' : ['outils', 'cards', 'deck', 'review', 'exam', 'gammes', 'theme', 'info', 'philo', 'synthese', 'ecoute', 'tournures', 'concours', 'methodes', 'qcm', 'jeux'].includes(top) ? 'outils' : top === 'progress' || top === 'erreurs' || top === 'bilan' ? 'stats' : top === 'avis' ? 'settings' : top || '';
 
   return (
     <div class="app">

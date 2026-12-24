@@ -8,6 +8,7 @@ import { speakParts, stopParts, canSpeak, activeEngine, primeSpeech } from '../l
 import { getGeminiKey, correctEcoute } from '../lib/gemini.js';
 import { agoDay, dayKey } from '../lib/dates.js';
 import { Icon, Glyph, Lab, Back } from '../components/Icon.jsx';
+import { plural } from '../lib/recap.js';
 
 const RATE_KEY = 'braise-ecoute-rate';
 const RATES = [[0.85, 'Lente'], [1, 'Normale'], [1.1, 'Rapide'], [1.25, 'Très rapide']];
@@ -210,7 +211,7 @@ function Listening({ doc, free }) {
 
   const notesBox = (
     <div class="card ec-notes">
-      <div class="row between"><b class="small">Mes notes</b><span class="tiny faint">{countWords(notes)} mots</span></div>
+      <div class="row between"><b class="small">Mes notes</b><span class="tiny faint">{plural(countWords(notes), 'mot')}</span></div>
       <textarea class="input" rows={7} placeholder="Notes en anglais, en abrégé : qui, quoi, chiffres, causes, conséquences, opinions…" value={notes} onInput={(e) => setNotes(e.currentTarget.value)} spellcheck={false} autocapitalize="off" />
     </div>
   );
@@ -242,7 +243,7 @@ function Listening({ doc, free }) {
       {title}
       {notes.trim() && <details class="card ec-notes-ro"><summary class="small"><b>Mes notes</b></summary><pre class="small">{notes}</pre></details>}
       <div class="card">
-        <div class="row between"><b>Restitution en anglais</b><span class={`tiny ${n >= 80 ? '' : 'faint'}`}>{n} mots</span></div>
+        <div class="row between"><b>Restitution en anglais</b><span class={`tiny ${n >= 80 ? '' : 'faint'}`}>{plural(n, 'mot')}</span></div>
         <p class="tiny faint" style={{ margin: '4px 0 8px' }}>Présente le document (genre, intervenants, sujet), puis ses idées dans un ordre logique. Une restitution solide fait souvent 150 à 250 mots.</p>
         <textarea class="input" rows={12} placeholder="This is an extract from… In this document, …" value={text} onInput={(e) => setText(e.currentTarget.value)} spellcheck={false} />
         <div class="row wrap" style={{ gap: 8, marginTop: 10 }}>

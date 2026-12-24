@@ -10,6 +10,7 @@ import { FramedAvatar, Name, openProfile, memberData } from '../components/Profi
 import { usePresence, onlineCount } from '../lib/presence.js';
 import { Icon, Glyph } from '../components/Icon.jsx';
 import { GamesPanel } from './Live.jsx';
+import { navReplace } from '../lib/nav.js';
 
 const TABS = [['chat', 'Discussion', 'chat'], ['rank', 'Classement', 'trophy'], ['games', 'Jeux', 'game'], ['members', 'Membres', 'gear']];
 
@@ -54,7 +55,7 @@ export function Classe({ query }) {
       {tab === 'rank' && <Ranking query={query} />}
       {tab === 'games' && <GamesPanel query={query} />}
       {tab === 'members' && <div class="card" style={{ marginTop: 12 }}><MembersPanel /></div>}
-      {info && <ClassInfoSheet onClose={() => { setInfo(false); if (wantInfo) location.replace(tab === 'chat' ? '#/classe' : `#/classe?tab=${tab}`); }} />}
+      {info && <ClassInfoSheet onClose={() => { setInfo(false); if (wantInfo) navReplace(tab === 'chat' ? '#/classe' : `#/classe?tab=${tab}`); }} />}
     </div>
   );
 }
@@ -95,7 +96,7 @@ function Ranking({ query }) {
   const refresh = async () => { setBusy(true); await loadClassroom({ force: true }); setBusy(false); };
   const val = (v) => `${Number(v).toLocaleString('fr-FR')} ${C.unit}`;
   const podium = ranked.slice(0, 3);
-  const switchTo = (p) => { setPeriod(p); history.replaceState(null, '', p === 'month' ? '#/classe?tab=rank&p=month' : '#/classe?tab=rank'); };
+  const switchTo = (p) => { setPeriod(p); history.replaceState(history.state, '', p === 'month' ? '#/classe?tab=rank&p=month' : '#/classe?tab=rank'); };
   return (
     <div class="rank">
       <div class="seg period-seg" role="tablist">

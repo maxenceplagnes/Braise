@@ -9,6 +9,7 @@ import { Icon, Glyph, Lab } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { GoogleButton, Avatar, JoinClassPanel } from './Account.jsx';
 import { FramedAvatar, Name, openProfile } from '../components/Profile.jsx';
+import { Skeleton } from '../components/Skeleton.jsx';
 
 const KIND = { td: 'TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -134,7 +135,7 @@ export function ChatRoom({ c }) {
         </button>
       )}
       <div class="chat-scroll" ref={box} onScroll={onScroll}>
-        {!c.ready && <p class="small muted center" style={{ marginTop: 30 }}>Chargement…</p>}
+        {!c.ready && <Skeleton kind="chat" />}
         {c.error && (c.error === 'quota' || c.error === 'lent'
           ? <div class="card tint small class-down" style={{ margin: '12px 0' }}><Glyph e="⏳" /> {classErrorText(c.error)}{msgs.length > 0 && ' En attendant, voici les derniers messages enregistrés sur ton appareil.'}</div>
           : <div class="card tint small" style={{ margin: '20px 0' }}>Chat indisponible pour le moment ({c.error}). Si ça dure, demande au créateur de l’appli de mettre à jour les règles Firebase.</div>)}

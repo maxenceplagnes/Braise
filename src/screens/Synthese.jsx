@@ -11,6 +11,7 @@ import { prettyDay, dayKey } from '../lib/dates.js';
 import { useEssayTimer, useDraftSaver } from '../lib/essayTimer.js';
 import { Icon, Glyph, Back, Level } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
+import { plural } from '../lib/recap.js';
 
 const draftKey = (id) => `braise-syn-draft:${id}`;
 const readDraft = (id) => { try { return JSON.parse(localStorage.getItem(draftKey(id)) || 'null'); } catch { return null; } };
@@ -232,7 +233,7 @@ function Run({ d }) {
           <input class="field" placeholder={F.title ? 'Title (required)' : 'Title'} value={title} onInput={(e) => { clock.start(); setTitle(e.currentTarget.value); }} maxLength={140} aria-label="Titre" lang="en" />
           <textarea class="field syn-ta" rows={18} lang="en" spellcheck={false} value={text} onInput={(e) => { clock.start(); setText(e.currentTarget.value); }} placeholder="Introduction (documents, problématique, plan)…" aria-label="Ta synthèse" />
           <div class="row" style={{ gap: 10 }}>
-            <span class={`chip ${n >= lo && n <= hi ? 'done' : n > hi ? 'due' : 'new'}`}>{n} mots</span>
+            <span class={`chip ${n >= lo && n <= hi ? 'done' : n > hi ? 'due' : 'new'}`}>{plural(n, 'mot')}</span>
             <span class="tiny faint grow">attendu : {lo} à {hi}</span>
           </div>
           <div class="syn-gauge"><span style={{ width: `${Math.min(100, (n / hi) * 100)}%` }} class={n > hi ? 'over' : n >= lo ? 'ok' : ''} /></div>

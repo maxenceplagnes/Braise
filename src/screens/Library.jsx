@@ -10,6 +10,7 @@ import { hasMindMap } from './MindMap.jsx';
 import { takeDropped } from '../components/DropZone.jsx';
 import { AiSplitButton, countsLabel } from '../components/AiSplit.jsx';
 import { SubjIco, subjColor } from '../components/Subject.jsx';
+import { plural } from '../lib/recap.js';
 
 const KIND_LABEL = { td: 'Fiche de TD', cours: 'Cours', correction: 'Corrigé', hints: 'Indications' };
 const STATUS_COLORS = { mastered: 'var(--st-mastered)', learning: 'var(--st-learning)', due: 'var(--st-due)', new: 'var(--surface-2)' };
@@ -168,7 +169,7 @@ export function Library({ query }) {
   const [dropped, setDropped] = useState(null);
   const [adding, setAdding] = useState(false);
   useEffect(() => {
-    const open = () => { const f = takeDropped(); if (f) setDropped(f); setImporting(true); history.replaceState(null, '', '#/library'); };
+    const open = () => { const f = takeDropped(); if (f) setDropped(f); setImporting(true); history.replaceState(history.state, '', '#/library'); };
     if (query.get('import')) open();
     // dépôt pendant qu'on est déjà sur la bibliothèque
     const onDrop = () => setTimeout(open, 0);
@@ -234,16 +235,16 @@ export function Library({ query }) {
                   <div class="grow">
                     {ch.label !== ch.short && <div class="eyebrow">{ch.label}</div>}
                     <h3 style={{ fontSize: 'var(--fs-lg)' }}>{ch.title || 'Sans titre'}</h3>
-                    <div class="small muted">{[c.total && `${c.total} exercices`, nHint && `${nHint} indications`, nCorr && `${nCorr} corrigés`, nCards && `${nCards} cartes`].filter(Boolean).join(' · ') || 'Rien de détecté'}</div>
+                    <div class="small muted">{[c.total && plural(c.total, 'exercice'), nHint && plural(nHint, 'indication'), nCorr && plural(nCorr, 'corrigé'), nCards && plural(nCards, 'carte')].filter(Boolean).join(' · ') || 'Rien de détecté'}</div>
                   </div>
                 </a>
                 {hasMindMap(ch) && <a class="btn small outline mm-chip" href={`#/mindmap/${encodeURIComponent(ch.key)}`}><Icon name="mindmap" size={15} /> Carte mentale</a>}
                 {c.total > 0 && <><div style={{ marginTop: 14 }}><ProgressBar c={c} /></div>
                 <div class="legend" style={{ marginTop: 10 }}>
-                  <span><i style={{ background: 'var(--st-mastered)' }} />{c.mastered} maîtrisés</span>
+                  <span><i style={{ background: 'var(--st-mastered)' }} />{plural(c.mastered, 'maîtrisé')}</span>
                   <span><i style={{ background: 'var(--st-learning)' }} />{c.learning} en cours</span>
                   <span><i style={{ background: 'var(--st-due)' }} />{c.due} à revoir</span>
-                  <span><i style={{ background: 'var(--line)' }} />{c.new} jamais faits</span>
+                  <span><i style={{ background: 'var(--line)' }} />{c.new} jamais fait{c.new > 1 ? 's' : ''}</span>
                 </div></>}
                 <div class="row between" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line)' }} title="Les nouveaux exercices du jour sont tirés des chapitres au programme">
                   <span class="small"><b>{active ? 'Au programme' : 'En pause'}</b> <span class="muted">{active ? (c.total ? '· nouveaux exos proposés' : '· nouvelles cartes proposées') : '· révisions seulement'}</span></span>

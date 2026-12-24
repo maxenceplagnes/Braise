@@ -4,7 +4,7 @@ import {
   saveUserCard, deleteUserCard, editAutoCard, toast, getState, runAiCards, aiCardsOf, hasCourse,
 } from '../lib/store.js';
 import { CARD_RATINGS, statusOf } from '../lib/srs.js';
-import { flameTier } from '../lib/game.js';
+import { flameTier, CARDS_FOR_DAY } from '../lib/game.js';
 import { inDays, prettyDay } from '../lib/dates.js';
 import { Icon, Glyph, Lab, Back } from '../components/Icon.jsx';
 import { Crop } from '../components/Crop.jsx';
@@ -27,6 +27,10 @@ import { THEME_BY_ID } from '../data/vocab.js';
 import { GRAMMAR_BY_ID } from '../data/grammar.js';
 import { safeBack } from '../lib/safe.js';
 import { SubjIco } from '../components/Subject.jsx';
+import { feel } from '../lib/feel.js';
+import { useSwipe } from '../lib/gestures.js';
+import { EndCard, useSessionStart } from '../components/EndCard.jsx';
+import { plural } from '../lib/recap.js';
 
 /** Compare une réponse écrite à la solution (plusieurs solutions séparées par / ou ;). */
 const simplify = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, "'").replace(/\(.*?\)/g, '').replace(/[^a-z0-9' ]+/g, ' ').replace(/\b(to|a|an|the)\b/g, ' ').replace(/\s+/g, ' ').trim();
@@ -335,7 +339,7 @@ function DeckCard({ subj, c, onAdd }) {
         <SubjIco subj={subj} size={42} />
         <div class="grow">
           <h3 style={{ fontSize: 'var(--fs-lg)' }}>{subj.name}</h3>
-          <div class="small muted">{c.total ? `${c.total} cartes · ${c.mastered} sues` : 'Paquet vide'}{subj.id === 'anglais' ? ' · vocabulaire (deux sens) et grammaire' : ''}</div>
+          <div class="small muted">{c.total ? `${plural(c.total, 'carte')} · ${plural(c.mastered, 'sue')}` : 'Paquet vide'}{subj.id === 'anglais' ? ' · vocabulaire (deux sens) et grammaire' : ''}</div>
         </div>
         {c.todo > 0 && <span class="chip due">{c.todo} à revoir</span>}
       </div>
@@ -349,7 +353,7 @@ function DeckCard({ subj, c, onAdd }) {
       ) : (
       <div class="row wrap" style={{ marginTop: 14, gap: 8 }}>
         {c.todo > 0 ? (
-          <a class="btn primary small" href={`#/review/${encodeURIComponent(subj.id)}`}><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.due} dues{c.newAvail ? ` + ${c.newAvail} nouvelles` : ''}</a>
+          <a class="btn primary small" href={`#/review/${encodeURIComponent(subj.id)}`}><Icon name="play" size={15} fill stroke={0} /> {c.due ? `Réviser ${plural(c.due, 'carte')}${c.newAvail ? ` + ${plural(c.newAvail, 'nouvelle')}` : ''}` : `Découvrir ${plural(c.newAvail, 'nouvelle carte', 'nouvelles cartes')}`}</a>
         ) : c.total > 0 ? (
           <span class="small muted" style={{ padding: '8px 4px' }}>✓ Rien à revoir aujourd’hui</span>
         ) : null}
@@ -470,7 +474,7 @@ export function Deck({ subjectId }) {
       <div class="card" style={{ marginTop: 12 }}>
         <DeckBar c={c} />
         <div class="row between wrap" style={{ marginTop: 12, gap: 10 }}>
-          <span class="small muted">{c.total} cartes · {c.mastered} sues · {c.new} jamais vues</span>
+          <span class="small muted">{plural(c.total, 'carte')} · {plural(c.mastered, 'sue')} · {c.new} jamais vue{c.new > 1 ? 's' : ''}</span>
           <a class="btn small primary" href={`#/review/${encodeURIComponent(subjectId)}${chKey ? `?chapter=${encodeURIComponent(chKey)}` : ''}`}>
             <Icon name="play" size={15} fill stroke={0} /> {chKey ? 'Réviser ce chapitre' : 'Réviser'}
           </a>
@@ -527,6 +531,12 @@ function useElapsed(key) {
   return () => (Date.now() - start) / 1000;
 }
 
+// l'astuce du glissement disparaît une fois le geste compris
+const HINT_KEY = 'braise-swipe';
+const swipeCount = () => { try { return Number(localStorage.getItem(HINT_KEY)) || 0; } catch { return 9; } };
+const swipeHint = () => 'ontouchstart' in window && swipeCount() < 3;
+const bumpSwipeHint = () => { try { localStorage.setItem(HINT_KEY, String(swipeCount() + 1)); } catch { /* rien */ } };
+
 export function Review({ subjectId, query }) {
   const chKey = query.get('chapter') || null;
   const sub = query.get('sub') || null;
@@ -540,8 +550,11 @@ export function Review({ subjectId, query }) {
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sum, setSum] = useState({ n: 0, xp: 0, ok: 0 });
+  const { start, reset } = useSessionStart(true);
   const card = queue[0] && s.cards.get(queue[0]);
-  const elapsed = useElapsed(queue[0] + ':' + queue.length);
+  // « tour » : change à chaque note, même quand la dernière carte revient tout de suite
+  const turn = `${queue[0]}:${queue.length}:${sum.n}`;
+  const elapsed = useElapsed(turn);
   const ivs = useMemo(() => (card ? previewCardIntervals(card.id) : []), [card?.id, s.cardSrs.get(card?.id)]);
   const back = safeBack(query.get('back'), null) || (chKey ? `#/chapter/${encodeURIComponent(chKey)}` : subjectId === 'anglais' ? `#/deck/anglais${sub === 'grammar' ? '?tab=grammar' : ''}` : `#/outils?s=${toolsTabOf(subjectId)}`);
 
@@ -549,7 +562,7 @@ export function Review({ subjectId, query }) {
     document.body.classList.add('session-mode');
     return () => document.body.classList.remove('session-mode');
   }, []);
-  useEffect(() => { setShown(false); setTyped(''); window.scrollTo({ top: 0 }); }, [queue[0], queue.length]);
+  useEffect(() => { setShown(false); setTyped(''); window.scrollTo({ top: 0 }); }, [turn]);
 
   // ---- lecture à voix haute : bouton « Lire », et mode « Auto » (gardé d'une séance à l'autre)
   const [auto, setAuto] = useState(() => { try { return localStorage.getItem(AUTO_KEY) === '1'; } catch { return false; } });
@@ -570,7 +583,7 @@ export function Review({ subjectId, query }) {
     if (!card || !autoRef.current) { if (speakingKey() != null) stopParts(); return; }
     const t = setTimeout(() => readSide(card, 'q'), 250);
     return () => clearTimeout(t);
-  }, [queue[0], queue.length]);
+  }, [turn]);
   const toggleAuto = () => {
     const v = !autoRef.current;
     setAuto(v);
@@ -583,6 +596,7 @@ export function Review({ subjectId, query }) {
   const revealAt = useRef(0);
   const reveal = () => {
     revealAt.current = Date.now(); setShown(true);
+    feel('flip', { mute: autoRef.current || card?.vocab });
     // lu tout de suite (dans le geste : l'iPhone l'accepte mieux)
     if (autoRef.current) readSide(card, 'a');
     else if (card?.vocab && card.dir === 'fe') speak(card.en);
@@ -593,8 +607,10 @@ export function Review({ subjectId, query }) {
     if (busy || !card || Date.now() - revealAt.current < REVEAL_MIN_MS) return;
     setBusy(true);
     const wasNew = !getState().cardSrs.has(card.id);
+    feel(rating >= 2 ? 'good' : rating ? 'tap' : 'bad', { mute: autoRef.current });
     const res = await logCard({ cardId: card.id, rating, durationSec: elapsed() });
     setBusy(false);
+    if (res.newBadges.length) feel('badge', { mute: autoRef.current });
     for (const b of res.newBadges) toast({ icon: b.icon, title: `Badge : ${b.name}`, text: b.desc });
     if (res.streakUp) toast({ icon: '🔥', title: `${res.streak} jour${res.streak > 1 ? 's' : ''} d’affilée !`, text: flameTier(res.streak).name });
     setSum((x) => ({ n: x.n + 1, xp: x.xp + res.xp, ok: x.ok + (rating >= 2 ? 1 : 0) }));
@@ -609,6 +625,16 @@ export function Review({ subjectId, query }) {
     });
     setTotal((t) => t + (rating === 0 ? 1 : 0) + (addSib ? 1 : 0));
   };
+
+  // au doigt : la carte retournée part à droite (« Bien ») ou à gauche (« À revoir »)
+  const zone = useRef(null);
+  useSwipe(zone, {
+    on: shown && !!card, key: turn,
+    onSwipe: (dir, ask) => {
+      if (busy || Date.now() - revealAt.current < REVEAL_MIN_MS) return false;
+      if (!ask) { bumpSwipeHint(); rate(dir > 0 ? 2 : 0); }
+    },
+  });
 
   useEffect(() => {
     const onKey = (e) => {
@@ -631,18 +657,15 @@ export function Review({ subjectId, query }) {
         {sum.n > 0 && <Confetti />}
         {sum.n > 0 ? <MascotSpeech kind="cards-done" /> : <div class="pop"><Flame streak={s.game.streak} size={100} /></div>}
         <h1>{sum.n ? 'Paquet révisé !' : 'Rien à revoir'}</h1>
-        <p class="muted">
-          {sum.n
-            ? `${sum.n} carte${sum.n > 1 ? 's' : ''} · ${Math.round((sum.ok / sum.n) * 100)} % sues · +${sum.xp} XP`
-            : `Toutes les cartes de ${subj.name.toLowerCase()} sont à jour. Elles reviendront au bon moment.`}
-        </p>
+        {sum.n > 0 ? <EndCard start={start} xp={sum.xp} unit={['carte', 'cartes']} />
+          : <p class="muted">Toutes les cartes de {subj.name.toLowerCase()} sont à jour. Elles reviendront au bon moment.</p>}
         {s.game.todayEx === 0 && s.game.todayCards > 0 && s.game.todayCards < CARDS_FOR_DAY && (
           <p class="small sober-hide" style={{ color: 'var(--primary)', fontWeight: 700 }}>Encore {CARDS_FOR_DAY - s.game.todayCards} carte{CARDS_FOR_DAY - s.game.todayCards > 1 ? 's' : ''} (ou un exercice) pour allumer ta flamme du jour.</p>
         )}
         <div class="stack" style={{ maxWidth: 360, margin: '18px auto 0' }}>
           <a class="btn primary big" href={back}>Terminer</a>
           {more.length > 0 && (
-            <button class="btn outline" onClick={() => { setQueue(more); setTotal(more.length); setSum({ n: 0, xp: 0, ok: 0 }); }}>
+            <button class="btn outline" onClick={() => { reset(); setQueue(more); setTotal(more.length); setSum({ n: 0, xp: 0, ok: 0 }); }}>
               <Icon name="refresh" size={16} /> Réviser quand même ({more.length})
             </button>
           )}
@@ -664,9 +687,14 @@ export function Review({ subjectId, query }) {
         <span><SubjIco subj={subj} size={20} /> {subj.short || subj.name}{ch ? ` · ${ch.si ? ch.title : ch.label}` : ''}{sub === 'grammar' ? ' · grammaire' : sub === 'vocab' ? ' · vocabulaire' : sub === 'formules' ? ' · formulaire' : ''}{listId ? ` · ${THEME_BY_ID[listId]?.name || GRAMMAR_BY_ID[listId]?.name || ''}` : ''}</span>
         {!s.cardSrs.has(card.id) && <span class="chip new">Nouvelle</span>}
       </div>
-      <div class="flash rise" key={card.id + ':' + queue.length}>
-        <ReadBtn card={card} side="q" auto={auto} onAuto={toggleAuto} />
-        <CardFront card={card} shown={shown} />
+      <div class="swipe" ref={zone} key={turn}>
+        {shown && <><span class="sw-tag r" aria-hidden="true">Bien</span><span class="sw-tag l" aria-hidden="true">À revoir</span></>}
+        <div class="flash rise">
+          <ReadBtn card={card} side="q" auto={auto} onAuto={toggleAuto} />
+          <CardFront card={card} shown={shown} />
+        </div>
+        {verdict && <div class={`verdict ${verdict}`}>{verdict === 'ok' ? '✓ Bonne réponse' : verdict === 'close' ? '≈ Presque : vérifie l’orthographe' : `✗ Ta réponse : ${typed}`}</div>}
+        {shown && <AnswerSide card={card} />}
       </div>
       {!shown ? (
         <>
@@ -675,8 +703,6 @@ export function Review({ subjectId, query }) {
         </>
       ) : (
         <>
-          {verdict && <div class={`verdict ${verdict}`}>{verdict === 'ok' ? '✓ Bonne réponse' : verdict === 'close' ? '≈ Presque : vérifie l’orthographe' : `✗ Ta réponse : ${typed}`}</div>}
-          <AnswerSide card={card} />
           <div class="rate-panel">
             <div class="row between"><b>Tu savais ?</b><span class="tiny faint">prochaine fois</span></div>
             <div class="rate-grid">
@@ -688,6 +714,7 @@ export function Review({ subjectId, query }) {
               ))}
             </div>
           </div>
+          {swipeHint() && <p class="tiny faint sw-hint">Tu peux aussi glisser la carte : à droite « Bien », à gauche « À revoir ».</p>}
         </>
       )}
     </div>

@@ -11,6 +11,7 @@ import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { Icon, Glyph, Lab, Back } from '../components/Icon.jsx';
 import { mascotSay, MascotSpeech } from '../components/Mascot.jsx';
 import { GamesHub } from './Games.jsx';
+import { Skeleton } from '../components/Skeleton.jsx';
 
 // d : formules en taille « display » (fractions lisibles dans les choix)
 const disp = (t) => (t.includes('$$') ? t : t.replace(/\$([^$]+)\$/g, (_, x) => `$\\displaystyle ${x}$`));
@@ -51,7 +52,7 @@ export function GamesPanel({ query }) {
         </div>
       </div>
       <button class="btn primary big" onClick={() => setSetup(true)}><Icon name="game" size={20} /> Lancer un quiz</button>
-      {list === undefined && <div class="card center"><span class="spinner sm" /> </div>}
+      {list === undefined && <Skeleton kind="card" />}
       {active.length > 0 && (
         <>
           <div class="section-title"><h2>En ce moment</h2></div>
@@ -194,7 +195,7 @@ function QuizView({ id }) {
     return () => document.body.classList.remove('live-mode');
   }, []);
 
-  if (quiz === undefined) return <div class="card center" style={{ marginTop: 16 }}><span class="spinner sm" /> Connexion au quiz…</div>;
+  if (quiz === undefined) return <div style={{ marginTop: 16 }}><Skeleton kind="card" /></div>;
   if (!quiz) return <div class="card" style={{ marginTop: 16 }}>Ce quiz n’existe plus. <a href="#/classe?tab=games">Retour aux jeux</a></div>;
   const back = <Back href="#/classe?tab=games">Jeux</Back>;
   return (

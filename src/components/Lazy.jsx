@@ -3,6 +3,7 @@
 // et tout reste disponible hors ligne grâce au service worker).
 import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import { Skeleton } from './Skeleton.jsx';
 
 const all = [];
 
@@ -30,7 +31,7 @@ export function lazyScreen(loader, name) {
       const e = failed; failed = null;
       throw new Error(`Écran indisponible (${e?.message || 'chargement impossible'}). Recharge l’appli.`);
     }
-    return <div class="lazy-wait" aria-busy="true"><span class="spinner" /></div>;
+    return <Skeleton />;
   }
   Lazy.displayName = `Lazy(${name})`;
   return Lazy;
