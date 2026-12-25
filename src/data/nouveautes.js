@@ -1,6 +1,10 @@
 // Page « Quoi de neuf » : les versions qui changent quelque chose à l'écran, la plus récente d'abord.
 // À compléter à chaque publication (un test vérifie que la version en cours y est).
 export const NEWS = [
+  { v: '1.73', d: '2026-12-25', t: 'Les nouveautés à l’ouverture', items: [
+    ['bell', 'Ce qui a changé, tout de suite', 'Après une mise à jour, cette fenêtre s’ouvre une seule fois. OK ou la croix, et c’est parti.'],
+    ['home', 'Accueil plus harmonieux', '« À faire maintenant » a les mêmes couleurs que le reste de la page.', '#/'],
+  ] },
   { v: '1.72', d: '2026-12-25', t: 'Un accueil plus clair et tes résultats réunis', items: [
     ['home', 'Nouvel accueil', 'Ce qu’il te reste à faire est tout en haut, avec le temps estimé. Les rappels tiennent sur une ligne.', '#/'],
     ['chart', 'Mes résultats', 'DS, colles, moyennes et rang au même endroit, avec les matières qui montent ou qui baissent.', '#/resultats'],
@@ -25,3 +29,7 @@ export const NEWS = [
     ['game', 'Duel de courbes', 'Trouve la fonction qui touche l’adversaire, contre Epsi ou un camarade.', '#/jeux?game=courbes'],
   ] },
 ];
+
+const num = (v) => { const [a, b] = String(v).split('.').map(Number); return a * 1000 + (b || 0); };
+/** Ce qui est arrivé après la version `seen` (sans version connue : depuis la 1.71, celle d'avant cette annonce). */
+export const newsSince = (seen, news = NEWS) => news.filter((n) => num(n.v) > num(seen || '1.71'));

@@ -7,7 +7,6 @@ import { InstallPrompt } from '../components/Install.jsx';
 import { ClassDocsCard } from './Account.jsx';
 import { MistakesBeforeDs } from './Mistakes.jsx';
 import { RescueCard } from '../components/Rescue.jsx';
-import { NewsCard } from '../components/NewsCard.jsx';
 import { DsPrepCard } from '../components/DsPrep.jsx';
 import { SyncFiles } from '../components/SyncFiles.jsx';
 import { useInstall } from '../lib/install.js';
@@ -106,7 +105,6 @@ export function Home() {
               <MistakesBeforeDs />
               <PlanningSetupCard />
               <ClassDocsCard />
-              <NewsCard />
               <TourInvite />
               {install !== 'installed' && !installHidden && (
                 <InstallPrompt variant="card" onDismiss={() => { localStorage.setItem('braise-install-later', new Date().toDateString()); setInstallHidden(true); }} />
@@ -138,7 +136,6 @@ export function Home() {
               <MistakesBeforeDs />
               <PlanningSetupCard />
               <ClassDocsCard />
-              <NewsCard />
               <TourInvite />
               {install !== 'installed' && !installHidden && (
                 <InstallPrompt variant="card" onDismiss={() => { localStorage.setItem('braise-install-later', new Date().toDateString()); setInstallHidden(true); }} />
@@ -276,16 +273,16 @@ function NowCard({ plan, bySubject, decks }) {
   const cardsHref = next && (next.subj.id === 'anglais' ? '#/deck/anglais' : `#/review/${encodeURIComponent(next.subj.id)}`);
   const title = left && cards ? `${pl(left, 'exercice')} et ${pl(cards, 'carte')}` : left ? pl(left, 'exercice') : cards ? `${pl(cards, 'carte')} à réviser` : plan.total ? 'Tout est fait pour aujourd’hui' : 'Rien de prévu';
   return (
-    <section class={`now-card rise ${left || cards ? '' : 'ok'}`} aria-label="À faire maintenant">
+    <section class={`card now-card rise ${left || cards ? '' : 'ok'}`} aria-label="À faire maintenant">
       <div class="now-eb">{left ? 'À faire maintenant' : cards ? 'Il reste tes cartes' : 'Séance du jour'}</div>
       <h2>{title}</h2>
       <p>{left || cards ? <>environ {min} min{plan.done > 0 && <> · {pl(plan.done, 'exercice')} déjà fait{plan.done > 1 ? 's' : ''}</>}</>
         : plan.total ? 'Bravo. Tu peux t’arrêter là, ou continuer autant que tu veux.' : 'Active un chapitre dans tes fiches pour recevoir des exercices.'}</p>
       {plan.total > 0 && left > 0 && <div class="now-bar" role="img" aria-label={`${plan.done} sur ${plan.total} exercices faits`}><i style={{ width: `${(plan.done / plan.total) * 100}%` }} /></div>}
-      {left ? <a class="now-go" href="#/session"><Icon name="play" size={18} fill stroke={0} /> {plan.done ? 'Continuer la séance' : 'Commencer la séance'}</a>
-        : cards ? <a class="now-go" href={cardsHref}><Icon name="cards" size={18} /> Réviser mes cartes</a>
-          : plan.total ? <button class="now-go" onClick={() => more(3)}><Icon name="plus" size={18} /> 3 exercices de plus</button>
-            : <a class="now-go" href="#/library"><Icon name="book" size={18} /> Ouvrir mes fiches</a>}
+      {left ? <a class="btn primary now-go" href="#/session"><Icon name="play" size={18} fill stroke={0} /> {plan.done ? 'Continuer la séance' : 'Commencer la séance'}</a>
+        : cards ? <a class="btn primary now-go" href={cardsHref}><Icon name="cards" size={18} /> Réviser mes cartes</a>
+          : plan.total ? <button class="btn primary now-go" onClick={() => more(3)}><Icon name="plus" size={18} /> 3 exercices de plus</button>
+            : <a class="btn primary now-go" href="#/library"><Icon name="book" size={18} /> Ouvrir mes fiches</a>}
       {bySubject.length > 0 && (
         <div class="now-subj">
           {bySubject.map(({ subj, done, total }) => (done < total

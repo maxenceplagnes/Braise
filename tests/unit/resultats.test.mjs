@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bySubject, class20, trend, way } from '../../src/lib/resultats.js';
-import { NEWS } from '../../src/data/nouveautes.js';
+import { NEWS, newsSince } from '../../src/data/nouveautes.js';
 import { APP_VERSION } from '../../src/lib/version.js';
 
 const g = (v20, kind = 'ds', x = {}) => ({ v20, kind, subject: 'maths', ...x });
@@ -34,4 +34,12 @@ test('plus aucune fenêtre du navigateur (confirm, alert) dans les écrans', asy
     const s = readFileSync(new URL(`../../src/${d}/${f}`, import.meta.url), 'utf8');
     assert.ok(!/(^|[^.\w])(confirm|alert)\(/m.test(s), `${d}/${f}`);
   }
+});
+
+test('nouveautés : seulement ce qui est arrivé depuis la dernière visite', () => {
+  const l = [{ v: '1.100' }, { v: '1.73' }, { v: '1.72' }, { v: '1.70' }];
+  const v = (s) => newsSince(s, l).map((n) => n.v).join();
+  assert.equal(v('1.72'), '1.100,1.73');
+  assert.equal(v('1.100'), '');
+  assert.equal(v(null), '1.100,1.73,1.72');
 });

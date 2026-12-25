@@ -30,7 +30,7 @@ let fails = 0; const ok = (c, m, x) => { console.log(c ? 'ok  ' : 'FAIL', m, c ?
   // --- accueil
   await go('', '.now-card'); await p.locator('.rem-line').waitFor();
   const line = await p.locator('.rem-line').innerText();
-  ok(/rappels?/.test(line) && /Rattrapage/.test(line) && /Quoi de neuf/.test(line), 'accueil : rappels sur une ligne', line);
+  ok(/rappels?/.test(line) && /Rattrapage/.test(line), 'accueil : rappels sur une ligne', line);
   ok(/exercice/.test(await p.locator('.now-card h2').innerText()) && /environ \d+ min/.test(await p.locator('.now-card').innerText()), 'accueil : à faire maintenant, avec la durée');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'accueil : rien ne dépasse'); await shot('1-accueil');
   await p.locator('.rem-line').tap(); await p.waitForTimeout(250); await shot('2-rappels');
@@ -63,6 +63,20 @@ let fails = 0; const ok = (c, m, x) => { console.log(c ? 'ok  ' : 'FAIL', m, c ?
   // --- quoi de neuf
   await go('nouveautes', '.news-v'); const v = await p.evaluate(async () => (await import('/src/lib/version.js')).APP_VERSION); await shot('7-nouveautes');
   ok((await p.locator('.news-v').first().innerText()).includes(`v${v}`), 'quoi de neuf : la version en cours est décrite');
-  await go('', '.now-card'); ok(!/Quoi de neuf/.test(await p.locator('.reminders').innerText()), 'une fois lue, l’annonce disparaît');
+  // --- à l'ouverture après une mise à jour
+  const pop = p.locator('.news-pop'), seen = (x) => p.evaluate((y) => { if (y) localStorage.setItem('braise-nouveautes', y); return localStorage.getItem('braise-nouveautes'); }, x);
+  const open = async (h) => { await p.evaluate((x) => { location.hash = '#/' + x; }, h); await p.reload(); await p.locator('.app > .nav').waitFor(); };
+  await open(''); await p.waitForTimeout(1200); ok(await pop.count() === 0, 'version déjà vue : pas de fenêtre');
+  await seen('1.71'); await open(''); await pop.waitFor(); await p.waitForTimeout(300); await shot('8-maj');
+  ok(/Mise à jour/i.test(await pop.innerText()) && await p.locator('.news-list > div').count() >= 5, 'mise à jour : la fenêtre s’ouvre avec les changements');
+  ok(await p.evaluate(() => { const r = document.querySelector('.news-pop').getBoundingClientRect(), k = document.querySelector('.news-pop .ask-ok').getBoundingClientRect(); return r.top >= 0 && k.bottom <= innerHeight; }), 'le bouton OK est toujours visible');
+  await p.locator('.news-pop .ask-ok').click(); ok(await pop.count() === 0 && await seen() === v, 'OK : fermée et retenue');
+  await open(''); await p.waitForTimeout(1200); ok(await pop.count() === 0, 'elle ne revient pas');
+  await seen('1.72'); await open(''); await pop.waitFor(); await p.keyboard.press('Enter'); await p.waitForTimeout(150); ok(await pop.count() === 0, 'clavier : Entrée ferme');
+  await seen('1.72'); await open(''); await pop.waitFor(); ok(await p.locator('.news-list > div').count() < 5, 'seulement ce qui a changé depuis la dernière visite');
+  await p.locator('.news-x').click(); ok(await pop.count() === 0 && await seen() === v, 'la croix ferme aussi');
+  await seen('1.72'); await open('gammes/run?src=m:deriv&n=10'); await p.waitForTimeout(1500); ok(await pop.count() === 0, 'jamais au milieu d’un exercice');
+  await p.evaluate(() => { location.hash = '#/'; }); await pop.waitFor(); ok(true, 'elle attend le retour à l’accueil');
+  await p.locator('.news-all').click(); await p.locator('.news-v').first().waitFor(); ok(await pop.count() === 0, 'lien vers toutes les mises à jour');
   await b.close(); console.log(fails ? `${fails} échec(s)` : 'TOUT OK'); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log('FAIL', e.message.slice(0, 700)); process.exit(1); });

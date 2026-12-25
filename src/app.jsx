@@ -10,6 +10,7 @@ import { levelFor } from './lib/game.js';
 import { isStandalone } from './lib/install.js';
 import { Toasts } from './components/Toasts.jsx';
 import { AskHost } from './components/Ask.jsx';
+import { NewsPop } from './components/NewsPop.jsx';
 import { Home } from './screens/Home.jsx';
 import { Session, Practice, Drill } from './screens/Session.jsx';
 import { Library } from './screens/Library.jsx';
@@ -262,6 +263,7 @@ export function App() {
       <Guard quiet name="ambiance"><Ambience /></Guard>
       <Guard quiet name="autre compte"><OtherAccount /></Guard>
       <Toasts />
+      <Guard quiet name="nouveautés"><NewsPop /></Guard>
       <AskHost />
       {!['telecharger', 'install', 'download'].includes(top) && <Guard quiet name="accueil-compte"><Welcome route={top} /></Guard>}
     </div>

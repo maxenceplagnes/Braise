@@ -93,7 +93,7 @@ export function Tour() {
       const st = getState();
       const authDone = !syncAvailable || (st.user ? ['ok', 'error'].includes(st.sync.status)
         : st.sync.status === 'signedout' && !!localStorage.getItem('braise-welcome'));
-      const ready = st.ready && authDone && !document.querySelector('.welcome-screen, .sheet, .m-evolve') && document.querySelector('.nav')
+      const ready = st.ready && authDone && !document.querySelector('.welcome-screen, .sheet, .m-evolve, .ask-bg') && document.querySelector('.nav')
         && !document.body.classList.contains('session-mode') && !['telecharger', 'download', 'install', 'join'].includes(route);
       if (ready) { clearInterval(id); setI(0); }
     }, 800);

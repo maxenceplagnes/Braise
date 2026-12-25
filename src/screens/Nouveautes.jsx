@@ -3,7 +3,7 @@ import { useEffect } from 'preact/hooks';
 import { NEWS } from '../data/nouveautes.js';
 import { APP_VERSION } from '../lib/version.js';
 import { parseDay } from '../lib/dates.js';
-import { newsSeen } from '../components/NewsCard.jsx';
+import { newsSeen } from '../components/NewsPop.jsx';
 import { Back, Icon } from '../components/Icon.jsx';
 
 export function Nouveautes() {
