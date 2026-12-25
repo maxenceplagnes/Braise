@@ -54,18 +54,22 @@ async function signIn(username, password) {
   if (r.statut !== 404) throw fail('format', `connexion ${r.statut}`);
   // accès « applis » désactivé : on se connecte comme sur le site
   const home = await talk('/eleve/'), key = page(home.texte).querySelector('input[name=csrfmiddlewaretoken]')?.value;
-  if (home.statut !== 200 || !key) throw fail(home.statut >= 500 ? 'indispo' : 'format', `page ${home.statut}`);
+  if (home.statut !== 200 || !key) throw fail(home.statut >= 500 ? 'indispo' : 'format', `page de connexion ${home.statut}`);
   const p = await talk('/eleve/', { corps: { csrfmiddlewaretoken: key, username, password }, temoins: home.temoins });
   if (p.statut === 200) throw fail('identifiants');
   if (p.statut !== 302 || !session(p).length) throw fail(p.statut >= 500 ? 'indispo' : 'format', `site ${p.statut}`);
   return { user: username, name: '', className: '', temoins: session(p) };
 }
 
-/** Tableau d'une page d'e-colle → lignes { titre de colonne: cellule }, quel que soit l'ordre des colonnes. */
-function rows(html, at) {
-  const head = page(html).querySelector('tr.entete');
+const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+/** Tableau d'une page d'e-colle → lignes { titre de colonne sans accent: cellule }. On le reconnaît à ses titres, où qu'il soit. */
+function rows(html, need, at) {
+  const doc = page(html);
+  if (doc.querySelector('input[name=password]')) throw fail('session');
+  const titles = (r) => [...r.cells].map((c) => plain(c.textContent));
+  const head = [...doc.querySelectorAll('tr')].find((r) => { const n = titles(r); return need.every((x) => n.includes(x)); });
   if (!head) throw fail('format', at);
-  const names = [...head.cells].map((c) => c.textContent.trim().toLowerCase());
+  const names = titles(head);
   return [...head.closest('table').rows].filter((r) => r !== head && r.cells.length === names.length).map((r) => Object.fromEntries(names.map((n, i) => {
     const cell = r.cells[i], pop = cell.querySelector('.popup');
     const read = (el) => { el.querySelectorAll('br').forEach((b) => b.replaceWith('\n')); return el.textContent.trim(); };
@@ -74,31 +78,44 @@ function rows(html, at) {
     return [n, { t: read(cell), more }];
   })));
 }
-async function get(path, temoins) {
-  const r = await talk(path, { temoins });
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Une page d'e-colle. Le serveur est parfois lent à se réveiller : un second essai avant d'abandonner. */
+async function get(path, temoins, at) {
+  let r;
+  for (let i = 0; i < 2; i++) {
+    try { r = await talk(path, { temoins }); if (r.statut < 500) break; } catch (e) { if (e.code !== 'indispo' || i) throw e.code === 'indispo' ? fail('indispo', at) : e; }
+    if (!i) await pause(1200);
+  }
   if (r.statut === 403 || r.statut === 302) throw fail('session');
-  if (r.statut >= 500) throw fail('indispo');
-  if (r.statut !== 200 && r.statut !== 404) throw fail('format', `${path} ${r.statut}`);
+  if (r.statut !== 200) throw fail(r.statut >= 500 ? 'indispo' : 'format', `${at} ${r.statut}`);
   return r;
 }
-async function read({ temoins }) {
-  const g = await get('/app_mobile/grades', temoins);
-  if (g.statut === 200) {
-    const list = json(g, 'notes'), r = await get('/app_mobile/results', temoins);
-    return { colles: fromApp(list), res: r.statut === 200 ? fromResults(json(r, 'bilan').global) : [] };
+/** Essaie l'accès « applis », puis la page du site : l'un marche parfois quand l'autre est désactivé ou plante. */
+async function either(app, site) {
+  try { return await app(); } catch (e) {
+    if (!(e instanceof PronoteError) || !['indispo', 'format', 'session'].includes(e.code)) throw e;
+    return site();
   }
-  const notes = await get('/eleve/action/note', temoins), bilan = await get('/eleve/action/bilan', temoins);
-  if (notes.statut !== 200) throw fail('format', 'notes 404');
+}
+async function read({ temoins }) {
   const today = dayKey();
-  return {
-    colles: rows(notes.texte, 'notes').map((x) => ({ subject: x['matière']?.t || '', date: pastDate(x.date?.t, today), who: (x.colleur?.t || '').slice(0, 60), title: (x.programme?.t || '').slice(0, 120), ...ecolleNote(x.note?.t), comment: (x.commentaire?.more || '').slice(0, 2000) })),
-    res: bilan.statut === 200 ? fromResults(rows(bilan.texte, 'bilan').map((x) => ({ matiere__nom: x['matière']?.t, rang: x.rang?.t, note__avg: x.moyenne?.t, noteclasse__avg: x['moyenne de classe']?.t, note__min: x.min?.t, note__max: x.max?.t, note__count: x['nb de notes']?.t }))) : [],
-  };
+  const colles = await either(
+    async () => fromApp(json(await get('/app_mobile/grades', temoins, 'notes'), 'notes')),
+    async () => rows((await get('/eleve/action/note', temoins, 'page des notes')).texte, ['date', 'note'], 'page des notes').map((x) => ({
+      subject: x.matiere?.t || '', date: pastDate(x.date?.t, today), who: (x.colleur?.t || '').slice(0, 60).replace(/^None NONE$/i, ''), title: (x.programme?.t || '').slice(0, 120), ...ecolleNote(x.note?.t), comment: (x.commentaire?.more || '').slice(0, 2000),
+    })));
+  let res = null; // les moyennes sont un plus : sans elles, les notes arrivent quand même
+  try {
+    res = await either(
+      async () => fromResults(json(await get('/app_mobile/results', temoins, 'bilan'), 'bilan').global),
+      async () => fromResults(rows((await get('/eleve/action/bilan', temoins, 'page du bilan')).texte, ['moyenne', 'rang'], 'page du bilan').map((x) => ({ matiere__nom: x.matiere?.t, rang: x.rang?.t, note__avg: x.moyenne?.t, noteclasse__avg: x['moyenne de classe']?.t, note__min: x.min?.t, note__max: x.max?.t, note__count: x['nb de notes']?.t }))));
+  } catch (e) { console.warn('e-colle, bilan', e); }
+  return { colles, res };
 }
 async function pull(acc) {
   const got = await read(acc), r = mergeColles(getState().kv.colles || [], got.colles);
   if (r) saveColles(r.list);
-  put({ res: got.res, lastOk: Date.now(), lastTry: Date.now(), fails: 0, error: null, errorCode: null });
+  put({ ...(got.res ? { res: got.res } : {}), lastOk: Date.now(), lastTry: Date.now(), fails: 0, error: null, errorCode: null });
   return { added: r?.added || 0, total: got.colles.filter((c) => !c.abs && (c.v != null || c.comment)).length };
 }
 async function alone(job) {
@@ -114,7 +131,7 @@ export const connectEcolle = (username, password) => alone(async () => {
   const acc = await signIn(username.trim(), password);
   const was = ecolleConf().acc;
   put({ acc, ...(was && was.user !== acc.user ? { res: [] } : {}), error: null, errorCode: null });
-  return pull(acc);
+  try { return await pull(acc); } catch (e) { put({ lastTry: Date.now(), fails: 1, error: e.message, errorCode: e.code }); throw e; } // relié, mais rien de lu : l'écran le dit
 });
 /** manual : lancé par un appui (dit aussi quand rien n'a changé). Une erreur s'affiche dans l'écran e-colle. */
 export async function syncEcolle({ manual = false } = {}) {

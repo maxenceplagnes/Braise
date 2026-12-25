@@ -16,23 +16,32 @@ const notes = () => [
   { m: 'Mathématiques', d: '2026-10-05', who: 'Jeanne DOE', t: 'Complexes', n: 21, c: 'À reprendre' }];
 const results = [{ m: 'Mathématiques', rank: 3, avg: 14, cls: 11.24, min: 14, max: 14, n: 1 }, { m: 'Physique', rank: 0, avg: 9, cls: 10.5, min: 9, max: 9, n: 1 }];
 
-async function run(b, app) {
-  const T = app ? 'accès applis' : 'pages du site', f = faux({ app, notes: notes(), results });
+/** Les parcours avancent ensemble, mais le relais simulé remplace fetch : un seul appel à la fois. */
+let line = Promise.resolve();
+const one = (job) => { const p = line.then(job); line = p.catch(() => {}); return p; };
+async function run(b, app, broken = false) {
+  const T = broken ? 'accès applis en panne' : app ? 'accès applis' : 'pages du site', f = faux({ app, broken, notes: notes(), results });
   const src = fs.readFileSync(path.join(__dirname, '../../relais/pronote-worker.js'), 'utf8').replace('__EMPREINTE__', createHash('sha256').update(KEY).digest('hex')).replace('__ORIGINE__', 'http://localhost:5173');
   const worker = (await import(`data:text/javascript,${encodeURIComponent(src)}`)).default;
-  let old = app, bodies = ''; // premier passage : relais installé avant e-colle
+  let old = app && !broken, bodies = ''; // premier passage : relais installé avant e-colle
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] });
   await c.clock.setFixedTime(new Date('2027-01-05T07:30:00'));
   await c.addInitScript(([url, key]) => { for (const x of ['braise-welcome', 'braise-tour', 'braise-welcome-web', 'braise-tour-app']) localStorage.setItem(x, '1'); if (!localStorage.getItem('braise-pronote')) localStorage.setItem('braise-pronote', JSON.stringify({ relay: { url, key }, draftKey: 'f'.repeat(48) })); }, [R, KEY]);
   await c.route(/googleapis|gstatic|firebaseio|pcloud|google\.com/, (r) => r.abort());
   await c.route(`${R}/**`, async (route) => {
-    const q = route.request(), real = globalThis.fetch;
+    const q = route.request();
     const d = q.method() === 'POST' ? JSON.parse(q.postData()) : {};
     const cors = { 'Access-Control-Allow-Origin': 'http://localhost:5173' };
     if (old && d.test) return route.fulfill({ status: 200, headers: cors, body: '{"relais":"epsilon","v":1}' });
-    globalThis.fetch = async (url, o) => { const r = f.handle({ url, method: o.method, body: o.body, headers: o.headers }); return new Response(r.text, { status: r.status, headers: r.cookies.map((x) => ['Set-Cookie', x]) }); };
+    const { r, body } = await one(async () => {
+      const real = globalThis.fetch;
+      globalThis.fetch = async (url, o) => { const r = f.handle({ url, method: o.method, body: o.body, headers: o.headers }); return new Response(r.text, { status: r.status, headers: r.cookies.map((x) => ['Set-Cookie', x]) }); };
     const r = await worker.fetch(new Request(q.url(), { method: q.method(), headers: q.headers(), ...(q.method() === 'POST' ? { body: q.postData() } : {}) }));
-    const body = await r.text(); globalThis.fetch = real; bodies += body;
+    const body = await r.text();
+      globalThis.fetch = real;
+      return { r, body };
+    });
+    bodies += body;
     await route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body });
   });
   const p = await c.newPage();
@@ -62,6 +71,11 @@ async function run(b, app) {
   const cookie = await p.evaluate(() => document.cookie);
   ok(!store.includes(f.opts.pass.slice(0, 6)) && !cookie, `${T} : mot de passe gardé nulle part`);
   ok(!/Se&cret|Se%26cret/.test(bodies), `${T} : le relais ne renvoie jamais le mot de passe`);
+  if (broken) { // sans bilan, les notes arrivent quand même ; tout en panne : c'est dit, avec l'étape
+    f.opts.noBilan = true;
+    await p.getByRole('button', { name: 'Mettre à jour maintenant' }).tap(); await p.getByText('e-colle est à jour').waitFor({ timeout: 9000 });
+    ok((await conf()).res.length === 2, `${T} : bilan en panne, les dernières moyennes restent`);
+  }
   await p.getByText('Voir toutes mes colles').tap();
   await p.locator('.list-item.as-btn').first().waitFor({ timeout: 8000 }); await p.waitForTimeout(400); await shot('4-suivi');
   const hist = await p.locator('.list-item.as-btn').allInnerTexts();
@@ -94,7 +108,7 @@ async function run(b, app) {
 }
 (async () => {
   const b = await chromium.launch();
-  await run(b, true); await run(b, false);
+  await Promise.all([run(b, true), run(b, false), run(b, true, true)]);
   await b.close();
   console.log(fails ? `${fails} échec(s)` : 'TOUT OK');
   process.exit(fails ? 1 : 0);
