@@ -129,7 +129,7 @@ const FAKE_TTS = `
   ok(/Restitution : \d+\/10 idées · 13,5\/20/.test(last) && /Dictée : \d+ %/.test(lastB), `derniers résultats sur la liste (${last} | ${lastB})`);
   // recherche
   await p.goto(U + '#/'); await p.waitForTimeout(400);
-  await p.locator('.m-search:visible, .nav-search:visible').first().click(); await p.waitForTimeout(300);
+  await p.locator('.search-btn:visible, .nav-search:visible').first().click(); await p.waitForTimeout(300);
   await p.keyboard.type('dictee'); await p.waitForTimeout(400);
   ok(await p.locator('text=Compréhension orale (anglais)').count() > 0, 'recherche « dictee »');
   await b.close();

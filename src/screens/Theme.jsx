@@ -2,8 +2,9 @@
 // (Mines-Ponts : thème noté sur 8 dans l'épreuve d'1 h 30), puis se corriger : référence
 // phrase par phrase, pièges du texte, relecture automatique des fautes sûres, barème
 // de prépa, et correction détaillée par Gemini avec la clé de l'élève.
+import { ask } from '../lib/ask.js';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { useStore, saveThemeAttempt, deleteThemeAttempt, addMistake, addVocab, toast } from '../lib/store.js';
+import { useStore, saveThemeAttempt, deleteThemeAttempt, addMistake, addVocab, toast, undoable } from '../lib/store.js';
 import { THEME_TEXTS, THEME_BY_ID, DRILL, DRILL_TAGS } from '../data/themes-anglais.js';
 import { FAULTS, FAULT, BONUS, scoreOf, lint, checkNotes, checkDrill, alignSentences, splitSentences, countWords, normEn, mistakeTypeOf } from '../lib/theme.js';
 import { getGeminiKey, correctTheme } from '../lib/gemini.js';
@@ -113,7 +114,7 @@ function Hub() {
                     <div class="tiny faint">{prettyDay(dayKey(new Date(x.ts)))}{x.mode === 'phrase' ? ' · phrase par phrase' : x.kind === 'text' ? ' · comme au concours' : ''}{x.secs ? ` · ${Math.round(x.secs / 60)} min` : ''}{x.ai ? ' · corrigé par Gemini' : ''}</div>
                   </div>
                   <b class="small">{x.kind === 'drill' ? `${x.ok}/${x.total}` : `${fmtNote(x.note20)}/20`}</b>
-                  <button class="btn icon ghost" aria-label="Supprimer" onClick={() => confirm('Retirer cette tentative de l’historique ?') && deleteThemeAttempt(x.id)}><Icon name="trash" size={16} /></button>
+                  <button class="btn icon ghost" aria-label="Supprimer" onClick={() => undoable('Tentative retirée', () => deleteThemeAttempt(x.id))}><Icon name="trash" size={16} /></button>
                 </div>
               ))}
             </div>
@@ -222,7 +223,7 @@ function TextRun({ text }) {
         <div class="row between wrap" style={{ gap: 8 }}>
           <span class="tiny faint">{n} mot{n > 1 ? 's' : ''} · texte : {frWords} mots</span>
           <div class="row" style={{ gap: 8 }}>
-            <button class="btn ghost" onClick={() => confirm('Abandonner ce thème ? Ton brouillon sera effacé.') && (writeDraft(text.id, null), setSt({ ...st, phase: 'setup', text: '', answers: [], idx: 0, checked: [] }))}>Abandonner</button>
+            <button class="btn ghost" onClick={() => ask('Abandonner ce thème ? Ton brouillon sera effacé.', { yes: 'Abandonner', no: 'Continuer', danger: true }, () => { writeDraft(text.id, null); setSt({ ...st, phase: 'setup', text: '', answers: [], idx: 0, checked: [] }); })}>Abandonner</button>
             <button class="btn primary" disabled={n < 5} onClick={() => save({ phase: 'correct', secs: Math.round((Date.now() - st.start) / 1000) })}><Icon name="check" size={17} /> Terminer et corriger</button>
           </div>
         </div>

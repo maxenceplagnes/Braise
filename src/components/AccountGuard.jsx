@@ -1,5 +1,6 @@
 // Un seul compte à la fois sur l'appareil : déconnexion (garder ou effacer les données) et
 // connexion avec un second compte Google (ne jamais mélanger les deux sans le demander).
+import { ask, askDelete } from '../lib/ask.js';
 import { useState } from 'preact/hooks';
 import { useStore, signOut, wipeDevice, pendingBeforeWipe, resolveOtherAccount, exportBackup, toast } from '../lib/store.js';
 import { Icon } from './Icon.jsx';
@@ -69,8 +70,8 @@ export function OtherAccount() {
         <p class="small muted" style={{ margin: 0 }}>{at ? `Dernière synchronisation des données présentes ici : ${at}. Ce qui a été fait depuis n’est que sur cet appareil.` : 'Les données présentes ici n’ont jamais été synchronisées : elles ne sont que sur cet appareil.'}</p>
         <button class="btn primary big" disabled={busy} onClick={go('cancel')}>Ne rien changer et me déconnecter</button>
         <button class="btn outline" disabled={busy} onClick={exportBackup}>Exporter une sauvegarde</button>
-        <button class="btn outline danger" disabled={busy} onClick={() => confirm(`Effacer les données présentes sur cet appareil ?\n\n${LOCAL_ONLY}`) && go('switch')()}><Icon name="trash" size={16} /> Effacer cet appareil et ouvrir mon compte</button>
-        <button class="btn ghost small" disabled={busy} onClick={() => confirm('Copier les données présentes ici dans ce compte ? À faire seulement si les deux comptes sont à toi : on ne pourra plus les séparer.') && go('merge')()}>Les deux comptes sont à moi : tout réunir</button>
+        <button class="btn outline danger" disabled={busy} onClick={() => askDelete(`Effacer les données présentes sur cet appareil ? ${LOCAL_ONLY}`, go('switch'), 'Effacer')}><Icon name="trash" size={16} /> Effacer cet appareil et ouvrir mon compte</button>
+        <button class="btn ghost small" disabled={busy} onClick={() => ask('Copier les données présentes ici dans ce compte ? À faire seulement si les deux comptes sont à toi : on ne pourra plus les séparer.', { yes: 'Tout réunir' }, go('merge'))}>Les deux comptes sont à moi : tout réunir</button>
       </div>
     </Sheet>
   );

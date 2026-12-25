@@ -2,14 +2,14 @@
 // des cours, import depuis une photo ou un PDF (lu par Gemini). Les cours
 // s'affichent ensuite dans le planning, sauf pendant les vacances.
 import { useMemo, useRef, useState } from 'preact/hooks';
-import { useStore, updateSettings, saveSlot, deleteSlot, addSlots, toast } from '../lib/store.js';
+import { useStore, updateSettings, saveSlot, deleteSlot, addSlots, toast, undoable } from '../lib/store.js';
 import { TT_SUBJECTS, TT_KINDS, TT_DAYS, subjectOf, kindOf, slotTitle, weekLetter, hasAB, activeSlots, parseSlotsJson, GEMINI_TT_PROMPT } from '../lib/timetable.js';
 import { addDays, parseDay } from '../lib/dates.js';
 import { getGeminiKey, askGemini, shareToGemini, copyImage, copyText, isMobile, GEMINI_WEB } from '../lib/gemini.js';
 import { loadPdfFromBuffer, renderPage } from '../lib/pdf.js';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
-import { hhmm } from './Planning.jsx';
+import { hhmm } from '../components/Upcoming.jsx';
 import { SubjIco } from '../components/Subject.jsx';
 
 const mondayOf = (day) => addDays(day, -((parseDay(day).getDay() + 6) % 7));
@@ -123,7 +123,7 @@ export function Timetable({ query }) {
           {slots.length > 0 && (
             <div class="list-item">
               <span class="grow small"><b>Tout effacer</b><br /><span class="tiny faint">{slots.length} créneau{slots.length > 1 ? 'x' : ''}</span></span>
-              <button class="btn ghost small danger" onClick={() => { if (confirm('Effacer tout ton emploi du temps ?')) { addSlots([], { replace: true }); toast({ icon: '🗑️', title: 'Emploi du temps effacé' }); } }}><Icon name="trash" size={16} /></button>
+              <button class="btn ghost small danger" onClick={() => { undoable('Emploi du temps effacé', () => addSlots([], { replace: true })); }}><Icon name="trash" size={16} /></button>
             </div>
           )}
         </div>

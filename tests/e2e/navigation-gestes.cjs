@@ -139,8 +139,8 @@ async function glisse(sober) {
   await go('lent mais assez loin', 300, 210, { ms: 40 });
   await go('départ près du bord', 384, 270, { ms: 14 });
   await swipe(300, 215, { dy: 130, ms: 12 }); await at('#/', 'défilement de travers : on reste');
-  const bt = await p.locator('.main a[href="#/telecharger"]').first().boundingBox();
-  await swipe(bt.x + 40, bt.x + 32, { y: bt.y + bt.height / 2, n: 2, ms: 20, dy: 5 }); ok(/#\/telecharger/.test(p.url()), `${tag}doigt qui tremble sur un bouton : le bouton s’ouvre`);
+  const bt = await p.locator('.main a[href="#/planning"]').first().boundingBox();
+  await swipe(bt.x + 40, bt.x + 32, { y: bt.y + bt.height / 2, n: 2, ms: 20, dy: 5 }); ok(/#\/planning/.test(p.url()), `${tag}doigt qui tremble sur un bouton : le bouton s’ouvre`);
   await p.evaluate(() => { location.hash = '#/'; }); await p.waitForTimeout(500);
   await p.locator('.app > .nav > a[href="#/library"]').tap(); await p.waitForTimeout(500);
   await swipe(300, 180, { y: 740 }); await at('#/outils', 'sous une page courte');

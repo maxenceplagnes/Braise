@@ -1,5 +1,6 @@
 // Chat de la classe : messages en temps réel, réponses, réactions, mentions @prénom,
 // formules $…$, liens, fiches partagées, message épinglé, modération par les admins.
+import { askDelete } from '../lib/ask.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, loadClassroom, addClassDoc, updateSettings, toast, classErrorText } from '../lib/store.js';
 import { syncAvailable } from '../lib/sync.js';
@@ -253,7 +254,7 @@ function Message({ m, mine, grouped, names, isAdmin, selected, flash, quoted, on
               {mine && m.text && !m.poll && <button class="btn small ghost" onClick={onEdit}>Modifier</button>}
               {!mine && <button class="btn small ghost" onClick={() => { openProfile(m.by); onSelect(); }}>Profil</button>}
               {isAdmin && <button class="btn small ghost" onClick={() => { pinMessage(pinnedId === m.id ? null : m); onSelect(); }}><Lab t={pinnedId === m.id ? 'Désépingler' : '📌 Épingler'} /></button>}
-              {(mine || isAdmin) && <button class="btn small ghost danger" onClick={() => { if (confirm(mine ? 'Supprimer ce message ?' : `Supprimer le message de ${m.name} ?`)) deleteMessage(m); onSelect(); }}>Supprimer</button>}
+              {(mine || isAdmin) && <button class="btn small ghost danger" onClick={() => { askDelete(mine ? 'Supprimer ce message ?' : `Supprimer le message de ${m.name} ?`, () => deleteMessage(m)); onSelect(); }}>Supprimer</button>}
             </div>
           </div>
         )}

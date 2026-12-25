@@ -1,5 +1,6 @@
 // Épreuve chronométrée : exercices tirés au hasard dans les chapitres choisis,
 // temps limité, ni indication ni corrigé avant d'avoir rendu sa copie.
+import { answer, ask } from '../lib/ask.js';
 import { useEffect, useState } from 'preact/hooks';
 import { exName } from '../lib/library.js';
 import { useStore, getState, logReview, saveColle } from '../lib/store.js';
@@ -47,7 +48,7 @@ export function Exam({ query }) {
   const hand = (auto = false) => {
     setSpent(Math.min(dur * 60, Math.floor((Date.now() - t0) / 1000)));
     setStep('corr');
-    if (auto) buzz([300, 120, 300]);
+    if (auto) { answer(false); buzz([300, 120, 300]); }
     window.scrollTo({ top: 0 });
   };
   useEffect(() => { if (step === 'run' && left <= 0) hand(true); }, [step === 'run' && left <= 0]);
@@ -145,7 +146,7 @@ export function Exam({ query }) {
   return (
     <div class="stack">
       <div class="session-top">
-        <a class="btn icon ghost" href={back} aria-label="Abandonner" onClick={(e) => { if (step === 'run' && !confirm('Abandonner l’épreuve ?')) e.preventDefault(); }}><Icon name="close" /></a>
+        <a class="btn icon ghost" href={back} aria-label="Abandonner" onClick={(e) => { if (step === 'run') { e.preventDefault(); ask('Abandonner l’épreuve ? Rien ne sera enregistré.', { yes: 'Abandonner', no: 'Continuer', danger: true }, () => { location.hash = back; }); } }}><Icon name="close" /></a>
         <div class="grow small muted">{step === 'run' ? 'Épreuve en cours' : 'Correction'}</div>
         {step === 'run' && <TimeLabel hide={hideT} onToggle={toggleT} over={left < 300}>{fmt(Math.max(0, left))}</TimeLabel>}
       </div>
@@ -169,7 +170,7 @@ export function Exam({ query }) {
         );
       })}
       {step === 'run'
-        ? <button class="btn primary big" onClick={() => { if (confirm('Rendre ta copie maintenant ?')) hand(); }}><Icon name="check" size={18} /> Rendre ma copie</button>
+        ? <button class="btn primary big" onClick={() => { ask('Rendre ta copie maintenant ?', { yes: 'Rendre', no: 'Continuer' }, hand); }}><Icon name="check" size={18} /> Rendre ma copie</button>
         : <button class="btn primary big" disabled={busy || exs.some((_, i) => rates[i] == null)} onClick={save}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>}
     </div>
   );

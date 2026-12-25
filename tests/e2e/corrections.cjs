@@ -8,7 +8,7 @@ const SE = (f) => `import(performance.getEntriesByType('resource').map((e) => e.
   const b = await chromium.launch();
   // --- adresse abîmée
   const c2 = await b.newContext(); await c2.addInitScript(() => { for (const k of ['braise-welcome', 'braise-tour', 'braise-welcome-web']) localStorage.setItem(k, '1'); }); await c2.route(/googleapis|gstatic|firebaseio/, (r) => r.abort());
-  const p = await c2.newPage(); p.on('dialog', (d) => d.accept()); p.on('pageerror', (e) => { console.log('PAGEERROR', e.message); fails++; });
+  const p = await c2.newPage(); require('../lib/ask.cjs').accept(p); p.on('pageerror', (e) => { console.log('PAGEERROR', e.message); fails++; });
   await p.goto(U + '#/ex/%E0%A4%A'); await p.waitForTimeout(1500); ok((await p.locator('.nav').count()) === 1, 'adresse abîmée : l’appli s’ouvre');
   // --- date de note obligatoire
   await p.goto(U + '#/stats?tab=grades&add=' + encodeURIComponent('maths|2026-12-01|DS')); await p.waitForTimeout(1000);

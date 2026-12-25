@@ -1,6 +1,7 @@
 // « Ton avis sur Epsilon » : signaler un bug, proposer une idée, donner son avis.
 // Les messages arrivent directement chez le créateur de l'appli (collection Firestore « feedback »),
 // qui les lit ici même (section « Avis reçus », visible par lui seul).
+import { askDelete } from '../lib/ask.js';
 import { useEffect, useState } from 'preact/hooks';
 import { useStore, sendFeedback, toast } from '../lib/store.js';
 import * as sync from '../lib/sync.js';
@@ -116,7 +117,7 @@ function Inbox() {
     catch (e) { toast({ icon: '⚠️', title: 'Impossible', text: e.message }); }
   };
   const del = async (x) => {
-    if (!confirm('Supprimer ce message ?')) return;
+    if (!await askDelete('Supprimer ce message ?')) return;
     try { await sync.deleteFeedback(x.id); setList((l) => l.filter((y) => y.id !== x.id)); }
     catch (e) { toast({ icon: '⚠️', title: 'Impossible', text: e.message }); }
   };

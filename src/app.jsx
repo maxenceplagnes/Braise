@@ -9,6 +9,7 @@ import { Flame } from './components/Flame.jsx';
 import { levelFor } from './lib/game.js';
 import { isStandalone } from './lib/install.js';
 import { Toasts } from './components/Toasts.jsx';
+import { AskHost } from './components/Ask.jsx';
 import { Home } from './screens/Home.jsx';
 import { Session, Practice, Drill } from './screens/Session.jsx';
 import { Library } from './screens/Library.jsx';
@@ -54,6 +55,8 @@ const Tournures = lazyScreen(() => import('./screens/Tournures.jsx'), 'Tournures
 const Concours = lazyScreen(() => import('./screens/Concours.jsx'), 'Concours');
 const Outils = lazyScreen(() => import('./screens/Outils.jsx'), 'Outils', true);
 const Ecolle = lazyScreen(() => import('./screens/Ecolle.jsx'), 'Ecolle');
+const Resultats = lazyScreen(() => import('./screens/Resultats.jsx'), 'Resultats');
+const Nouveautes = lazyScreen(() => import('./screens/Nouveautes.jsx'), 'Nouveautes');
 const Pronote = lazyScreen(() => import('./screens/Pronote.jsx'), 'Pronote');
 const Bilan = lazyScreen(() => import('./screens/Bilan.jsx'), 'Bilan');
 const Methodes = lazyScreen(() => import('./screens/Methodes.jsx'), 'Methodes');
@@ -188,6 +191,8 @@ export function App() {
     case 'deck': screen = arg === 'anglais' ? <EnglishDeck query={query} /> : <Deck subjectId={arg} />; narrow = true; break;
     case 'review': screen = <Review subjectId={arg} query={query} key={location.hash} />; narrow = true; break;
     case 'settings': screen = <Settings query={query} />; break;
+    case 'resultats': screen = <Resultats />; narrow = true; break;
+    case 'nouveautes': screen = <Nouveautes />; narrow = true; break;
     case 'ecolle': screen = <Ecolle />; narrow = true; break;
     case 'pronote': screen = <Pronote query={query} />; narrow = true; break;
     case 'avis': screen = <Feedback />; narrow = true; break;
@@ -257,6 +262,7 @@ export function App() {
       <Guard quiet name="ambiance"><Ambience /></Guard>
       <Guard quiet name="autre compte"><OtherAccount /></Guard>
       <Toasts />
+      <AskHost />
       {!['telecharger', 'install', 'download'].includes(top) && <Guard quiet name="accueil-compte"><Welcome route={top} /></Guard>}
     </div>
   );

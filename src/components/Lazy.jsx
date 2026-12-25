@@ -4,6 +4,7 @@
 import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Skeleton } from './Skeleton.jsx';
+import { loadMath } from './MathText.jsx';
 
 const all = [], tabs = [];
 
@@ -12,7 +13,7 @@ export function lazyScreen(loader, name, tab = false) {
   let Comp = null, promise = null, failed = null;
   const load = () => {
     if (!promise) {
-      promise = loader().then((m) => { Comp = m[name]; }, (e) => { failed = e; promise = null; throw e; });
+      promise = Promise.all([loader(), loadMath()]).then(([m]) => { Comp = m[name]; }, (e) => { failed = e; promise = null; throw e; });
     }
     return promise;
   };
@@ -42,6 +43,7 @@ export function lazyScreen(loader, name, tab = false) {
 export function preloadScreens() {
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
   let i = 0;
+  loadMath();
   const next = () => { if (i >= all.length) return; const f = all[i++]; f().catch(() => {}).finally(() => idle(next)); };
   tabs.forEach((f) => f().catch(() => {})); // les onglets du bas d'abord : on peut y glisser tout de suite
   setTimeout(() => idle(next), 2500);

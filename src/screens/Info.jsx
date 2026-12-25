@@ -1,6 +1,7 @@
 // Informatique commune (ITC) : fiches de cours, exercices Python corrigés par des tests qui
 // tournent sur l'appareil (Python complet dans un fil à part, hors ligne une fois chargé),
 // requêtes SQL sur une petite base, et bacs à sable Python et SQL.
+import { askDelete } from '../lib/ask.js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, saveItc, toast } from '../lib/store.js';
 import { ITC_CHAPTERS, ITC_BY_ID, SQL_EXERCISES, SQL_SCHEMA, SQL_TABLES, SQL_COURS } from '../data/itc.js';
@@ -353,7 +354,7 @@ function PyExercise({ ex }) {
         <button class="btn outline" disabled={busy} onClick={run} title="Exécute ton programme (pour voir tes print)"><Icon name="play" size={15} fill stroke={0} /> Exécuter</button>
         <button class="btn ghost" onClick={() => setSheet('hint')}><Icon name="bulb" size={16} /> Indice</button>
         <button class="btn ghost" onClick={() => setSheet('sol')}><Icon name="eyeoff" size={16} /> Corrigé</button>
-        {code !== ex.start && <button class="btn ghost small" onClick={() => { if (confirm('Effacer ton code et repartir du début ?')) { setCode(ex.start); setRes(null); } }}><Icon name="refresh" size={15} /> Repartir</button>}
+        {code !== ex.start && <button class="btn ghost small" onClick={() => { askDelete('Effacer ton code et repartir du début ?', () => { setCode(ex.start); setRes(null); }, 'Effacer'); }}><Icon name="refresh" size={15} /> Repartir</button>}
       </div>
       {busy && pyState() === 'ready' && <p class="tiny muted row" style={{ gap: 8 }}><span class="spinner" /> Exécution…</p>}
       {res && <Results res={res} ex={ex} next={next} />}

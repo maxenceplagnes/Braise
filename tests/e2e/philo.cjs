@@ -22,7 +22,7 @@ const AI = { note20: 12.5, bilan: 'Bonne analyse, mais Woolf est oubliée.', poi
   const p = await c.newPage();
   p.on('pageerror', (e) => { console.log('PAGEERROR', e.message); fails++; });
   p.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 200)); });
-  p.on('dialog', (d) => d.accept());
+  require('../lib/ask.cjs').accept(p);
   await p.goto(U); await p.waitForTimeout(800);
 
   // 1. entrée depuis la colle de français

@@ -1,6 +1,21 @@
 // Texte avec formules : $…$ (en ligne) et $$…$$ (centré), rendues par KaTeX.
-import katex from 'katex';
-import 'katex/dist/katex.min.css';
+// KaTeX pèse lourd : il est chargé à part, juste après le premier affichage de l'appli.
+import { useEffect, useState } from 'preact/hooks';
+
+let katex = null, loading = null;
+const waiting = new Set();
+/** Charge le moteur de formules (une seule fois). Ne rejette jamais : sans lui, le texte reste lisible. */
+export function loadMath() {
+  loading ||= Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(([k]) => {
+    katex = k.default; memo.clear(); waiting.forEach((f) => f());
+  }).catch((e) => { loading = null; console.warn('formules', e); });
+  return loading;
+}
+/** Réaffiche le composant quand le moteur de formules arrive. */
+function useMath() {
+  const [, tick] = useState(0);
+  useEffect(() => { if (katex) return; const f = () => tick((n) => n + 1); waiting.add(f); loadMath(); return () => waiting.delete(f); }, []);
+}
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -16,6 +31,7 @@ export function mathToHtml(text = '') {
   const hit = memo.get(text);
   if (hit !== undefined) { memo.delete(text); memo.set(text, hit); return hit; }
   const out = renderMath(text);
+  if (!katex) return out; // provisoire : à refaire avec les formules
   memo.set(text, out);
   if (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value);
   return out;
@@ -27,6 +43,7 @@ function renderMath(text) {
   while ((m = re.exec(text))) {
     html += esc(text.slice(last, m.index)).replace(/\n/g, '<br>');
     const display = m[1] != null;
+    if (!katex) { loadMath(); html += `<span class="math-wait">${esc(display ? m[1] : m[2])}</span>`; last = re.lastIndex; continue; }
     try {
       html += katex.renderToString(display ? m[1] : m[2], { ...KATEX, displayMode: display });
     } catch {
@@ -39,6 +56,7 @@ function renderMath(text) {
 }
 
 export function MathText({ text, class: cls = '' }) {
+  useMath();
   return <div class={`math-text ${cls}`} dangerouslySetInnerHTML={{ __html: mathToHtml(text) }} />;
 }
 
@@ -84,5 +102,6 @@ export function mdToHtml(md = '') {
 }
 
 export function Markdown({ text, class: cls = '' }) {
+  useMath();
   return <div class={`md ${cls}`} dangerouslySetInnerHTML={{ __html: mdToHtml(text) }} />;
 }

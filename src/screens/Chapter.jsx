@@ -1,3 +1,4 @@
+import { askDelete } from '../lib/ask.js';
 import { useState } from 'preact/hooks';
 import { useStore, isChapterActive, setChapterActive, deleteDoc, reparseDoc, setStarsOverride, dropAiSplit } from '../lib/store.js';
 import { AiSplitButton } from '../components/AiSplit.jsx';
@@ -7,7 +8,7 @@ import { Stars } from '../components/Stars.jsx';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { chapterProgress, ProgressBar } from './Library.jsx';
-import { hasMindMap } from './MindMap.jsx';
+import { hasMindMap } from '../lib/labels.js';
 import { plural } from '../lib/recap.js';
 
 const STATUS = {
@@ -53,7 +54,7 @@ function DocSheet({ doc, onClose }) {
       </>}
       <div class="stack" style={{ marginTop: 16 }}>
         <a class="btn outline" href={`#/read/${doc.id}`}><Icon name="read" size={18} /> Ouvrir le PDF</a>
-        <button class="btn danger outline" onClick={() => { if (confirm('Supprimer ce document ? Ton historique est conservé.')) { deleteDoc(doc.id); onClose(); } }}>
+        <button class="btn danger outline" onClick={() => { askDelete('Supprimer ce document ? Ton historique est conservé.', () => { deleteDoc(doc.id); onClose(); }); }}>
           <Icon name="trash" size={18} /> Supprimer
         </button>
       </div>

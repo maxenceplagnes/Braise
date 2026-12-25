@@ -21,7 +21,7 @@ const PDF = require('./pdf.cjs').writePdf(`${S}/Chapitre-3.pdf`);
     const c = await b.newContext({ viewport: { width: 390, height: 844 } });
     await c.addInitScript(({ uid, login }) => { for (const k of ['braise-welcome', 'braise-tour', 'braise-welcome-web']) localStorage.setItem(k, '1'); if (!localStorage.getItem('t-uid')) { localStorage.setItem('t-uid', uid); if (login) localStorage.setItem('t-auto', '1'); } }, { uid, login });
     await F.attach(c); await c.route(/googleapis|gstatic|firebaseio|example\.com/, (r) => r.abort());
-    const p = await c.newPage(); p.setDefaultTimeout(10000); p.on('pageerror', (e) => { console.log('PAGEERROR', e.message); fails++; }); p.on('dialog', (d) => d.accept());
+    const p = await c.newPage(); p.setDefaultTimeout(10000); p.on('pageerror', (e) => { console.log('PAGEERROR', e.message); fails++; }); require('../lib/ask.cjs').accept(p);
     if (init) await p.addInitScript(init);
     await p.goto(U); await p.waitForTimeout(1500); return p;
   };

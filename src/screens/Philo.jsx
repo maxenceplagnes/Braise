@@ -2,8 +2,9 @@
 // fiches des œuvres, notions, sujets d'entraînement avec problématique et plan, exercices
 // chronométrés (problématiser, introduction, plan détaillé), carnet de citations avec révision
 // espacée, et correction par Gemini avec la clé de l'élève.
+import { ask } from '../lib/ask.js';
 import { useMemo, useRef, useState } from 'preact/hooks';
-import { useStore, savePhiloAttempt, deletePhiloAttempt, saveCitation, deleteCitation, toast } from '../lib/store.js';
+import { useStore, savePhiloAttempt, deletePhiloAttempt, saveCitation, deleteCitation, toast, undoable } from '../lib/store.js';
 import { PHILO_THEMES, PHILO_WORKS, PHILO_SUBJECTS, PHILO_FORMATS, PHILO_METHOD, INTRO_CHECKS } from '../data/philo.js';
 import { getGeminiKey, correctPhilo } from '../lib/gemini.js';
 import { prettyDay, dayKey } from '../lib/dates.js';
@@ -336,7 +337,7 @@ function Exercise({ s, kind, onDone, onQuit }) {
     <div class="stack">
       <div class="page-head">
         <div>
-          <Back onClick={() => { if (!text.trim() || confirm('Quitter ? Ton brouillon reste gardé sur cet appareil.')) onQuit(); }}>Sujet</Back>
+          <Back onClick={() => { if (!text.trim()) onQuit(); else ask('Quitter ? Ton brouillon reste gardé sur cet appareil.', { yes: 'Quitter', no: 'Continuer' }, onQuit); }}>Sujet</Back>
           <div class="eyebrow">{K.label}</div>
           <h1 class="ph-h1">{s.sujet}</h1>
         </div>
@@ -410,7 +411,7 @@ function Attempt({ a, s, open, onToggle }) {
           )}
           {err && <p class="small warn" style={{ margin: 0 }}>{err}</p>}
           <ModelAnswer s={s} />
-          <button class="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={() => { if (confirm('Supprimer cet essai ?')) deletePhiloAttempt(a.id); }}><Icon name="trash" size={15} /> Supprimer</button>
+          <button class="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={() => { undoable('Essai supprimé', () => deletePhiloAttempt(a.id)); }}><Icon name="trash" size={15} /> Supprimer</button>
         </div>
       )}
     </div>
@@ -511,7 +512,7 @@ function Citations({ work }) {
           <div class="row" style={{ gap: 6, marginTop: 6 }}>
             <span class="tiny faint grow">{c.reps ? `revue ${c.reps} fois · prochaine ${c.due <= Date.now() ? 'aujourd’hui' : prettyDay(dayKey(c.due))}` : 'pas encore révisée'}</span>
             <button class="btn icon ghost" aria-label="Modifier" onClick={() => setEdit(c)}><Icon name="edit" size={15} /></button>
-            <button class="btn icon ghost" aria-label="Supprimer" onClick={() => { if (confirm('Supprimer cette citation ?')) deleteCitation(c.id); }}><Icon name="trash" size={15} /></button>
+            <button class="btn icon ghost" aria-label="Supprimer" onClick={() => { undoable('Citation supprimée', () => deleteCitation(c.id)); }}><Icon name="trash" size={15} /></button>
           </div>
         </div>
       ))}

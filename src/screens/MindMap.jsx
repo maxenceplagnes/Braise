@@ -10,8 +10,6 @@ import { Sheet } from '../components/Toasts.jsx';
 
 const ST_COLOR = { mastered: 'var(--st-mastered)', learning: 'var(--st-learning)', due: 'var(--st-due)', new: 'var(--line)' };
 const ST_LABEL = { mastered: 'Maîtrisée', learning: 'En cours', due: 'À revoir', new: 'Jamais révisée' };
-/** Matières qui ont une carte mentale (cours avec encadrés). */
-export const hasMindMap = (ch) => ch && ch.subjectId !== 'anglais' && ch.cards.some((c) => c.auto);
 
 export function MindMap({ chapterKey }) {
   const s = useStore();

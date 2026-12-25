@@ -190,7 +190,7 @@ const until = async (p, fn, ms = 15000) => { const t = Date.now(); while (Date.n
       const p = await c.newPage();
       await p.addInitScript(`window.__uid = '${uid}'; window.__uname = '${name}'; { const o = IDBFactory.prototype.open; IDBFactory.prototype.open = function (n, ...x) { return o.call(this, n + '-${uid}', ...x); }; }`); // un appareil par élève
       p.on('pageerror', (e) => { console.log('PAGEERROR', uid, e.message); fails++; });
-      p.on('dialog', (d) => d.accept());
+      require('../lib/ask.cjs').accept(p);
       await p.goto(U); await p.waitForTimeout(1200);
       await p.evaluate(`${MOD('lib\\/store')}.then((m) => { m.updateSettings({ classCode: 'ABCDEFGHJK', className: 'MPSI test', classAt: Date.now() }); return m.loadClassroom(); })`);
       return p;

@@ -3,8 +3,9 @@
 // puis correction exercice par exercice. Les épreuves d'une même session forment
 // un concours blanc complet, avec une moyenne coefficientée.
 // Les notes restent à l'élève (appareil + sa synchro) : aucun classement publié.
+import { answer, ask, askDelete } from '../lib/ask.js';
 import { useEffect, useState } from 'preact/hooks';
-import { useStore, getState, logReview, saveGrade, saveItc, saveConcours, deleteConcours, addMistake, toast } from '../lib/store.js';
+import { useStore, getState, logReview, saveGrade, saveItc, saveConcours, deleteConcours, addMistake, toast, undoable } from '../lib/store.js';
 import { exName } from '../lib/library.js';
 import { pickExercises } from '../lib/sciColle.js';
 import { dayKey, prettyDay } from '../lib/dates.js';
@@ -164,7 +165,7 @@ function EpList({ eps, live = true }) {
 function SessionCard({ s, eps, live = false }) {
   const avg = sessionAverage(eps);
   const n = new Set(eps.filter((e) => typeof e.note === 'number').map((e) => e.ep)).size;
-  const close = () => { if (confirm('Clore ce concours blanc ? Les prochaines épreuves ouvriront un nouveau concours blanc.')) saveConcours({ ...s, closed: true }); };
+  const close = () => { ask('Clore ce concours blanc ? Les prochaines épreuves ouvriront un nouveau concours blanc.', { yes: 'Clore' }, () => saveConcours({ ...s, closed: true })); };
   return (
     <div class="card">
       <div class="row between" style={{ gap: 10 }}>
@@ -195,7 +196,7 @@ function EpDetail({ e }) {
         <b class="small"><SubjIco id={ep?.id} size={20} /> {ep?.name}{e.title ? ` · ${e.title}` : ''}</b>
         <span class="row" style={{ gap: 6 }}>
           <span class="chip">{note(e.note)}/20</span>
-          <button class="btn icon ghost small" aria-label="Supprimer cette épreuve" onClick={() => { if (confirm('Supprimer cette épreuve du concours blanc ?')) deleteConcours(e.id); }}><Icon name="trash" size={14} /></button>
+          <button class="btn icon ghost small" aria-label="Supprimer cette épreuve" onClick={() => { undoable('Épreuve supprimée', () => deleteConcours(e.id)); }}><Icon name="trash" size={14} /></button>
         </span>
       </div>
       <div class="tiny faint">{prettyDay(dayKey(e.ts))}{e.spent ? ` · ${hms(e.spent)} sur ${durLabel(e.dur)}` : ''}{e.manual ? ' · note saisie' : ''}</div>
@@ -222,7 +223,7 @@ function SessionView({ id }) {
     <div class="stack">
       <div class="page-head"><div><Back href="#/concours">Concours blanc</Back><h1>Concours blanc n°{s.n}</h1></div></div>
       <SessionCard s={s} eps={episOf(list, s.id)} live={openSession(list)?.id === s.id} />
-      <button class="btn ghost small" onClick={() => { if (confirm('Supprimer ce concours blanc et ses épreuves ? (Les notes ajoutées à l’onglet Notes restent.)')) { episOf(list, s.id).forEach((e) => deleteConcours(e.id)); deleteConcours(s.id); location.hash = '#/concours'; } }}><Icon name="trash" size={15} /> Supprimer ce concours blanc</button>
+      <button class="btn ghost small" onClick={() => { askDelete('Supprimer ce concours blanc et ses épreuves ? Les notes ajoutées à l’onglet Notes restent.', () => { episOf(list, s.id).forEach((e) => deleteConcours(e.id)); deleteConcours(s.id); location.hash = '#/concours'; }); }}><Icon name="trash" size={15} /> Supprimer ce concours blanc</button>
     </div>
   );
 }
@@ -242,8 +243,8 @@ function Setup({ ep }) {
   const [manual, setManual] = useState(false);
   const running = readRun();
 
-  const start = () => {
-    if (running && !confirm('Une autre épreuve est en cours : l’abandonner pour commencer celle-ci ?')) return;
+  const start = async () => {
+    if (running && !await ask('Abandonner l’épreuve en cours ? Tu en as déjà commencé une autre : elle sera perdue.', { yes: 'Abandonner', danger: true })) return;
     const n = (DURS[ep.type].find((d) => d[0] === dur) || DURS[ep.type][0])[1];
     let items = [], extra = {};
     if (ep.type === 'sci') {
@@ -398,7 +399,7 @@ function Run() {
     if (!r || r.step !== 'run') return r;
     const t = Date.now();
     const times = { ...r.times, [r.cur]: (r.times[r.cur] || 0) + Math.max(0, (Math.min(t, r.t0 + r.dur * 60e3) - r.last) / 1000) };
-    if (auto) buzz([300, 120, 300]);
+    if (auto) { answer(false); buzz([300, 120, 300]); }
     window.scrollTo({ top: 0 });
     return { ...r, step: 'corr', times, spent: Math.min(r.dur * 60, Math.floor((t - r.t0) / 1000)) };
   });
@@ -406,7 +407,7 @@ function Run() {
   if (!run) return <div class="stack"><Back href="#/concours">Concours blanc</Back><div class="card small">Aucune épreuve en cours.</div></div>;
   const ep = EP[run.ep];
   const go = (i) => update((r) => { const t = Date.now(); return { ...r, cur: i, last: t, times: { ...r.times, [r.cur]: (r.times[r.cur] || 0) + (t - r.last) / 1000 } }; });
-  const quit = (e) => { e.preventDefault(); if (confirm(run.step === 'run' ? 'Abandonner l’épreuve ? Rien ne sera enregistré.' : 'Quitter sans enregistrer la correction ?')) { if (run.ep === 'info') stopPython(); writeRun(null); location.hash = '#/concours'; } };
+  const quit = (e) => { e.preventDefault(); ask(run.step === 'run' ? 'Abandonner l’épreuve ? Rien ne sera enregistré.' : 'Quitter sans enregistrer la correction ?', { yes: run.step === 'run' ? 'Abandonner' : 'Quitter', no: 'Continuer', danger: true }, () => { if (run.ep === 'info') stopPython(); writeRun(null); location.hash = '#/concours'; }); };
   const exs = ep.type === 'sci' ? (() => { const all = new Map(s.library.chapters.flatMap((c) => c.exercises).map((e) => [e.id, e])); return run.items.map((it) => all.get(it.id)).filter(Boolean); })() : [];
   return (
     <div class="stack">
@@ -423,7 +424,7 @@ function Run() {
       {ep.type === 'sci' && (exs.length === run.items.length ? (run.step === 'run' ? <SciRun run={run} exs={exs} /> : <SciCorr run={run} exs={exs} update={update} />) : <div class="card small">Certains exercices de ce sujet ont été supprimés de ta bibliothèque. <button class="btn small outline" onClick={() => { writeRun(null); location.hash = '#/concours'; }}>Abandonner</button></div>)}
       {ep.type === 'itc' && (run.step === 'run' ? <ItcRun run={run} update={update} /> : <ItcCorr run={run} update={update} />)}
       {ep.type === 'philo' && (run.step === 'run' ? <PhiloRun run={run} update={update} /> : <PhiloCorr run={run} update={update} />)}
-      {run.step === 'run' && <button class="btn primary big" onClick={() => { if (confirm('Rendre ta copie maintenant ?')) hand(); }}><Icon name="check" size={18} /> Rendre ma copie</button>}
+      {run.step === 'run' && <button class="btn primary big" onClick={() => { ask('Rendre ta copie maintenant ?', { yes: 'Rendre', no: 'Continuer' }, hand); }}><Icon name="check" size={18} /> Rendre ma copie</button>}
     </div>
   );
 }

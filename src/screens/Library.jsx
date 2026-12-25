@@ -6,7 +6,7 @@ import { Icon, Glyph } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { dayKey } from '../lib/dates.js';
 import { ClassShelf } from './Account.jsx';
-import { hasMindMap } from './MindMap.jsx';
+import { hasMindMap } from '../lib/labels.js';
 import { takeDropped } from '../components/DropZone.jsx';
 import { AiSplitButton, countsLabel } from '../components/AiSplit.jsx';
 import { SubjIco, subjColor } from '../components/Subject.jsx';

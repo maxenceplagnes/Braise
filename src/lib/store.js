@@ -21,6 +21,7 @@ import { hxState, ITEM_BY_ID, equipped, boughtFreezeDays } from './shop.js';
 import { challengeState } from './challenges.js';
 import { MATHS_PROGRAMMES } from '../data/colles-maths.js';
 import { guessChapters } from './sciColle.js';
+import { class20 } from './resultats.js';
 import { parseProgramme } from './programme.js';
 import { syncReminder, setBadge } from './reminder.js';
 import { parseColloscope } from './colloscope.js';
@@ -1035,22 +1036,44 @@ const gradeOn20 = (g) => (g.outOf ? (g.value / g.outOf) * 20 : g.value);
 export function gradeRescue(g, s = state) {
   if (!g || g.deleted || g.value == null || g.rescue === 'off') return null;
   const v20 = gradeOn20(g);
-  const auto = v20 < 10 || (g.classAvg != null && v20 < g.classAvg - 1.5);
+  const cls = class20(g), auto = v20 < 10 || (cls != null && v20 < cls - 1.5);
   if (!auto && g.rescue !== 'on') return null;
   const today = s.today || dayKey();
   const until = addDays(g.date, RESCUE_DAYS);
   if (!g.date || g.date > today || until < today) return null;
-  const chapters = (g.chapters || []).filter((k) => s.library.chapterMap.has(k));
-  // matière sans fiches dans Epsilon (anglais, français…) : rien à faire remonter
-  if (!chapters.length && !s.library.chapters.some((c) => c.subjectId === g.subject)) return null;
-  return { chapters, until, v20, w: v20 < 8 ? 2 : 1, auto };
+  const guessed = !g.chapters;
+  const chapters = (g.chapters || gradeChapters(g, s)).filter((k) => s.library.chapterMap.has(k));
+  // matière sans fiches dans Epsilon (anglais, français…), ou colle dont on ne connaît pas le chapitre : rien à faire remonter
+  if (!chapters.length && (g.kind === 'colle' || !s.library.chapters.some((c) => c.subjectId === g.subject))) return null;
+  return { chapters, guessed: guessed && chapters.length > 0, until, v20, w: v20 < 8 ? 2 : 1, auto };
+}
+/** Chapitres d'une note d'après son intitulé (« DS 4 : intégration »), ou le programme de colle de maths de la semaine. */
+function gradeChapters(g, s) {
+  const nums = [...(g.title || '').matchAll(/chap(?:itre)?s?\.?\s*(\d+)/gi)].map((m) => `${g.subject}:${m[1]}`).filter((k) => s.library.chapterMap.has(k));
+  if (nums.length) return nums;
+  const words = (g.title || '').replace(/math[ée]matiques?|physique|chimie|interrogation|surveill[ée]|devoir|contr[ôo]le|programme|semaine|exercices?/gi, ' ');
+  const got = guessChapters({ title: words, subject: g.subject }, s.library.chapters);
+  if (got.length || g.kind !== 'colle' || g.subject !== 'maths') return got.slice(0, 3);
+  const p = programmes('maths').find((x) => x.from && x.to && x.from <= g.date && g.date <= x.to);
+  return p ? guessChapters(p, s.library.chapters).slice(0, 3) : [];
+}
+/** Notes de DS et de colles sous la même forme. */
+const allNotes = (s) => [...(s.kv.grades || []), ...(s.kv.colles || []).filter((c) => !c.deleted && c.kind === 'real' && c.score20 != null).map((c) => ({ id: c.id, subject: c.subject, date: c.date, title: c.title, chapters: c.chapters, rescue: c.rescue, value: c.score20, outOf: 20, kind: 'colle' }))];
+/** Rattrapages en cours, le plus récent d'abord : [{ g, r }]. */
+export const rescues = (s = state) => allNotes(s).map((g) => ({ g, r: gradeRescue(g, s) })).filter((x) => x.r).sort((a, b) => (a.g.date < b.g.date ? 1 : -1));
+/** De quoi reprendre des chapitres : 3 exercices et 10 cartes, les ratés et les à revoir d'abord, jamais les maîtrisés. */
+export function rescuePack(chapters, s = state) {
+  const rank = { due: 0, learning: 1, new: 2 }, keys = new Set(chapters);
+  const pick = (list, srs, n) => list.map((x) => [x, rank[statusOf(srs.get(x.id), s.today)]]).filter((x) => x[1] != null).sort((a, b) => a[1] - b[1] || (a[0].stars || 0) - (b[0].stars || 0)).slice(0, n).map((x) => x[0].id);
+  return {
+    ex: pick(chapters.flatMap((k) => (s.library.chapterMap.get(k)?.exercises || []).filter((e) => e.statement)), s.srs, 3),
+    cards: pick([...s.cards.values()].filter((c) => keys.has(c.chapterKey)), s.cardSrs, 10),
+  };
 }
 /** Chapitres en rattrapage : chapterKey → { w, grade, until }. */
 export function rescueChapters(s = state) {
   const map = new Map();
-  for (const g of s.kv.grades || []) {
-    const r = gradeRescue(g, s);
-    if (!r) continue;
+  for (const { g, r } of rescues(s)) {
     for (const k of r.chapters) if (!map.has(k) || map.get(k).w < r.w) map.set(k, { w: r.w, grade: g, until: r.until });
   }
   return map;
@@ -1058,8 +1081,9 @@ export function rescueChapters(s = state) {
 /** Arrête (ou relance) le rattrapage d'une note. */
 export function setGradeRescue(id, mode) {
   const g = (state.kv.grades || []).find((x) => x.id === id);
-  if (!g) return;
-  saveGrade({ ...g, rescue: mode });
+  if (g) saveGrade({ ...g, rescue: mode });
+  else if ((state.kv.colles || []).some((x) => x.id === id)) saveColle({ id, rescue: mode });
+  else return;
   ensurePlan(true);
 }
 
@@ -1854,6 +1878,32 @@ export function toast(t) {
   set({ toasts: [...state.toasts, item] });
   setTimeout(() => set({ toasts: state.toasts.filter((x) => x.id !== item.id) }), t.duration || 3200);
 }
+
+/** Suppression annulable : fait `job()` tout de suite, puis propose « Annuler » pendant 5 s.
+ * Seuls les éléments que `job` a changés sont remis (une synchro arrivée entre-temps n'est pas perdue). */
+export async function undoable(title, job, { blobs = [] } = {}) {
+  const kept = [];
+  for (const k of blobs) { const v = await db.get('blobs', k).catch(() => null); if (v != null) kept.push([k, v]); }
+  const before = state.kv; job(); const after = state.kv;
+  const undo = async () => {
+    for (const [k, v] of kept) await db.put('blobs', v, k).catch(() => {});
+    const now = Date.now(), patch = {};
+    for (const key of Object.keys(before)) {
+      const a = before[key], b = after[key];
+      if (a === b || !Array.isArray(a) || !Array.isArray(b)) continue;
+      const lost = a.map((x, i) => [x, i]).filter(([x]) => x?.id && b.find((y) => y.id === x.id) !== x);
+      if (!lost.length) continue;
+      const list = [...state.kv[key]];
+      for (const [x, i] of lost) { const v = { ...x, updatedAt: now }, j = list.findIndex((y) => y.id === x.id); if (j >= 0) list[j] = v; else list.splice(i, 0, v); }
+      patch[key] = list;
+    }
+    if (Object.keys(patch).length) saveKv(patch);
+    const st = Object.fromEntries(Object.keys(after.settings).filter((k) => after.settings[k] !== before.settings[k]).map((k) => [k, before.settings[k]]));
+    if (Object.keys(st).length) updateSettings(st);
+  };
+  toast({ icon: '🗑️', title, duration: 5000, action: { label: 'Annuler', run: undo } });
+}
+export const dropToast = (id) => set({ toasts: state.toasts.filter((x) => x.id !== id) });
 
 // ---------------- Synchronisation ----------------
 let syncTimer = null, syncDue = 0, lastSyncAt = 0;

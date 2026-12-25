@@ -1,5 +1,6 @@
 // Compte et classe : écran de bienvenue (connexion Google), invitation dans une
 // classe, et bibliothèque partagée (les fiches importées par les camarades).
+import { ask, askDelete } from '../lib/ask.js';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useStore, getState, signIn, createClass, joinClass, leaveClass, inviteLink, prettyCode, normCode, classDocs, addClassDoc, updateSettings, ensureSubject, toast, loadClassroom, classErrorText, makeAdmin, removeAdmin, removeMember, readmitMember, renameClass, transferOwner, unshareClassDoc, renameMember, PSEUDO_MAX } from '../lib/store.js';
 import { syncAvailable, isAppAdmin } from '../lib/sync.js';
@@ -11,7 +12,7 @@ import { qrMatrix, qrPath, qrPng } from '../lib/qr.js';
 import { QrScanSheet } from '../components/QrScan.jsx';
 import { FramedAvatar, Name, openProfile } from '../components/Profile.jsx';
 import { usePresence, presenceText } from '../lib/presence.js';
-import { CLASS_SITE } from './Resources.jsx';
+import { CLASS_SITE } from '../lib/labels.js';
 import { safeImg } from '../lib/safe.js';
 import { Skeleton } from '../components/Skeleton.jsx';
 
@@ -233,8 +234,8 @@ export function ClassInfoSheet({ onClose }) {
   const copyCode = async () => {
     try { await navigator.clipboard.writeText(prettyCode(st.classCode)); toast({ icon: '📋', title: 'Code copié' }); } catch { /* rien */ }
   };
-  const quit = () => {
-    if (!confirm(c.me?.owner ? 'Quitter la classe ? Tu en restes le créateur : tu pourras revenir avec le code. Tes fiches restent dans ta bibliothèque.' : 'Quitter la classe ? Tes fiches restent dans ta bibliothèque.')) return;
+  const quit = async () => {
+    if (!await ask(c.me?.owner ? 'Quitter la classe ? Tu en restes le créateur : tu pourras revenir avec le code. Tes fiches restent dans ta bibliothèque.' : 'Quitter la classe ? Tes fiches restent dans ta bibliothèque.', { yes: 'Quitter', no: 'Rester', danger: true })) return;
     leaveClass(); onClose();
   };
   if (qr && st.classCode) return <Sheet onClose={onClose}><ClassQr onBack={() => setQr(false)} /></Sheet>;
@@ -440,7 +441,7 @@ export function MembersPanel() {
                 {open === m.uid && renaming !== m.uid && (
                   <div class="member-actions row wrap">
                     <button class="btn small outline" onClick={() => openProfile(m.uid)}><Glyph e="👤" /> Voir le profil</button>
-                    {acts.map((a) => <button class={`btn small ${a.cls}`} disabled={busy} onClick={() => (a.rename ? setRenaming(m.uid) : (!a.confirm || confirm(a.confirm)) && run(a.f, m))}><Glyph e={a.icon} /> {a.label}</button>)}
+                    {acts.map((a) => <button class={`btn small ${a.cls}`} disabled={busy} onClick={() => (a.rename ? setRenaming(m.uid) : a.confirm ? ask(a.confirm, { yes: 'Oui', danger: a.cls.includes('danger') }, () => run(a.f, m)) : run(a.f, m))}><Glyph e={a.icon} /> {a.label}</button>)}
                   </div>
                 )}
                 {open === m.uid && renaming === m.uid && <RenameForm m={m} onDone={() => { setRenaming(null); setOpen(null); }} />}
@@ -640,7 +641,7 @@ export function ClassShelf({ subjectId, onSubject }) {
               <span class="chip">{KIND_LABEL[d.kind] || 'PDF'}</span>
               <span class="grow small" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
               <button class="btn small outline" disabled={busy[d.id]} onClick={() => add(d)}>{busy[d.id] ? '…' : <><Icon name="plus" size={14} /> Ajouter</>}</button>
-              {(s.classroom?.me?.admin || d.by === s.user?.uid) && <button class="btn small ghost" title="Retirer de la classe" aria-label="Retirer cette fiche de la classe" onClick={async () => { if (!confirm(`Retirer « ${d.name} » des fiches de la classe ? Elle restera chez ceux qui l’ont déjà ajoutée.`)) return; await unshareClassDoc(d); setList((l) => l.filter((x) => x.id !== d.id)); }}><Icon name="trash" size={14} /></button>}
+              {(s.classroom?.me?.admin || d.by === s.user?.uid) && <button class="btn small ghost" title="Retirer de la classe" aria-label="Retirer cette fiche de la classe" onClick={async () => { if (!await askDelete(`Retirer « ${d.name} » des fiches de la classe ? Elle restera chez ceux qui l’ont déjà ajoutée.`, null, 'Retirer')) return; await unshareClassDoc(d); setList((l) => l.filter((x) => x.id !== d.id)); }}><Icon name="trash" size={14} /></button>}
             </div>
           ))}
         </div>

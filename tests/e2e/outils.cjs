@@ -74,7 +74,7 @@ const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) fails++; };
   // 4. recherche
   await p.goto(U + '#/'); await p.waitForTimeout(500);
   
-  await p.locator('.m-search:visible, .nav-search:visible').first().click(); await p.waitForTimeout(400); const inp = p.locator('input[aria-label=Rechercher]').first();
+  await p.locator('.search-btn:visible, .nav-search:visible').first().click(); await p.waitForTimeout(400); const inp = p.locator('input[aria-label=Rechercher]').first();
   if (await inp.count()) { await inp.fill('outils'); await p.waitForTimeout(400); ok(/Outils par matière/.test(await p.locator('body').innerText()), 'recherche « outils »'); }
   else console.log('skip   recherche (pas de champ)');
 

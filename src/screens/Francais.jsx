@@ -1,8 +1,9 @@
 // Colle de français (oral type Mines-Ponts) : banque de textes de réflexion aux lignes numérotées,
 // fiche d'analyse (thème, thèse, plan, arguments, sujets de développement, entretien),
 // simulation chronométrée (30 min de préparation, 25 min de passage) et auto-évaluation.
+import { ask } from '../lib/ask.js';
 import { useMemo, useRef, useState, useEffect } from 'preact/hooks';
-import { useStore, saveMyArticle, deleteMyArticle, saveColle, saveColleAudio, toast } from '../lib/store.js';
+import { useStore, saveMyArticle, deleteMyArticle, saveColle, saveColleAudio, toast, undoable } from '../lib/store.js';
 import {
   FR_TEXTS, FR_THEMES, FR_THEME, FR_SHEET, FR_PHRASES, FR_VOCAB, FR_FOLLOW_UPS,
   frLines, lineOf, parLines, wordCount, frAutoFiche, frPick,
@@ -69,7 +70,7 @@ export function FrenchHub() {
         <div>
           <div class="section-title"><h2>Mes textes</h2><span class="tiny faint">{mine.length}</span></div>
           <div class="card" style={{ padding: '4px 14px' }}>
-            <div class="list">{mine.map((t) => <FrRow t={t} done={done.has(t.id)} onDelete={() => confirm('Retirer ce texte ?') && deleteMyArticle(t.id)} />)}</div>
+            <div class="list">{mine.map((t) => <FrRow t={t} done={done.has(t.id)} onDelete={() => undoable('Texte retiré', () => deleteMyArticle(t.id))} />)}</div>
           </div>
         </div>
       )}
@@ -414,7 +415,7 @@ function FrRun({ text, lines, onExit }) {
     return (
       <div>
         <div class="session-top timer-top">
-          <button class="btn icon ghost" onClick={() => confirm('Arrêter la simulation ?') && exit()} aria-label="Quitter"><Icon name="close" /></button>
+          <button class="btn icon ghost" onClick={() => ask('Arrêter la simulation ?', { yes: 'Arrêter', no: 'Continuer', danger: true }, exit)} aria-label="Quitter"><Icon name="close" /></button>
           <div class="grow">
             <TimeLabel hide={hideT} onToggle={toggleT} over={prepDone}>{prepDone ? `+${fmt(el - prepTotal)}` : fmt(left)}</TimeLabel>
             <div class="seg-track">{sheet.prep.map((x, i) => <span style={{ flexGrow: x.min }} class={i < phase || prepDone ? 'done' : i === phase ? 'on' : ''}><i style={i === phase && !prepDone ? { width: `${(1 - phaseLeft / (x.min * 60)) * 100}%` } : null} /></span>)}</div>
@@ -440,7 +441,7 @@ function FrRun({ text, lines, onExit }) {
     return (
       <div>
         <div class="session-top timer-top">
-          <button class="btn icon ghost" onClick={() => confirm('Arrêter la simulation ?') && exit()} aria-label="Quitter"><Icon name="close" /></button>
+          <button class="btn icon ghost" onClick={() => ask('Arrêter la simulation ?', { yes: 'Arrêter', no: 'Continuer', danger: true }, exit)} aria-label="Quitter"><Icon name="close" /></button>
           <div class="grow">
             <TimeLabel hide={hideT} onToggle={toggleT} over={el > total}>{fmt(el)} / {fmt(total)}</TimeLabel>
             <div class="seg-track">{segs.map((x, i) => <span style={{ flexGrow: x.sec }} class={i < part ? 'done' : i === part ? 'on' : ''}><i style={i === part ? { width: `${Math.min(100, ((el - partStart) / x.sec) * 100)}%` } : null} /></span>)}</div>

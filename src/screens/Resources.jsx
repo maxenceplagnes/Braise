@@ -1,9 +1,11 @@
 // Ressources : tout ce qu'on consulte, au même endroit. Le site de la classe et les liens utiles,
 // tous les documents importés (cours, TD, corrigés…) à lire tels quels, ceux que la classe
 // partage, et les outils de référence de l'appli.
+import { askDelete } from '../lib/ask.js';
+import { CLASS_SITE } from '../lib/labels.js';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { SHARE_ID } from '../lib/pronoteMap.js';
-import { useStore, getState, classDocs, addClassDoc, loadClassroom, setClassLinks, setMyLinks, toast } from '../lib/store.js';
+import { useStore, getState, classDocs, addClassDoc, loadClassroom, setClassLinks, setMyLinks, toast, undoable } from '../lib/store.js';
 import { uid } from '../lib/db.js';
 import { syncAvailable } from '../lib/sync.js';
 import { chapterLabel } from '../lib/library.js';
@@ -37,7 +39,6 @@ export function normUrl(u) {
   } catch { return null; }
 }
 /** Site de la classe : affiché pour tout le monde, en premier. */
-export const CLASS_SITE = { id: 'site', t: 'Site de la classe', u: 'https://mpsi2joffre.ovh/', sub: 'MPSI 2 Joffre' };
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 const fold = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const docTitle = (d) => (d.name || 'Document').replace(/\.pdf$/i, '');
@@ -150,8 +151,8 @@ export function Resources({ query }) {
   const sharedShown = sortDocs(others.filter(match));
   const usedSubjects = subjects.filter((x) => docs.some((d) => d.subjectId === x.id) || others.some((d) => d.subjectId === x.id));
 
-  const delClass = (l) => { if (confirm(`Retirer « ${l.t} » des liens de la classe ?`)) setClassLinks(classLinks.filter((x) => x.id !== l.id), { icon: '🗑️', title: 'Lien retiré' }); };
-  const delMine = (l) => { if (confirm(`Retirer « ${l.t} » ?`)) setMyLinks(myLinks.filter((x) => x.id !== l.id)); };
+  const delClass = (l) => { askDelete(`Retirer « ${l.t} » des liens de la classe ?`, () => setClassLinks(classLinks.filter((x) => x.id !== l.id), { icon: '🗑️', title: 'Lien retiré' }), 'Retirer'); };
+  const delMine = (l) => { undoable('Lien retiré', () => setMyLinks(myLinks.filter((x) => x.id !== l.id))); };
   const addShared = async (d) => {
     setBusy(d.id);
     try {

@@ -63,6 +63,8 @@ const PAGES = [
   ['Qui est en ligne ?', '#/classe?tab=members', 'chat', 'en ligne connecte presence statut membres pastille'],
   ['Mode audio des cartes (écouter)', '#/cards', 'speaker', 'audio ecouter voix lire a voix haute transports marcher mains libres'],
   ['Veille de DS : plan de révision', '#/', 'calendar', 'ds revision veille plan preparer controle devoir surveille'],
+  ['Mes résultats (DS, colles, moyennes, rang)', '#/resultats', 'chart', 'resultats notes moyenne rang bulletin progres baisse ds colles'],
+  ['Quoi de neuf', '#/nouveautes', 'bolt', 'nouveautes version mise a jour changements'],
   ['Notes de DS', '#/stats?tab=grades', 'note', 'notes ds dm interro moyenne bulletin resultats'],
   ['Quiz en direct (Classe → Jeux)', '#/classe?tab=games', 'game', 'kahoot quiz jeu direct classe multijoueur survie elimination'],
   ['Jeux', '#/jeux', 'game', 'jeux jouer amusant records'],

@@ -142,6 +142,7 @@ function toolsFor(subject, s) {
       ]],
       ['Suivi', [
         { href: '#/erreurs', ico: 'note', t: 'Carnet d’erreurs', d: 'Toutes matières' },
+        { href: '#/resultats', ico: 'trophy', t: 'Mes résultats', d: 'DS, colles, moyennes et rang' },
         { href: '#/stats?tab=grades', ico: 'chart', t: 'Notes de DS', d: 'Moyennes, simulateur, rattrapage' },
         { href: '#/stats?tab=weak', ico: 'bulb', t: 'Points faibles', d: 'Les chapitres à retravailler' },
         { href: '#/colles?s=suivi', ico: 'history', t: 'Suivi des colles', d: 'Tes colles passées' },

@@ -2,6 +2,7 @@
 // consignes, barème +2 / −2/3 / 0), chrono facultatif, puis corrigé commenté.
 // Maths 1 à 7 : QCM intégré ; tout autre chapitre importé (maths, physique…) : sujet tiré
 // de son cours, ou écrit par Gemini avec la clé de l'élève.
+import { answer, ask, askDelete } from '../lib/ask.js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, getState, addGammeResult, aiQcmChapter, dropAiQcm, toast } from '../lib/store.js';
 import { buildQcm, qcmNote, qcmChapter, QCM_CHAPTERS, QCM_BILAN } from '../lib/qcm.js';
@@ -129,7 +130,7 @@ function Hub() {
                           <Lab t={busy === c.key ? '✨ Gemini écrit le sujet…' : c.ai ? '✨ Nouveau sujet Gemini' : '✨ Sujet écrit par Gemini'} />
                         </button>
                         {c.ai > 0 && !busy && (
-                          <button class="btn small ghost" title="Oublier le sujet Gemini" aria-label="Oublier le sujet Gemini" onClick={(e) => { e.stopPropagation(); if (confirm('Oublier le sujet écrit par Gemini pour ce chapitre ?')) dropAiQcm(c.key); }}>
+                          <button class="btn small ghost" title="Oublier le sujet Gemini" aria-label="Oublier le sujet Gemini" onClick={(e) => { e.stopPropagation(); askDelete('Oublier le sujet écrit par Gemini pour ce chapitre ?', () => dropAiQcm(c.key), 'Oublier'); }}>
                             Oublier
                           </button>
                         )}
@@ -185,10 +186,12 @@ function Sheet({ ch, token }) {
   const qs = st.questions;
   const answered = Object.keys(st.answers).length;
   const pick = (i, k) => { if (st.done) return; setSt((x) => { const a = { ...x.answers }; if (a[i] === k) delete a[i]; else a[i] = k; return { ...x, answers: a }; }); };
+  const submitRef = useRef(null);
   const submit = (forced = false) => {
     if (st.done) return;
+    if (forced) answer(false);
     const blanks = qs.length - Object.keys(st.answers).length;
-    if (!forced && blanks > 0 && !confirm(`Tu laisses ${blanks} question${blanks > 1 ? 's' : ''} sans réponse (0 point). Rendre ta copie quand même ?`)) return;
+    if (!forced && blanks > 0) { ask(`Rendre ta copie quand même ? Tu laisses ${blanks} question${blanks > 1 ? 's' : ''} sans réponse (0 point).`, { yes: 'Rendre', no: 'Continuer' }, () => submitRef.current(true)); return; }
     const arr = qs.map((_, i) => st.answers[i] ?? null);
     const r = qcmNote(arr, qs);
     const sec = Math.round((Date.now() - st.start) / 1000);
@@ -199,7 +202,8 @@ function Sheet({ ch, token }) {
     top.current?.scrollIntoView({ behavior: 'smooth' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
     mascotSay(null, r.note >= 16 ? { mood: 'cheer', text: `${fmtNote(r.note)}/20 ! Le prof n’a qu’à bien se tenir.` } : r.note >= 12 ? { mood: 'proud', text: `${fmtNote(r.note)}/20, c’est solide. Lis le corrigé des questions ratées.` } : r.ko > r.ok ? { mood: 'think', text: 'Attention au barème : une réponse fausse coûte des points. Dans le doute, laisse blanc !' } : { mood: 'happy', text: `${fmtNote(r.note)}/20. Revois les explications, puis retente un nouveau sujet.` });
-  };
+  };  submitRef.current = submit;
+
   const again = () => { sessionStorage.removeItem(SAVE); location.hash = `#/qcm?ch=${ch}&r=${Date.now()}`; };
   const full = c.auto ? `${c.label}${c.title ? ` — ${c.title}` : ''}` : c.n ? `Chapitre ${c.n} — ${c.name}` : c.name;
   const title = `QCM ${st.num} — ${full}`;

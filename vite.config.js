@@ -3,6 +3,7 @@ import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { createReadStream, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 
 // Politique de sécurité du contenu, ajoutée seulement à la version publiée (le serveur de
 // développement injecte ses propres scripts). Aucun script en ligne ni venu d'ailleurs, sauf
@@ -25,7 +26,8 @@ const CSP = [
 const securityHeaders = {
   name: 'epsilon-csp',
   apply: 'build',
-  transformIndexHtml: (html) => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />\n    <meta name="referrer" content="strict-origin-when-cross-origin" />`),
+  // le petit script qui pose le thème avant la première image est autorisé par son empreinte, et lui seul
+  transformIndexHtml: (html) => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP.replace("script-src 'self'", `script-src 'self' ${[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join(' ')}`)}" />\n    <meta name="referrer" content="strict-origin-when-cross-origin" />`),
 };
 
 // Python (Pyodide) pour l'informatique : servi par l'appli elle-même (dossier pyodide/), téléchargé
@@ -97,6 +99,9 @@ export default defineConfig({
       },
     }),
   ],
+  // préparées dès le démarrage du serveur d'essai : sinon il recharge toutes les pages ouvertes quand il les découvre
+  optimizeDeps: { include: ['katex', 'onnxruntime-web/wasm'] },
+  server: { warmup: { clientFiles: ['./src/main.jsx', './src/screens/*.jsx'] } }, // écrans à la demande prêts avant la première visite (tests)
   build: { target: 'es2020', chunkSizeWarningLimit: 2000 },
   worker: { format: 'es' },
 });

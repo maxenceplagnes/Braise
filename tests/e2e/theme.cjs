@@ -171,7 +171,7 @@ const AI = {
   const h = await p.locator('.app').innerText();
   ok(/Historique/.test(h) && /Moyenne de tes/.test(h), 'historique et moyenne');
   ok(await p.locator('.chip.done').count() >= 2, 'meilleure note affichée sur les textes faits');
-  p.once('dialog', (dl) => dl.accept());
+  require('../lib/ask.cjs').accept(p);
   const nb = await p.locator('.list-item button[aria-label="Supprimer"]').count();
   await p.locator('.list-item button[aria-label="Supprimer"]').first().click(); await p.waitForTimeout(400);
   ok(await p.locator('.list-item button[aria-label="Supprimer"]').count() === nb - 1, 'tentative supprimée');

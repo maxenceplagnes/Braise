@@ -17,7 +17,7 @@ const fmt = (v, d = 1) => (v == null || isNaN(v) ? '—' : (Math.round(v * 10 **
 const shortDate = (d) => { const x = parseDay(d); return `${x.getDate()}/${x.getMonth() + 1}`; };
 const longDate = (d) => parseDay(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
-function subjectsOf(s) {
+export function subjectsOf(s) {
   const base = s.kv.subjects.map((x) => ({ id: x.id, name: x.name, color: x.color }));
   for (const id of ['maths', 'physique', 'anglais', 'francais', 'si']) if (!base.some((x) => x.id === id)) base.push({ id, name: SUBJECT_INFO[id]?.label || id, color: { francais: '#c0607a', si: '#5f7f99' }[id] || '#8a8f9c' });
   // matières venues de Pronote (informatique, LV2, EPS…)
@@ -32,7 +32,7 @@ export function allGrades(s, withColles = true) {
   const colles = withColles ? (s.kv.colles || []).filter((c) => !c.deleted && c.kind === 'real' && c.score20 != null).map((c) => ({ id: c.id, subject: c.subject, date: c.date, title: c.title, v20: c.score20, kind: 'colle', coef: 1, src: 'colle' })) : [];
   return [...ds, ...colles].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
-const avg = (list) => {
+export const avg = (list) => {
   const w = list.reduce((a, g) => a + (g.coef || 1), 0);
   return w ? list.reduce((a, g) => a + g.v20 * (g.coef || 1), 0) / w : null;
 };
@@ -98,6 +98,7 @@ export function Grades({ query }) {
           ))}
         </div>
       )}
+      <a class="card click row mk-link" href="#/resultats"><span class="tile-ic"><Glyph e="🏆" /></span><div class="grow"><b>Mes résultats</b><div class="small muted">DS, colles, moyennes et rang au même endroit</div></div><Icon name="chevron" size={16} /></a>
       <GradeSimulator all={all} per={per} subs={subs} open={query?.get('sim') === '1'} />
       <a class="card click row mk-link" href="#/erreurs"><span class="tile-ic"><Glyph e="📓" /></span><div class="grow"><b>Carnet d’erreurs</b><div class="small muted">Tes erreurs à ne plus refaire, à relire avant chaque DS</div></div><Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} /></a>
       {all.length >= 2 && <div class="card"><GradeChart grades={all} subjOf={subjOf} /></div>}
@@ -111,7 +112,7 @@ export function Grades({ query }) {
           {all.slice().reverse().map((g) => {
             const sj = subjOf(g.subject);
             return (
-              <button class="list-item grade-row" onClick={() => (g.src === 'grade' ? setEdit(g) : (location.hash = `#/colles?tab=suivi`))}>
+              <button class="list-item grade-row" onClick={() => (g.src === 'grade' ? setEdit(g) : (location.hash = `#/colles?s=suivi`))}>
                 <SubjIco subj={sj} size={28} />
                 <div class="grow" style={{ minWidth: 0 }}>
                   <div class="small art-title">{g.title || `${kindLabel(g.kind)} de ${sj.name.toLowerCase()}`}</div>
@@ -198,8 +199,9 @@ function GradeSimulator({ all, per, subs, open: open0 }) {
 }
 
 /** Courbe des notes sur 20, une couleur par matière. */
-function GradeChart({ grades, subjOf, height = 170 }) {
-  const W = 640, padL = 28, padR = 10, padT = 10, padB = 22;
+export function GradeChart({ grades, subjOf, height = 170 }) {
+  const W = window.innerWidth < 700 ? 360 : 640, padL = 28, // sur téléphone, un dessin plus étroit garde des chiffres lisibles
+    padR = 10, padT = 10, padB = 22;
   const days = grades.map((g) => parseDay(g.date).getTime());
   const t0 = Math.min(...days), t1 = Math.max(...days, t0 + 86400000);
   const x = (d) => padL + ((parseDay(d).getTime() - t0) / (t1 - t0)) * (W - padL - padR);
@@ -220,7 +222,7 @@ function GradeChart({ grades, subjOf, height = 170 }) {
             </g>
           );
         })}
-        {[...new Set(ticks)].map((d) => <text x={x(d)} y={height - 5} class="viz-tick" text-anchor="middle">{shortDate(d)}</text>)}
+        {[...new Set(ticks)].filter((d, i, l) => !i || i === l.length - 1 || (x(d) - x(l[0]) > 40 && x(l[l.length - 1]) - x(d) > 40)).map((d) => <text x={x(d)} y={height - 5} class="viz-tick" text-anchor="middle">{shortDate(d)}</text>)}
       </svg>
       <div class="legend">{[...bySubj.keys()].map((id) => <span class="tiny"><i style={{ background: subjOf(id).color }} />{subjOf(id).name}</span>)}<span class="tiny faint">● DS · ○ colle</span></div>
     </>

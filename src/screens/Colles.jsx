@@ -1,12 +1,12 @@
 // Onglet « Colle » : maths (programme de la semaine, démonstrations, exercices),
 // physique (chapitres au choix), anglais (articles d'actualité), français (textes de réflexion) et suivi.
 // Les autres outils (épreuves, QCM, gammes, méthodes…) sont rangés par matière dans Outils.
+import { progName } from '../lib/labels.js';
 import { useTabBar } from '../lib/tabBar.js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   useStore, programmes, programmeById, programmeChapters, setProgrammeChapters, importProgrammePdf,
-  saveProgramme, deleteProgramme, saveColle, updateSettings, toast,
-} from '../lib/store.js';
+  saveProgramme, deleteProgramme, saveColle, updateSettings, toast, undoable } from '../lib/store.js';
 import { currentProgramme, demoHistory, demoLevel, isNextWeek } from '../lib/sciColle.js';
 import { matchTopics, bankProgramme } from '../lib/courseQuestion.js';
 import { db } from '../lib/db.js';
@@ -26,7 +26,6 @@ import { plural } from '../lib/recap.js';
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const short = (d) => { if (!d) return ''; const [, m, j] = d.split('-').map(Number); return `${j} ${MONTHS[m - 1]}`; };
 export const weekLabel = (p) => (p.from && p.to ? `du ${short(p.from)} au ${short(p.to)}` : '');
-export const progName = (p) => `${p.num ? `Colle ${p.num}` : 'Programme'}`;
 const LEVEL = { new: ['new', 'À voir'], due: ['due', 'Pas sue'], learning: ['learning', 'Hésitante'], mastered: ['mastered', 'Sue'] };
 
 /** Matières à colle hors maths et anglais (pas d'informatique : il n'y a pas de colle d'info en MPSI). */
@@ -281,7 +280,7 @@ export function ProgrammePage({ id }) {
         )}
       </div>
 
-      <button class="btn ghost danger small" style={{ alignSelf: 'flex-start' }} onClick={() => { if (confirm(builtin ? 'Masquer ce programme ?' : 'Supprimer ce programme ?')) { deleteProgramme(prog.id); location.hash = back; } }}>
+      <button class="btn ghost danger small" style={{ alignSelf: 'flex-start' }} onClick={() => { undoable(builtin ? 'Programme masqué' : 'Programme supprimé', () => deleteProgramme(prog.id), { blobs: [prog.id] }); location.hash = back; }}>
         <Icon name="trash" size={15} /> {builtin ? 'Masquer ce programme' : 'Supprimer ce programme'}
       </button>
 

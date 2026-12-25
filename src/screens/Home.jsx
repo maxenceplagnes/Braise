@@ -1,23 +1,24 @@
-import { useState } from 'preact/hooks';
-import { useStore, planStatus, planBySubject, addExtraToPlan, deckStats, programmes, toast, gradeRescue, setGradeRescue } from '../lib/store.js';
+import { useState, useRef, useEffect } from 'preact/hooks';
+import { useStore, planStatus, planBySubject, addExtraToPlan, deckStats, programmes, toast } from '../lib/store.js';
 import { statusOf } from '../lib/srs.js';
-import { UpcomingCard, PlanningSetupCard } from './Planning.jsx';
+import { UpcomingCard, PlanningSetupCard } from '../components/Upcoming.jsx';
 import { planningEvents } from '../lib/planning.js';
 import { InstallPrompt } from '../components/Install.jsx';
 import { ClassDocsCard } from './Account.jsx';
 import { MistakesBeforeDs } from './Mistakes.jsx';
+import { RescueCard } from '../components/Rescue.jsx';
+import { NewsCard } from '../components/NewsCard.jsx';
 import { DsPrepCard } from '../components/DsPrep.jsx';
 import { SyncFiles } from '../components/SyncFiles.jsx';
 import { useInstall } from '../lib/install.js';
 import { Flame } from '../components/Flame.jsx';
-import { Ring } from '../components/Ring.jsx';
 import { Stars } from '../components/Stars.jsx';
 import { openSearch } from '../components/Search.jsx';
 import { WeakHome } from './Weak.jsx';
 import { startTour, tourDone } from '../components/Tour.jsx';
 import { useFocus, mmss, remaining } from '../lib/focus.js';
 import { Icon, Glyph } from '../components/Icon.jsx';
-import { HxPill } from './Shop.jsx';
+import { HxPill } from '../components/Hx.jsx';
 import { equipped } from '../lib/shop.js';
 import { flameTier, FLAME_TIERS, levelFor } from '../lib/game.js';
 import { addDays, dayKey, longToday, parseDay, diffDays, prettyDay } from '../lib/dates.js';
@@ -34,40 +35,6 @@ function greeting() {
   if (h < 12) return 'Bonjour';
   if (h < 18) return 'Bon après-midi';
   return 'Bonsoir';
-}
-
-/** Rattrapage après un DS raté : rappel des chapitres qui remontent dans les révisions. */
-function RescueCard() {
-  const s = useStore();
-  const list = (s.kv.grades || []).map((g) => ({ g, r: gradeRescue(g, s) })).filter((x) => x.r)
-    .sort((a, b) => (a.g.date < b.g.date ? 1 : -1)).slice(0, 2);
-  if (!list.length) return null;
-  const subjName = (id) => s.kv.subjects.find((x) => x.id === id)?.name || id;
-  const fmt = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
-  return list.map(({ g, r }) => {
-    const title = g.title || `DS de ${subjName(g.subject).toLowerCase()}`;
-    const names = r.chapters.map((k) => s.library.chapterMap.get(k)).filter(Boolean).map((c) => `${c.label}${c.title ? ` (${c.title})` : ''}`);
-    const end = parseDay(r.until).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
-    return (
-      <div class="card rescue-card">
-        <div class="row" style={{ alignItems: 'flex-start', gap: 12 }}>
-          <span class="tile-ic"><Glyph e="🔁" /></span>
-          <div class="grow" style={{ minWidth: 0 }}>
-            <b>Rattrapage · {title} ({fmt(r.v20)}/20)</b>
-            <div class="small muted">{names.length
-              ? <>{names.join(', ')} {names.length > 1 ? 'remontent' : 'remonte'} en priorité dans ta séance du jour et tes cartes, jusqu’au {end}.</>
-              : <>Indique les chapitres du DS : ils remonteront en priorité dans ta séance du jour et tes cartes.</>}</div>
-          </div>
-        </div>
-        <div class="row wrap" style={{ gap: 6, marginTop: 10 }}>
-          {names.length
-            ? <><a class="btn primary small" href="#/session">Séance du jour</a><a class="btn outline small" href={`#/review/${encodeURIComponent(g.subject)}`}>Cartes</a></>
-            : <a class="btn primary small" href={`#/stats?tab=grades&edit=${encodeURIComponent(g.id)}`}>Choisir les chapitres</a>}
-          <button class="btn ghost small" onClick={() => { setGradeRescue(g.id, 'off'); toast({ icon: '🔁', title: 'Rattrapage arrêté', text: 'Tu peux le relancer depuis la note (Stats → Notes).' }); }}>Arrêter</button>
-        </div>
-      </div>
-    );
-  });
 }
 
 /** Dimanche soir et lundi : le bilan de la semaine est prêt (une fois ouvert ou fermé, il ne revient pas). */
@@ -96,12 +63,9 @@ export function Home() {
   const plan = planStatus();
   const bySubject = planBySubject();
   const today = dayKey();
-  const tier = flameTier(game.streak);
-  const nextTier = FLAME_TIERS.find((t) => t.min > game.streak);
   const frozen = new Set(kv.frozenDays);
   const empty = s.library.exercises.size === 0 && s.cards.size === 0;
   const decks = s.kv.subjects.map((subj) => ({ subj, c: deckStats(subj.id) })).filter((d) => d.c.total > 0);
-  const aliveToday = game.doneToday > 0;
   const install = useInstall();
   const [installHidden, setInstallHidden] = useState(() => localStorage.getItem('braise-install-later') === new Date().toDateString());
   // événements du jour (colles, DS…) : petite pastille sur le bouton du planning
@@ -121,9 +85,7 @@ export function Home() {
         </div>
         <div class="row" style={{ gap: 8 }}>
           {!kv.settings.sober && <HxPill />}
-          {!kv.settings.sober && <a class="freeze-pill" href="#/shop?freeze=1" title="Gels de série : protègent ta flamme si tu rates un jour (achetables à la boutique)">
-            <Icon name="snow" size={16} /> {game.freezes}
-          </a>}
+          <button class="btn icon theme-btn mobile-only search-btn" onClick={openSearch} aria-label="Rechercher" title="Rechercher"><Icon name="search" size={19} stroke={2.1} /></button>
           <a class="btn icon theme-btn mobile-only stats-btn" href="#/stats" aria-label="Statistiques" title="Statistiques"><Icon name="chart" size={19} stroke={2.1} /></a>
           <a class="btn icon theme-btn mobile-only" href="#/settings" aria-label="Réglages" title="Réglages"><Icon name="gear" size={19} /></a>
           <a class="btn icon theme-btn cal-btn" href="#/planning" aria-label="Planning" title="Planning">
@@ -133,52 +95,24 @@ export function Home() {
         </div>
       </div>
 
-      <button class="m-search mobile-only" onClick={openSearch} aria-label="Rechercher"><Icon name="search" size={18} /> Chapitre, exercice, théorème, mot anglais…</button>
-
-      {install !== 'installed' && !installHidden && (
-        <InstallPrompt variant="card" onDismiss={() => { localStorage.setItem('braise-install-later', new Date().toDateString()); setInstallHidden(true); }} />
-      )}
-
       <SyncFiles compact />
-      <WeekCard />
-      <PlanningSetupCard />
-      <ClassDocsCard />
-      <DsPrepCard />
-      <RescueCard />
-      <MistakesBeforeDs />
 
       {empty ? (
         <>
-          <div class="hero rise">
-        <div class="hero-flame">
-          <Flame streak={game.streak} size={78} dim={!aliveToday && game.streak > 0} />
-          <div class="grow">
-            <div class="streak-num">{game.streak}</div>
-            <div class="streak-label">{game.streak > 1 ? 'jours d’affilée' : 'jour d’affilée'}</div>
-            <div class="small muted" style={{ marginTop: 4 }}>
-              {kv.settings.sober ? (game.streak === 0 ? 'Un exercice ou 5 cartes par jour pour tenir ta série' : `record : ${game.best}\u00a0j`) : game.streak === 0 ? 'Un exercice ou 5 cartes pour rallumer ta flamme' : <>{tier.name}{nextTier && <> · {nextTier.name.toLowerCase()} dans {nextTier.min - game.streak}{'\u00a0'}j</>}</>}
-            </div>
-          </div>
-        </div>
-        {!aliveToday && game.streak > 0 && (
-          <p class="small" style={{ margin: '14px 0 0', color: 'var(--primary)', fontWeight: 700 }}>
-            Fais un exercice (ou révise 5 cartes) aujourd’hui pour garder ta flamme allumée 🔥
-          </p>
-        )}
-        <div class="week">
-          {week.map((d) => {
-            const on = game.active.has(d), ice = frozen.has(d) && !on;
-            return (
-              <div class="d">
-                {LETTERS[parseDay(d).getDay()]}
-                <span class={`dot ${on ? 'on' : ''} ${ice ? 'ice' : ''} ${d === today ? 'today' : ''}`}>
-                  {on ? (kv.settings.sober ? '' : '🔥') : ice ? (kv.settings.sober ? '' : '❄') : ''}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+          <Streak week={week} frozen={frozen} />
+          <Reminders>
+              <RescueCard />
+              <WeekCard />
+              <MistakesBeforeDs />
+              <PlanningSetupCard />
+              <ClassDocsCard />
+              <NewsCard />
+              <TourInvite />
+              {install !== 'installed' && !installHidden && (
+                <InstallPrompt variant="card" onDismiss={() => { localStorage.setItem('braise-install-later', new Date().toDateString()); setInstallHidden(true); }} />
+              )}
+            </Reminders>
+          <DsPrepCard />
           <UpcomingCard />
           <div class="card welcome rise">
             <Flame streak={1} size={56} />
@@ -196,40 +130,22 @@ export function Home() {
       ) : (
         <div class="home-grid">
           <div class="home-main">
-            <div class="hb" style={{ order: 0 }}><div class="hero rise">
-        <div class="hero-flame">
-          <Flame streak={game.streak} size={78} dim={!aliveToday && game.streak > 0} />
-          <div class="grow">
-            <div class="streak-num">{game.streak}</div>
-            <div class="streak-label">{game.streak > 1 ? 'jours d’affilée' : 'jour d’affilée'}</div>
-            <div class="small muted" style={{ marginTop: 4 }}>
-              {kv.settings.sober ? (game.streak === 0 ? 'Un exercice ou 5 cartes par jour pour tenir ta série' : `record : ${game.best}\u00a0j`) : game.streak === 0 ? 'Un exercice ou 5 cartes pour rallumer ta flamme' : <>{tier.name}{nextTier && <> · {nextTier.name.toLowerCase()} dans {nextTier.min - game.streak}{'\u00a0'}j</>}</>}
-            </div>
-          </div>
-        </div>
-        {!aliveToday && game.streak > 0 && (
-          <p class="small" style={{ margin: '14px 0 0', color: 'var(--primary)', fontWeight: 700 }}>
-            Fais un exercice (ou révise 5 cartes) aujourd’hui pour garder ta flamme allumée 🔥
-          </p>
-        )}
-        <div class="week">
-          {week.map((d) => {
-            const on = game.active.has(d), ice = frozen.has(d) && !on;
-            return (
-              <div class="d">
-                {LETTERS[parseDay(d).getDay()]}
-                <span class={`dot ${on ? 'on' : ''} ${ice ? 'ice' : ''} ${d === today ? 'today' : ''}`}>
-                  {on ? (kv.settings.sober ? '' : '🔥') : ice ? (kv.settings.sober ? '' : '❄') : ''}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div></div>
-            {!kv.settings.sober && <div class="hb" style={{ order: 0 }}><MascotCard /></div>}
-            <TourInvite />
-            <div class="hb" style={{ order: 2 }}><DayPlan plan={plan} bySubject={bySubject} /></div>
-
+            <div class="hb" style={{ order: 0 }}><NowCard plan={plan} bySubject={bySubject} decks={decks} /></div>
+            <div class="hb" style={{ order: 1 }}><DsPrepCard /></div>
+            <div class="hb" style={{ order: 2 }}><Reminders>
+              <RescueCard />
+              <WeekCard />
+              <MistakesBeforeDs />
+              <PlanningSetupCard />
+              <ClassDocsCard />
+              <NewsCard />
+              <TourInvite />
+              {install !== 'installed' && !installHidden && (
+                <InstallPrompt variant="card" onDismiss={() => { localStorage.setItem('braise-install-later', new Date().toDateString()); setInstallHidden(true); }} />
+              )}
+            </Reminders></div>
+            <div class="hb" style={{ order: 2 }}><Streak week={week} frozen={frozen} /></div>
+            {!kv.settings.sober && <div class="hb" style={{ order: 6 }}><MascotCard /></div>}
             {plan.items.length > 0 && (
               <div class="hb" style={{ order: 7 }}>
                 <div class="section-title"><h2>Au programme</h2><span class="small faint">{plan.done}/{plan.total} fait{plan.done > 1 ? 's' : ''}</span></div>
@@ -272,14 +188,14 @@ export function Home() {
                 </div>
               </div>
             )}
-            <div class="hb" style={{ order: 3 }}><WeakHome /></div>
+            <div class="hb" style={{ order: 7 }}><WeakHome /></div>
             <div class="hb desk-block" style={{ order: 8 }}><WeekActivity logs={s.logs} today={today} /></div>
             <div class="hb desk-block" style={{ order: 9 }}><Mastery /></div>
           </div>
 
           <aside class="home-side">
-            <div class="hb" style={{ order: 1 }}><UpcomingCard /></div>
-            {!kv.settings.sober && <div class="hb" style={{ order: 4 }}><Challenges ch={s.challenges} today={today} /></div>}
+            <div class="hb" style={{ order: 4 }}><UpcomingCard /></div>
+            {!kv.settings.sober && <div class="hb" style={{ order: 8 }}><Challenges ch={s.challenges} today={today} /></div>}
             {(() => {
               const cur = currentProgramme(programmes('maths'), today);
               if (!cur || !cur.from || diffDays(cur.from, today) > 7 || diffDays(today, cur.to) > 0) return null;
@@ -298,7 +214,7 @@ export function Home() {
               const done = new Set((kv.colles || []).map((c) => c.articleId));
               const a = s.news.articles.find((x) => !done.has(x.id)) || s.news.articles[0];
               return (
-                <div class="hb" style={{ order: 6 }}>
+                <div class="hb" style={{ order: 9 }}>
                   <div class="section-title"><h2>Article du jour</h2><a class="small" href="#/colles?s=anglais">Colles d’anglais</a></div>
                   <a class="card click art-day" href={`#/colle/${encodeURIComponent(a.id)}`}>
                     <div class="tiny faint"><Glyph e="🇬🇧" /> {a.source} · {a.words} mots · {Math.max(1, Math.round(a.words / 200))} min</div>
@@ -341,50 +257,87 @@ function MascotCard() {
   );
 }
 
-/** Séance du jour, matière par matière ; on peut toujours en faire plus. */
-function DayPlan({ plan, bySubject }) {
-  const allDone = plan.total > 0 && plan.done >= plan.total;
+/** « À faire maintenant » : la séance du jour d'abord, puis les cartes, puis du rab. */
+function NowCard({ plan, bySubject, decks }) {
+  const s = useStore();
+  const left = Math.max(0, plan.total - plan.done);
+  const cards = decks.reduce((t, d) => t + d.c.todo, 0);
+  const next = decks.find((d) => d.c.todo > 0);
   const more = (n, sid) => {
     const got = addExtraToPlan(n, sid);
     if (got) location.hash = sid ? `#/session?s=${encodeURIComponent(sid)}` : '#/session';
     else toast({ icon: '📭', title: 'Plus rien en réserve', text: 'Active d’autres chapitres ou importe de nouvelles fiches.' });
   };
+  // durée : temps médian passé par exercice (10 min sans historique), 10 s par carte
+  const times = s.logs.filter((l) => !l.cardId && l.durationSec > 30).slice(-40).map((l) => l.durationSec).sort((a, b) => a - b);
+  const perEx = times.length >= 5 ? Math.min(1800, times[times.length >> 1]) : 600;
+  const sec = left * perEx + cards * 10, min = sec < 300 ? Math.ceil(sec / 60) : Math.round(sec / 300) * 5;
+  const pl = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+  const cardsHref = next && (next.subj.id === 'anglais' ? '#/deck/anglais' : `#/review/${encodeURIComponent(next.subj.id)}`);
+  const title = left && cards ? `${pl(left, 'exercice')} et ${pl(cards, 'carte')}` : left ? pl(left, 'exercice') : cards ? `${pl(cards, 'carte')} à réviser` : plan.total ? 'Tout est fait pour aujourd’hui' : 'Rien de prévu';
   return (
-    <div class="card goal-card rise">
-      <div class="goal-top">
-        <Ring value={plan.total ? plan.done / plan.total : 0}>
-          <span style={{ fontSize: 'var(--fs-lg)' }}>{plan.done}/{plan.total}</span>
-        </Ring>
-        <div class="grow">
-          <h3>{allDone ? 'Séance terminée 🎉' : plan.done ? 'Continue sur ta lancée' : 'Ta séance du jour'}</h3>
-          <div class="small muted" style={{ margin: '2px 0 12px' }}>
-            {allDone ? 'Objectif atteint ! Tu peux continuer autant que tu veux.' : plan.total ? `${plan.total - plan.done} exercice${plan.total - plan.done > 1 ? 's' : ''} t’attend${plan.total - plan.done > 1 ? 'ent' : ''}${plan.extraDone ? ` · +${plan.extraDone} fait${plan.extraDone > 1 ? 's' : ''} en plus` : ''}` : 'Rien de prévu : active un chapitre dans la bibliothèque.'}
-          </div>
-          <div class="row wrap" style={{ gap: 8 }}>
-            {!allDone && plan.total > 0 && <a class="btn primary" href="#/session"><Icon name="play" size={18} fill stroke={0} /> {plan.done ? 'Continuer' : 'Commencer'}</a>}
-            {plan.total > 0 && (
-              <button class={`btn ${allDone ? 'primary' : 'outline'} small`} onClick={() => more(allDone ? 3 : 1)} title="En plus de l’objectif du jour">
-                <Icon name="plus" size={16} /> {allDone ? '3 de plus' : 'Un de plus'}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-      {bySubject.length > 1 && (
-        <div class="subj-plan">
-          {bySubject.map(({ subj, done, total }) => (
-            <div class="sp-row">
-              <SubjIco subj={subj} size={24} />
-              <b class="small grow">{subj.short || subj.name}</b>
-              <span class="meter-sm"><i style={{ width: `${total ? (done / total) * 100 : 0}%`, background: subj.color }} /></span>
-              <span class="tiny sp-n">{done}/{total}</span>
-              {done < total
-                ? <a class="btn small outline sp-go" href={`#/session?s=${encodeURIComponent(subj.id)}`}>{done ? 'Continuer' : 'Go'}</a>
-                : <button class="btn small ghost sp-go" onClick={() => more(1, subj.id)} title={`Un exercice de ${subj.name} en plus`}><Icon name="plus" size={14} /> 1</button>}
-            </div>
-          ))}
+    <section class={`now-card rise ${left || cards ? '' : 'ok'}`} aria-label="À faire maintenant">
+      <div class="now-eb">{left ? 'À faire maintenant' : cards ? 'Il reste tes cartes' : 'Séance du jour'}</div>
+      <h2>{title}</h2>
+      <p>{left || cards ? <>environ {min} min{plan.done > 0 && <> · {pl(plan.done, 'exercice')} déjà fait{plan.done > 1 ? 's' : ''}</>}</>
+        : plan.total ? 'Bravo. Tu peux t’arrêter là, ou continuer autant que tu veux.' : 'Active un chapitre dans tes fiches pour recevoir des exercices.'}</p>
+      {plan.total > 0 && left > 0 && <div class="now-bar" role="img" aria-label={`${plan.done} sur ${plan.total} exercices faits`}><i style={{ width: `${(plan.done / plan.total) * 100}%` }} /></div>}
+      {left ? <a class="now-go" href="#/session"><Icon name="play" size={18} fill stroke={0} /> {plan.done ? 'Continuer la séance' : 'Commencer la séance'}</a>
+        : cards ? <a class="now-go" href={cardsHref}><Icon name="cards" size={18} /> Réviser mes cartes</a>
+          : plan.total ? <button class="now-go" onClick={() => more(3)}><Icon name="plus" size={18} /> 3 exercices de plus</button>
+            : <a class="now-go" href="#/library"><Icon name="book" size={18} /> Ouvrir mes fiches</a>}
+      {bySubject.length > 0 && (
+        <div class="now-subj">
+          {bySubject.map(({ subj, done, total }) => (done < total
+            ? <a href={`#/session?s=${encodeURIComponent(subj.id)}`} aria-label={`Séance de ${subj.name}, ${done} sur ${total}`}><i style={{ background: subj.color }} /> {subj.short || subj.name} <b>{done}/{total}</b></a>
+            : <button onClick={() => more(1, subj.id)} title={`Un exercice de ${subj.name} en plus`}><Icon name="check" size={14} stroke={3} /> {subj.short || subj.name} <b>+1</b></button>))}
+          {left > 0 && <button onClick={() => more(1)} title="En plus de l’objectif du jour"><Icon name="plus" size={14} /> Un de plus</button>}
         </div>
       )}
+    </section>
+  );
+}
+
+/** La série, sur une ligne : flamme, jours de la semaine, gels. */
+function Streak({ week, frozen }) {
+  const { game, kv, today } = useStore();
+  const alive = game.doneToday > 0;
+  const tier = flameTier(game.streak), next = FLAME_TIERS.find((t) => t.min > game.streak);
+  return (
+    <div class="hero streak-line rise" title={next ? `${tier.name} · ${next.name.toLowerCase()} dans ${next.min - game.streak} j` : tier.name}>
+      <Flame streak={game.streak} size={44} dim={!alive && game.streak > 0} />
+      <div class="sl-n"><b>{game.streak}</b> {game.streak > 1 ? 'jours' : 'jour'}
+        <span>{game.streak === 0 ? 'rallume ta flamme' : alive ? 'flamme allumée' : 'à garder aujourd’hui'}</span></div>
+      <div class="week">
+        {week.map((d) => {
+          const on = game.active.has(d), ice = frozen.has(d) && !on;
+          return <div class="d">{LETTERS[parseDay(d).getDay()]}<span class={`dot ${on ? 'on' : ''} ${ice ? 'ice' : ''} ${d === today ? 'today' : ''}`}>{on ? <Icon name="check" size={12} stroke={3.4} /> : ice ? <Icon name="snow" size={12} /> : ''}</span></div>;
+        })}
+      </div>
+      <a class="freeze-pill" href="#/shop?freeze=1" title="Gels de série : protègent ta flamme si tu rates un jour (achetables à la boutique)"><Icon name="snow" size={15} /> {game.freezes}</a>
+    </div>
+  );
+}
+
+/** Les rappels tiennent sur une ligne ; un appui les déplie. Compte les cartes réellement affichées. */
+function Reminders({ children }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [names, setNames] = useState([]);
+  useEffect(() => {
+    const read = () => setNames((old) => { const n = [...ref.current.children].map((c) => (c.querySelector('b, h3')?.textContent || 'Rappel').trim()); return n.join('|') === old.join('|') ? old : n; });
+    read();
+    const mo = new MutationObserver(read); mo.observe(ref.current, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, []);
+  return (
+    <div class={`reminders ${names.length ? '' : 'none'}`}>
+      <button class="rem-line" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="bell" size={18} />
+        <span class="grow"><b>{names.length} rappel{names.length > 1 ? 's' : ''}</b> · {names.join(' · ')}</span>
+        <Icon name="chevron" size={16} style={{ transform: open ? 'rotate(-90deg)' : 'rotate(90deg)' }} />
+      </button>
+      <div class="rem-body" ref={ref} hidden={!open}>{children}</div>
     </div>
   );
 }
@@ -516,7 +469,6 @@ function TourInvite() {
   if (hidden || isNew || tourDone()) return null;
   const later = () => { localStorage.setItem('braise-tour-invite', '1'); setHidden(true); };
   return (
-    <div class="hb" style={{ order: 1 }}>
       <div class="card tint tour-invite">
         <span class="ti-ic"><Glyph e="🧭" /></span>
         <div class="grow"><b>Découvre tout Epsilon en 2 minutes</b><div class="small muted">Visite guidée de toutes les fonctionnalités.</div></div>
@@ -525,6 +477,5 @@ function TourInvite() {
           <button class="btn primary small" onClick={() => { later(); startTour(); }}>Lancer</button>
         </div>
       </div>
-    </div>
   );
 }

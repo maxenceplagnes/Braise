@@ -3,7 +3,7 @@
 // prise de notes par document, compteur de mots, vérifications automatiques, grille de
 // correction, corrigé (idées clés, problématique, plan) et correction par Gemini.
 import { useMemo, useState } from 'preact/hooks';
-import { useStore, saveSynthese, deleteSynthese, addMistake, toast } from '../lib/store.js';
+import { useStore, saveSynthese, deleteSynthese, addMistake, toast, undoable } from '../lib/store.js';
 import { SYN_DOSSIERS, SYN_BY_ID, SYN_FORMATS, SYN_METHOD, REPORTING_VERBS, LINKERS } from '../data/syntheses.js';
 import { checkSynthese, countWords, SYN_GRID } from '../lib/synthese.js';
 import { getGeminiKey, correctSynthese } from '../lib/gemini.js';
@@ -342,7 +342,7 @@ function Result({ id }) {
       {showDocs && d.docs.map((x) => <Doc doc={x} />)}
       <div class="row wrap" style={{ gap: 8 }}>
         <a class="btn outline" href={`#/synthese/d/${d.id}?f=${it.format}`}><Icon name="refresh" size={16} /> Refaire</a>
-        <button class="btn ghost" onClick={() => { if (confirm('Supprimer cette synthèse ?')) { deleteSynthese(it.id); location.hash = '#/synthese'; } }}><Icon name="trash" size={16} /> Supprimer</button>
+        <button class="btn ghost" onClick={() => { undoable('Synthèse supprimée', () => deleteSynthese(it.id)); location.hash = '#/synthese'; }}><Icon name="trash" size={16} /> Supprimer</button>
       </div>
     </div>
   );

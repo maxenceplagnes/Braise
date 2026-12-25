@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { useSheetDrag } from '../lib/gestures.js';
 import { Glyph } from './Icon.jsx';
-import { getState } from '../lib/store.js';
+import { getState, dropToast } from '../lib/store.js';
 import { equipped } from '../lib/shop.js';
 import { useStore } from '../lib/store.js';
 
@@ -16,6 +16,7 @@ export function Toasts() {
             <b>{t.title}</b>
             {t.text && <div class="small muted">{t.text}</div>}
           </div>
+          {t.action && <button class="btn small outline toast-act" onClick={(e) => { e.stopPropagation(); dropToast(t.id); t.action.run(); }}>{t.action.label}</button>}
         </div>
       ))}
     </div>

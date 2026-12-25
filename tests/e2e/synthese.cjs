@@ -22,7 +22,7 @@ const para = (n, w) => Array.from({ length: n }, (_, i) => w[i % w.length]).join
   const p = await c.newPage();
   p.on('pageerror', (e) => { console.log('PAGEERROR', e.message); fails++; });
   p.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 200)); });
-  p.on('dialog', (d) => d.accept());
+  require('../lib/ask.cjs').accept(p);
   await p.goto(U); await p.waitForTimeout(800);
 
   await p.goto(U + '#/outils?s=anglais'); await p.waitForTimeout(1200);

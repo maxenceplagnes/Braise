@@ -1,3 +1,4 @@
+import { askDelete } from '../lib/ask.js';
 import { mascotName } from '../components/Mascot.jsx';
 import { SyncFiles } from '../components/SyncFiles.jsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -75,7 +76,7 @@ export function Settings({ query }) {
       <a class="card click row fb-link" style={{ gap: 12 }} href="#/avis"><span class="ti-ic"><Glyph e="💬" /></span><div class="grow"><b>Donner mon avis · signaler un bug</b><div class="small muted">Ton message arrive directement chez le créateur d’Epsilon</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
       <a class="card click row" style={{ gap: 12 }} href="#/shop"><img src="./hx-coin.png" width="34" height="34" alt="" /><div class="grow"><b>Boutique</b><div class="small muted">Couleurs, flammes, fonds, titres… avec tes HX</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
         </div>
-        <p class="tiny faint center" style={{ marginTop: 26 }}>Epsilon · v{APP_VERSION} · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
+        <p class="tiny faint center" style={{ marginTop: 26 }}><a href="#/nouveautes">Quoi de neuf</a><br />Epsilon · v{APP_VERSION} · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
       </div>
     );
   }
@@ -357,7 +358,7 @@ export function Settings({ query }) {
             catch (err) { toast({ icon: '⚠️', title: 'Import impossible', text: err.message }); }
           }} />
         </div>
-        <button class="btn danger ghost small" style={{ alignSelf: 'flex-start' }} onClick={() => confirm('Effacer toutes les données de cet appareil ?') && resetAll()}>
+        <button class="btn danger ghost small" style={{ alignSelf: 'flex-start' }} onClick={() => askDelete('Effacer toutes les données de cet appareil ? Fiches, cartes, notes et progression : ce qui n’est pas sur ton compte sera perdu.', resetAll, 'Tout effacer')}>
           <Icon name="trash" size={16} /> Tout effacer sur cet appareil
         </button>
       </div>

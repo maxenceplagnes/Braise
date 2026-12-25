@@ -1,4 +1,5 @@
 // Un article : texte (mots utiles surlignés), fiche de colle générée, simulation chronométrée.
+import { ask } from '../lib/ask.js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, findArticle, addVocab, hasWord, saveColle, saveColleAudio, toast } from '../lib/store.js';
 import { buildColle } from '../lib/colle.js';
@@ -6,7 +7,8 @@ import { THEME_BY_ID } from '../data/vocab.js';
 import { dayKey } from '../lib/dates.js';
 import { Icon, Back } from '../components/Icon.jsx';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
-import { SpeakBtn, WordEditor, colleSheet, fmt } from './English.jsx';
+import { colleSheet, fmt } from './English.jsx';
+import { SpeakBtn, WordEditor } from '../components/WordEditor.jsx';
 import { readAloud, canSpeak } from '../lib/speech.js';
 import { printArticle } from '../components/PrintDocs.jsx';
 import { safeHref } from '../lib/safe.js';
@@ -449,7 +451,7 @@ function ColleRun({ article, built, onExit }) {
     return (
       <div>
         <div class="session-top timer-top">
-          <button class="btn icon ghost" onClick={() => confirm('Arrêter la simulation ?') && onExit()} aria-label="Quitter"><Icon name="close" /></button>
+          <button class="btn icon ghost" onClick={() => ask('Arrêter la simulation ?', { yes: 'Arrêter', no: 'Continuer', danger: true }, onExit)} aria-label="Quitter"><Icon name="close" /></button>
           <div class="grow">
             <TimeLabel hide={hideT} onToggle={toggleT} over={prepDone}>{prepDone ? `+${fmt(el - prepTotal)}` : fmt(left)}</TimeLabel>
             <div class="seg-track">{sheet.prep.map((x, i) => <span style={{ flexGrow: x.min }} class={i < phase || prepDone ? 'done' : i === phase ? 'on' : ''}><i style={i === phase && !prepDone ? { width: `${(1 - phaseLeft / (x.min * 60)) * 100}%` } : null} /></span>)}</div>
@@ -474,7 +476,7 @@ function ColleRun({ article, built, onExit }) {
     return (
       <div>
         <div class="session-top timer-top">
-          <button class="btn icon ghost" onClick={() => confirm('Arrêter la simulation ?') && (rec.stop(), onExit())} aria-label="Quitter"><Icon name="close" /></button>
+          <button class="btn icon ghost" onClick={() => ask('Arrêter la simulation ?', { yes: 'Arrêter', no: 'Continuer', danger: true }, () => { rec.stop(); onExit(); })} aria-label="Quitter"><Icon name="close" /></button>
           <div class="grow">
             <TimeLabel hide={hideT} onToggle={toggleT} over={!inTalk && el > total}>{fmt(el)} / {fmt(total)}</TimeLabel>
             <div class="seg-track">{sheet.talk.map((x, i) => <span style={{ flexGrow: x.sec }} class={i < part ? 'done' : i === part ? 'on' : ''}><i style={i === part ? { width: `${Math.min(100, ((el - partStart) / x.sec) * 100)}%` } : null} /></span>)}</div>

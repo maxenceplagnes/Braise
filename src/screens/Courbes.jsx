@@ -1,5 +1,6 @@
 // Duel de courbes : jeu de tir avec des fonctions, contre Epsi, à plusieurs sur
 // un même appareil ou en ligne avec la classe (salle de jeu = un document de quiz).
+import { ask } from '../lib/ask.js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as sync from '../lib/sync.js';
 import { useStore, getState, addGame, toast } from '../lib/store.js';
@@ -723,8 +724,8 @@ function DuelGame({ doc, players, code, uid, onBack }) {
     setSending(true);
     sync.answerQuiz(code, doc.id, uid, `${R}:${duel.turn}`, { ...shot, at: Date.now() }).catch((e) => { setSending(false); failOnline(e); });
   };
-  const quit = () => {
-    if (me >= 0 && !duel.over && !duel.quit[me] && !confirm('Abandonner la partie ?')) return;
+  const quit = async () => {
+    if (me >= 0 && !duel.over && !duel.quit[me] && !await ask('Abandonner la partie ?', { yes: 'Abandonner', no: 'Continuer', danger: true })) return;
     if (me >= 0 && !duel.over && !duel.quit[me]) sync.answerQuiz(code, doc.id, uid, `${R}:quit`, { t: duel.turn, at: Date.now() }).catch(() => {});
     onBack();
   };

@@ -2,7 +2,7 @@
 // avant selon tes chapitres et tes exercices ratés, plus les déclics que tu notes
 // toi-même. Tout ce que tu suis revient en révision espacée.
 import { useMemo, useState } from 'preact/hooks';
-import { useStore, saveDeclic, deleteDeclic } from '../lib/store.js';
+import { useStore, saveDeclic, deleteDeclic, undoable } from '../lib/store.js';
 import { METHODES, METHODE_BY_ID } from '../data/methodes.js';
 import { normRef } from '../lib/refCards.js';
 import { dayKey } from '../lib/dates.js';
@@ -91,7 +91,7 @@ function Hub({ subject: s0 }) {
           {mine.filter((d) => !nq || normRef(`${d.quand} ${d.declic}`).includes(nq)).map((d) => (
             <div class="row" style={{ gap: 6, alignItems: 'flex-start' }}>
               <div class="grow"><MethodCard m={{ id: d.id, quand: d.quand, declic: d.declic }} compact /></div>
-              <button class="btn icon ghost small" aria-label="Supprimer ce déclic" onClick={() => { if (confirm('Supprimer ce déclic ?')) deleteDeclic(d.id); }}><Icon name="trash" size={14} /></button>
+              <button class="btn icon ghost small" aria-label="Supprimer ce déclic" onClick={() => { undoable('Déclic supprimé', () => deleteDeclic(d.id)); }}><Icon name="trash" size={14} /></button>
             </div>
           ))}
         </div>

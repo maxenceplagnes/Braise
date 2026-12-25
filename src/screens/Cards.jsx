@@ -1,8 +1,8 @@
+import { ask } from '../lib/ask.js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   useStore, deckStats, deckCards, cardQueue, logCard, previewCardIntervals,
-  saveUserCard, deleteUserCard, editAutoCard, toast, getState, runAiCards, aiCardsOf, hasCourse,
-} from '../lib/store.js';
+  saveUserCard, deleteUserCard, editAutoCard, toast, getState, runAiCards, aiCardsOf, hasCourse, undoable } from '../lib/store.js';
 import { CARD_RATINGS, statusOf } from '../lib/srs.js';
 import { flameTier, CARDS_FOR_DAY } from '../lib/game.js';
 import { inDays, prettyDay } from '../lib/dates.js';
@@ -14,7 +14,7 @@ import { SI_TOPIC } from '../data/si-formules.js';
 import { Sheet, Confetti } from '../components/Toasts.jsx';
 import { MascotSpeech } from '../components/Mascot.jsx';
 import { Flame } from '../components/Flame.jsx';
-import { WordEditor } from './English.jsx';
+import { WordEditor } from '../components/WordEditor.jsx';
 import { CardImportSheet } from '../components/CardImport.jsx';
 import { toolsTabOf } from '../components/ToolsLink.jsx';
 import { CourseBack } from '../components/CourseBack.jsx';
@@ -313,7 +313,7 @@ function CardSheet({ card, onClose, onEdit }) {
             <Icon name="eyeoff" size={16} /> Ne plus proposer
           </button>
         ) : (
-          <button class="btn small outline danger" onClick={() => { if (confirm(card.vocab ? 'Supprimer ce mot (ses deux cartes) ?' : 'Supprimer cette carte ?')) { deleteUserCard(card.wordId || card.id); onClose(); } }}>
+          <button class="btn small outline danger" onClick={() => { undoable(card.vocab ? 'Mot supprimé' : 'Carte supprimée', () => deleteUserCard(card.wordId || card.id)); onClose(); }}>
             <Icon name="trash" size={16} /> Supprimer
           </button>
         )}
@@ -412,7 +412,7 @@ export function AiCardsBar({ subjectId, chKey = null }) {
       <a class="btn small outline ai-go" href="#/settings?p=ia">Ajouter ma clé Gemini</a></>;
   } else {
     body = <><span><Glyph e="✨" /> Questions et réponses rédigées par Gemini à partir de {done.length > 1 ? `tes ${done.length} cours` : 'ton cours'}.</span>
-      {key && <button class="btn small ghost ai-go" onClick={() => confirm(`Faire réécrire les cartes ${chKey ? 'de ce chapitre' : `de ${docs.length > 1 ? `tes ${docs.length} cours` : 'ce cours'}`} par Gemini ? Ta progression est gardée.`) && go(docs, true)}>Réécrire</button>}</>;
+      {key && <button class="btn small ghost ai-go" onClick={() => ask(`Faire réécrire les cartes ${chKey ? 'de ce chapitre' : `de ${docs.length > 1 ? `tes ${docs.length} cours` : 'ce cours'}`} par Gemini ? Ta progression est gardée.`, { yes: 'Réécrire' }, () => go(docs, true))}>Réécrire</button>}</>;
   }
   return (
     <div class={`ai-bar ${missing.length && !running && !busy ? 'todo' : ''}`}>

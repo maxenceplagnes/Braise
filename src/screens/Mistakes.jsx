@@ -2,7 +2,7 @@
 // ajouts à la main), rangées par chapitre, avec les types les plus fréquents, à relire
 // avant un DS et à imprimer.
 import { useState } from 'preact/hooks';
-import { useStore, addMistake, updateMistake, deleteMistake, toast, dsPreps } from '../lib/store.js';
+import { useStore, addMistake, updateMistake, deleteMistake, toast, dsPreps, undoable } from '../lib/store.js';
 import { MISTAKE_TYPES, mistakeType, frequentTypes, byChapter } from '../lib/mistakes.js';
 import { planningEvents } from '../lib/planning.js';
 import { addDays, parseDay, diffDays } from '../lib/dates.js';
@@ -147,7 +147,7 @@ function MistakeItem({ m, onEdit }) {
           : <button class="btn outline small" onClick={() => { updateMistake(m.id, { solved: true }); toast({ icon: '✅', title: 'Erreur réglée', text: 'Retrouve-la dans « Erreurs réglées ».', duration: 2200 }); }}><Icon name="check" size={14} /> Je ne la fais plus</button>}
         {m.exId && <a class="btn ghost small" href={`#/ex/${encodeURIComponent(m.exId)}`}>Refaire l’exercice</a>}
         <button class="btn ghost small" onClick={onEdit} aria-label="Modifier"><Icon name="edit" size={14} /></button>
-        <button class="btn ghost small" onClick={() => { if (confirm('Supprimer cette erreur du carnet ?')) deleteMistake(m.id); }} aria-label="Supprimer"><Icon name="trash" size={14} /></button>
+        <button class="btn ghost small" onClick={() => { undoable('Erreur supprimée', () => deleteMistake(m.id)); }} aria-label="Supprimer"><Icon name="trash" size={14} /></button>
       </div>
     </div>
   );

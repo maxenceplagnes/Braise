@@ -10,7 +10,8 @@ import { statusOf } from '../lib/srs.js';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { SegBar } from '../components/Charts.jsx';
-import { SpeakBtn, WordEditor, BatchSheet } from './English.jsx';
+import { BatchSheet } from './English.jsx';
+import { SpeakBtn, WordEditor } from '../components/WordEditor.jsx';
 import { plural } from '../lib/recap.js';
 
 const ST = [['mastered', 'var(--st-mastered)', 'sues'], ['learning', 'var(--st-learning)', 'en cours'], ['due', 'var(--st-due)', 'à revoir']];
