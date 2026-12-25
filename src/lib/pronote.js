@@ -25,13 +25,13 @@ export function setConf(patch) { localStorage.setItem(KEY, JSON.stringify({ ...c
 // ------------------------------------------------------------ relais
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 /** Le code à coller chez Cloudflare. Il contient l'empreinte de la clé, jamais la clé elle-même. */
-export async function relayCode(source) {
-  const key = conf().draftKey || conf().relay?.key || hex(crypto.getRandomValues(new Uint8Array(24)));
-  setConf({ draftKey: key });
+export async function relayCode(source, sameKey = false) {
+  const key = (sameKey && conf().relay?.key) || conf().draftKey || conf().relay?.key || hex(crypto.getRandomValues(new Uint8Array(24)));
+  if (!sameKey) setConf({ draftKey: key });
   const sum = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
   return source.replace('__EMPREINTE__', sum).replace('__ORIGINE__', location.origin);
 }
-async function viaRelay(relay, body) {
+export async function viaRelay(relay, body) {
   let r, d = null;
   try {
     r = await fetch(relay.url, { method: 'POST', headers: { Authorization: `Bearer ${relay.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000), credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -41,7 +41,7 @@ async function viaRelay(relay, body) {
   try { d = await r.json(); } catch { /* pas notre relais */ }
   if (r.status === 401 && d?.erreur === 'cle') throw new PronoteError('cle', 'Ce relais a été créé avec un autre code. Recopie le code affiché ici, remplace celui de Cloudflare, puis clique sur « Deploy ».');
   if (d?.erreur === 'hote') throw new PronoteError('hote', 'Le Pronote de ton lycée n’est pas hébergé chez Index Éducation : ce relais ne sait pas le joindre.');
-  if (d?.erreur === 'pronote') throw new PronoteError('indispo', 'Pronote ne répond pas. Réessaie plus tard.');
+  if (d?.erreur === 'pronote' || d?.erreur === 'ecolle') throw new PronoteError('indispo', 'Pronote ne répond pas. Réessaie plus tard.');
   if (!d || r.status !== 200) throw new PronoteError('relais', 'Cette adresse n’est pas celle de ton relais, ou son code n’a pas été remplacé par celui d’Epsilon.');
   return d;
 }
@@ -58,7 +58,7 @@ export function shareRelay(on) {
   return setClassLinks(on ? [link, ...rest] : rest, on ? { icon: '🏫', title: 'Relais partagé avec ta classe', text: 'Tes camarades le trouvent dans Réglages → Pronote.', duration: 5000 } : { icon: '🏫', title: 'Relais retiré de la classe' });
 }
 /** Relais de la classe retiré ou remplacé depuis : on n'en change pas sans demander, une autre personne peut l'avoir installé. */
-function checkShared(relay) {
+export function checkShared(relay) {
   if (!relay?.shared) return;
   const s = getState(), cl = s.classroom;
   if (s.kv.settings.classCode && (!cl || cl.cached || cl.error)) return; // pas encore à jour : on ne sait pas

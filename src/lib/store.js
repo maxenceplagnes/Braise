@@ -1311,6 +1311,8 @@ export function savePronote({ weeks, grades }) {
   if (grades) patch.grades = grades;
   if (Object.keys(patch).length) saveKv(patch);
 }
+/** Colles venues d'e-colle, déjà fusionnées avec les tiennes (src/lib/ecolleMap.js). */
+export const saveColles = (colles) => saveKv({ colles });
 /** Carnet d'erreurs : ajout, modification, suppression (douce). */
 export function addMistake(m) {
   const item = { ts: Date.now(), ...m, id: `er:${uid()}`, text: String(m.text || '').trim().slice(0, 400), updatedAt: Date.now() };
@@ -2409,6 +2411,7 @@ export async function importBackup(file) {
 
 export async function resetAll() {
   await db.clear();
+  localStorage.removeItem('braise-ecolle');
   localStorage.removeItem('braise-pronote'); // la connexion à Pronote est effacée avec le reste
   location.reload();
 }

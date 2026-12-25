@@ -153,3 +153,51 @@ test('rythme : une fois par heure, moins après des échecs, jamais si une actio
   assert.equal(due({ ...c, fails: 3 }, 5 * h), false); assert.equal(due({ ...c, errorCode: 'ip' }, 11 * h), false);
   assert.equal(due({ ...c, errorCode: 'refus' }, 99 * h), false); assert.equal(due({ ...c, acc: null }, 99 * h), false);
 });
+
+// ------------------------------------------------------------ e-colle
+const fauxE = createRequire(import.meta.url)('../lib/fauxecolle.cjs');
+const E = await lib('ecolleMap.js');
+const throughE = async (f, d) => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, o) => { const r = f.handle({ url, method: o.method, body: o.body, headers: o.headers }); return new Response(r.text, { status: r.status, headers: r.cookies.map((c) => ['Set-Cookie', c]) }); };
+  try { const r = await worker.fetch(new Request('https://r.test/', { method: 'POST', headers: { Authorization: 'Bearer clef' }, body: JSON.stringify(d) })); return { status: r.status, d: await r.json() }; } finally { globalThis.fetch = real; }
+};
+test('relais e-colle : témoins de session transmis, adresses et témoins inattendus refusés', async () => {
+  const f = fauxE(), B = 'https://joffre.alwaysdata.net', corps = new URLSearchParams({ username: 'eleve1', password: f.opts.pass }).toString();
+  const { d } = await throughE(f, { url: `${B}/app_mobile/connect`, corps });
+  assert.equal(d.temoins.length, 2); assert.ok(d.temoins.every((t) => /^(sessionid|csrftoken)=[0-9a-f]+$/.test(t)));
+  assert.equal((await throughE(f, { url: `${B}/app_mobile/grades`, temoins: d.temoins })).d.statut, 200);
+  assert.equal((await throughE(f, { url: `${B}/app_mobile/grades` })).d.statut, 403);
+  const n = f.calls.length;
+  for (const p of ['/', '/administrateur/', '/app_mobile/messages', '/app_mobile/deletegrade/1', '/eleve/action/note?x=1', '/eleve/action/depotcopie/3']) assert.equal((await throughE(f, { url: B + p, temoins: d.temoins })).status, 403, p);
+  assert.equal((await throughE(f, { url: `${B}/app_mobile/grades`, corps: 'a=1' })).status, 403);
+  for (const t of [['sessionid=a; x=b'], ['autre=12345678'], ['sessionid=abc\r\nX: y']]) assert.equal((await throughE(f, { url: `${B}/app_mobile/grades`, temoins: t })).status, 400);
+  assert.equal(f.calls.length, n, 'rien n’est parti');
+});
+const G = (o) => ({ subject: 'Mathématiques', date: '2026-11-03', who: 'Jeanne DOE', title: 'Suites', abs: false, v: 14, comment: 'Bien', ...o });
+test('e-colle : lecture des notes, absences et dates sans année', () => {
+  assert.deepEqual(E.fromApp([{ subject: 'Physique', date: Date.parse('2026-10-08T00:00:00Z') / 1000, colleur: 'A B', title: null, grade: 0, comment: null }])[0], { subject: 'Physique', date: '2026-10-08', who: 'A B', title: '', abs: false, v: 0, comment: '' });
+  assert.deepEqual([E.ecolleNote(22), E.ecolleNote('Abs'), E.ecolleNote(21), E.ecolleNote('n.n'), E.ecolleNote('12,5'), E.ecolleNote('')].map((x) => [x.abs, x.v]), [[true, null], [true, null], [false, null], [false, null], [false, 12.5], [false, null]]);
+  assert.equal(E.pastDate('mardi 3 novembre', '2027-01-05'), '2026-11-03');
+  assert.equal(E.pastDate('lundi 4 janvier', '2027-01-05'), '2027-01-04');
+  assert.equal(E.pastDate('samedi 1 août', '2027-01-05'), '2026-08-01');
+  assert.equal(E.pastDate('', '2027-01-05'), null);
+});
+test('e-colle : fusion sans doublon, qui respecte ce que tu as écrit', () => {
+  const a = E.mergeColles([], [G(), G({ v: 9 }), G({ abs: true, v: null }), G({ subject: 'Anglais', v: null, comment: '' })], { now: 1 });
+  assert.equal(a.added, 2); assert.equal(new Set(a.list.map((c) => c.id)).size, 2);
+  assert.equal(E.mergeColles(a.list, [G(), G({ v: 9 })]), null, 'rien de neuf');
+  assert.deepEqual(E.mergeColles([], [G()], { now: 1 }).list[0].id, a.list[0].id, 'même identifiant sur un autre appareil');
+  // note corrigée par le colleur ; ton texte reste
+  const mine = [{ ...a.list[0], advice: 'Mes mots' }];
+  const b = E.mergeColles(mine, [G({ v: 15, comment: 'Très bien' })], { now: 2 }).list[0];
+  assert.deepEqual([b.score20, b.advice], [15, 'Mes mots']);
+  // déjà saisie à la main, deux jours plus tôt
+  const h = E.mergeColles([{ id: 'x', kind: 'real', subject: 'maths', date: '2026-11-01', title: 'Ma colle', score20: 14 }], [G()], { now: 3 });
+  assert.equal(h.added, 0); assert.deepEqual([h.list.length, h.list[0].title, h.list[0].advice, h.list[0].who], [1, 'Ma colle', 'Bien', 'Jeanne DOE']);
+  // supprimée par toi : elle ne revient pas ; retirée d'e-colle : retirée ici, sauf si la liste revient vide
+  const del = [{ id: a.list[0].id, deleted: true, updatedAt: 4 }];
+  const d1 = E.mergeColles(del, [G()], { now: 5 }); assert.ok(d1.list.length === 1 && d1.list[0].deleted); assert.equal(E.mergeColles(d1.list, [G()]), null);
+  assert.equal(E.mergeColles(a.list, []), null);
+  assert.ok(E.mergeColles(a.list, [G()], { now: 6 }).list.some((c) => c.deleted));
+});

@@ -22,6 +22,7 @@ function subjectsOf(s) {
   for (const id of ['maths', 'physique', 'anglais', 'francais', 'si']) if (!base.some((x) => x.id === id)) base.push({ id, name: SUBJECT_INFO[id]?.label || id, color: { francais: '#c0607a', si: '#5f7f99' }[id] || '#8a8f9c' });
   // matières venues de Pronote (informatique, LV2, EPS…)
   for (const g of s.kv.grades || []) if (!g.deleted && g.pn && !base.some((x) => x.id === g.subject)) base.push({ id: g.subject, name: TT_SUBJECTS.find((x) => x.id === g.subject)?.label || g.subject, color: '#8a8f9c' });
+  for (const c of s.kv.colles || []) if (!c.deleted && c.ec && !base.some((x) => x.id === c.subject)) base.push({ id: c.subject, name: TT_SUBJECTS.find((x) => x.id === c.subject)?.label || c.subject, color: '#8a8f9c' });
   return base;
 }
 

@@ -56,6 +56,8 @@ const PAGES = [
   ['Formulaire de SI : formules à apprendre', '#/si?tab=formules', 'bolt', 'formules si laplace torseur liaison varignon engrenage bode ordre second premier statique'],
   ['Constantes à connaître', '#/gammes/constantes', 'bolt', 'constantes physiques avogadro planck boltzmann c g e valeurs par coeur'],
   ['Ressources : tous les documents et liens', '#/ressources', 'folder', 'ressources documents pdf cours td corriges lire consulter liens site'],
+  ['e-colle : mes notes de colles', '#/ecolle', 'mic', 'ecolle e-colle colle khole notes resultats bilan rang moyenne connexion identifiants'],
+  ['Pronote : emploi du temps et notes', '#/pronote', 'calendar', 'pronote connexion qr code emploi du temps notes relais'],
   ['Site de la classe (mpsi2joffre.ovh)', '#/ressources', 'link', 'site web classe lien mpsi 2 joffre ovh cahier de textes'],
   ['Ajouter un lien (site, ENT…)', '#/ressources?lien=1', 'link', 'lien url site ent cahier de textes'],
   ['Qui est en ligne ?', '#/classe?tab=members', 'chat', 'en ligne connecte presence statut membres pastille'],

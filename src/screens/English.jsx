@@ -1,4 +1,5 @@
 // Onglet « Anglais » : colles (articles d'actualité), vocabulaire, historique.
+import { EcolleCard } from '../components/EcolleTable.jsx';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
   useStore, addVocab, vocabWords, normWord, updateVocab, deleteUserCard, deckStats,
@@ -353,7 +354,7 @@ export function BatchSheet({ onClose }) {
 
 // ---------------- Suivi des colles (toutes matières) ----------------
 export const colleSubject = (c) => c.subject || 'anglais';
-const SUBJ_LABEL = { anglais: 'Anglais', francais: 'Français', maths: 'Maths', physique: 'Physique', chimie: 'Chimie', si: 'SI', info: 'Info' };
+const SUBJ_LABEL = { lv2: 'LV2', tipe: 'TIPE', autre: 'Autre', anglais: 'Anglais', francais: 'Français', maths: 'Maths', physique: 'Physique', chimie: 'Chimie', si: 'SI', info: 'Info' };
 export const subjLabel = (id, s) => SUBJ_LABEL[id] || s?.kv.subjects.find((x) => x.id === id)?.short || id;
 const kindLabel = (c) => (c.kind === 'real' ? 'colle en classe' : c.kind === 'exam' ? 'épreuve chronométrée' : c.kind === 'demo' ? 'démo récitée' : 'entraînement');
 const kindIcon = (c) => (c.kind === 'real' ? 'camera' : c.kind === 'exam' ? 'clock' : c.kind === 'demo' ? 'key' : 'mic');
@@ -393,6 +394,7 @@ export function ColleHistory() {
           {subjects.map((x) => <button class={`tab ${subj === x ? 'on' : ''}`} onClick={() => setSubj(x)}>{subjLabel(x, s)}</button>)}
         </div>
       )}
+      <EcolleCard />
       <button class="btn outline" onClick={() => setReal(true)}><Icon name="camera" size={17} /> Noter une colle passée en classe</button>
       {scored.length >= 2 && (
         <div class="card">
@@ -471,6 +473,7 @@ function ColleSheet({ colle, onClose }) {
       <div class="eyebrow">{subjLabel(colleSubject(colle), s)} · {kindLabel(colle)} · {prettyDay(colle.date, s.today)}</div>
       <h2 style={{ marginTop: 4 }}>{colle.title}</h2>
       {colle.score20 != null && <div class="big-score">{String(colle.score20).replace('.', ',')}<span>/20</span></div>}
+      {colle.who && <p class="small muted">Avec {colle.who}{colle.ec ? ' · d’après e-colle' : ''}</p>}
       {colle.problem && <p class="small"><b>{colleSubject(colle) === 'anglais' ? 'Problématique' : 'Sujet'} :</b> {colle.problem}</p>}
       {colle.demo && <div class="small" style={{ margin: '8px 0' }}><b>Question de cours</b> {colle.demo.result != null && <span class={`chip ${['due', 'learning', 'mastered'][colle.demo.result]}`}>{DEMO_RES[colle.demo.result]}</span>}<MathText text={colle.demo.title} class="demo-title" /></div>}
       {colle.card && <p class="small"><b>Question de cours :</b> {colle.card.title} {colle.card.result != null && <span class={`chip ${['due', 'learning', 'mastered'][colle.card.result]}`}>{DEMO_RES[colle.card.result]}</span>}</p>}

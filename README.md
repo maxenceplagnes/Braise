@@ -171,6 +171,16 @@ ne chiffrent rien de plus que le HTTPS, donc un relais au code modifié pourrait
 L'appli le dit avant d'accepter le relais de quelqu'un d'autre. Arrêter le partage ne coupe pas à coup sûr ceux qui
 l'ont déjà : pour cela, supprimer le Worker.
 
+### e-colle (bêta)
+Réglages → e-colle relie le compte [e-colle](https://github.com/stephanekirsch/e-colle) du lycée (logiciel libre, AGPL :
+rien n'en est copié ici, seul le format des échanges est suivi). Notes, colleurs et commentaires rejoignent Colle → Suivi
+(`kv.colles`, champ `ec`) ; moyennes et rang restent sur l'appareil (`braise-ecolle`). Le mot de passe sert une fois et
+n'est jamais écrit : on garde le témoin de session, valable un an. L'appli essaie l'accès prévu pour les applis
+(`/app_mobile`), puis les pages du site s'il est désactivé. Même relais que Pronote, en version 2 : un relais plus ancien
+répond « hote » et l'écran explique comment recoller le code (même clé, même adresse).
+`tests/lib/fauxecolle.cjs` imite le serveur.
+
+### Pronote : si ça casse
 Ce n'est pas un accès officiel : si la connexion casse après une mise à jour de Pronote, regarder d'abord
 `pronoteProto.js`. `tests/lib/fauxpronote.cjs` imite un serveur Pronote (versions 2024 à 2026) pour les tests.
 Depuis 2026.2.5, le défi de connexion arrive en clair et doit être chiffré tel quel. Les erreurs affichées donnent l'étape

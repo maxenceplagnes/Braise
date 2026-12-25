@@ -50,12 +50,12 @@ export function Pronote({ query }) {
 }
 
 /** Un relais déjà prêt (partagé par la classe, ou reçu par un lien) : on dit qui l'a installé et ce que ça implique. */
-function Offer({ o, onOk }) {
+export function Offer({ o, onOk, ecolle = false }) {
   return (
     <div class="card tint pn-offer">
       <b>Un relais est déjà prêt{o.by ? `, installé par ${o.by}` : ''}</b>
-      <p class="small" style={{ margin: '6px 0 0' }}>Rien à installer : il te reste à scanner le QR code de ton Pronote.</p>
-      <p class="small muted" style={{ margin: '8px 0 12px' }}>Ta connexion, tes cours et tes notes passeront par ce relais. Avec le code d’Epsilon, il ne garde et ne montre rien à personne. Mais {o.by || 'la personne qui l’a installé'} pourrait modifier ce code et accéder à ton compte : accepte seulement si tu lui fais confiance.</p>
+      <p class="small" style={{ margin: '6px 0 0' }}>Rien à installer : il te reste à {ecolle ? 'entrer tes identifiants e-colle' : 'scanner le QR code de ton Pronote'}.</p>
+      <p class="small muted" style={{ margin: '8px 0 12px' }}>{ecolle ? 'Tes identifiants (une seule fois) et tes notes' : 'Ta connexion, tes cours et tes notes'} passeront par ce relais. Avec le code d’Epsilon, il ne garde et ne montre rien à personne. Mais {o.by || 'la personne qui l’a installé'} pourrait modifier ce code et accéder à ton compte : accepte seulement si tu lui fais confiance.</p>
       <button class="btn primary" style={{ width: '100%' }} onClick={onOk}>Utiliser ce relais</button>
     </div>
   );

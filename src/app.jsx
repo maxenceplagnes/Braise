@@ -53,6 +53,7 @@ const Ecoute = lazyScreen(() => import('./screens/Ecoute.jsx'), 'Ecoute');
 const Tournures = lazyScreen(() => import('./screens/Tournures.jsx'), 'Tournures');
 const Concours = lazyScreen(() => import('./screens/Concours.jsx'), 'Concours');
 const Outils = lazyScreen(() => import('./screens/Outils.jsx'), 'Outils', true);
+const Ecolle = lazyScreen(() => import('./screens/Ecolle.jsx'), 'Ecolle');
 const Pronote = lazyScreen(() => import('./screens/Pronote.jsx'), 'Pronote');
 const Bilan = lazyScreen(() => import('./screens/Bilan.jsx'), 'Bilan');
 const Methodes = lazyScreen(() => import('./screens/Methodes.jsx'), 'Methodes');
@@ -113,7 +114,7 @@ const TABS = [
 function ChatNav({ active }) {
   const s = useStore();
   const c = useChat();
-  useEffect(() => { startChat(); startSocial(); startPresence(); preloadScreens(); if (localStorage.getItem('braise-pronote')) import('./lib/pronote.js').then((m) => m.startPronote()).catch(() => {}); }, []);
+  useEffect(() => { startChat(); startSocial(); startPresence(); preloadScreens(); if (localStorage.getItem('braise-pronote')) import('./lib/pronote.js').then((m) => m.startPronote()).catch(() => {}); if (localStorage.getItem('braise-ecolle')) import('./lib/ecolle.js').then((m) => m.startEcolle()).catch(() => {}); }, []);
   const { n, mentions } = active || !s.kv.settings.classCode ? { n: 0, mentions: 0 } : unreadCount(c);
   return (
     <a href="#/classe" class={`nav-chat ${active ? 'on' : ''}`} title={s.kv.settings.classCode ? 'Ta classe : discussion, classement, membres' : 'Rejoindre ta classe (code ou QR code)'}>
@@ -187,6 +188,7 @@ export function App() {
     case 'deck': screen = arg === 'anglais' ? <EnglishDeck query={query} /> : <Deck subjectId={arg} />; narrow = true; break;
     case 'review': screen = <Review subjectId={arg} query={query} key={location.hash} />; narrow = true; break;
     case 'settings': screen = <Settings query={query} />; break;
+    case 'ecolle': screen = <Ecolle />; narrow = true; break;
     case 'pronote': screen = <Pronote query={query} />; narrow = true; break;
     case 'avis': screen = <Feedback />; narrow = true; break;
     case 'ressources': screen = <Resources query={query} key={location.hash} />; break;
