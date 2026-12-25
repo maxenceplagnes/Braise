@@ -8,10 +8,12 @@ const dec = (d, k, iv) => { const c = crypto.createDecipheriv('aes-128-cbc', md5
 const E = Buffer.alloc(0);
 const dt = (V, T = 7) => ({ _T: T, V });
 
-/** opts : version, crypt, zip, rsa, user, secu ('pin' | 'source' | 'choix'), lessons(semaine), grades(période) */
+/** Depuis 2026 : page d'accueil en <script>, guillemets doubles ; depuis 2026.2.5 : défi envoyé en clair, sans aléa.
+ *  opts : version, crypt, zip, rsa, user, secu ('pin' | 'source' | 'choix'), late (double authentification demandée seulement avec le jeton), noVersion, lessons(semaine), grades(période) */
 module.exports = function fauxPronote(opts = {}) {
   const o = { host: 'demo.index-education.net', version: '2025.2.8', crypt: true, zip: true, user: 'élève.test', pin: '1234', secu: null, accountPin: '9876', lessons: () => [], grades: () => [], ...opts };
   const v = o.version.split('.').map(Number), recent = v[0] > 2025 || (v[0] === 2025 && (v[1] > 1 || (v[1] === 1 && v[2] >= 3))), mid = recent || (v[0] === 2024 && (v[1] > 3 || (v[1] === 3 && v[2] >= 9))) || v[0] === 2025;
+  const y26 = v[0] >= 2026, plain = y26 && (v[0] > 2026 || v[1] > 2 || (v[1] === 2 && v[2] >= 5));
   const K = recent ? { data: 'data', order: 'no', secure: 'dataSec', id: 'id', sign: 'Signature' } : { order: 'numeroOrdre', secure: 'donneesSec', id: 'nom', data: mid ? 'data' : 'donnees', sign: mid ? 'Signature' : '_Signature_' };
   const rsa = o.rsa ? crypto.generateKeyPairSync('rsa', { modulusLength: 1024 }) : null;
   const sessions = new Map(), calls = [], devices = [];
@@ -33,11 +35,11 @@ module.exports = function fauxPronote(opts = {}) {
         DomainesFrequences: [null, dt('[1..20]', 8), dt('[21..44]', 8)], LibellesFrequences: ['', 'Q1', 'Q2'] } } };
     }
     if (name === 'Identification') {
-      s.qr = d.demandeConnexionAppliMobileJeton; s.alea = crypto.randomBytes(8).toString('hex'); s.clear = crypto.randomBytes(12).toString('hex');
+      s.qr = d.demandeConnexionAppliMobileJeton; s.alea = plain ? '' : crypto.randomBytes(8).toString('hex'); s.clear = crypto.randomBytes(plain ? 16 : 12).toString('hex').toUpperCase();
       const tok = s.qr ? qrToken : s.token = [...tokens].find((t) => t.startsWith(`${d.uuidAppliMobile}|`)) || 'aucun';
-      s.k = Buffer.from(o.user + crypto.createHash('sha256').update(s.alea + tok).digest('hex').toUpperCase());
+      s.k = Buffer.from((plain ? o.user.toLowerCase() : o.user) + crypto.createHash('sha256').update(s.alea + tok).digest('hex').toUpperCase());
       s.uuid = d.uuidAppliMobile;
-      return { [K.data]: { alea: s.alea, modeCompLog: 0, modeCompMdp: 0, challenge: enc(Buffer.from([...s.clear].map((c) => c + 'z').join('')), s.k, s.iv).toString('hex') } };
+      return { [K.data]: { alea: s.alea, modeCompLog: plain ? 1 : 0, modeCompMdp: 0, challenge: plain ? s.clear : enc(Buffer.from([...s.clear].map((c) => c + 'z').join('')), s.k, s.iv).toString('hex') } };
     }
     if (name === 'Authentification') {
       let good = false;
@@ -48,7 +50,8 @@ module.exports = function fauxPronote(opts = {}) {
       tokens.add(token);
       const key = crypto.randomBytes(16);
       s.next = { key }; s.auth = trusted;
-      const more = trusted ? {} : { actionsDoubleAuth: dt({ pin: '[3]', source: '[5]', choix: '[1]' }[o.secu], 8), modesPossibles: dt('[1..3]', 8), modeSecurisationParDefaut: 1, reglesSaisieMDP: { min: 8, max: 32, regles: dt('[]', 8) } };
+      if (o.late && s.qr) s.auth = true;
+      const more = trusted || (o.late && s.qr) ? {} : { actionsDoubleAuth: dt({ pin: '[3]', source: '[5]', choix: '[1]' }[o.secu], 8), modesPossibles: dt('[1..3]', 8), modeSecurisationParDefaut: 1, reglesSaisieMDP: { min: 8, max: 32, regles: dt('[]', 8) } };
       return { [K.data]: { cle: enc(Buffer.from([...key].join(',')), s.k, s.iv).toString('hex'), jetonConnexionAppliMobile: token, ...more } };
     }
     if (name === 'SecurisationCompteDoubleAuth') {
@@ -97,6 +100,8 @@ module.exports = function fauxPronote(opts = {}) {
       sessions.set(id, { iv: E, key: E, want: 1 });
       const pub = rsa?.publicKey.export({ format: 'jwk' }), hx = (x) => Buffer.from(x, 'base64url').toString('hex').toUpperCase();
       const flags = recent ? `${o.crypt ? ',CrA:true' : ''}${o.zip ? ',CoA:true' : ''}` : `${o.crypt ? '' : ',sCrA:true'}${o.zip ? '' : ',sCoA:true'}`;
+      const q = rsa ? `,"MR":"${hx(pub.n)}","ER":"${hx(pub.e)}"` : '', shown = o.noVersion ? '' : `<span>PRONOTE ${o.version}</span>`;
+      if (y26) return { status: 200, text: `<html><head><script>window.addEventListener("load", function () { try { Start ({"h":${id},"a":6${q}${o.crypt ? ',"CrA":true' : ''}${o.zip ? ',"CoA":true' : ''}}) } catch (e) {} });</script></head><body id="id_body">${shown}</body></html>` };
       return { status: 200, text: `<html><body onload="try { Start ({h:'${id}', a:6${pub ? `, MR:'${hx(pub.n)}', ER:'${hx(pub.e)}'` : ''}${flags}}) } catch (e) {}"><span>PRONOTE ${o.version}</span></body></html>` };
     }
     const [, sid, no] = u.pathname.match(/appelfonction\/6\/(\d+)\/([0-9a-f]+)$/i) || [];

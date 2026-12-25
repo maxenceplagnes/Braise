@@ -26,7 +26,7 @@ const start = async (f, pin = '1234', space) => { const qr = P.parsePronoteQr(f.
 test('MD5 : mêmes empreintes que Node, toutes tailles', () => {
   for (const n of [0, 1, 55, 56, 63, 64, 65, 119, 200]) { const b = new Uint8Array(n).map((_, i) => (i * 37) & 255); assert.equal(P.toHex(P.md5(b)), createHash('md5').update(b).digest('hex'), n); }
 });
-for (const c of [{}, { crypt: false }, { zip: false }, { crypt: false, zip: false }, { version: '2024.3.9' }, { version: '2024.2.1' }, { rsa: true }]) {
+for (const c of [{}, { crypt: false }, { zip: false }, { crypt: false, zip: false }, { version: '2024.3.9' }, { version: '2024.2.1' }, { rsa: true }, { version: '2026.2.4' }, { version: '2026.2.5' }, { version: '2026.2.5', user: 'Élève.TEST', crypt: false, zip: false }, { version: '2026.2.5', rsa: true, noVersion: true }]) {
   test(`connexion par QR code puis par jeton, cours et notes ${JSON.stringify(c)}`, async () => {
     const f = faux({ lessons, grades, ...c });
     let kept; const keep = (x) => { kept = x; };
@@ -52,6 +52,18 @@ test('erreurs dites clairement : code à 4 chiffres, jeton périmé, IP bloquée
   const ok = await start(f);
   f.set('ip'); await assert.rejects(P.connect(ok, via(f), () => {}), code('ip'));
   f.set('indispo'); await assert.rejects(P.connect(ok, via(f), () => {}), code('indispo'));
+});
+test('Pronote 2026 : mauvais jeton refusé par le serveur, avec l’étape et la version dans l’erreur', async () => {
+  const f = faux({ version: '2026.2.5' }), old = await start(f); f.qr();
+  await assert.rejects(P.connect(old, via(f), () => {}), (e) => { assert.equal(e.code, 'refus'); assert.equal(e.at, 'Authentification, version 2026.2.5'); return true; });
+});
+test('double authentification demandée seulement à la reconnexion : le code PIN est réclamé dès le QR code', async () => {
+  const f = faux({ version: '2026.2.5', secu: 'pin', late: true });
+  let kept = null, err; const keep = (x) => { kept = x; };
+  await P.connect(await start(f), via(f), keep).catch((e) => { err = e; });
+  assert.equal(err.code, 'pin2'); assert.equal(kept, null);
+  await (await err.resume('9876')).profile();
+  await (await P.connect({ base: 'https://demo.index-education.net/pronote', ...kept, uuid: 'u1' }, via(f), keep)).profile();
 });
 test('double authentification : code PIN du compte, appareil déclaré, réglages à faire sur Pronote', async () => {
   const f = faux({ secu: 'pin' });

@@ -21,7 +21,7 @@ const MOCK = {
 };
 
 (async () => {
-  const f = faux({ lessons: () => [{ day: 1, start: '08:00', blocks: 4, subject: 'MATHEMATIQUES', who: 'PROF A', room: 'B12' }], grades: (p) => (p === 'Semestre 1' ? [{ subject: 'MATHEMATIQUES', date: '12/11/2026', note: '13,5', title: 'DS 2' }] : []) });
+  const f = faux({ version: '2026.2.5', lessons: () => [{ day: 1, start: '08:00', blocks: 4, subject: 'MATHEMATIQUES', who: 'PROF A', room: 'B12' }], grades: (p) => (p === 'Semestre 1' ? [{ subject: 'MATHEMATIQUES', date: '12/11/2026', note: '13,5', title: 'DS 2' }] : []) });
   const code = fs.readFileSync(path.join(__dirname, '../../relais/pronote-worker.js'), 'utf8').replace('__EMPREINTE__', createHash('sha256').update(KEY).digest('hex')).replace('__ORIGINE__', 'http://localhost:5173');
   const worker = (await import(`data:text/javascript,${encodeURIComponent(code)}`)).default;
   const b = await chromium.launch();

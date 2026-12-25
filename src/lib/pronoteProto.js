@@ -17,7 +17,7 @@ export class PronoteError extends Error {
 }
 const MSG = {
   pin: 'Ce code à 4 chiffres ne correspond pas au QR code. Vérifie-le, ou affiche un nouveau QR code.',
-  refus: 'Pronote ne reconnaît plus cette connexion. Affiche un nouveau QR code sur Pronote et scanne-le.',
+  refus: 'Pronote n’a pas accepté cette connexion. Affiche un nouveau QR code sur Pronote et scanne-le tout de suite : il ne sert qu’une fois et ne dure que 10 minutes.',
   ip: 'Pronote a bloqué ton relais pour un moment (trop d’essais, ou serveur refusé). Attends quelques heures avant de réessayer.',
   indispo: 'Pronote est indisponible pour l’instant. Réessaie plus tard.',
   expire: 'La session Pronote a expiré. Relance la synchronisation.',
@@ -117,13 +117,13 @@ export class Session {
   constructor(base, send) { this.base = base; this.send = send; this.key = NONE; this.iv = crypto.getRandomValues(new Uint8Array(16)); this.order = 0; }
 
   async open(nav = null) {
-    const { texte } = await this.send({ url: `${this.base}/mobile.eleve.html?fd=1&login=true` });
+    const { texte } = await this.send({ url: `${this.base}/mobile.eleve.html?fd=1&bydlg=A6ABB224-12DD-4E31-AD3E-8A39A1C2C335&login=true` });
     const page = String(texte || '').replace(/[ \n\r]/g, ''), v = String(texte || '').match(/>\s*PRONOTE (\d+)\.(\d+)\.(\d+)/);
     const start = page.match(/Start\((\{.*?\})\)/)?.[1];
-    if (!v || !start) throw serverError(String(texte)) || fail('indispo');
+    if (!start) throw serverError(String(texte)) || fail('indispo');
     const get = (k) => { const m = start.match(new RegExp(`[{,]['"]?${k}['"]?:(?:'([^']*)'|"([^"]*)"|([^,}]*))`)); return m ? m[1] ?? m[2] ?? m[3] : undefined; };
     const yes = (k) => !['', '0', 'false', undefined].includes(get(k));
-    this.version = v.slice(1).map(Number);
+    this.version = v ? v.slice(1).map(Number) : [2026, 0, 0]; // version absente de la page : on suppose une version récente
     this.sid = parseInt(get('h'), 10);
     if (!Number.isInteger(this.sid)) throw fail('format');
     const recent = gte(this.version, [2025, 1, 3]);
@@ -132,10 +132,10 @@ export class Session {
     const own = get('MR') && get('ER');
     const uuid = own ? rsa(this.iv, get('MR'), get('ER')) : yes('http') ? rsa(this.iv, RSA_N, '10001') : this.iv;
     const data = { identifiantNav: nav, Uuid: b64(uuid) };
-    const r = await this.call('FonctionParametres', { data, donnees: data });
+    const r = await this.call('FonctionParametres', recent ? { data } : { data, donnees: data });
     const p = r.data || r.donnees, g = p?.General;
     if (!g) throw fail('format');
-    if (g.versionPN) this.version = g.versionPN.split('.').map(Number);
+    if (g.versionPN) this.version = String(g.versionPN).split('.').map(Number);
     this.nav = p.identifiantNav ?? nav;
     this.monday = dateOf(g.PremierLundi)?.d;
     this.last = dateOf(g.DerniereDate)?.d;
@@ -145,6 +145,7 @@ export class Session {
   }
 
   async call(name, data) {
+    this.at = name;
     const k = names(this.version), n = ++this.order, iv = n === 1 ? NONE : this.iv;
     const no = toHex(await aes('encrypt', te.encode(String(n)), this.key, iv));
     let body = data;
@@ -152,7 +153,7 @@ export class Session {
       let b = te.encode(JSON.stringify(data));
       if (this.zip) b = await deflate(te.encode(toHex(b)));
       if (this.crypt) b = await aes('encrypt', b, this.key, iv);
-      body = toHex(b);
+      body = toHex(b).toUpperCase();
     }
     const { texte } = await this.send({ url: `${this.base}/appelfonction/6/${this.sid}/${no}`, corps: JSON.stringify({ session: this.sid, [k.order]: no, [k.id]: name, [k.secure]: body }) });
     this.order++;
@@ -183,17 +184,21 @@ export class Session {
     const id = await this.ask('Identification', {
       genreConnexion: 0, genreEspace: 6, identifiant: user, pourENT: false, enConnexionAuto: false, demandeConnexionAuto: false,
       enConnexionAppliMobile: !qr, demandeConnexionAppliMobile: qr, demandeConnexionAppliMobileJeton: qr,
-      uuidAppliMobile: uuid, loginTokenSAV: '', informationsAppareil: { modele: 'iPhone18,3', platforme: 'iOS' },
+      uuidAppliMobile: uuid, loginTokenSAV: '', ...(gte(this.version, [2026, 0, 0]) ? {} : { informationsAppareil: { modele: 'iPhone18,3', platforme: 'iOS' } }),
     });
-    if (id.modeCompLog === 1) user = user.toLowerCase();
-    if (id.modeCompMdp === 1) token = token.toLowerCase();
+    if (id.modeCompLog) user = user.toLowerCase();
+    if (id.modeCompMdp) token = token.toLowerCase();
     const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode((id.alea ?? '') + token)));
     const key = te.encode(user + toHex(sum).toUpperCase());
-    let challenge;
+    if (!id.challenge) throw fail('format');
+    // Jusqu'à 2026.2.4, le défi arrive chiffré, avec une lettre au hasard après chaque vraie lettre.
+    // Depuis 2026.2.5, il arrive en clair : on le chiffre tel quel. On reconnaît le cas en essayant de le lire.
+    let clear = id.challenge;
     try {
-      const t = td.decode(await aes('decrypt', fromHex(id.challenge), key, this.iv));
-      challenge = toHex(await aes('encrypt', te.encode([...Array(Math.ceil(t.length / 2))].map((_, i) => t[i * 2]).join('')), key, this.iv));
-    } catch { throw fail('refus'); }
+      const t = new TextDecoder('utf-8', { fatal: true }).decode(await aes('decrypt', fromHex(id.challenge), key, this.iv));
+      if (t.length > 1 && [...t].every((x) => x >= ' ')) clear = [...Array(Math.ceil(t.length / 2))].map((_, i) => t[i * 2]).join('');
+    } catch { /* défi en clair, ou mauvais jeton : le serveur tranche */ }
+    const challenge = toHex(await aes('encrypt', te.encode(clear), key, this.iv));
     const a = await this.ask('Authentification', { connexion: 0, challenge, espace: 6 });
     if (a.Acces) throw a.Acces === 9 && a.AccesMessage?.message ? new PronoteError('pronote', `Pronote a répondu : ${String(a.AccesMessage.message).slice(0, 200)}`) : fail(a.Acces === 1 ? 'refus' : 'acces');
     if (!a.cle) throw fail('refus');
@@ -271,23 +276,29 @@ export async function openQr(qr, pin) {
  * Lève « pin2 » (avec resume(pin)) si le compte demande en plus son code PIN.
  */
 export async function connect(auth, send, keep) {
-  let s = new Session(auth.base, send);
-  await s.open(auth.nav);
-  let r = await s.login(auth);
-  if (r.secu && auth.qr) { // compte à double authentification : on se représente avec le jeton obtenu
-    const nav = s.nav;
-    s = new Session(auth.base, send);
-    await s.open(nav);
-    r = await s.login({ user: r.user, token: r.token, uuid: auth.uuid });
-  }
-  const done = async (token) => {
-    if (!token) throw fail('refus');
-    await keep({ user: r.user, token, nav: s.nav });
-    return s;
+  let s;
+  /** Une erreur dit à quelle étape elle est arrivée (rien de secret : le nom de la demande et la version du serveur). */
+  const steps = async (job) => {
+    try { return await job(); } catch (e) {
+      if (e instanceof PronoteError && !e.at && s) e.at = `${s.at || 'ouverture'}${s.version ? `, version ${s.version.join('.')}` : ''}`;
+      throw e;
+    }
   };
-  if (!r.secu) return done(r.token);
-  if (r.secu.some((x) => x <= 2 || x === 4)) throw fail('secu');
-  const trust = async (pin) => done((await s.trust(auth.device || 'Epsilon', pin)) || r.token);
-  if (r.secu.includes(3)) throw fail('pin2', { resume: trust });
-  return trust(null);
+  const enter = async (who, nav) => { s = new Session(auth.base, send); await s.open(nav); return s.login(who); };
+  return steps(async () => {
+    let r = await enter(auth, auth.nav);
+    // Le QR code ne sert qu'une fois : on revient aussitôt avec le jeton obtenu, comme aux prochaines mises à jour.
+    // La double authentification n'est parfois demandée qu'à ce moment, tant qu'on est là pour y répondre.
+    if (auth.qr) { if (!r.token) throw fail('refus'); r = await enter({ user: r.user, token: r.token, uuid: auth.uuid }, s.nav); }
+    const done = async (token) => {
+      if (!token) throw fail('refus');
+      await keep({ user: r.user, token, nav: s.nav });
+      return s;
+    };
+    if (!r.secu) return done(r.token);
+    if (r.secu.some((x) => x <= 2 || x === 4)) throw fail('secu');
+    const trust = async (pin) => done((await s.trust(auth.device || 'Epsilon', pin)) || r.token);
+    if (r.secu.includes(3)) throw fail('pin2', { resume: (pin) => steps(() => trust(pin)) });
+    return trust(null);
+  });
 }

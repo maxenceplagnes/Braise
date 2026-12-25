@@ -17,7 +17,7 @@ const NOW = new Date('2027-01-05T07:30:00');
     { day: 1, start: '10:00', blocks: 4, subject: 'EDUCATION PHYSIQUE ET SPORTIVE', room: 'Gymnase' },
     { day: 1, start: '14:00', blocks: 4, subject: 'PHYSIQUE-CHIMIE', who: 'PROF B', room: 'C3', ...(state.off ? { cancelled: true, status: 'Prof. absent' } : {}) }]);
   const state = { off: false, more: [] };
-  const f = faux({ lessons, grades: (p) => (p === 'Semestre 1' ? [{ subject: 'MATHEMATIQUES', date: '12/11/2026', note: '13,5', title: 'DS 2 Intégrales', avg: '9,8', coef: 2 }, { subject: 'PHYSIQUE-CHIMIE', date: '20/11/2026', note: '11', title: 'DS optique' }, { subject: 'INFORMATIQUE', date: '02/12/2026', note: '17', title: 'TP noté' }, ...state.more] : []) });
+  const f = faux({ version: '2026.2.5', lessons, grades: (p) => (p === 'Semestre 1' ? [{ subject: 'MATHEMATIQUES', date: '12/11/2026', note: '13,5', title: 'DS 2 Intégrales', avg: '9,8', coef: 2 }, { subject: 'PHYSIQUE-CHIMIE', date: '20/11/2026', note: '11', title: 'DS optique' }, { subject: 'INFORMATIQUE', date: '02/12/2026', note: '17', title: 'TP noté' }, ...state.more] : []) });
   let worker = null, deployed = false;
   const b = await chromium.launch();
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, permissions: ['clipboard-read', 'clipboard-write'] });

@@ -112,6 +112,7 @@ async function alone(job) {
 const failed = (e) => {
   const err = e instanceof PronoteError ? e : new PronoteError('bug', `Erreur inattendue : ${e.message}`);
   if (!(e instanceof PronoteError)) console.error(e);
+  if (err.at && !err.told && ['refus', 'format', 'acces', 'indispo', 'pronote', 'expire'].includes(err.code)) { err.told = true; err.message += ` (étape : ${err.at})`; }
   return err;
 };
 

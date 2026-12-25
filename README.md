@@ -172,7 +172,9 @@ L'appli le dit avant d'accepter le relais de quelqu'un d'autre. Arrêter le part
 l'ont déjà : pour cela, supprimer le Worker.
 
 Ce n'est pas un accès officiel : si la connexion casse après une mise à jour de Pronote, regarder d'abord
-`pronoteProto.js`. `tests/lib/fauxpronote.cjs` imite un serveur Pronote (versions 2024 et 2025) pour les tests.
+`pronoteProto.js`. `tests/lib/fauxpronote.cjs` imite un serveur Pronote (versions 2024 à 2026) pour les tests.
+Depuis 2026.2.5, le défi de connexion arrive en clair et doit être chiffré tel quel. Les erreurs affichées donnent l'étape
+et la version du serveur : c'est le premier indice à demander.
 Les notes sont rapprochées par matière, date et titre (les identifiants de Pronote changent à chaque connexion).
 
 ### Protéger le serveur contre la surcharge
