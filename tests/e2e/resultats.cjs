@@ -72,7 +72,7 @@ let fails = 0; const ok = (c, m, x) => { console.log(c ? 'ok  ' : 'FAIL', m, c ?
   ok(await p.evaluate(() => { const r = document.querySelector('.news-pop').getBoundingClientRect(), k = document.querySelector('.news-pop .ask-ok').getBoundingClientRect(); return r.top >= 0 && k.bottom <= innerHeight; }), 'le bouton OK est toujours visible');
   await p.locator('.news-pop .ask-ok').click(); ok(await pop.count() === 0 && await seen() === v, 'OK : fermée et retenue');
   await open(''); await p.waitForTimeout(1200); ok(await pop.count() === 0, 'elle ne revient pas');
-  await seen('1.72'); await open(''); await pop.waitFor(); await p.keyboard.press('Enter'); await p.waitForTimeout(150); ok(await pop.count() === 0, 'clavier : Entrée ferme');
+  await seen('1.72'); await open(''); await pop.waitFor(); await p.waitForFunction(() => document.activeElement?.matches('.news-pop')); await p.keyboard.press('Enter'); await p.waitForTimeout(150); ok(await pop.count() === 0, 'clavier : Entrée ferme');
   await seen('1.72'); await open(''); await pop.waitFor(); ok(await p.locator('.news-list > div').count() < 5, 'seulement ce qui a changé depuis la dernière visite');
   await p.locator('.news-x').click(); ok(await pop.count() === 0 && await seen() === v, 'la croix ferme aussi');
   await seen('1.72'); await open('gammes/run?src=m:deriv&n=10'); await p.waitForTimeout(1500); ok(await pop.count() === 0, 'jamais au milieu d’un exercice');

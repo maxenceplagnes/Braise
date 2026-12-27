@@ -235,6 +235,12 @@ export function Settings({ query }) {
         ))}
         <div class="set-row">
           <div>
+            <b>Rythme des exercices</b>
+            <div class="small muted">Pas trouvé : demain. Avec de l’aide : 2 jours après. Réussi : environ 2 semaines, puis 6 semaines, puis 4 mois. Facile : environ 6 semaines, puis 6 mois. Un exercice ★ attend plus longtemps qu’un ★★★★★, et un DS qui approche fait revenir ses chapitres plus tôt.</div>
+          </div>
+        </div>
+        <div class="set-row">
+          <div>
             <b>Nouvelles cartes</b>
             <div class="small muted">par jour et par matière</div>
           </div>

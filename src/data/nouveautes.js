@@ -1,6 +1,10 @@
 // Page « Quoi de neuf » : les versions qui changent quelque chose à l'écran, la plus récente d'abord.
 // À compléter à chaque publication (un test vérifie que la version en cours y est).
 export const NEWS = [
+  { v: '1.74', d: '2026-12-27', t: 'Moins d’exercices à refaire', items: [
+    ['calendar', 'Des écarts bien plus longs', 'Réussi : retour dans 2 semaines environ, puis 6 semaines, puis 4 mois. Facile : 6 semaines, puis 6 mois. Raté : demain.'],
+    ['refresh', 'Plus de nouveaux exercices', 'Les révisions ne prennent plus toute la séance du jour. Tes anciens exercices suivent déjà ce nouveau rythme.', '#/session'],
+  ] },
   { v: '1.73', d: '2026-12-25', t: 'Les nouveautés à l’ouverture', items: [
     ['bell', 'Ce qui a changé, tout de suite', 'Après une mise à jour, cette fenêtre s’ouvre une seule fois. OK ou la croix, et c’est parti.'],
     ['home', 'Accueil plus harmonieux', '« À faire maintenant » a les mêmes couleurs que le reste de la page.', '#/'],

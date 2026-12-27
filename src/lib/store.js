@@ -1193,7 +1193,8 @@ function nextExercises(count, exclude = new Set(), subjectId = null) {
   const prepFor = (e) => (rescue.get(e.chapterKey)?.kind === 'prep' ? rescue.get(e.chapterKey) : null);
   const dueAll = all
     .filter((e) => { const s = state.srs.get(e.id); return s && s.due <= today; })
-    .sort((a, b) => state.srs.get(a.id).due.localeCompare(state.srs.get(b.id).due) || (diff5(a) || 3) - (diff5(b) || 3));
+    // d'abord ce qui n'est pas réussi, puis le plus en retard
+    .sort((a, b) => { const x = state.srs.get(a.id), y = state.srs.get(b.id); return (x.lastRating >= 2) - (y.lastRating >= 2) || x.due.localeCompare(y.due) || (diff5(a) || 3) - (diff5(b) || 3); });
   // rattrapage DS : les exercices déjà faits mais mal réussis de ces chapitres reviennent en avance
   const rescueEx = rescue.size ? all
     // veille de DS : aussi ceux dont la révision tomberait avant le DS
@@ -1203,7 +1204,8 @@ function nextExercises(count, exclude = new Set(), subjectId = null) {
   const prepping = all.some(prepFor);
   const eve = prepping && dsPreps().some((p) => p.eve && (!subjectId || p.ev.subject === subjectId));
   const dueAllSorted = [...dueAll.filter(boosted)].sort((a, b) => rescue.get(b.chapterKey).w - rescue.get(a.chapterKey).w);
-  const due = [...dueAllSorted, ...rescueEx.slice(0, prepping ? count : Math.max(1, Math.floor(count / 2))), ...dueAll.filter((e) => !boosted(e))];
+  const urgent = [...dueAllSorted, ...rescueEx.slice(0, prepping ? count : Math.max(1, Math.floor(count / 2)))];
+  const others = dueAll.filter((e) => !boosted(e));
   // nouveaux exercices : chapitres actifs (et chapitres en rattrapage d'abord), difficulté croissante, chapitres alternés
   const byChapter = new Map();
   for (const e of all) {
@@ -1221,7 +1223,11 @@ function nextExercises(count, exclude = new Set(), subjectId = null) {
   }
   // la veille d'un DS : pas d'exercice nouveau et difficile, on consolide
   const freshOk = eve ? fresh.filter((e) => !prepFor(e) || (diff5(e) || 3) <= 3) : fresh;
-  return [...due, ...freshOk].slice(0, count).map((e) => e.id);
+  // les révisions ne prennent jamais toute la place : au plus la moitié de la journée (arrondie au-dessus) tant qu'il reste du nouveau
+  const planned = [...exclude].filter((id) => !subjectId || state.library.exercises.get(id)?.subjectId === subjectId);
+  const redone = planned.filter((id) => { const s = state.srs.get(id); return s && s.first !== today; }).length;
+  const room = Math.max(0, Math.ceil((planned.length + count) / 2) - redone - urgent.length);
+  return [...urgent, ...others.slice(0, room), ...freshOk, ...others.slice(room)].slice(0, count).map((e) => e.id);
 }
 
 /** Matières qui ont des exercices (maths, physique-chimie, SI…), dans l'ordre de la bibliothèque. */
@@ -1250,7 +1256,7 @@ function savePlan(plan) {
   return plan;
 }
 
-const PLAN_V = 2; // v2 : un objectif par matière
+const PLAN_V = 3; // v2 : un objectif par matière ; v3 : écarts plus longs, place gardée aux nouveaux
 export function ensurePlan(force = false) {
   const today = dayKey();
   const p = state.plan;
