@@ -9,7 +9,7 @@ import { parsePdf, PARSER_VERSION } from './parser.js';
 import { parseSiPdf, SI_PARSER_VERSION } from './siParser.js';
 import { SI_LINK_CODE, listSiFolder, downloadSiFile, groupSiFiles } from './siSource.js';
 import { buildLibrary, DEFAULT_SUBJECTS, SUBJECT_PRESETS, exerciseId, diff5, chapterKey } from './library.js';
-import { replay, nextInterval, statusOf, CARD_PARAMS } from './srs.js';
+import { replay, nextInterval, statusOf, cardLevel, CARD_PARAMS } from './srs.js';
 import { fairPlay } from './fair.js';
 import { computeGame, freezesToApply, badgeStats, unlockedBadges, xpFor, BADGES, isCard, MAX_FREEZES } from './game.js';
 import { dayKey, addDays } from './dates.js';
@@ -1535,13 +1535,14 @@ export function deckStats(subjectId, chKey = null, opts = {}) {
   }
   const today = dayKey();
   const list = deckCards(subjectId, chKey, opts);
-  const c = { total: list.length, due: 0, new: 0, learning: 0, mastered: 0, newAvail: 0 };
+  const c = { total: list.length, due: 0, new: 0, learning: 0, mastered: 0, newAvail: 0, known: 0 }; // known : dernière réponse « Bien » ou « Facile »
   // les cartes avancées par le rattrapage DS comptent comme « à revoir »
   const early = new Set(rescueCards(list, today).map((x) => x.id));
   c.rescue = early.size;
   for (const card of list) {
     const st = early.has(card.id) ? 'due' : statusOf(state.cardSrs.get(card.id), today);
     c[st]++;
+    if (cardLevel(state.cardSrs.get(card.id)) === 'mastered') c.known++;
   }
   const rescueSet = boostChapters();
   const newOk = list.filter((x) => !state.cardSrs.has(x.id) && (cardChapterActive(x) || rescueSet.has(x.chapterKey)) && siblingReady(x)).length;
@@ -1564,7 +1565,7 @@ function rescueCards(list, today = dayKey()) {
 }
 
 /** File de révision : cartes dues (les plus en retard d'abord), puis nouvelles cartes du jour. */
-export function cardQueue(subjectId, { chKey = null, all = false, sub = null, list: listId = null } = {}) {
+export function cardQueue(subjectId, { chKey = null, sub = null, list: listId = null } = {}) {
   const today = dayKey();
   if (subjectId === 'anglais' && !sub) sub = 'vocab';
   const opts = { sub, list: listId };
@@ -1575,12 +1576,37 @@ export function cardQueue(subjectId, { chKey = null, all = false, sub = null, li
     .sort((a, b) => boosted(b) - boosted(a) || state.cardSrs.get(a.id).due.localeCompare(state.cardSrs.get(b.id).due));
   // rattrapage DS : cartes des chapitres du DS qui seraient revenues dans la semaine
   const early = rescueCards(list, today);
-  const fresh = list.filter((c) => !state.cardSrs.has(c.id) && (chKey || cardChapterActive(c) || boosted(c)) && siblingReady(c))
-    .sort((a, b) => boosted(b) - boosted(a) || (a.chapterKey || '').localeCompare(b.chapterKey || '', 'fr', { numeric: true }) || (b.dir === 'fe') - (a.dir === 'fe') || a.order - b.order);
+  const fresh = freshCards(list, chKey);
   const { newAvail } = deckStats(subjectId, chKey, opts);
-  let ids = [...due, ...early, ...fresh.slice(0, all ? fresh.length : newAvail)].map((c) => c.id);
-  if (all && !ids.length) ids = list.map((c) => c.id); // révision libre
-  return ids;
+  return [...due, ...early, ...fresh.slice(0, newAvail)].map((c) => c.id);
+}
+
+const openCard = (c, chKey, rescue) => chKey || cardChapterActive(c) || rescue.has(c.chapterKey);
+/** Cartes jamais vues, dans l'ordre où on les découvre. */
+function freshCards(list, chKey = null) {
+  const rescue = boostChapters(), boosted = (c) => rescue.has(c.chapterKey);
+  return list.filter((c) => !state.cardSrs.has(c.id) && openCard(c, chKey, rescue) && siblingReady(c))
+    .sort((a, b) => boosted(b) - boosted(a) || (a.chapterKey || '').localeCompare(b.chapterKey || '', 'fr', { numeric: true }) || (b.dir === 'fe') - (a.dir === 'fe') || a.order - b.order);
+}
+const freeSub = (subjectId, sub) => sub || (subjectId === 'anglais' ? 'vocab' : null);
+/** Ce qu'il reste à faire « à volonté » : cartes jamais vues, cartes déjà vues. */
+export function freeStats(subjectId, { chKey = null, sub = null, list = null } = {}) {
+  const all = deckCards(subjectId, chKey, { sub: freeSub(subjectId, sub), list }), rescue = boostChapters();
+  return { fresh: all.filter((c) => !state.cardSrs.has(c.id) && openCard(c, chKey, rescue)).length, seen: all.filter((c) => state.cardSrs.has(c.id)).length };
+}
+/**
+ * Révision à volonté : les `n` cartes suivantes, sans limite du jour. mode : 'new' (jamais vues), 'seen'
+ * (déjà vues : pas sues d'abord, puis les plus proches de leur échéance, celles du jour en dernier) ou 'mix'.
+ */
+export function freeCards(subjectId, { chKey = null, sub = null, list = null, mode = 'mix', skip = new Set(), n = 10 } = {}) {
+  const today = dayKey();
+  const all = deckCards(subjectId, chKey, { sub: freeSub(subjectId, sub), list }).filter((c) => !skip.has(c.id));
+  const st = (c) => state.cardSrs.get(c.id);
+  const fresh = mode === 'seen' ? [] : freshCards(all, chKey);
+  const seen = mode === 'new' ? [] : all.filter(st).sort((a, b) => (st(a).last === today) - (st(b).last === today) || (st(a).lastRating >= 2) - (st(b).lastRating >= 2) || st(a).due.localeCompare(st(b).due));
+  const out = [];
+  for (let i = 0; out.length < n && (i < fresh.length || i < seen.length); i++) for (const l of [seen, fresh]) if (i < l.length && out.length < n) out.push(l[i].id);
+  return out;
 }
 
 export async function logCard({ cardId, rating, durationSec, via }) {

@@ -3465,3 +3465,13 @@ button.res-head { cursor: pointer; }
 .res-facts b { color: var(--ink); } .res-facts sup { font-size: .7em; line-height: 0; }
 .res-more { margin-top: 12px; }
 .res-more .list-item { color: inherit; text-decoration: none; }
+
+/* révision à volonté */
+.free-pick { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); text-align: left; }
+.free-row { display: flex; gap: 8px; margin-top: 8px; }
+.free-btn { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 0; min-height: 52px; padding: 7px 6px; border-radius: var(--r-sm); background: var(--surface); }
+.free-btn b { font-size: var(--fs-md); }
+.free-btn span { font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.free-end { padding: 14px 16px; }
+.free-end:empty { display: none; }
+.free-end .free-pick { margin: 0; padding: 0; border: 0; }

@@ -30,7 +30,7 @@ export function useSessionStart(cards = false) {
 }
 
 /** Bilan de fin de séance : le score, ce qui progresse, et demain. */
-export function EndCard({ start, xp = 0, unit = ['exercice', 'exercices'] }) {
+export function EndCard({ start, xp = 0, unit = ['exercice', 'exercices'], children }) {
   const s = useStore();
   const r = useMemo(() => sessionRecap(getState(), start), []);
   const [on, setOn] = useState(calm());
@@ -52,6 +52,7 @@ export function EndCard({ start, xp = 0, unit = ['exercice', 'exercices'] }) {
           {!s.kv.settings.sober && <div><b>+<CountUp to={xp} /></b><span>XP</span></div>}
         </div>
       </div>
+      {children}
       {r.progress.length > 0 && (
         <div class="card end-prog">
           <h3>Ce qui avance</h3>

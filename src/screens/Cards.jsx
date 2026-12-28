@@ -1,9 +1,9 @@
 import { ask } from '../lib/ask.js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
-  useStore, deckStats, deckCards, cardQueue, logCard, previewCardIntervals,
+  useStore, deckStats, deckCards, cardQueue, freeCards, logCard, previewCardIntervals,
   saveUserCard, deleteUserCard, editAutoCard, toast, getState, runAiCards, aiCardsOf, hasCourse, undoable } from '../lib/store.js';
-import { CARD_RATINGS, statusOf } from '../lib/srs.js';
+import { CARD_RATINGS, cardStatus } from '../lib/srs.js';
 import { flameTier, CARDS_FOR_DAY } from '../lib/game.js';
 import { inDays, prettyDay } from '../lib/dates.js';
 import { Icon, Glyph, Lab, Back } from '../components/Icon.jsx';
@@ -26,6 +26,7 @@ import { cardSpeech } from '../lib/cardSpeech.js';
 import { THEME_BY_ID } from '../data/vocab.js';
 import { GRAMMAR_BY_ID } from '../data/grammar.js';
 import { safeBack } from '../lib/safe.js';
+import { FreeCards, FREE } from '../components/FreeCards.jsx';
 import { SubjIco } from '../components/Subject.jsx';
 import { feel } from '../lib/feel.js';
 import { useSwipe } from '../lib/gestures.js';
@@ -297,7 +298,7 @@ export function CardEditor({ subjectId, card = null, chapterKey = null, onClose 
 function CardSheet({ card, onClose, onEdit }) {
   const st = useStore((s) => s.cardSrs.get(card.id));
   const today = useStore((s) => s.today);
-  const [cls, label] = STATUS[statusOf(st, today)];
+  const [cls, label] = STATUS[cardStatus(st, today)];
   return (
     <Sheet onClose={onClose}>
       <div class="row between">
@@ -326,7 +327,7 @@ function DeckBar({ c }) {
   if (!c.total) return null;
   return (
     <div class="bar">
-      {[['mastered', 'var(--st-mastered)'], ['learning', 'var(--st-learning)'], ['due', 'var(--st-due)']].map(([k, col]) => c[k] > 0 && <span style={{ width: `${(c[k] / c.total) * 100}%`, background: col }} />)}
+      {[[c.known, 'var(--st-mastered)'], [c.total - c.new - c.known, 'var(--st-learning)']].map(([n, col]) => n > 0 && <span style={{ width: `${(n / c.total) * 100}%`, background: col }} />)}
     </div>
   );
 }
@@ -339,7 +340,7 @@ function DeckCard({ subj, c, onAdd }) {
         <SubjIco subj={subj} size={42} />
         <div class="grow">
           <h3 style={{ fontSize: 'var(--fs-lg)' }}>{subj.name}</h3>
-          <div class="small muted">{c.total ? `${plural(c.total, 'carte')} · ${plural(c.mastered, 'sue')}` : 'Paquet vide'}{subj.id === 'anglais' ? ' · vocabulaire (deux sens) et grammaire' : ''}</div>
+          <div class="small muted">{c.total ? `${plural(c.total, 'carte')} · ${plural(c.known, 'sue')}` : 'Paquet vide'}{subj.id === 'anglais' ? ' · vocabulaire (deux sens) et grammaire' : ''}</div>
         </div>
         {c.todo > 0 && <span class="chip due">{c.todo} à revoir</span>}
       </div>
@@ -355,7 +356,7 @@ function DeckCard({ subj, c, onAdd }) {
         {c.todo > 0 ? (
           <a class="btn primary small" href={`#/review/${encodeURIComponent(subj.id)}`}><Icon name="play" size={15} fill stroke={0} /> {c.due ? `Réviser ${plural(c.due, 'carte')}${c.newAvail ? ` + ${plural(c.newAvail, 'nouvelle')}` : ''}` : `Découvrir ${plural(c.newAvail, 'nouvelle carte', 'nouvelles cartes')}`}</a>
         ) : c.total > 0 ? (
-          <span class="small muted" style={{ padding: '8px 4px' }}>✓ Rien à revoir aujourd’hui</span>
+          <a class="btn small outline" href={`#/review/${encodeURIComponent(subj.id)}?libre=mix`}><Icon name="plus" size={15} /> En faire plus</a>
         ) : null}
         {c.total > 0 && <a class="btn small outline" href={`#/deck/${encodeURIComponent(subj.id)}`}>Voir le paquet</a>}
         <button class="btn small ghost" onClick={onAdd}><Icon name="plus" size={15} /> Carte</button>
@@ -474,11 +475,12 @@ export function Deck({ subjectId }) {
       <div class="card" style={{ marginTop: 12 }}>
         <DeckBar c={c} />
         <div class="row between wrap" style={{ marginTop: 12, gap: 10 }}>
-          <span class="small muted">{plural(c.total, 'carte')} · {plural(c.mastered, 'sue')} · {c.new} jamais vue{c.new > 1 ? 's' : ''}</span>
-          <a class="btn small primary" href={`#/review/${encodeURIComponent(subjectId)}${chKey ? `?chapter=${encodeURIComponent(chKey)}` : ''}`}>
-            <Icon name="play" size={15} fill stroke={0} /> {chKey ? 'Réviser ce chapitre' : 'Réviser'}
-          </a>
+          <span class="small muted">{plural(c.total, 'carte')} · {plural(c.known, 'sue')} · {c.new} jamais vue{c.new > 1 ? 's' : ''}</span>
+          {c.todo > 0 && <a class="btn small primary" href={`#/review/${encodeURIComponent(subjectId)}${chKey ? `?chapter=${encodeURIComponent(chKey)}` : ''}`}>
+            <Icon name="play" size={15} fill stroke={0} /> {chKey ? 'Réviser ce chapitre' : 'Réviser'} · {c.todo}
+          </a>}
         </div>
+        <FreeCards subjectId={subjectId} chKey={chKey || null} />
         <button class="linkish small deck-import" style={{ marginTop: 10 }} onClick={() => setImporting(true)}><Glyph e="📥" /> Importer des cartes</button>
       </div>
       <AiCardsBar subjectId={subjectId} chKey={chKey || null} />
@@ -489,7 +491,7 @@ export function Deck({ subjectId }) {
             <div class="list">
               {g.list.map((card) => {
                 const st = s.cardSrs.get(card.id);
-                const [cls, label] = STATUS[statusOf(st, s.today)];
+                const [cls, label] = STATUS[cardStatus(st, s.today)];
                 return (
                   <button class="list-item as-btn" onClick={() => setOpen(card.id)}>
                     <span class="card-mini">{card.vocab ? (card.dir === 'ef' ? 'EN' : 'FR') : <Icon name={card.auto ? 'doc' : 'edit'} size={15} />}</span>
@@ -544,7 +546,11 @@ export function Review({ subjectId, query }) {
   const s = useStore();
   const subj = s.kv.subjects.find((x) => x.id === subjectId);
   const idList = query.get('ids');
-  const [queue, setQueue] = useState(() => (idList ? idList.split(',').filter((id) => getState().cards.has(id)) : cardQueue(subjectId, { chKey, sub, list: listId })));
+  // à volonté : dix cartes à la fois, la file se remplit toute seule jusqu'à ce qu'on s'arrête
+  const [free, setFree] = useState(() => (FREE[query.get('libre')] ? query.get('libre') : null));
+  const seenNow = useRef(new Set());
+  const nextFree = (mode, inQueue = []) => freeCards(subjectId, { chKey, sub, list: listId, mode, skip: new Set([...seenNow.current, ...inQueue]) });
+  const [queue, setQueue] = useState(() => (free ? nextFree(free) : idList ? idList.split(',').filter((id) => getState().cards.has(id)) : cardQueue(subjectId, { chKey, sub, list: listId })));
   const [typed, setTyped] = useState('');
   const [total, setTotal] = useState(queue.length);
   const [shown, setShown] = useState(false);
@@ -610,6 +616,7 @@ export function Review({ subjectId, query }) {
     feel(rating >= 2 ? 'good' : rating ? 'tap' : 'bad', { mute: autoRef.current });
     const res = await logCard({ cardId: card.id, rating, durationSec: elapsed() });
     setBusy(false);
+    seenNow.current.add(card.id);
     if (res.newBadges.length) feel('badge', { mute: autoRef.current });
     for (const b of res.newBadges) toast({ icon: b.icon, title: `Badge : ${b.name}`, text: b.desc });
     if (res.streakUp) toast({ icon: '🔥', title: `${res.streak} jour${res.streak > 1 ? 's' : ''} d’affilée !`, text: flameTier(res.streak).name });
@@ -621,6 +628,7 @@ export function Review({ subjectId, query }) {
     setQueue((q) => {
       const rest = rating === 0 ? [...q.slice(1), q[0]] : q.slice(1);
       if (addSib) rest.splice(Math.min(3, rest.length), 0, sib);
+      if (free && rest.length < 3) rest.push(...nextFree(free, rest));
       return rest;
     });
     setTotal((t) => t + (rating === 0 ? 1 : 0) + (addSib ? 1 : 0));
@@ -651,24 +659,21 @@ export function Review({ subjectId, query }) {
   if (!subj) return <p class="muted">Matière introuvable.</p>;
 
   if (!card) {
-    const more = cardQueue(subjectId, { chKey, all: true, sub, list: listId });
+    const goFree = (mode) => { reset(); seenNow.current = new Set(); setFree(mode); setQueue(nextFree(mode)); setSum({ n: 0, xp: 0, ok: 0 }); };
+    const more = <div class="card free-end"><FreeCards subjectId={subjectId} chKey={chKey} sub={sub} list={listId} onPick={goFree} /></div>;
     return (
       <div class="celebrate">
         {sum.n > 0 && <Confetti />}
         {sum.n > 0 ? <MascotSpeech kind="cards-done" /> : <div class="pop"><Flame streak={s.game.streak} size={100} /></div>}
-        <h1>{sum.n ? 'Paquet révisé !' : 'Rien à revoir'}</h1>
-        {sum.n > 0 ? <EndCard start={start} xp={sum.xp} unit={['carte', 'cartes']} />
+        <h1>{sum.n ? (free ? 'Bien joué !' : 'Paquet révisé !') : 'Rien à revoir'}</h1>
+        {sum.n > 0 ? <EndCard start={start} xp={sum.xp} unit={['carte', 'cartes']}>{more}</EndCard>
           : <p class="muted">Toutes les cartes de {subj.name.toLowerCase()} sont à jour. Elles reviendront au bon moment.</p>}
+        {!sum.n && more}
         {s.game.todayEx === 0 && s.game.todayCards > 0 && s.game.todayCards < CARDS_FOR_DAY && (
           <p class="small sober-hide" style={{ color: 'var(--primary)', fontWeight: 700 }}>Encore {CARDS_FOR_DAY - s.game.todayCards} carte{CARDS_FOR_DAY - s.game.todayCards > 1 ? 's' : ''} (ou un exercice) pour allumer ta flamme du jour.</p>
         )}
         <div class="stack" style={{ maxWidth: 360, margin: '18px auto 0' }}>
           <a class="btn primary big" href={back}>Terminer</a>
-          {more.length > 0 && (
-            <button class="btn outline" onClick={() => { reset(); setQueue(more); setTotal(more.length); setSum({ n: 0, xp: 0, ok: 0 }); }}>
-              <Icon name="refresh" size={16} /> Réviser quand même ({more.length})
-            </button>
-          )}
         </div>
       </div>
     );
@@ -679,9 +684,11 @@ export function Review({ subjectId, query }) {
   return (
     <div>
       <div class="session-top">
-        <a class="btn icon ghost" href={back} aria-label="Quitter"><Icon name="close" /></a>
-        <div class="progress"><div style={{ width: `${(done / Math.max(1, total)) * 100}%` }} /></div>
-        <span class="tiny faint" style={{ minWidth: 44, textAlign: 'right' }}>{done + 1}/{total}</span>
+        {free && sum.n > 0 ? <button class="btn small ghost" onClick={() => { stopParts(); setQueue([]); }}><Icon name="close" size={16} /> Arrêter</button>
+          : <a class="btn icon ghost" href={back} aria-label="Quitter"><Icon name="close" /></a>}
+        {free ? <span class="grow tiny faint" style={{ textAlign: 'center' }}>À volonté · {FREE[free].toLowerCase()}</span>
+          : <div class="progress"><div style={{ width: `${(done / Math.max(1, total)) * 100}%` }} /></div>}
+        <span class="tiny faint" style={{ minWidth: 44, textAlign: 'right' }}>{free ? plural(sum.n, 'faite') : `${done + 1}/${total}`}</span>
       </div>
       <div class="row between small muted" style={{ margin: '6px 2px 10px' }}>
         <span><SubjIco subj={subj} size={20} /> {subj.short || subj.name}{ch ? ` · ${ch.si ? ch.title : ch.label}` : ''}{sub === 'grammar' ? ' · grammaire' : sub === 'vocab' ? ' · vocabulaire' : sub === 'formules' ? ' · formulaire' : ''}{listId ? ` · ${THEME_BY_ID[listId]?.name || GRAMMAR_BY_ID[listId]?.name || ''}` : ''}</span>

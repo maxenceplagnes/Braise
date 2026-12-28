@@ -40,8 +40,10 @@ export function NewsPop() {
       }
     };
     window.addEventListener('keydown', onKey, true);
-    window.addEventListener('hashchange', close);
-    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('hashchange', close); };
+    // l'événement du changement de page qui vient de l'ouvrir peut arriver après elle : seule une autre page la ferme
+    const at = location.hash, leave = () => location.hash !== at && close();
+    window.addEventListener('hashchange', leave);
+    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('hashchange', leave); };
   }, [news]);
   if (!news) return null;
   return (

@@ -1,6 +1,10 @@
 // Page « Quoi de neuf » : les versions qui changent quelque chose à l'écran, la plus récente d'abord.
 // À compléter à chaque publication (un test vérifie que la version en cours y est).
 export const NEWS = [
+  { v: '1.75', d: '2026-12-28', t: 'Des cartes à volonté', items: [
+    ['cards', 'Continue autant que tu veux', 'Nouvelles cartes, déjà vues ou les deux : dans tous les paquets, même une fois les cartes du jour finies.', '#/deck/anglais'],
+    ['check', 'Un compteur de cartes sues plus juste', 'Une carte est « sue » dès que ta dernière réponse est « Bien » ou « Facile ».'],
+  ] },
   { v: '1.74', d: '2026-12-27', t: 'Moins d’exercices à refaire', items: [
     ['calendar', 'Des écarts bien plus longs', 'Réussi : retour dans 2 semaines environ, puis 6 semaines, puis 4 mois. Facile : 6 semaines, puis 6 mois. Raté : demain.'],
     ['refresh', 'Plus de nouveaux exercices', 'Les révisions ne prennent plus toute la séance du jour. Tes anciens exercices suivent déjà ce nouveau rythme.', '#/session'],

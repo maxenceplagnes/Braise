@@ -2,7 +2,7 @@ import { useTabBar } from '../lib/tabBar.js';
 import { useEffect, useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { BADGES, FLAME_TIERS, levelFor, isSuccess, isCard, CARDS_FOR_DAY } from '../lib/game.js';
-import { RATINGS, CARD_RATINGS, statusOf } from '../lib/srs.js';
+import { RATINGS, CARD_RATINGS, statusOf, cardLevel } from '../lib/srs.js';
 import { addDays, parseDay, prettyDay, dayKey } from '../lib/dates.js';
 import { Flame } from '../components/Flame.jsx';
 import { Stars } from '../components/Stars.jsx';
@@ -83,7 +83,7 @@ function Overview({ s, subject, period }) {
     const c = { mastered: 0, learning: 0, due: 0, new: 0, total: 0 };
     for (const e of ch.exercises) if (e.statement) { c[statusOf(s.srs.get(e.id), s.today)]++; c.total++; }
     const k = { mastered: 0, learning: 0, due: 0, new: 0, total: 0 };
-    for (const card of s.cards.values()) if (card.chapterKey === ch.key) { k[statusOf(s.cardSrs.get(card.id), s.today)]++; k.total++; }
+    for (const card of s.cards.values()) if (card.chapterKey === ch.key) { k[cardLevel(s.cardSrs.get(card.id))]++; k.total++; }
     return { ch, c, k, subj: s.kv.subjects.find((x) => x.id === ch.subjectId) };
   });
 

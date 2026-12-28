@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'preact/hooks';
 import { useStore, planStatus, planBySubject, addExtraToPlan, deckStats, programmes, toast } from '../lib/store.js';
-import { statusOf } from '../lib/srs.js';
+import { statusOf, cardLevel } from '../lib/srs.js';
 import { UpcomingCard, PlanningSetupCard } from '../components/Upcoming.jsx';
 import { planningEvents } from '../lib/planning.js';
 import { InstallPrompt } from '../components/Install.jsx';
@@ -177,7 +177,7 @@ export function Home() {
                       <SubjIco subj={subj} size={36} />
                       <div class="grow">
                         <b class="small">{subj.short || subj.name}</b>
-                        <div class="tiny muted">{c.todo ? `${c.todo} à revoir` : 'à jour ✓'}</div>
+                        <div class="tiny muted">{c.todo ? `${c.todo} à revoir` : '✓ en faire plus'}</div>
                       </div>
                       {c.todo > 0 && <Icon name="play" size={14} fill stroke={0} />}
                     </a>
@@ -382,8 +382,8 @@ function Mastery() {
   const rows = s.kv.subjects.map((subj) => {
     const exs = [...s.library.exercises.values()].filter((e) => e.subjectId === subj.id && e.statement);
     const cards = [...s.cards.values()].filter((c) => c.subjectId === subj.id);
-    const st = (get, list) => list.reduce((o, x) => { const k = statusOf(get(x.id), s.today); o[k] = (o[k] || 0) + 1; return o; }, {});
-    return { subj, exs: exs.length, ex: st((id) => s.srs.get(id), exs), cards: cards.length, ca: st((id) => s.cardSrs.get(id), cards) };
+    const st = (get, list, of = statusOf) => list.reduce((o, x) => { const k = of(get(x.id), s.today); o[k] = (o[k] || 0) + 1; return o; }, {});
+    return { subj, exs: exs.length, ex: st((id) => s.srs.get(id), exs), cards: cards.length, ca: st((id) => s.cardSrs.get(id), cards, cardLevel) };
   }).filter((r) => r.exs || r.cards);
   if (!rows.length) return null;
   const bar = (o, n) => (

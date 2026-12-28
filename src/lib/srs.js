@@ -40,40 +40,56 @@ function exInterval(s, rating, stars, day, P) {
   if (rating === 1) return s.lastRating === 1 ? Math.min(5, s.interval + 2) : 2;
   if (s.lastRating == null) return P.first[rating] * (P.stars[stars] || 1);
   if (s.lastRating < 2) return P.again[rating];
-  const gone = Math.max(0, diffDays(day, s.last));
-  return Math.max(s.interval - gone, gone * s.ease * (rating === 3 ? 1.5 : 1)); // refait en avance : l'échéance prévue ne recule jamais
+  return gone(s, day) * s.ease * (rating === 3 ? 1.5 : 1);
 }
+/** Jours écoulés depuis la dernière révision qui a compté pour l'échéance (`from`). */
+const gone = (s, day) => Math.max(0, diffDays(day, s.from || s.last));
 
-/** Calcule le prochain intervalle (en jours) sans modifier l'état. */
-export function nextInterval(state, rating, stars = 3, salt = '', P = EX_PARAMS, day = dayKey()) {
-  const s = state || initialState(stars, P);
+/**
+ * Prochain passage : { iv } en jours, et `keep` si l'échéance déjà prévue ne bouge pas.
+ * Revu en avance (à volonté, veille de DS…) : seul le temps écoulé compte. Trop tôt pour prouver quoi que ce
+ * soit, l'échéance reste la même : ni repoussée de plusieurs mois en une soirée, ni rapprochée.
+ */
+function plan(s, rating, stars, salt, P, day) {
+  const early = s.due && day < s.due && (P.card ? s.reps > 0 && rating >= 1 : s.lastRating >= 2 && rating >= 2);
   let iv;
   if (!P.card) iv = Math.round(exInterval(s, rating, stars || 3, day, P));
   else if (rating === 0) iv = 1;
+  else if (early) iv = rating === 1 ? 0 : Math.round(gone(s, day) * s.ease * (rating === 3 ? 1.3 : 1));
   else if (s.reps === 0) iv = P.first[rating];
   else if (rating === 1) iv = Math.max(2, Math.round(s.interval * 1.2));
   else if (rating === 2) iv = Math.round(s.interval * s.ease);
   else iv = Math.round(s.interval * s.ease * 1.3);
-  if (P.card && rating >= 2 && s.reps > 0) iv = Math.max(iv, s.interval + 1);
+  if (P.card && !early && rating >= 2 && s.reps > 0) iv = Math.max(iv, s.interval + 1);
   if (iv >= 5) iv = Math.round(iv * (0.92 + 0.16 * hash(salt + s.count))); // léger flou pour étaler
-  return Math.min(P.max, Math.max(1, iv));
+  iv = Math.min(P.max, Math.max(1, iv));
+  const left = early ? diffDays(s.due, day) : 0;
+  return iv <= left ? { iv: left, keep: true } : { iv, keep: false };
+}
+
+/** Calcule le prochain intervalle (en jours) sans modifier l'état. */
+export function nextInterval(state, rating, stars = 3, salt = '', P = EX_PARAMS, day = dayKey()) {
+  return plan(state || initialState(stars, P), rating, stars, salt, P, day).iv;
 }
 
 export function step(state, rating, day, stars = 3, salt = '', P = EX_PARAMS) {
   const s = { ...(state || initialState(stars, P)) };
-  const iv = nextInterval(s, rating, stars, salt, P, day);
-  if (rating === 0) {
-    s.lapses += 1;
-    s.reps = 0;
-    s.ease = Math.max(P.minEase, s.ease - 0.2);
-  } else {
-    s.reps += 1;
-    if (rating === 1) s.ease = Math.max(P.minEase, s.ease - 0.15);
-    if (rating === 3) s.ease = Math.min(P.maxEase, s.ease + 0.15);
+  const { iv, keep } = plan(s, rating, stars, salt, P, day);
+  if (!keep) {
+    if (rating === 0) {
+      s.lapses += 1;
+      s.reps = 0;
+      s.ease = Math.max(P.minEase, s.ease - 0.2);
+    } else {
+      s.reps += 1;
+      if (rating === 3) s.ease = Math.min(P.maxEase, s.ease + 0.15);
+    }
+    s.interval = iv;
+    s.from = day;
+    s.due = addDays(day, iv);
   }
-  s.interval = iv;
+  if (rating === 1) s.ease = Math.max(P.minEase, s.ease - 0.15);
   s.last = day;
-  s.due = addDays(day, iv);
   s.lastRating = rating;
   s.count += 1;
   return s;
@@ -95,3 +111,8 @@ export function statusOf(state, today) {
   if (state.interval >= 21 && state.lastRating >= 2 && (state.reps >= 2 || state.lastRating === 3)) return 'mastered';
   return 'learning';
 }
+
+/** Cartes : sue = dernière réponse « Bien » ou « Facile », même si elle est à revoir aujourd'hui (compteurs, barres). */
+export const cardLevel = (st) => (!st ? 'new' : st.lastRating >= 2 ? 'mastered' : 'learning');
+/** Pastille d'une carte : « à revoir » passe devant. */
+export const cardStatus = (st, today) => (st && st.due <= today ? 'due' : cardLevel(st));

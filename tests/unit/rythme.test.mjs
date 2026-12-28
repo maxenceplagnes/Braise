@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lib } from './setup.mjs';
 
-const { step, nextInterval, replay, statusOf, CARD_PARAMS } = await lib('srs.js');
+const { step, nextInterval, replay, statusOf, cardLevel, cardStatus, CARD_PARAMS, EX_PARAMS } = await lib('srs.js');
 const { addDays } = await lib('dates.js');
 const D = '2026-09-07';
 /** Écarts successifs quand chaque exercice est refait le jour prévu. */
@@ -47,4 +47,26 @@ test('sans note d’étoiles, tout marche ; « maîtrisé » demande deux réuss
 test('les cartes gardent leur rythme', () => {
   assert.deepEqual([0, 1, 2].map((r) => nextInterval(null, r, 3, 'x', CARD_PARAMS)), [1, 1, 3]);
   assert.deepEqual(gaps([2, 2, 2, 2], 3, CARD_PARAMS), [3, 7, 17, 40]);
+});
+test('revoir en avance, même dix fois par jour, ne casse pas les échéances', () => {
+  for (const P of [CARD_PARAMS, EX_PARAMS]) for (const r of [2, 3]) {
+    const s1 = step(null, r, D, 3, 'e', P); let s = s1;
+    for (let i = 0; i < 10; i++) s = step(s, r, D, 3, 'e', P);
+    assert.equal(s.due, s1.due); assert.equal(s.interval, s1.interval); assert.equal(s.count, 11);
+    // tous les jours : l'échéance n'avance jamais et ne recule que doucement
+    s = step(s1, r, s1.due, 3, 'e', P);
+    let day = s1.due; for (let i = 0; i < 60; i++) { day = addDays(day, 1); const n = step(s, r, day, 3, 'e', P); assert.ok(n.due >= s.due && n.due > day); s = n; }
+  }
+});
+test('carte : oubliée en avance, elle revient demain ; difficile en avance, l’échéance reste', () => {
+  let s = null, day = D; for (const r of [2, 2, 2]) { s = step(s, r, day, 3, 'f', CARD_PARAMS); day = s.due; }
+  const early = addDays(s.last, 2);
+  assert.equal(step(s, 0, early, 3, 'f', CARD_PARAMS).due, addDays(early, 1));
+  assert.equal(step(s, 1, early, 3, 'f', CARD_PARAMS).due, s.due);
+  assert.equal(nextInterval(s, 2, 3, 'f', CARD_PARAMS, early), s.interval - 2);
+});
+test('carte sue dès la première bonne réponse, à revoir quand son jour arrive', () => {
+  const s = step(null, 2, D, 3, 'g', CARD_PARAMS);
+  assert.equal(cardLevel(null), 'new'); assert.equal(cardLevel(s), 'mastered'); assert.equal(cardLevel(step(s, 0, D, 3, 'g', CARD_PARAMS)), 'learning');
+  assert.equal(cardStatus(s, D), 'mastered'); assert.equal(cardStatus(s, s.due), 'due');
 });

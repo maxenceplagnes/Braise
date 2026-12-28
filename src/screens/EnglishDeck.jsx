@@ -6,17 +6,17 @@ import {
 } from '../lib/store.js';
 import { THEMES, THEME_BY_ID, GROUPS, MIXES } from '../data/vocab.js';
 import { GRAMMAR } from '../data/grammar.js';
-import { statusOf } from '../lib/srs.js';
+import { cardLevel, cardStatus } from '../lib/srs.js';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { SegBar } from '../components/Charts.jsx';
 import { BatchSheet } from './English.jsx';
 import { SpeakBtn, WordEditor } from '../components/WordEditor.jsx';
 import { plural } from '../lib/recap.js';
+import { FreeCards } from '../components/FreeCards.jsx';
 
-const ST = [['mastered', 'var(--st-mastered)', 'sues'], ['learning', 'var(--st-learning)', 'en cours'], ['due', 'var(--st-due)', 'à revoir']];
 function Progress({ c }) {
-  return <SegBar total={c.total} parts={ST.map(([k, color, label]) => ({ value: c[k], color, label }))} />;
+  return <SegBar total={c.total} parts={[{ value: c.known, color: 'var(--st-mastered)', label: 'sues' }, { value: c.total - c.new - c.known, color: 'var(--st-learning)', label: 'en cours' }]} />;
 }
 
 /** Avancement d'une liste (même inactive) : mots sus / total. */
@@ -24,8 +24,8 @@ function listProgress(s, theme) {
   let seen = 0, mastered = 0;
   for (const [en] of theme.words) {
     const id = builtinWordId(en);
-    const st = s.cardSrs.get(`${id}:ef`) || s.cardSrs.get(`${id}:fe`);
-    if (st) { seen++; if (st.interval >= 21) mastered++; }
+    const l = [s.cardSrs.get(`${id}:ef`), s.cardSrs.get(`${id}:fe`)].filter(Boolean); // su : juste dans tous les sens déjà vus
+    if (l.length) { seen++; if (l.every((st) => cardLevel(st) === 'mastered')) mastered++; }
   }
   return { seen, mastered, total: theme.words.length };
 }
@@ -85,12 +85,13 @@ function Vocab({ c }) {
         <div class="row between wrap" style={{ gap: 10 }}>
           <div>
             <h3>{wordCount()} mots en révision</h3>
-            <div class="small muted">{actives.length} liste{actives.length > 1 ? 's' : ''} · {mine.length} mot{mine.length > 1 ? 's' : ''} perso · {plural(c.mastered, 'carte sue', 'cartes sues')}</div>
+            <div class="small muted">{actives.length} liste{actives.length > 1 ? 's' : ''} · {mine.length} mot{mine.length > 1 ? 's' : ''} perso · {plural(c.known, 'carte sue', 'cartes sues')}</div>
           </div>
           {c.todo > 0 ? <a class="btn primary" href="#/review/anglais?sub=vocab"><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.todo}</a>
-            : c.total > 0 ? <span class="small muted">✓ À jour</span> : null}
+            : c.total > 0 ? <span class="small muted">✓ Recommandées du jour faites</span> : null}
         </div>
         {c.total > 0 && <div style={{ marginTop: 12 }}><Progress c={c} /></div>}
+        <FreeCards subjectId="anglais" sub="vocab" />
         <div class="dir-pick" role="group" aria-label="Sens de révision">
           <span class="tiny faint">Sens</span>
           {[['both', 'EN ⇄ FR', 'Les deux'], ['ef', 'EN → FR', 'Version'], ['fe', 'FR → EN', 'Thème']].map(([k, f, l]) => (
@@ -99,7 +100,7 @@ function Vocab({ c }) {
         </div>
         <p class="tiny faint" style={{ marginTop: 8 }}>{(s.kv.settings.vocabDir || 'both') === 'both'
           ? 'Chaque mot se révise dans les deux sens : EN → FR, puis FR → EN quelques cartes plus loin, chacun à son rythme.'
-          : s.kv.settings.vocabDir === 'fe' ? 'Tu révises seulement du français vers l’anglais (tu écris le mot anglais).' : 'Tu révises seulement de l’anglais vers le français.'} {s.kv.settings.newCardsPerDay ?? 10} nouvelles cartes par jour (réglable).</p>
+          : s.kv.settings.vocabDir === 'fe' ? 'Tu révises seulement du français vers l’anglais (tu écris le mot anglais).' : 'Tu révises seulement de l’anglais vers le français.'} {s.kv.settings.newCardsPerDay ?? 10} nouvelles cartes recommandées par jour (réglable).</p>
       </div>
 
       {!actives.length && (
@@ -190,7 +191,7 @@ function Vocab({ c }) {
 function WordStatus({ id }) {
   const s = useStore();
   const a = s.cardSrs.get(`${id}:ef`), b = s.cardSrs.get(`${id}:fe`);
-  const dot = (st) => <i class={`dot ${!st ? 'n' : st.interval >= 21 ? 'm' : st.due <= s.today ? 'd' : 'l'}`} />;
+  const dot = (st) => <i class={`dot ${!st ? 'n' : cardLevel(st) === 'mastered' ? 'm' : st.due <= s.today ? 'd' : 'l'}`} />;
   return <span class="wstat" title="EN→FR · FR→EN">{dot(a)}{dot(b)}</span>;
 }
 
@@ -219,6 +220,7 @@ function ListSheet({ theme, onClose }) {
           <button class="btn primary" onClick={() => { setVocabList(theme.id, true); toast({ icon: theme.emoji, title: 'Liste ajoutée', text: 'Les nouveaux mots arrivent chaque jour dans tes révisions.' }); }}><Icon name="plus" size={16} /> Apprendre cette liste</button>
         )}
       </div>
+      {on && <FreeCards subjectId="anglais" sub="vocab" list={theme.id} onGo={onClose} />}
       <p class="tiny faint" style={{ marginTop: 8 }}>{on ? 'Touche « Je connais » pour retirer un mot que tu maîtrises déjà.' : 'Les mots arriveront petit à petit (selon ton quota de nouvelles cartes par jour), dans les deux sens.'}</p>
       {theme.words.length > 20 && <input class="search" style={{ marginTop: 6 }} type="search" placeholder="Chercher…" value={q} onInput={(e) => setQ(e.target.value)} />}
       <div class="list" style={{ marginTop: 6 }}>
@@ -253,12 +255,13 @@ function Grammar({ c }) {
         <div class="row between wrap" style={{ gap: 10 }}>
           <div>
             <h3>{c.total} cartes de grammaire</h3>
-            <div class="small muted">{plural(c.mastered, 'sue')} · {c.new} jamais vue{c.new > 1 ? 's' : ''}</div>
+            <div class="small muted">{plural(c.known, 'sue')} · {c.new} jamais vue{c.new > 1 ? 's' : ''}</div>
           </div>
           {c.todo > 0 ? <a class="btn primary" href="#/review/anglais?sub=grammar"><Icon name="play" size={15} fill stroke={0} /> Réviser · {c.todo}</a>
-            : c.total > 0 ? <span class="small muted">✓ À jour</span> : null}
+            : c.total > 0 ? <span class="small muted">✓ Recommandées du jour faites</span> : null}
         </div>
         {c.total > 0 && <div style={{ marginTop: 12 }}><Progress c={c} /></div>}
+        <FreeCards subjectId="anglais" sub="grammar" />
         <p class="tiny faint" style={{ marginTop: 10 }}>Phrases à compléter, à transformer ou à traduire, avec la règle au verso. Tu peux écrire ta réponse : l’appli la compare à la solution. Désactive les chapitres que tu ne veux pas travailler.</p>
       </div>
       <div class="card" style={{ padding: '4px 14px' }}>
@@ -272,7 +275,7 @@ function Grammar({ c }) {
                   <span class="art-emoji">{g.emoji}</span>
                   <div class="grow" style={{ minWidth: 0 }}>
                     <div class="small" style={{ fontWeight: 800 }}>{g.name}</div>
-                    <div class="tiny faint">{off[g.id] ? `${plural(g.cards.length, 'carte')} · désactivé` : `${seen}/${st.total} vues · ${plural(st.mastered, 'sue')}`}</div>
+                    <div class="tiny faint">{off[g.id] ? `${plural(g.cards.length, 'carte')} · désactivé` : `${seen}/${st.total} vues · ${plural(st.known, 'sue')}`}</div>
                   </div>
                 </button>
                 {!off[g.id] && st.due > 0 && <a class="chip due" href={`#/review/anglais?sub=grammar&list=${g.id}`}>{st.due}</a>}
@@ -299,9 +302,10 @@ function GrammarSheet({ ch, onClose }) {
       </div>
       <div class="rule">{ch.rule}</div>
       <div class="row wrap" style={{ gap: 8, marginTop: 12 }}>
-        {!off && <a class="btn primary small" href={`#/review/anglais?sub=grammar&list=${ch.id}`} onClick={onClose}><Icon name="play" size={14} fill stroke={0} /> {st.todo ? `Réviser · ${st.todo}` : 'Réviser quand même'}</a>}
+        {!off && st.todo > 0 && <a class="btn primary small" href={`#/review/anglais?sub=grammar&list=${ch.id}`} onClick={onClose}><Icon name="play" size={14} fill stroke={0} /> Réviser · {st.todo}</a>}
         <button class="btn outline small" onClick={() => setGrammarChapter(ch.id, !!off)}>{off ? 'Activer ce chapitre' : 'Désactiver'}</button>
       </div>
+      {!off && <FreeCards subjectId="anglais" sub="grammar" list={ch.id} onGo={onClose} />}
       <div class="list" style={{ marginTop: 8 }}>
         {ch.cards.map((c) => {
           const sr = s.cardSrs.get(c.id);
@@ -311,7 +315,7 @@ function GrammarSheet({ ch, onClose }) {
                 <div class="small">{c.front}</div>
                 <div class="small" style={{ fontWeight: 800, color: 'var(--primary)' }}>{c.back}</div>
               </div>
-              <span class={`chip ${statusOf(sr, s.today)}`} style={{ flexShrink: 0 }}>{sr ? (sr.interval >= 21 ? 'Sue' : sr.due <= s.today ? 'À revoir' : 'En cours') : 'Nouvelle'}</span>
+              <span class={`chip ${cardStatus(sr, s.today)}`} style={{ flexShrink: 0 }}>{{ new: 'Nouvelle', due: 'À revoir', learning: 'En cours', mastered: 'Sue' }[cardStatus(sr, s.today)]}</span>
             </div>
           );
         })}

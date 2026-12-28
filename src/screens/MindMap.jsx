@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { buildTree, layout, defaultOpen, allHeads } from '../lib/mindmap.js';
-import { statusOf } from '../lib/srs.js';
+import { cardStatus } from '../lib/srs.js';
 import { Icon, Back } from '../components/Icon.jsx';
 import { Crop } from '../components/Crop.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 
 const ST_COLOR = { mastered: 'var(--st-mastered)', learning: 'var(--st-learning)', due: 'var(--st-due)', new: 'var(--line)' };
-const ST_LABEL = { mastered: 'Maîtrisée', learning: 'En cours', due: 'À revoir', new: 'Jamais révisée' };
+const ST_LABEL = { mastered: 'Sue', learning: 'En cours', due: 'À revoir', new: 'Jamais révisée' };
 
 export function MindMap({ chapterKey }) {
   const s = useStore();
@@ -196,7 +196,7 @@ export function MindMap({ chapterKey }) {
             {lay.links.map(({ from, to }) => <path d={path(from, to)} fill="none" stroke={to.color} stroke-width={to.depth === 1 ? 3.2 : to.kind === 'card' ? 1.6 : 2.2} stroke-opacity={to.kind === 'card' ? 0.55 : 0.85} />)}
             {lay.nodes.map((n) => {
               const x = n.x - n.w / 2, y = n.y - n.h / 2;
-              const st = n.kind === 'card' ? statusOf(s.cardSrs.get(n.card.id), s.today) : null;
+              const st = n.kind === 'card' ? cardStatus(s.cardSrs.get(n.card.id), s.today) : null;
               const closed = n.kind === 'head' && n.children.length && !open.has(n.id);
               const fill = n.kind === 'root' ? '#1d2b4f' : n.depth === 1 ? n.color : 'var(--surface)';
               const ink = n.kind === 'root' || n.depth === 1 ? '#fff' : 'var(--ink)';
@@ -234,7 +234,7 @@ export function MindMap({ chapterKey }) {
         <Sheet onClose={() => setCard(null)}>
           <div class="eyebrow">{card.context || ch.label}</div>
           <h2 style={{ marginTop: 4 }}>{card.label}{card.title ? ` · ${card.title}` : ''}</h2>
-          <span class={`chip ${statusOf(s.cardSrs.get(card.id), s.today)}`} style={{ marginBottom: 10 }}>{ST_LABEL[statusOf(s.cardSrs.get(card.id), s.today)]}</span>
+          <span class={`chip ${cardStatus(s.cardSrs.get(card.id), s.today)}`} style={{ marginBottom: 10 }}>{ST_LABEL[cardStatus(s.cardSrs.get(card.id), s.today)]}</span>
           <Crop part={card.part} />
           <div class="row" style={{ gap: 8, marginTop: 14 }}>
             <a class="btn outline grow" href={`#/deck/${ch.subjectId}`}><Icon name="cards" size={16} /> Réviser les cartes</a>

@@ -73,9 +73,10 @@ let fails = 0; const ok = (c, m, x) => { console.log(c ? 'ok  ' : 'FAIL', m, c ?
   await p.locator('.news-pop .ask-ok').click(); ok(await pop.count() === 0 && await seen() === v, 'OK : fermée et retenue');
   await open(''); await p.waitForTimeout(1200); ok(await pop.count() === 0, 'elle ne revient pas');
   await seen('1.72'); await open(''); await pop.waitFor(); await p.waitForFunction(() => document.activeElement?.matches('.news-pop')); await p.keyboard.press('Enter'); await p.waitForTimeout(150); ok(await pop.count() === 0, 'clavier : Entrée ferme');
-  await seen('1.72'); await open(''); await pop.waitFor(); ok(await p.locator('.news-list > div').count() < 5, 'seulement ce qui a changé depuis la dernière visite');
+  const [before, fresh] = await p.evaluate(async () => { const { NEWS } = await import('/src/data/nouveautes.js'); return [NEWS[1].v, NEWS[0].items.length]; });
+  await seen(before); await open(''); await pop.waitFor(); ok(await p.locator('.news-list > div').count() === fresh, 'seulement ce qui a changé depuis la dernière visite');
   await p.locator('.news-x').click(); ok(await pop.count() === 0 && await seen() === v, 'la croix ferme aussi');
-  await seen('1.72'); await open('gammes/run?src=m:deriv&n=10'); await p.waitForTimeout(1500); ok(await pop.count() === 0, 'jamais au milieu d’un exercice');
+  await seen(before); await open('gammes/run?src=m:deriv&n=10'); await p.waitForTimeout(1500); ok(await pop.count() === 0, 'jamais au milieu d’un exercice');
   await p.evaluate(() => { location.hash = '#/'; }); await pop.waitFor(); ok(true, 'elle attend le retour à l’accueil');
   await p.locator('.news-all').click(); await p.locator('.news-v').first().waitFor(); ok(await pop.count() === 0, 'lien vers toutes les mises à jour');
   await b.close(); console.log(fails ? `${fails} échec(s)` : 'TOUT OK'); process.exit(fails ? 1 : 0);
