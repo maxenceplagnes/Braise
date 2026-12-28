@@ -43,3 +43,9 @@ test('nouveautés : seulement ce qui est arrivé depuis la dernière visite', ()
   assert.equal(v('1.100'), '');
   assert.equal(v(null), '1.100,1.73,1.72');
 });
+
+test('nouveautés : toutes les icônes existent', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../src/components/Icon.jsx', import.meta.url), 'utf8');
+  for (const n of NEWS) for (const [ic] of n.items) assert.match(src, new RegExp(`^\\s+${ic}: `, 'm'), ic);
+});

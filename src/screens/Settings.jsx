@@ -241,6 +241,17 @@ export function Settings({ query }) {
         </div>
         <div class="set-row">
           <div>
+            <b>Chapitres des exercices</b>
+            <div class="small muted">{st.chapterMix === 'recent' ? 'Surtout les deux derniers chapitres. Un DS qui approche ou une mauvaise note peut prendre toute la séance.' : 'Tous tes chapitres à tour de rôle. Un DS qui approche prend la moitié de la séance au plus, un chapitre à rattraper un tiers.'}</div>
+          </div>
+          <div class="seg">
+            {[['varied', 'Variés'], ['recent', 'Récents d’abord']].map(([k, l]) => (
+              <button class={(st.chapterMix === 'recent' ? 'recent' : 'varied') === k ? 'on' : ''} aria-pressed={(st.chapterMix === 'recent' ? 'recent' : 'varied') === k} onClick={() => updateSettings({ chapterMix: k })}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div class="set-row">
+          <div>
             <b>Nouvelles cartes</b>
             <div class="small muted">par jour et par matière</div>
           </div>

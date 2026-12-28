@@ -1,6 +1,10 @@
 // Page « Quoi de neuf » : les versions qui changent quelque chose à l'écran, la plus récente d'abord.
 // À compléter à chaque publication (un test vérifie que la version en cours y est).
 export const NEWS = [
+  { v: '1.76', d: '2026-12-28', t: 'Des chapitres plus variés', items: [
+    ['refresh', 'Tous tes chapitres à tour de rôle', 'La séance du jour ne reste plus bloquée sur le même chapitre, même avec un DS ou une mauvaise note.', '#/session'],
+    ['gear', 'À toi de choisir', '« Variés » ou « Récents d’abord », dans Réglages → Révisions et colles.', '#/settings?p=revisions'],
+  ] },
   { v: '1.75', d: '2026-12-28', t: 'Des cartes à volonté', items: [
     ['cards', 'Continue autant que tu veux', 'Nouvelles cartes, déjà vues ou les deux : dans tous les paquets, même une fois les cartes du jour finies.', '#/deck/anglais'],
     ['check', 'Un compteur de cartes sues plus juste', 'Une carte est « sue » dès que ta dernière réponse est « Bien » ou « Facile ».'],

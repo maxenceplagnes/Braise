@@ -23,13 +23,14 @@ import { MATHS_PROGRAMMES } from '../data/colles-maths.js';
 import { guessChapters } from './sciColle.js';
 import { class20 } from './resultats.js';
 import { parseProgramme } from './programme.js';
+import { pickExercises } from './pick.js';
 import { syncReminder, setBadge } from './reminder.js';
 import { parseColloscope } from './colloscope.js';
 import { planningEvents } from './planning.js';
 import { browserInfo, isStandalone } from './install.js';
 import { APP_VERSION } from './version.js';
 
-export const DEFAULT_SETTINGS = { dailyGoal: 3, newCardsPerDay: 10, vocabLists: {}, vocabDir: 'both', grammarOff: {}, theme: 'auto', newOrder: 'easy', activeChapters: {}, overrides: {} };
+export const DEFAULT_SETTINGS = { dailyGoal: 3, newCardsPerDay: 10, vocabLists: {}, vocabDir: 'both', grammarOff: {}, theme: 'auto', newOrder: 'easy', chapterMix: 'varied', activeChapters: {}, overrides: {} };
 
 const emptyLists = () => Object.fromEntries(sync.LIST_KEYS.map((k) => [k, sync.emptyOf(k)]));
 
@@ -354,7 +355,7 @@ export function updateSettings(patch) {
   if ('displayName' in patch || 'avatar' in patch) refreshUser();
   if ('theme' in patch || 'cosmetics' in patch || 'sober' in patch || 'textSize' in patch) applyTheme(settings.theme);
   if ('reminder' in patch) syncReminder(settings, reminderDone);
-  if ('dailyGoal' in patch || 'dailyGoals' in patch || 'activeChapters' in patch || 'newOrder' in patch) ensurePlan(true);
+  if ('dailyGoal' in patch || 'dailyGoals' in patch || 'activeChapters' in patch || 'newOrder' in patch || 'chapterMix' in patch) ensurePlan(true);
 }
 
 // ------------------------------------------------------------ pseudo et photo de profil
@@ -1186,48 +1187,31 @@ export function boostChapters(s = state) {
 }
 
 function nextExercises(count, exclude = new Set(), subjectId = null) {
-  const today = dayKey();
-  const all = [...state.library.exercises.values()].filter((e) => e.statement && !exclude.has(e.id) && (!subjectId || e.subjectId === subjectId));
-  const rescue = boostChapters();
-  const boosted = (e) => rescue.has(e.chapterKey);
-  const prepFor = (e) => (rescue.get(e.chapterKey)?.kind === 'prep' ? rescue.get(e.chapterKey) : null);
-  const dueAll = all
-    .filter((e) => { const s = state.srs.get(e.id); return s && s.due <= today; })
-    // d'abord ce qui n'est pas réussi, puis le plus en retard
-    .sort((a, b) => { const x = state.srs.get(a.id), y = state.srs.get(b.id); return (x.lastRating >= 2) - (y.lastRating >= 2) || x.due.localeCompare(y.due) || (diff5(a) || 3) - (diff5(b) || 3); });
-  // rattrapage DS : les exercices déjà faits mais mal réussis de ces chapitres reviennent en avance
-  const rescueEx = rescue.size ? all
-    // veille de DS : aussi ceux dont la révision tomberait avant le DS
-    .filter((e) => { const s = state.srs.get(e.id); return boosted(e) && s && s.due > today && s.last !== today && (s.lastRating == null || s.lastRating < 3 || s.lapses || (prepFor(e) && s.due <= prepFor(e).until)); })
-    .sort((a, b) => (rescue.get(b.chapterKey).w - rescue.get(a.chapterKey).w) || (state.srs.get(a.id).lastRating ?? 0) - (state.srs.get(b.id).lastRating ?? 0) || (state.srs.get(b.id).lapses || 0) - (state.srs.get(a.id).lapses || 0))
-    : [];
-  const prepping = all.some(prepFor);
-  const eve = prepping && dsPreps().some((p) => p.eve && (!subjectId || p.ev.subject === subjectId));
-  const dueAllSorted = [...dueAll.filter(boosted)].sort((a, b) => rescue.get(b.chapterKey).w - rescue.get(a.chapterKey).w);
-  const urgent = [...dueAllSorted, ...rescueEx.slice(0, prepping ? count : Math.max(1, Math.floor(count / 2)))];
-  const others = dueAll.filter((e) => !boosted(e));
-  // nouveaux exercices : chapitres actifs (et chapitres en rattrapage d'abord), difficulté croissante, chapitres alternés
-  const byChapter = new Map();
-  for (const e of all) {
-    if (state.srs.has(e.id) || !(isChapterActive(e.chapterKey) || boosted(e))) continue;
-    if (!byChapter.has(e.chapterKey)) byChapter.set(e.chapterKey, []);
-    byChapter.get(e.chapterKey).push(e);
+  if (count <= 0) return [];
+  const today = dayKey(), { exercises, chapters } = state.library;
+  const mine = (e) => e && (!subjectId || e.subjectId === subjectId);
+  const list = [];
+  for (const e of exercises.values()) if (e.statement && !exclude.has(e.id) && mine(e)) list.push({ id: e.id, ch: e.chapterKey, diff: diff5(e), order: e.order });
+  // ce qu'on a travaillé ces deux dernières semaines : on tourne sur les autres chapitres
+  const used = new Map(), since = Date.now() - 14 * 86400000;
+  for (const l of state.logs) {
+    if (l.cardId || l.ts < since) continue;
+    const ch = exercises.get(l.exId)?.chapterKey;
+    if (ch) used.set(ch, (used.get(ch) || 0) + 1);
   }
-  const bySheet = state.kv.settings.newOrder === 'sheet';
-  for (const list of byChapter.values()) list.sort((a, b) => (bySheet ? 0 : (diff5(a) || 3) - (diff5(b) || 3)) || a.order - b.order);
-  const fresh = [];
-  const wOf = (q) => rescue.get(q[0].chapterKey)?.w || 0;
-  const qs = [...byChapter.values()];
-  for (const queues of [qs.filter((q) => wOf(q) >= 4), qs.filter((q) => wOf(q) > 0 && wOf(q) < 4), qs.filter((q) => !boosted(q[0]))]) {
-    while (queues.some((q) => q.length)) for (const q of queues) if (q.length) fresh.push(q.shift());
-  }
-  // la veille d'un DS : pas d'exercice nouveau et difficile, on consolide
-  const freshOk = eve ? fresh.filter((e) => !prepFor(e) || (diff5(e) || 3) <= 3) : fresh;
-  // les révisions ne prennent jamais toute la place : au plus la moitié de la journée (arrondie au-dessus) tant qu'il reste du nouveau
-  const planned = [...exclude].filter((id) => !subjectId || state.library.exercises.get(id)?.subjectId === subjectId);
-  const redone = planned.filter((id) => { const s = state.srs.get(id); return s && s.first !== today; }).length;
-  const room = Math.max(0, Math.ceil((planned.length + count) / 2) - redone - urgent.length);
-  return [...urgent, ...others.slice(0, room), ...freshOk, ...others.slice(room)].slice(0, count).map((e) => e.id);
+  // du plus récent au plus ancien : jour d'arrivée de la première fiche, puis numéro
+  const added = new Map(state.docs.map((d) => [d.id, d.addedAt || 0]));
+  const born = (c) => dayKey(Math.min(...c.docs.map((d) => added.get(d.id) ?? 0), Date.now()));
+  const recent = chapters.map((c, i) => ({ c, i, d: born(c) })).filter((x) => !subjectId || x.c.subjectId === subjectId)
+    .sort((a, b) => b.d.localeCompare(a.d) || b.i - a.i).map((x) => x.c.key);
+  const order = new Map(chapters.map((c, i) => [c.key, i]));
+  list.sort((a, b) => (order.get(a.ch) ?? 999) - (order.get(b.ch) ?? 999));
+  return pickExercises(list, count, {
+    srs: state.srs, today, boost: boostChapters(), active: isChapterActive, used, recent,
+    planned: [...exclude].map((id) => exercises.get(id)).filter(mine).map((e) => ({ id: e.id, ch: e.chapterKey })),
+    mode: state.kv.settings.chapterMix, bySheet: state.kv.settings.newOrder === 'sheet',
+    eve: dsPreps().some((p) => p.eve && (!subjectId || p.ev.subject === subjectId)),
+  });
 }
 
 /** Matières qui ont des exercices (maths, physique-chimie, SI…), dans l'ordre de la bibliothèque. */
@@ -1256,7 +1240,7 @@ function savePlan(plan) {
   return plan;
 }
 
-const PLAN_V = 3; // v2 : un objectif par matière ; v3 : écarts plus longs, place gardée aux nouveaux
+const PLAN_V = 4; // v2 : un objectif par matière ; v3 : écarts plus longs, place gardée aux nouveaux ; v4 : chapitres variés
 export function ensurePlan(force = false) {
   const today = dayKey();
   const p = state.plan;

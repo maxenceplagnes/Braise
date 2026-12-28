@@ -6,10 +6,10 @@ const LINES = [
   [12, 'Exercice 2'], [10, 'R\\351soudre dans C l\\047\\351quation z\\262 + z + 1 = 0 et placer les solutions.'],
   [12, 'Exercice 3'], [10, 'D\\351terminer les racines quatri\\350mes de 16 sous forme alg\\351brique.'],
 ];
-/** `more` : nombre d'exercices ajoutés aux trois de base. */
-function writePdf(file, more = 0) {
+/** `more` : nombre d'exercices ajoutés aux trois de base ; `chap` : numéro du chapitre. */
+function writePdf(file, more = 0, chap = 3) {
   let y = 780;
-  const lines = [...LINES, ...Array.from({ length: more }, (_, i) => [[12, `Exercice ${i + 4}`], [10, `Calculer la somme des ${i + 5} premiers termes de la suite g\\351om\\351trique de raison ${i + 2}.`]]).flat()];
+  const lines = [...LINES.map(([z, t]) => [z, t.replace('Chapitre 3', `Chapitre ${chap}`)]), ...Array.from({ length: more }, (_, i) => [[12, `Exercice ${i + 4}`], [10, `Calculer la somme des ${i + 5} premiers termes de la suite g\\351om\\351trique de raison ${i + 2}.`]]).flat()];
   const text = lines.map(([size, t]) => { y -= size * 2.4; return `BT /F1 ${size} Tf 60 ${y.toFixed(0)} Td (${t}) Tj ET`; }).join('\n');
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
