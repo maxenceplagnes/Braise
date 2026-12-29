@@ -64,6 +64,15 @@ export function FrenchHub() {
         </div>
       </div>
 
+      <a class="card click ol-link" href="#/culture">
+        <span class="deck-ic big-ic"><Icon name="palette" size={22} /></span>
+        <span class="grow" style={{ minWidth: 0 }}>
+          <b>Culture générale</b>
+          <span class="small muted" style={{ display: 'block' }}>Des œuvres à apprendre pour tes développements, puis un test pour les retenir</span>
+        </span>
+        <Icon name="chevron" size={18} />
+      </a>
+
       <ToolsLink subject="francais" />
 
       {mine.length > 0 && (

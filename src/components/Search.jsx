@@ -42,6 +42,8 @@ const PAGES = [
   ['QCM de cours (façon DS)', '#/qcm', 'check', 'qcm questions de cours physique chimie chapitres importes gemini bareme note sur 20 corrige chapitre logique trigonometrie complexes fonctions integrales equations differentielles'],
   ['Gammes de calcul', '#/gammes', 'bolt', 'calcul derivees primitives limites dl complexes matrices trigo sommes entrainement rapide'],
   ['Dissertation de français-philo (écrit)', '#/philo', 'book', 'dissertation francais philo philosophie ecrit arcanes creation platon zola woolf nature canguilhem verne haushofer citations problematique introduction plan'],
+  ['Culture générale : apprendre des œuvres', '#/culture', 'palette', 'culture generale oeuvres fiches colle francais auteur livre film peinture tableau musique litterature philosophie apprendre'],
+  ['Culture générale : se tester', '#/culture/test', 'target', 'culture generale quiz test questions qui a ecrit oeuvres auteurs problematique'],
   ['Carnet de citations (français-philo)', '#/philo/cit', 'note', 'citations carnet francais philo reviser'],
   ['Informatique : Python & SQL (exercices corrigés)', '#/info', 'monitor', 'info informatique itc python sql algorithme tri recursivite graphe dijkstra programmation dynamique dictionnaire code'],
   ['Bac à sable Python', '#/info/bac', 'edit', 'python console executer programme code bac a sable'],

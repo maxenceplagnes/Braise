@@ -24,6 +24,7 @@ import { guessChapters } from './sciColle.js';
 import { class20 } from './resultats.js';
 import { parseProgramme } from './programme.js';
 import { pickExercises } from './pick.js';
+import { newCulture, gradeCulture } from './culture.js';
 import { syncReminder, setBadge } from './reminder.js';
 import { parseColloscope } from './colloscope.js';
 import { planningEvents } from './planning.js';
@@ -1416,6 +1417,16 @@ export function saveTournure(e) {
   const list = [...(state.kv.tournures || []).filter((x) => x.id !== item.id), item];
   saveKv({ tournures: list.filter((x) => !x.deleted).slice(-300).concat(list.filter((x) => x.deleted).slice(-100)) });
   return item;
+}
+/** Culture générale : une œuvre est apprise (ou ne l'est plus), puis chaque réponse du test l'avance ou la fait revenir. */
+const putCulture = (item) => saveKv({ culture: [...(state.kv.culture || []).filter((x) => x.id !== item.id), { ...item, updatedAt: Date.now() }] });
+export function setCultureLearned(id, on) {
+  const cur = (state.kv.culture || []).find((x) => x.id === id);
+  if (on) { if (!cur || cur.deleted) putCulture(newCulture(id)); } else if (cur) putCulture({ id, deleted: true });
+}
+export function answerCulture(id, good) {
+  const cur = (state.kv.culture || []).find((x) => x.id === id && !x.deleted);
+  if (cur) putCulture(gradeCulture(cur, good));
 }
 export const deleteTournure = (id) => saveKv({ tournures: (state.kv.tournures || []).map((x) => (x.id === id ? { id: x.id, ts: x.ts, deleted: true, updatedAt: Date.now() } : x)) });
 export const deleteEcoute = (id) => saveKv({ ecoutes: (state.kv.ecoutes || []).map((x) => (x.id === id ? { id: x.id, ts: x.ts, deleted: true, updatedAt: Date.now() } : x)) });

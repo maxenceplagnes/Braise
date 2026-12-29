@@ -12,7 +12,7 @@ const NAMES = {
   maths: ['Cartes', 'Épreuve chronométrée', 'Concours blanc', 'QCM', 'Gammes', 'Méthodes déclic'],
   physique: ['Cartes', 'Épreuve chronométrée', 'Concours blanc', 'QCM', 'Physique express', 'Méthodes déclic'],
   anglais: ['Synthèse', 'Thème', 'Vocabulaire', 'Grammaire', 'Concours blanc'],
-  francais: ['Dissertation', 'Carnet de citations', 'Concours blanc'],
+  francais: ['Culture générale', 'Dissertation', 'Carnet de citations', 'Concours blanc'],
 };
 const LABEL = { maths: 'de maths', physique: 'de physique-chimie', anglais: 'd’anglais', francais: 'de français' };
 

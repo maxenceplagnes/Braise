@@ -1,6 +1,11 @@
 // Page « Quoi de neuf » : les versions qui changent quelque chose à l'écran, la plus récente d'abord.
 // À compléter à chaque publication (un test vérifie que la version en cours y est).
 export const NEWS = [
+  { v: '1.77', d: '2026-12-29', t: 'Culture générale', items: [
+    ['palette', '175 œuvres à apprendre', 'Livres, films, tableaux, musique : une fiche claire pour chacune, rangée par thème de colle.', '#/culture'],
+    ['target', 'Des questions pour les retenir', 'Une œuvre apprise entre dans ton test. Si tu te trompes, elle revient le lendemain.', '#/culture/test'],
+    ['mic', 'S’entraîner à l’oral', 'Raconter une œuvre en une minute, ou trouver des références pour une question de colle.', '#/culture/test'],
+  ] },
   { v: '1.76', d: '2026-12-28', t: 'Des chapitres plus variés', items: [
     ['refresh', 'Tous tes chapitres à tour de rôle', 'La séance du jour ne reste plus bloquée sur le même chapitre, même avec un DS ou une mauvaise note.', '#/session'],
     ['gear', 'À toi de choisir', '« Variés » ou « Récents d’abord », dans Réglages → Révisions et colles.', '#/settings?p=revisions'],

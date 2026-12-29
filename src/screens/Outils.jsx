@@ -9,6 +9,7 @@ import { CardImportSheet } from '../components/CardImport.jsx';
 import { Icon, Glyph } from '../components/Icon.jsx';
 import { TOOL_SUBJECTS } from '../components/ToolsLink.jsx';
 import { weekId } from '../lib/tournures.js';
+import { dueCulture } from '../lib/culture.js';
 import { SubjIco, subjColor } from '../components/Subject.jsx';
 
 const DAY = 864e5;
@@ -97,6 +98,7 @@ function toolsFor(subject, s) {
     case 'francais': return [
       ['Oral', [
         { href: '#/colles?s=francais', ico: 'mic', t: 'Colle de français', d: 'Un texte de réflexion, 30 min de préparation, l’oral et l’entretien', cls: 'big' },
+        { href: '#/culture', ico: 'palette', t: 'Culture générale', d: '175 œuvres à apprendre, puis à retrouver dans un test', badge: dueCulture(s.kv).length || null, cls: 'cu-entry' },
       ]],
       ['Écrit et épreuves', [
         { href: '#/philo', ico: 'book', t: 'Dissertation de français-philo', d: 'Œuvres, sujets, introduction et plan chronométrés', cls: 'ph-entry' },
