@@ -43,6 +43,7 @@ const PAGES = [
   ['Gammes de calcul', '#/gammes', 'bolt', 'calcul derivees primitives limites dl complexes matrices trigo sommes entrainement rapide'],
   ['Dissertation de français-philo (écrit)', '#/philo', 'book', 'dissertation francais philo philosophie ecrit arcanes creation platon zola woolf nature canguilhem verne haushofer citations problematique introduction plan'],
   ['Culture générale : apprendre des œuvres', '#/culture', 'palette', 'culture generale oeuvres fiches colle francais auteur livre film peinture tableau musique litterature philosophie apprendre'],
+  ['Culture générale : carte des thèmes', '#/culture/carte', 'palette', 'culture generale carte mentale themes sujets colle oeuvres reliees francais liberte justice travail'],
   ['Culture générale : se tester', '#/culture/test', 'target', 'culture generale quiz test questions qui a ecrit oeuvres auteurs problematique'],
   ['Carnet de citations (français-philo)', '#/philo/cit', 'note', 'citations carnet francais philo reviser'],
   ['Informatique : Python & SQL (exercices corrigés)', '#/info', 'monitor', 'info informatique itc python sql algorithme tri recursivite graphe dijkstra programmation dynamique dictionnaire code'],

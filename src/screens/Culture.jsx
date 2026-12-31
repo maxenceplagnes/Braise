@@ -1,29 +1,31 @@
-// Culture générale (colle de français), en deux parties :
-//   Apprendre : des fiches d'œuvres rangées par thème, que l'on marque « apprises » ;
+// Culture générale (colle de français), en trois parties :
+//   Apprendre : des fiches d'œuvres rangées par thème, que l'on marque « apprises » (les secondaires viennent après) ;
+//   Carte : les sujets de colle et les œuvres reliées à chacun (CultureMap.jsx) ;
 //   Se tester : des questions sur les œuvres apprises, qui reviennent tant qu'elles ne sont pas sues,
 //               plus deux entraînements à l'oral (raconter une œuvre, trouver des références).
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, setCultureLearned, answerCulture } from '../lib/store.js';
-import { CULTURE_THEMES, CULTURE_DOC } from '../data/culture.js';
-import { CULTURE_PLUS } from '../data/culturePlus.js';
+import { CULTURE_THEMES } from '../data/culture.js';
+import { MAIN, BONUS, WORKS, BY_ID, LINKS } from '../data/cultureAll.js';
 import { CULTURE_QUIZ } from '../data/cultureQuiz.js';
 import { CULTURE_PB, CULTURE_CIT, CULTURE_VOC } from '../data/culturePb.js';
-import { KINDS, kindOf, learnedCulture, dueCulture, isSolid, makeQuiz, norm, author } from '../lib/culture.js';
+import { CultureMap } from './CultureMap.jsx';
+import { KINDS, kindOf, tagsOf, learnedCulture, dueCulture, isSolid, makeQuiz, norm, author } from '../lib/culture.js';
 import { dayKey } from '../lib/dates.js';
 import { plural } from '../lib/recap.js';
 import { Icon, Back } from '../components/Icon.jsx';
 
-export const WORKS = [...CULTURE_DOC, ...CULTURE_PLUS].sort((a, b) => a.th - b.th); // tri stable : fiches détaillées d'abord
-const BY_ID = Object.fromEntries(WORKS.map((w) => [w.id, w]));
-const HAY = new Map(WORKS.map((w) => [w.id, norm([w.t, w.sub, w.a, w.g, w.s, CULTURE_THEMES[w.th - 1][0]].join(' '))]));
+export { WORKS };
+const HAY = new Map(WORKS.map((w) => [w.id, norm([w.t, w.sub, w.a, w.g, w.s, CULTURE_THEMES[w.th - 1][0], ...LINKS.of.get(w.id).map((s) => s.name)].join(' '))]));
 const KIND_ICON = { idees: 'bulb', recit: 'book', theatre: 'feather', ecran: 'play', art: 'palette' };
 const href = (w) => `#/culture/o/${w.id}`;
 const session = { th: 0, q: '', kind: '', state: '' }; // la liste reste comme on l'a laissée en revenant d'une fiche
 const BACK = <Back href="#/culture">Culture générale</Back>;
 const BACK_TEST = <Back href="#/culture/test">Se tester</Back>;
 
-export function Culture({ arg, sub }) {
-  if (arg === 'o' && BY_ID[sub]) return <Sheet w={BY_ID[sub]} />;
+export function Culture({ arg, sub, query }) {
+  if (arg === 'o' && BY_ID[sub]) return <Sheet w={BY_ID[sub]} from={LINKS.subjects.find((s) => s.id === query?.get('de'))} />;
+  if (arg === 'carte') return <CultureMap id={sub} from={query?.get('o')} />;
   if (arg === 'quiz') return <Quiz scope={sub || 'appris'} />;
   if (arg === 'raconter') return <Tell first={sub} />;
   if (arg === 'pb') return <Problems />;
@@ -44,6 +46,7 @@ function Hub({ test }) {
       </div>
       <div class="seg ph-seg cu-tabs">
         <a class={test ? '' : 'on'} href="#/culture" aria-current={test ? undefined : 'page'}>Apprendre</a>
+        <a href="#/culture/carte">Carte</a>
         <a class={test ? 'on' : ''} href="#/culture/test" aria-current={test ? 'page' : undefined}>Se tester{due > 0 && <span class="cu-count">{due}</span>}</a>
       </div>
       {test ? <Test kv={kv} /> : <Learn kv={kv} />}
@@ -60,7 +63,7 @@ function Row({ w, st }) {
         <b>{w.t}</b>
         <span class="small muted">{author(w)} · {w.d}</span>
       </span>
-      {isSolid(st) ? <span class="lt-pill mint">retenue</span> : st ? <span class="tiny muted">apprise</span> : w.u ? <span class="tiny faint">détaillée</span> : null}
+      {isSolid(st) ? <span class="lt-pill mint">retenue</span> : st ? <span class="tiny muted">apprise</span> : w.u ? <span class="tiny faint">détaillée</span> : w.x ? <span class="tiny faint">secondaire</span> : null}
     </a>
   );
 }
@@ -69,18 +72,20 @@ function Learn({ kv }) {
   const [f, setF] = useState({ ...session });
   const put = (p) => { Object.assign(session, p); setF({ ...session }); };
   const st = new Map(learnedCulture(kv).map((x) => [x.id, x]));
-  const n = WORKS.filter((w) => st.has(w.id)).length;
+  const n = MAIN.filter((w) => st.has(w.id)).length, all = n === MAIN.length, nx = BONUS.filter((w) => st.has(w.id)).length;
+  // les secondaires rejoignent les thèmes quand les principales sont apprises (ou une par une, si on en apprend avant)
+  const here = WORKS.filter((w) => all || !w.x || st.has(w.id));
   const q = norm(f.q.trim()).split(/\s+/).filter(Boolean);
   const filtering = q.length > 0 || f.kind || f.state;
-  const shown = WORKS.filter((w) => q.every((x) => HAY.get(w.id).includes(x)) && (!f.kind || kindOf(w) === f.kind) && (!f.state || (f.state === 'ok') === st.has(w.id)));
+  const shown = (q.length ? WORKS : here).filter((w) => q.every((x) => HAY.get(w.id).includes(x)) && (!f.kind || kindOf(w) === f.kind) && (!f.state || (f.state === 'ok') === st.has(w.id)));
   // une œuvre proposée par jour : les fiches détaillées d'abord
-  const left = WORKS.filter((w) => !st.has(w.id)), pool = left.some((w) => w.u) ? left.filter((w) => w.u) : left;
+  const left = (all ? BONUS : MAIN).filter((w) => !st.has(w.id)), pool = left.some((w) => w.u) ? left.filter((w) => w.u) : left;
   const idea = pool.length ? pool[[...dayKey()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % pool.length] : null;
   return (
     <>
       <div class="card">
-        <div class="row between"><b>{n} / {WORKS.length} œuvres apprises</b><span class="tiny faint">une dizaine bien sues suffit pour commencer</span></div>
-        <div class="bar cu-bar"><span style={{ width: `${(n / WORKS.length) * 100}%` }} /></div>
+        <div class="row between"><b>{n} / {MAIN.length} œuvres apprises</b><span class="tiny faint">{all ? `et ${nx} / ${BONUS.length} secondaires` : 'une dizaine bien sues suffit pour commencer'}</span></div>
+        <div class="bar cu-bar"><span style={{ width: `${(all ? nx / BONUS.length : n / MAIN.length) * 100}%` }} /></div>
         {idea && (
           <a class="cu-idea" href={href(idea)}>
             <span class="grow" style={{ minWidth: 0 }}>
@@ -102,11 +107,11 @@ function Learn({ kv }) {
       {CULTURE_THEMES.map(([name, ask], i) => {
         const list = shown.filter((w) => w.th === i + 1);
         if (!list.length) return null;
-        const all = WORKS.filter((w) => w.th === i + 1), open = !!filtering || f.th === i + 1;
+        const mine = here.filter((w) => w.th === i + 1), open = !!filtering || f.th === i + 1;
         return (
           <div class="card cu-theme">
             <button class="cu-th" aria-expanded={open} disabled={!!filtering} onClick={() => put({ th: open ? 0 : i + 1 })}>
-              <span class="grow"><b>{name}</b><span class="tiny muted">{all.filter((w) => st.has(w.id)).length}/{all.length} apprises</span></span>
+              <span class="grow"><b>{name}</b><span class="tiny muted">{mine.filter((w) => st.has(w.id)).length}/{mine.length} apprises</span></span>
               {!filtering && <Icon name="chevron" size={17} />}
             </button>
             {open && (
@@ -119,6 +124,12 @@ function Learn({ kv }) {
         );
       })}
       {!shown.length && <p class="muted center">Aucune œuvre ne correspond.</p>}
+      {!all && !filtering && (
+        <details class="card cu-more cu-bonus"><summary><span class="grow"><b>Pour aller plus loin</b><span class="tiny muted" style={{ display: 'block' }}>{plural(BONUS.length, 'œuvre')} secondaires, quand tu auras appris les {MAIN.length} principales</span></span><Icon name="lock" size={17} /></summary>
+          <p class="small muted">Elles rejoindront les thèmes ci-dessus à ce moment-là : il t’en reste {MAIN.length - n}. Rien ne t’empêche d’en lire une avant.</p>
+          {BONUS.map((w) => <Row w={w} st={st.get(w.id)} />)}
+        </details>
+      )}
       <details class="card cu-more"><summary><b>Citations courtes</b><span class="tiny faint">{CULTURE_CIT.length}</span></summary>
         <p class="small muted">Cinq ou six bien expliquées suffisent.</p>
         {CULTURE_CIT.map(([, src, c, note, th]) => <div class="cu-cit"><b>{c}</b><div class="small muted">{src}{note && ` (${note})`} · {th}</div></div>)}
@@ -141,16 +152,19 @@ function Body({ w }) {
   return parts.map(([h, t, cls]) => <section class={`cu-sec ${cls || ''}`}><h3>{h}</h3><Text t={t} /></section>);
 }
 
-function Sheet({ w }) {
+function Sheet({ w, from }) {
   const kv = useStore((s) => s.kv);
   const st = new Map(learnedCulture(kv).map((x) => [x.id, x])), me = st.get(w.id);
   const todo = (l) => l.find((x) => x.id !== w.id && !st.has(x.id));
-  const at = WORKS.indexOf(w), next = todo(WORKS.slice(at + 1).filter((x) => x.th === w.th)) || todo(WORKS.filter((x) => x.th === w.th)) || todo([...WORKS.slice(at + 1), ...WORKS]);
+  // depuis la carte, on continue dans le même sujet ; sinon dans le même thème, les principales d'abord
+  const list = [...MAIN, ...(w.x || MAIN.every((x) => st.has(x.id)) ? BONUS : [])], after = list.slice(list.indexOf(w) + 1);
+  const next = (from && todo(from.works.filter((x) => !x.x || w.x))) || todo(after.filter((x) => x.th === w.th)) || todo(list.filter((x) => x.th === w.th)) || todo([...after, ...list]);
+  const link = (x) => (from?.works.includes(x) ? `${href(x)}?de=${from.id}` : href(x));
   return (
     <div class="stack cu-page cu-open">
       <div class="page-head">
         <div>
-          {BACK}
+          {from ? <Back href={`#/culture/carte/${from.id}?o=${w.id}`}>Carte des thèmes</Back> : BACK}
           <div class="eyebrow">{CULTURE_THEMES[w.th - 1][0]}</div>
           <h1>{w.t}</h1>
           {w.sub && <div class="muted">{w.sub}</div>}
@@ -159,7 +173,8 @@ function Sheet({ w }) {
       <div class="cu-meta"><b>{w.a}</b><span>{w.d}</span><span>{w.g}</span></div>
       <article class="card cu-sheet">
         <Body w={w} />
-        <div class="cu-tags"><span class="tiny faint">Sert pour</span>{w.s.split(/, (?![^«]*»)/).map((x) => <span class="chip">{x}</span>)}</div>
+        <div class="cu-tags"><span class="tiny faint">Sert pour</span>{tagsOf(w).map((x) => <span class="chip">{x}</span>)}</div>
+        <div class="cu-tags cu-links"><span class="tiny faint">Sur la carte</span>{LINKS.of.get(w.id).map((x) => <a class="chip" href={`#/culture/carte/${x.id}?o=${w.id}`}>{x.name}</a>)}</div>
       </article>
       {me ? (
         <div class="card cu-done">
@@ -169,7 +184,7 @@ function Sheet({ w }) {
           </div>
           <div class="row wrap" style={{ gap: 8, marginTop: 12 }}>
             <a class="btn primary" href={`#/culture/quiz/${w.id}`}><Icon name="target" size={16} /> Me tester dessus</a>
-            {next && <a class="btn outline" href={href(next)}>Œuvre suivante</a>}
+            {next && <a class="btn outline" href={link(next)}>Œuvre suivante</a>}
             <button class="btn ghost" onClick={() => setCultureLearned(w.id, false)}>Je ne la sais plus</button>
           </div>
         </div>
@@ -177,7 +192,7 @@ function Sheet({ w }) {
         <div class="cu-act">
           <button class="btn primary block" onClick={() => setCultureLearned(w.id, true)}><Icon name="check" size={17} /> J’ai appris cette œuvre</button>
           <p class="tiny muted center">Cache la fiche et raconte l’œuvre à voix haute : si tu y arrives, elle est apprise.</p>
-          {next && <a class="btn ghost block" href={href(next)}>Passer à la suivante</a>}
+          {next && <a class="btn ghost block" href={link(next)}>Passer à la suivante</a>}
         </div>
       )}
     </div>
@@ -190,6 +205,7 @@ function Test({ kv }) {
   const [th, setTh] = useState('');
   const due = dueCulture(kv).filter((x) => BY_ID[x.id]).length;
   const themes = CULTURE_THEMES.map(([name], i) => [i + 1, name, items.filter((x) => BY_ID[x.id].th === i + 1).length]).filter((x) => x[2]);
+  const pool = MAIN.every((w) => items.some((x) => x.id === w.id)) ? WORKS : MAIN;
   const weak = items.filter((x) => x.n && x.ivl <= 1).sort((a, b) => (b.last || 0) - (a.last || 0)).slice(0, 6);
   return (
     <>
@@ -217,7 +233,7 @@ function Test({ kv }) {
       <div class="tn-actions cu-actions">
         <a class="card tn-action" href="#/culture/raconter"><b>Raconter une œuvre</b><span class="small muted">Une minute à voix haute, puis tu compares avec la fiche</span></a>
         <a class="card tn-action" href="#/culture/pb"><b>Trouver des références</b><span class="small muted">Quelles œuvres citer sur une question de colle</span></a>
-        <a class="card tn-action" href="#/culture/quiz/tout"><b>Test surprise</b><span class="small muted">Sur les {WORKS.length} œuvres, même celles que tu n’as pas apprises</span></a>
+        <a class="card tn-action" href="#/culture/quiz/tout"><b>Test surprise</b><span class="small muted">Sur {pool === MAIN ? 'les' : 'toutes les'} {pool.length} œuvres{pool === MAIN ? ' principales' : ''}, même celles que tu n’as pas apprises</span></a>
       </div>
       {weak.length > 0 && (
         <div class="card cu-theme">
@@ -234,7 +250,7 @@ function Quiz({ scope }) {
   const one = BY_ID[scope], all = scope === 'tout';
   const draw = () => {
     const items = learnedCulture(kv);
-    const ids = one ? [scope] : all ? WORKS.map((w) => w.id) : items.map((x) => x.id).filter((id) => BY_ID[id] && (!scope.startsWith('th-') || BY_ID[id].th === Number(scope.slice(3))));
+    const ids = one ? [scope] : all ? (MAIN.every((w) => items.some((x) => x.id === w.id)) ? WORKS : MAIN).map((w) => w.id) : items.map((x) => x.id).filter((id) => BY_ID[id] && (!scope.startsWith('th-') || BY_ID[id].th === Number(scope.slice(3))));
     return makeQuiz(ids, WORKS, { n: one ? 5 : 10, items, quiz: CULTURE_QUIZ, cits: CULTURE_CIT });
   };
   const [qs, setQs] = useState(draw);

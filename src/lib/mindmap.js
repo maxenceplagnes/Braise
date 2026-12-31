@@ -94,8 +94,18 @@ const STYLE = {
   root: { font: '800 17px Nunito, system-ui, sans-serif', size: 17, max: 210, padX: 18, padY: 12, line: 21 },
   head1: { font: '800 14.5px Nunito, system-ui, sans-serif', size: 14.5, max: 190, padX: 14, padY: 9, line: 18 },
   head: { font: '700 13.5px Nunito, system-ui, sans-serif', size: 13.5, max: 180, padX: 12, padY: 7, line: 17 },
+  work: { font: '800 13px Nunito, system-ui, sans-serif', size: 13, max: 215, padX: 12, padY: 7, line: 16.5 },
   card: { font: '600 12.5px Nunito, system-ui, sans-serif', size: 12.5, max: 200, padX: 10, padY: 6, line: 16 },
 };
+
+const SUB_FONT = '600 11.5px Nunito, system-ui, sans-serif';
+/** Une ligne, coupée si elle dépasse `max`. */
+function cut(text, max) {
+  if (measure(text, SUB_FONT) <= max) return text;
+  let t = text;
+  while (t.length > 4 && measure(`${t}…`, SUB_FONT) > max) t = t.slice(0, -1);
+  return `${t.trim()}…`;
+}
 
 function wrap(text, st, reserve = 0) {
   const words = String(text).split(/\s+/);
@@ -117,14 +127,15 @@ function wrap(text, st, reserve = 0) {
 export function layout(root, open) {
   const H_GAP = 46, V_GAP = 10;
   const prep = (n, depth, color) => {
-    const st = n.kind === 'root' ? STYLE.root : n.kind === 'card' ? STYLE.card : depth === 1 ? STYLE.head1 : STYLE.head;
+    const st = n.kind === 'root' ? STYLE.root : n.kind === 'card' ? STYLE.card : n.kind === 'work' || n.kind === 'more' ? STYLE.work : depth === 1 ? STYLE.head1 : STYLE.head;
     const reserve = n.kind === 'card' ? measure(n.tag + ' ', '800 12.5px Nunito, system-ui, sans-serif') + 14 : 0;
     const lines = wrap(n.label, st, reserve);
-    const w = Math.max(...lines.map((l, i) => measure(l, st.font) + (i === 0 ? reserve : 0))) + st.padX * 2 + (n.kind === 'head' && n.children.length && !open.has(n.id) ? 34 : 0);
-    const h = lines.length * st.line + st.padY * 2;
+    const dot = n.kind === 'work' ? 12 : 0, subs = (n.subs || []).map((x) => cut(x, 240));
+    const w = Math.max(...lines.map((l, i) => measure(l, st.font) + (i === 0 ? reserve : 0) + dot), ...subs.map((x) => measure(x, SUB_FONT) + dot)) + st.padX * 2 + (n.kind === 'head' && n.children.length && !open.has(n.id) ? 34 : 0);
+    const h = lines.length * st.line + subs.length * 14.5 + st.padY * 2;
     const kids = n.kind === 'root' || open.has(n.id) ? n.children : [];
-    const out = { ...n, st, lines, reserve, w: Math.ceil(w), h, depth, color, kids: [] };
-    out.kids = kids.map((k, i) => prep(k, depth + 1, depth === 0 ? PALETTE[i % PALETTE.length] : color));
+    const out = { ...n, st, lines, subs, reserve, w: Math.ceil(w), h, depth, color, kids: [] };
+    out.kids = kids.map((k, i) => prep(k, depth + 1, depth === 0 ? k.color || PALETTE[i % PALETTE.length] : color));
     out.span = Math.max(h, out.kids.reduce((a, k) => a + k.span, 0) + V_GAP * Math.max(0, out.kids.length - 1));
     return out;
   };
@@ -132,7 +143,8 @@ export function layout(root, open) {
   // répartition gauche / droite équilibrée (en hauteur)
   const right = [], left = [];
   let hr = 0, hl = 0;
-  r.kids.forEach((k) => { if (hr <= hl) { right.push(k); hr += k.span + V_GAP; } else { left.push(k); hl += k.span + V_GAP; } });
+  // `side` imposé (1 droite, -1 gauche) : une branche ne change pas de côté quand on en ouvre une autre
+  r.kids.forEach((k) => { if (k.side ? k.side > 0 : hr <= hl) { right.push(k); hr += k.span + V_GAP; } else { left.push(k); hl += k.span + V_GAP; } });
   const nodes = [], links = [];
   const place = (n, x, yTop, side) => {
     n.x = x; n.y = yTop + n.span / 2; n.side = side;

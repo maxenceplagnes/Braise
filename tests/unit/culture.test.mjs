@@ -6,11 +6,11 @@ import { lib } from './setup.mjs';
 
 const L = await lib('culture.js');
 const D = (f) => import(new URL(`../../src/data/${f}.js`, import.meta.url));
-const { CULTURE_DOC, CULTURE_THEMES } = await D('culture'), { CULTURE_PLUS } = await D('culturePlus'), { CULTURE_QUIZ } = await D('cultureQuiz'), { CULTURE_PB, CULTURE_CIT } = await D('culturePb');
-const ALL = [...CULTURE_DOC, ...CULTURE_PLUS], IDS = ALL.map((w) => w.id), DAY = 864e5;
+const { CULTURE_DOC, CULTURE_THEMES } = await D('culture'), { CULTURE_PLUS } = await D('culturePlus'), { CULTURE_BONUS } = await D('cultureBonus'), { CULTURE_SUBJECTS } = await D('cultureMap'), { CULTURE_QUIZ } = await D('cultureQuiz'), { CULTURE_PB, CULTURE_CIT } = await D('culturePb');
+const MAIN = [...CULTURE_DOC, ...CULTURE_PLUS], ALL = [...MAIN, ...CULTURE_BONUS], IDS = ALL.map((w) => w.id), DAY = 864e5;
 
 test('fiches : complètes, sans doublon, un thème et des questions pour chacune', () => {
-  assert.equal(new Set(IDS).size, IDS.length); assert.equal(CULTURE_THEMES.length, 12); assert.equal(CULTURE_DOC.length, 113);
+  assert.equal(new Set(IDS).size, IDS.length); assert.equal(CULTURE_THEMES.length, 12); assert.equal(CULTURE_DOC.length, 113); assert.deepEqual([MAIN.length, CULTURE_BONUS.length], [210, 90]);
   for (const w of ALL) {
     for (const k of ['id', 't', 'a', 'd', 'g', 'i', 'n', 's', ...(w.u ? ['u', 'ctx', 'hl', 'h', 'dire'] : ['o', 'c'])]) assert.ok(typeof w[k] === 'string' && w[k].trim(), `${w.id}.${k}`);
     assert.equal(w.y < 0, /av\./.test(w.d), `${w.id} : année ${w.y} pour « ${w.d} »`); assert.ok(w.th >= 1 && w.th <= 12 && Number.isInteger(w.y) && w.y, w.id); assert.ok(CULTURE_QUIZ[w.id]?.length, w.id);
@@ -32,6 +32,23 @@ test('questions : quatre choix distincts, la bonne réponse dedans, jamais donn�
     }
   }
   assert.deepEqual(Object.keys(kinds).sort(), ['auteur', 'citation', 'contenu', 'epoque', 'idee', 'oeuvre', 'resume', 'scene']);
+});
+
+test('carte : chaque œuvre reliée, chaque sujet fourni, des mots qui existent', () => {
+  const { subjects, of } = L.linkSubjects(ALL.map((w) => (CULTURE_BONUS.includes(w) ? { ...w, x: 1 } : w)), CULTURE_SUBJECTS), tags = new Set(ALL.flatMap((w) => L.tagsOf(w).map((t) => t.toLowerCase())));
+  assert.equal(new Set(subjects.map((s) => s.id)).size, subjects.length); assert.equal(new Set(subjects.map((s) => s.th)).size, 12);
+  for (const [id, , , ask, words, extra] of CULTURE_SUBJECTS) {
+    assert.ok(ask.endsWith(' ?'), id); for (const k of words.split(', ')) assert.ok(tags.has(k), `${id} : « ${k} » ne sert à aucune œuvre`); for (const x of extra.split(', ')) assert.ok(IDS.includes(x), `${id} : ${x}`);
+  }
+  for (const s of subjects) assert.ok(s.works.filter((w) => !w.x).length >= 8, `${s.id} : ${s.works.length}`);
+  for (const w of ALL) assert.ok(of.get(w.id).length >= 1, w.id);
+  assert.ok([...of.values()].filter((l) => l.length >= 2).length >= 295);
+  // l'arbre : les secondaires après les principales, le reste replié derrière « autres œuvres »
+  const t = L.cultureTree(CULTURE_THEMES, { subjects, of }, { max: 8 }), lib = t.children[4].children[0];
+  assert.equal(t.children.length, 12); assert.equal(lib.children.length, 9); assert.equal(lib.children[8].kind, 'more');
+  const full = L.cultureTree(CULTURE_THEMES, { subjects, of }, { more: new Set(['liberte']) }).children[4].children[0].children.map((n) => !!n.work.x);
+  assert.equal(full.length, lib.count); assert.ok(full.indexOf(true) > full.lastIndexOf(false));
+  assert.equal(L.cultureTree(CULTURE_THEMES, { subjects, of }, { keep: () => false }).children.length, 0);
 });
 
 test('époques et formulations', () => {

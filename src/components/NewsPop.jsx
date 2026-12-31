@@ -1,5 +1,5 @@
 // À l'ouverture après une mise à jour : ce qui a changé depuis la dernière visite (une fois par version, jamais à un nouveau venu).
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useStore, getState } from '../lib/store.js';
 import { APP_VERSION } from '../lib/version.js';
 import { newsSince } from '../data/nouveautes.js';
@@ -30,7 +30,8 @@ export function NewsPop() {
     return () => clearInterval(id);
   }, [ready]);
   const close = () => { newsSeen(); setNews(null); };
-  useEffect(() => {
+  // « layout » : les écouteurs partent au moment même de la fermeture, pas quelques millisecondes après
+  useLayoutEffect(() => {
     if (!news) return;
     box.current.focus({ preventScroll: true }); // la fenêtre, pas le bouton : pas de contour noir à l'ouverture
     const onKey = (e) => {

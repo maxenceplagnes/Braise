@@ -212,7 +212,7 @@ export function App() {
     case 'philo': screen = <Philo arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'synthese': screen = <Synthese arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'tournures': screen = <Tournures arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
-    case 'culture': screen = <Culture arg={arg} sub={sub} query={query} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
+    case 'culture': screen = <Culture arg={arg} sub={sub} query={query} key={arg === 'carte' ? 'carte' : `${arg || ''}/${sub || ''}`} />; if (arg === 'carte') wide = true; else narrow = true; break;
     case 'ecoute': screen = <Ecoute arg={arg} sub={sub} key={`${arg || ''}/${sub || ''}`} />; narrow = true; break;
     case 'outils': screen = <Outils query={query} key="outils" />; break;
     case 'methodes': screen = <Methodes arg={arg} query={query} key={`${arg || ''}/${query.get('s') || ''}`} />; narrow = true; break;

@@ -13,7 +13,7 @@ let fails = 0; const ok = (c, m, x = '') => { console.log(`${c ? 'ok  ' : 'FAIL'
   const shot = async (n) => { await p.waitForTimeout(350); await p.screenshot({ path: path.join(OUT, `culture-${n}.png`) }); };
   const large = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   await p.goto(U + '#/outils?s=francais'); await p.locator('a.ol-tile[href="#/culture"]').click();
-  await p.getByText('0 / 175 œuvres apprises').waitFor(); ok(true, 'Outils → Français → Culture générale : 175 œuvres'); await shot('apprendre');
+  await p.getByText('0 / 210 œuvres apprises').waitFor(); ok(true, 'Outils → Français → Culture générale : 210 œuvres'); await shot('apprendre');
   ok(await p.locator('.cu-theme').count() === 12, 'douze thèmes');
   // rien d'appris : le test l'explique
   await p.locator('.cu-tabs a', { hasText: 'Se tester' }).click(); await p.getByText('Apprends d’abord une œuvre').waitFor(); ok(true, 'partie « Se tester » vide au début, avec un lien'); await p.locator('.cu-tabs a', { hasText: 'Apprendre' }).click();
@@ -21,9 +21,9 @@ let fails = 0; const ok = (c, m, x = '') => { console.log(`${c ? 'ok  ' : 'FAIL'
   await p.locator('.cu-th', { hasText: 'Liberté, pouvoir' }).click(); await p.locator('.cu-row', { hasText: 'Antigone' }).click();
   await p.getByRole('heading', { name: 'À dire en colle' }).waitFor(); ok((await p.locator('.cu-sheet').innerText()).includes('Polynice'), 'fiche détaillée d’Antigone'); await shot('fiche'); ok(await large() <= 0, 'fiche : rien ne dépasse', await large());
   await p.getByRole('button', { name: 'J’ai appris cette œuvre' }).click(); await p.getByText('Œuvre apprise').waitFor(); await p.locator('.cu-done').scrollIntoViewIfNeeded(); await shot('apprise');
-  await p.locator('.page-head .back, .page-head a').first().click(); await p.getByText('1 / 175 œuvres apprises').waitFor(); ok(await p.locator('.cu-row', { hasText: 'Antigone' }).locator('.cu-ic.ok').count() === 1, 'retour : le thème est resté ouvert, l’œuvre est cochée');
+  await p.locator('.page-head .back, .page-head a').first().click(); await p.getByText('1 / 210 œuvres apprises').waitFor(); ok(await p.locator('.cu-row', { hasText: 'Antigone' }).locator('.cu-ic.ok').count() === 1, 'retour : le thème est resté ouvert, l’œuvre est cochée');
   // recherche, filtres
-  await p.fill('.cu-page input[type=search]', 'camus'); await p.waitForTimeout(150); ok(await p.locator('.cu-row').count() === 3, 'recherche « camus » : trois œuvres', await p.locator('.cu-row').count()); await p.fill('.cu-page input[type=search]', '');
+  await p.fill('.cu-page input[type=search]', 'camus'); await p.waitForTimeout(150); ok(await p.locator('.cu-row').count() === 5, 'recherche « camus » : cinq œuvres, dont une secondaire', await p.locator('.cu-row').count()); await p.fill('.cu-page input[type=search]', '');
   await p.getByRole('button', { name: 'Art et musique' }).click(); await p.waitForTimeout(150); const art = await p.locator('.cu-row').count(); ok(art >= 18, 'filtre « Art et musique »', art); await p.getByRole('button', { name: 'Tous les genres' }).click();
   await p.getByRole('button', { name: 'Apprises', exact: true }).click(); await p.waitForTimeout(150); ok(await p.locator('.cu-row').count() === 1, 'filtre « Apprises »'); await p.getByRole('button', { name: 'Toutes', exact: true }).click();
   // test sur une seule œuvre
@@ -54,6 +54,24 @@ let fails = 0; const ok = (c, m, x = '') => { console.log(`${c ? 'ok  ' : 'FAIL'
   await p.goto(U + '#/culture/pb'); await p.getByRole('button', { name: 'Voir des œuvres possibles' }).click(); ok(await p.locator('.cu-row').count() >= 2, 'problématique : des œuvres à citer'); await shot('references');
   // oublier une œuvre
   await p.goto(U + '#/culture/o/antigone'); await p.getByRole('button', { name: 'Je ne la sais plus' }).click(); await p.getByRole('button', { name: 'J’ai appris cette œuvre' }).waitFor(); await p.reload(); await p.getByRole('button', { name: 'J’ai appris cette œuvre' }).waitFor(); ok(await st('(m) => m.getState().kv.culture.filter((x) => !x.deleted).length') === 7, 'œuvre retirée, le reste est gardé après rechargement');
+  // carte des thèmes : thème → sujet → œuvre → fiche, puis retour à la même branche
+  await st('(m) => m.setCultureLearned("miserables", true)');
+  await p.goto(U + '#/culture'); await p.locator('.cu-tabs a', { hasText: 'Carte' }).click(); await p.locator('[data-node="t:12"]').waitFor(); ok(await p.locator('.mm-node.head').count() === 12, 'carte : douze thèmes');
+  const seen2 = async (id) => { await p.waitForTimeout(500); const r = await p.locator(`[data-node="${id}"]`).boundingBox(), c2 = await p.locator('.mm-canvas').boundingBox(); return !!r && r.x >= c2.x - 1 && r.x + r.width <= c2.x + c2.width + 1 && r.y >= c2.y - 1; };
+  ok(await seen2('t:1') && await seen2('t:12'), 'les douze thèmes tiennent dans l’écran du téléphone');
+  await p.locator('[data-node="t:5"]').click(); await p.locator('[data-node="s:liberte"]').waitFor(); ok(await seen2('s:dictature'), 'un thème ouvert montre ses sujets'); await p.locator('[data-node="s:liberte"]').click(); await p.locator('[data-node="liberte/antigone"]').waitFor();
+  ok(await seen2('liberte/antigone') && (await p.locator('.cu-ask').innerText()).includes('Peut-on être libre'), 'un sujet ouvert : sa question et ses œuvres, entières à l’écran'); await shot('carte'); ok(await large() <= 0, 'carte : rien ne dépasse');
+  const nW = await p.locator('.mm-node.work').count(); await p.locator('[data-node="liberte/+"]').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(200); ok(await p.locator('.mm-node.work').count() > nW, 'le reste des œuvres se déplie');
+  await p.locator('[data-node="liberte/antigone"]').click(); await p.getByRole('heading', { name: 'Antigone', exact: true }).waitFor(); ok(/o\/antigone/.test(p.url()), 'toucher une œuvre ouvre sa fiche');
+  await p.locator('.page-head a').first().click(); await p.locator('[data-node="liberte/antigone"]').waitFor(); ok(p.url().includes('#/culture/carte/liberte'), 'retour : la même branche');
+  await p.locator('[data-node="liberte/antigone"]').click(); await p.locator('.cu-links a', { hasText: 'Justice et loi' }).click(); await p.locator('[data-node="justice/antigone"]').waitFor(); ok(await p.locator('[data-node="s:justice"][aria-expanded=true]').count() === 1, 'depuis la fiche : ses autres thèmes sur la carte');
+  await p.getByRole('button', { name: 'Apprises', exact: true }).click(); await p.waitForTimeout(200); ok(await p.locator('[data-node="justice/miserables"]').count() === 1 && await p.locator('[data-node="justice/antigone"]').count() === 0, 'carte : seulement les œuvres apprises'); await p.getByRole('button', { name: 'Principales' }).click();
+  await p.locator('.cu-map-bar select').selectOption('art'); await p.locator('[data-node="art/fontaine"]').waitFor(); ok(await seen2('art/fontaine'), 'la liste va droit à un thème');
+  // œuvres secondaires : à part, puis avec les autres quand les principales sont apprises
+  await p.goto(U + '#/culture'); await p.locator('.cu-bonus').waitFor(); await p.locator('.cu-th', { hasText: 'Vérité, information' }).click(); ok(await p.locator('.cu-theme .cu-row', { hasText: 'Le Nom de la rose' }).count() === 0, 'secondaires : absentes des thèmes au début');
+  await p.evaluate(`Promise.all([import('${SU}'), import('${U}src/data/cultureAll.js')]).then(([m, d]) => d.MAIN.forEach((w) => m.setCultureLearned(w.id, true)))`);
+  await p.getByText('210 / 210 œuvres apprises').waitFor(); await p.waitForTimeout(200); ok(await p.locator('.cu-bonus').count() === 0 && await p.locator('.cu-theme .cu-row', { hasText: 'Le Nom de la rose' }).count() === 1, 'les 210 apprises : les secondaires arrivent dans les thèmes'); await shot('secondaires');
+  const idea = await p.locator('.cu-idea, .cu-page .card').first().innerText(); ok(/À découvrir/i.test(idea) && idea.includes('0 / 90 secondaires'), 'et dans les idées du jour', idea);
   await p.goto(U + '#/colles?s=francais'); await p.locator('a[href="#/culture"]').first().waitFor(); ok(true, 'lien depuis Colle → Français');
   await b.close(); console.log(fails ? `${fails} échec(s)` : 'TOUT OK'); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log('FAIL', e.message.slice(0, 700)); process.exit(1); });

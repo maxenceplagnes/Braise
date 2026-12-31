@@ -15,7 +15,7 @@ const MOCK = {
   watchMessages: `(code, n, cb) { cb(Array.from({ length: 9 }, (_, i) => ({ id: 'm' + i, uid: 'u' + (1 + (i * 2) % 3), name: 'Élève', photo: null, text: i % 3 ? 'Vous avez trouvé la question 4 du DM ?' : 'Oui, il faut poser la bonne fonction auxiliaire puis encadrer, regarde le théorème du cours sur les suites adjacentes.', at: ${T} - i * 9e5 }))); return () => {}; }`,
 };
 const PAGES = ['', 'library', 'outils', 'outils?s=maths', 'outils?s=anglais', 'outils?s=francais', 'colles?s=francais', 'stats', 'stats?tab=trophies', 'planning', 'edt', 'ressources', 'boutique', 'settings', 'settings?p=revisions', 'focus',
-  'culture', 'culture/o/antigone', 'philo', 'theme', 'synthese', 'tournures', 'ecoute', 'methodes', 'concours', 'info', 'jeux', 'jeux?game=courbes', 'qcm', 'gammes', 'gammes/elements', 'resultats', 'erreurs', 'nouveautes', 'ecolle', 'pronote', 'deck/anglais', 'telecharger', 'classe', 'classe?tab=rank', 'classe?tab=games', 'classe?tab=members'];
+  'culture', 'culture/o/antigone', 'culture/carte', 'culture/carte/liberte', 'philo', 'theme', 'synthese', 'tournures', 'ecoute', 'methodes', 'concours', 'info', 'jeux', 'jeux?game=courbes', 'qcm', 'gammes', 'gammes/elements', 'resultats', 'erreurs', 'nouveautes', 'ecolle', 'pronote', 'deck/anglais', 'telecharger', 'classe', 'classe?tab=rank', 'classe?tab=games', 'classe?tab=members'];
 const measure = () => {
   const m = document.querySelector('.app > .main'), r = m.getBoundingClientRect(), s = getComputedStyle(m), nav = document.querySelector('.app > .nav'), n = nav?.getBoundingClientRect(), left = n && n.height > 300 ? n.right : 0, w = document.documentElement.clientWidth;
   const gl = r.left + parseFloat(s.paddingLeft) - left, gr = w - r.right + parseFloat(s.paddingRight);

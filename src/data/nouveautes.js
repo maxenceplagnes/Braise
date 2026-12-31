@@ -1,6 +1,11 @@
 // Page « Quoi de neuf » : les versions qui changent quelque chose à l'écran, la plus récente d'abord.
 // À compléter à chaque publication (un test vérifie que la version en cours y est).
 export const NEWS = [
+  { v: '1.80', d: '2026-12-31', t: 'La carte des thèmes', items: [
+    ['palette', 'Une carte mentale de la culture générale', 'Une cinquantaine de sujets de colle, et les œuvres reliées à chacun. Touche une œuvre : sa fiche s’ouvre.', '#/culture/carte'],
+    ['book', '35 grandes œuvres de plus', 'Phèdre, Le Père Goriot, Faust, Blade Runner, Le Radeau de la Méduse… : il y en a 210 à connaître.', '#/culture'],
+    ['star', '90 œuvres pour aller plus loin', 'Elles restent à part, et rejoignent tes thèmes quand tu as appris les 210 premières.', '#/culture'],
+  ] },
   { v: '1.79', d: '2026-12-31', t: 'Epsilon à la taille de ton écran', items: [
     ['check', 'Fini les trous sur ordinateur', 'Chaque page remplit la fenêtre et se range en plusieurs colonnes. Le texte grandit un peu sur les grands écrans.', '#/outils'],
     ['chat', 'La classe à côté de la discussion', 'Sur grand écran, tu vois le classement de la semaine et qui est en ligne sans quitter le chat.', '#/classe'],

@@ -23,7 +23,7 @@ export const KINDS = [['idees', 'Idées'], ['recit', 'Récits'], ['theatre', 'Th
 export function kindOf(w) {
   const g = w.g.toLowerCase();
   if (/film|série/.test(g)) return 'ecran';
-  if (/peinture|sculpture|estampe|art urbain|musique/.test(g)) return 'art';
+  if (/peinture|sculpture|estampe|\bdessin\b|art urbain|musique|chanson/.test(g)) return 'art';
   if (/roman|nouvelle|récit|conte|témoignage/.test(g) && !/^récit, essai/.test(g)) return 'recit';
   if (/théâtre|tragédie|poésie|poème|fable/.test(g)) return 'theatre';
   return 'idees';
@@ -32,6 +32,7 @@ export function authorAsk(w) {
   const k = kindOf(w);
   if (k === 'ecran') return 'Qui a réalisé';
   if (/peinture/i.test(w.g)) return 'Qui a peint';
+  if (/chanson/i.test(w.g)) return 'Qui a chanté';
   if (/musique/i.test(w.g)) return 'Qui a composé';
   return k === 'art' ? 'Qui a créé' : 'Qui a écrit';
 }
@@ -130,3 +131,44 @@ export function makeQuiz(ids, all, { n = 10, items = [], now = Date.now(), quiz,
   }
   return out;
 }
+
+// ------------------------------------------------------------ carte des thèmes
+export const tagsOf = (w) => w.s.split(/, (?![^«]*»)/);
+/**
+ * Relie les œuvres aux sujets de la carte : par les mots de « Sert pour » et les ajouts à la main.
+ * Dans chaque sujet, les plus parlantes d'abord : celles du même grand thème, détaillées, dont c'est le premier mot.
+ */
+export function linkSubjects(works, subjects) {
+  const of = new Map(works.map((w) => [w.id, []]));
+  const list = subjects.map(([id, th, name, ask, words, extra]) => {
+    const ks = new Set(words.split(', ')), ex = new Set((extra || '').split(', '));
+    const hits = works.map((w) => {
+      const at = tagsOf(w).findIndex((t) => ks.has(t.toLowerCase()));
+      if (at < 0 && !ex.has(w.id)) return null;
+      return { w, score: (at < 0 ? 1.5 : at * 0.6) + (ex.has(w.id) ? -0.8 : 0) + (w.th === th ? -2 : 0) + (w.u ? -0.7 : 0) + (w.x ? 10 : 0) };
+    }).filter(Boolean).sort((a, b) => a.score - b.score);
+    const s = { id, th, name, ask, works: hits.map((h) => h.w) };
+    s.works.forEach((w) => of.get(w.id).push(s));
+    return s;
+  });
+  return { subjects: list, of };
+}
+/** L'arbre de la carte : thèmes → sujets → œuvres. `more` : sujets dont on montre toutes les œuvres ; `oneSide` : tout à droite (téléphone) ; `must` : l'œuvre d'où l'on vient, toujours visible. */
+export function cultureTree(themes, { subjects, of }, { keep = () => true, more = new Set(), max = 10, oneSide = false, must = null } = {}) {
+  const root = { id: 'root', kind: 'root', label: 'Culture générale', children: [] };
+  root.children = themes.map(([name], i) => {
+    const kids = subjects.filter((s) => s.th === i + 1).map((s) => {
+      const works = s.works.filter((w) => w.id === must || keep(w)), shown = more.has(s.id) || works.length <= max + 2 ? works : works.filter((w, k) => k < max || w.id === must);
+      const children = shown.map((w) => {
+        const also = of.get(w.id).filter((x) => x !== s).map((x) => x.name);
+        const two = also.length > 1 && (also[0] + also[1]).length <= 32 ? 2 : 1; // des noms entiers, jamais coupés
+        return { id: `${s.id}/${w.id}`, kind: 'work', label: w.t, work: w, subject: s, subs: [author(w), ...(also.length ? [`aussi : ${also.slice(0, two).join(', ')}${also.length > two ? ` +${also.length - two}` : ''}`] : [])], children: [] };
+      });
+      if (shown.length < works.length) children.push({ id: `${s.id}/+`, kind: 'more', label: `${works.length - shown.length} autres œuvres`, subject: s, children: [] });
+      return { id: `s:${s.id}`, kind: 'head', label: s.name, subject: s, count: works.length, children };
+    }).filter((s) => s.children.length);
+    return { id: `t:${i + 1}`, kind: 'head', label: name, count: kids.length, children: kids, color: THEME_COLORS[i], side: oneSide || i < themes.length / 2 ? 1 : -1 };
+  }).filter((t) => t.children.length);
+  return root;
+}
+export const THEME_COLORS = ['#b4532a', '#2b6cb0', '#23785a', '#8a6414', '#6a4fc0', '#b03a62', '#0f7482', '#a8481f', '#54606f', '#a83a8f', '#3f6f2a', '#3a5bc7'];
