@@ -9,6 +9,7 @@ import { PHYS_QUIZZES, PHYS_BANKS, CONSTANTS, CONST_CATS } from '../data/physiqu
 import { SI_BANKS, SI_TOPIC } from '../data/si-formules.js';
 import { gammesHx } from '../lib/shop.js';
 import { mathToHtml } from '../components/MathText.jsx';
+import { Tiles } from '../components/Columns.jsx';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { mascotSay } from '../components/Mascot.jsx';
@@ -90,9 +91,9 @@ function Hub({ query }) {
             <b class="small">Durée d’une série</b>
             <div class="seg small-seg">{DURS.map(([d, l]) => <button class={dur === d ? 'on' : ''} onClick={() => setD(d)}>{l}</button>)}</div>
           </div>
-          <div class="gm-grid">
+          <Tiles class="gm-grid" min={240}>
             {[GAMME_MIX, ...GAMMES].map((g) => tile(g, `m:${g.id}`, `t${dur}`, `#/gammes/run?src=m:${g.id}&d=${dur}`, g.id === 'mix' ? 'un peu de tout' : null))}
-          </div>
+          </Tiles>
         </>
       ) : (
         <>
@@ -101,9 +102,9 @@ function Hub({ query }) {
             <b class="small">Questions par série</b>
             <div class="seg small-seg">{COUNTS.map((n) => <button class={count === n ? 'on' : ''} onClick={() => setN(n)}>{n}</button>)}</div>
           </div>
-          <div class="gm-grid">
+          <Tiles class="gm-grid" min={240}>
             {PHYS_QUIZZES.map((p) => tile(p, `p:${p.id}`, `n${count}`, `#/gammes/run?src=p:${p.id}&n=${count}`, p.desc))}
-          </div>
+          </Tiles>
           <a class="card click row el-link" href="#/gammes/elements" style={{ gap: 12 }}>
             <span class="tile-ic"><Glyph e="⚛️" /></span>
             <div class="grow">

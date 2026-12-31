@@ -60,7 +60,7 @@ function Hub() {
   const graded = tries.filter((x) => typeof x.note20 === 'number').slice(-5);
   const avg = graded.length ? Math.round((graded.reduce((a, x) => a + x.note20, 0) / graded.length) * 2) / 2 : null;
   return (
-    <div class="stack">
+    <div class="stack fit">
       <div class="page-head">
         <div>
           <Back href="#/outils?s=francais">Outils de français</Back>
@@ -91,7 +91,7 @@ function Hub() {
         {PHILO_THEMES.map((t) => <button class={themeId === t.id ? 'on' : ''} onClick={() => setTheme(t.id)}>{t.icon} {t.name}</button>)}
       </div>
 
-      <div class="card">
+      <div class="card half">
         <div class="eyebrow" style={{ marginBottom: 4 }}>Thème</div>
         <h3 style={{ margin: '0 0 6px' }}>{th.name}</h3>
         <p class="small" style={{ margin: 0 }}>{th.intro}</p>
@@ -99,7 +99,7 @@ function Hub() {
         <button class="btn ghost small" style={{ marginTop: 8 }} onClick={() => setNotions(true)}><Icon name="mindmap" size={15} /> Les notions du thème</button>
       </div>
 
-      <div>
+      <div class="half">
         <div class="section-title"><h2>Les œuvres</h2></div>
         <div class="card" style={{ padding: '4px 14px' }}>
           <div class="list">

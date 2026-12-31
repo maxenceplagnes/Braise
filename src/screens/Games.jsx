@@ -5,6 +5,7 @@ import { useStore, getState, addGame } from '../lib/store.js';
 import { publishNow } from '../lib/social.js';
 import { dailyQuestions, dailyPoints, dailyOf, DAILY_N, DAILY_SEC, vfStream, memoryDeck, memoryScore, MEMORY_THEMES, rainCalc, SOLO_GAMES, bestOf, duelStream, DUEL_SEC, approx, intrusRound, INTRUS_N, INTRUS_SEC, intrusPoints, anagramStream, ANAGRAM_SEC, anagramPoints } from '../lib/games.js';
 import { mathToHtml } from '../components/MathText.jsx';
+import { Tiles } from '../components/Columns.jsx';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { Mascot, mascotSay, MascotSpeech } from '../components/Mascot.jsx';
@@ -62,8 +63,8 @@ export function GamesHub({ children }) {
   const board = dailyBoard(s);
   const inClass = !!s.kv.settings.classCode;
   return (
-    <div class="stack">
-      <a class="card g-daily" href="#/jeux?game=daily">
+    <div class="stack fit">
+      <a class="card g-daily half" href="#/jeux?game=daily">
         <div class="g-daily-top">
           <div>
             <div class="eyebrow">Défi du jour · {new Date(`${s.today}T12:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
@@ -82,7 +83,7 @@ export function GamesHub({ children }) {
       </a>
       {children}
       <div class="section-title"><h2>Jeux solo</h2><span class="small faint">records de la classe</span></div>
-      <div class="g-tiles">
+      <Tiles class="g-tiles" min={240}>
         {SOLO_GAMES.map((g) => {
           const mine = bestOf(s.kv.games, g.id);
           const cb = inClass ? classBest(s, g.id) : null;
@@ -98,7 +99,7 @@ export function GamesHub({ children }) {
             </a>
           );
         })}
-      </div>
+      </Tiles>
     </div>
   );
 }
@@ -118,7 +119,7 @@ export function Games({ query }) {
     <div class="stack">
       <div class="page-head"><div><Back href="#/outils?s=tout">Outils</Back><div class="eyebrow">Entraînement ludique</div><h1>Jeux</h1></div></div>
       <GamesHub>
-        <a class="card click row g-live-link" href="#/classe?tab=games" style={{ gap: 12 }}>
+        <a class="card click row g-live-link half" href="#/classe?tab=games" style={{ gap: 12 }}>
           <span class="g-ic"><Glyph e="🎮" /></span>
           <span class="grow"><b>Quiz en direct</b><br /><span class="tiny muted">Avec toute la classe, chacun sur son téléphone</span></span>
           <Icon name="chevron" size={18} />

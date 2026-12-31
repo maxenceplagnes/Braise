@@ -48,7 +48,7 @@ export function FrenchHub() {
     location.hash = `#/fr/${encodeURIComponent(list[Math.floor(Math.random() * list.length)].id)}?run=1`;
   };
   return (
-    <div class="stack">
+    <div class="stack fit">
       <div class="card hero-en">
         <div class="row" style={{ alignItems: 'flex-start', gap: 14 }}>
           <span class="deck-ic big-ic"><Icon name="mic" size={24} /></span>
@@ -64,7 +64,7 @@ export function FrenchHub() {
         </div>
       </div>
 
-      <a class="card click ol-link" href="#/culture">
+      <a class="card click ol-link half" href="#/culture">
         <span class="deck-ic big-ic"><Icon name="palette" size={22} /></span>
         <span class="grow" style={{ minWidth: 0 }}>
           <b>Culture générale</b>

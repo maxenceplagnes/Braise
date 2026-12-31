@@ -9,6 +9,7 @@ import { useStore, getState, classDocs, addClassDoc, loadClassroom, setClassLink
 import { uid } from '../lib/db.js';
 import { syncAvailable } from '../lib/sync.js';
 import { chapterLabel } from '../lib/library.js';
+import { Tiles } from '../components/Columns.jsx';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { siLinkCode } from '../lib/store.js';
@@ -263,11 +264,11 @@ export function Resources({ query }) {
 
       <section class="res-sec">
         <h2 class="res-h">Outils et références</h2>
-        <div class="res-tools">
+        <Tiles class="res-tools" min={230}>
           {TOOLS.map(([href, ico, t, sub]) => (
             <a class="card click res-tool" href={href}><span class="res-tool-ico"><Glyph e={ico} /></span><span><b>{t}</b><span class="tiny faint">{sub}</span></span></a>
           ))}
-        </div>
+        </Tiles>
       </section>
 
       {adding && <LinkSheet canClass={inClass && isAdmin} forClass={adding === 'class'} onClose={() => { setAdding(null); if (query?.get('lien')) history.replaceState(history.state, '', '#/ressources'); }} />}

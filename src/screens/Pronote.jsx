@@ -253,7 +253,7 @@ function PinSheet({ qr, onClose }) {
 
 function Privacy() {
   return (
-    <details class="card small pn-priv">
+    <details class="card small pn-priv" open={window.innerWidth >= 1150}>
       <summary><b>Ce qu’il faut savoir</b></summary>
       <ul>
         <li>Epsilon ne connaît jamais ton mot de passe. La connexion est gardée sur cet appareil seulement.</li>

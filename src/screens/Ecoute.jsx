@@ -7,6 +7,7 @@ import { sentencesOf, findIdeas, countWords, diffDictation, dictationSentences }
 import { speakParts, stopParts, canSpeak, activeEngine, primeSpeech } from '../lib/speech.js';
 import { getGeminiKey, correctEcoute } from '../lib/gemini.js';
 import { agoDay, dayKey } from '../lib/dates.js';
+import { Tiles } from '../components/Columns.jsx';
 import { Icon, Glyph, Lab, Back } from '../components/Icon.jsx';
 import { plural } from '../lib/recap.js';
 
@@ -56,7 +57,7 @@ function EcouteList() {
       </div>
       {!canSpeak() && <div class="card" style={{ marginTop: 10 }}><p class="small" style={{ margin: 0 }}>Ce navigateur ne sait pas lire de texte à voix haute : essaie un autre navigateur, ou ajoute ta clé Gemini dans les Réglages.</p></div>}
       <RatePicker rate={rate} setRate={setRate} />
-      <div class="ec-list">
+      <Tiles class="ec-list" min={400}>
         {ECOUTES.map((d) => {
           const st = ecouteStats(d, rate);
           const mine = hist.filter((x) => x.doc === d.id).sort((a, b) => b.ts - a.ts);
@@ -84,7 +85,7 @@ function EcouteList() {
             </div>
           );
         })}
-      </div>
+      </Tiles>
       <div class="card ec-method">
         <h3 style={{ marginTop: 0 }}>Méthode de la restitution</h3>
         <ul class="small">

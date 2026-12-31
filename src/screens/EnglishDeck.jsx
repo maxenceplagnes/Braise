@@ -7,6 +7,7 @@ import {
 import { THEMES, THEME_BY_ID, GROUPS, MIXES } from '../data/vocab.js';
 import { GRAMMAR } from '../data/grammar.js';
 import { cardLevel, cardStatus } from '../lib/srs.js';
+import { Tiles } from '../components/Columns.jsx';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
 import { SegBar } from '../components/Charts.jsx';
@@ -139,7 +140,7 @@ function Vocab({ c }) {
           <div>
             <h3 class="muted grp-h">{gr.name}</h3>
             {gr.id === 'mix' && <p class="tiny faint" style={{ margin: '-4px 0 8px' }}>Des mots de tous les thèmes ({MIXES[MIXES.length - 1].words.length} au total), dans le désordre : idéal pour réviser beaucoup de vocabulaire sans rester sur un seul sujet.</p>}
-            <div class="theme-grid">
+            <Tiles class="theme-grid" min={180}>
               {THEMES.filter((t) => t.group === gr.id).map((t) => (
                 <button class={`theme-tile ${active[t.id] ? 'on' : ''}`} onClick={() => setOpen(t.id)}>
                   <span class="te">{t.emoji}</span>
@@ -147,7 +148,7 @@ function Vocab({ c }) {
                   <span class="tiny faint">{plural(t.words.length, 'mot')}{active[t.id] ? ' · ✓ apprise' : ''}</span>
                 </button>
               ))}
-            </div>
+            </Tiles>
           </div>
         ))}
       </div>

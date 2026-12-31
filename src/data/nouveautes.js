@@ -1,6 +1,10 @@
 // Page « Quoi de neuf » : les versions qui changent quelque chose à l'écran, la plus récente d'abord.
 // À compléter à chaque publication (un test vérifie que la version en cours y est).
 export const NEWS = [
+  { v: '1.79', d: '2026-12-31', t: 'Epsilon à la taille de ton écran', items: [
+    ['check', 'Fini les trous sur ordinateur', 'Chaque page remplit la fenêtre et se range en plusieurs colonnes. Le texte grandit un peu sur les grands écrans.', '#/outils'],
+    ['chat', 'La classe à côté de la discussion', 'Sur grand écran, tu vois le classement de la semaine et qui est en ligne sans quitter le chat.', '#/classe'],
+  ] },
   { v: '1.78', d: '2026-12-31', t: 'Gemini en un seul collage', items: [
     ['sparkle', 'Sur ordinateur, tout est copié d’un coup', 'La consigne et l’énoncé partent dans une seule image : Ctrl+V dans Gemini, et c’est tout.', '#/session'],
     ['check', 'Avec une clé Gemini, plus rien à coller', 'Un appui sur le bouton, et la correction s’affiche toute seule dans Epsilon.', '#/settings'],

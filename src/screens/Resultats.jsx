@@ -38,7 +38,7 @@ function Subject({ x, subjOf }) {
     </>
   );
   return (
-    <div class="card res-subj">
+    <div class="card res-subj half">
       {x.list.length ? <button class="res-head" aria-expanded={open} onClick={() => setOpen(!open)}>{head}<Icon name="chevron" size={16} style={{ transform: open ? 'rotate(-90deg)' : 'rotate(90deg)' }} /></button> : <div class="res-head">{head}</div>}
       <div class="res-facts small">{facts}</div>
       {open && (
@@ -78,7 +78,7 @@ export function Resultats() {
   const up = rows.filter((x) => x.way === 'up').sort((a, b) => b.trend - a.trend), down = rows.filter((x) => x.way === 'down').sort((a, b) => a.trend - b.trend);
   const ds = all.filter((g) => g.kind !== 'colle'), colles = all.filter((g) => g.kind === 'colle'), redo = rescues(s).length;
   return (
-    <div class="stack">
+    <div class="stack fit">
       <div class="page-head"><div><Back href="#/stats?tab=grades">Notes</Back><div class="eyebrow">Visible par toi seul</div><h1>Mes résultats</h1></div></div>
       {rows.length === 0 ? (
         <div class="card center">

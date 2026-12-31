@@ -152,6 +152,11 @@ function NavFoot() {
   );
 }
 
+// Pages d'accueil d'un outil : toute la largeur sur ordinateur. Dès qu'on lit,
+// qu'on répond ou qu'on rédige, la page redevient une colonne centrée.
+const HUBS = new Set(['deck', 'resultats', 'nouveautes', 'ecolle', 'pronote', 'erreurs', 'theme', 'philo', 'synthese', 'tournures', 'culture', 'ecoute', 'methodes', 'concours', 'info', 'si', 'jeux', 'qcm', 'gammes']);
+const isHub = (top, arg, query) => HUBS.has(top) && (!arg || top === 'deck' || (top === 'gammes' && arg === 'elements') || (top === 'culture' && ['test', 'o'].includes(arg))) && !(top === 'jeux' && query.get('game') && query.get('game') !== 'courbes');
+
 export function App() {
   const ready = useStore((s) => s.ready);
   const bootError = useStore((s) => s.bootError);
@@ -234,6 +239,7 @@ export function App() {
     case 'read': screen = <Reader docId={arg} />; break;
     default: screen = <Home />; wide = true;
   }
+  const hub = isHub(top, arg, query);
   const activeTab = ['chapter', 'read', 'mindmap', 'si'].includes(top) ? 'library' :  ['colle', 'fr', 'prog', 'sci', 'english'].includes(top) ? 'colles' : ['outils', 'cards', 'deck', 'review', 'exam', 'gammes', 'theme', 'info', 'philo', 'synthese', 'ecoute', 'tournures', 'culture', 'concours', 'methodes', 'qcm', 'jeux'].includes(top) ? 'outils' : top === 'progress' || top === 'erreurs' || top === 'bilan' ? 'stats' : top === 'avis' ? 'settings' : top || '';
 
   return (
@@ -255,7 +261,7 @@ export function App() {
         <FocusNav active={top === 'focus'} />
         <NavFoot />
       </nav>
-      <main class={`main ${wide ? 'wide' : ''} ${narrow ? 'narrow' : ''} page-${top || 'home'}`}><Guard name={top || 'accueil'} key={top || 'home'} reset={location.hash}>{screen}</Guard></main>
+      <main class={`main ${wide ? 'wide' : ''} ${hub ? 'hub' : narrow ? 'narrow' : ''} page-${top || 'home'}`}><Guard name={top || 'accueil'} key={top || 'home'} reset={location.hash}>{screen}</Guard></main>
       <Guard quiet name="concentration"><FocusRunner /><FocusPill hidden={top === 'focus'} /></Guard>
       <Guard quiet name="recherche"><SearchPalette /></Guard>
       <Guard quiet name="dépôt"><DropZone /></Guard>

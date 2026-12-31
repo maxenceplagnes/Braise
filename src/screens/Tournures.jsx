@@ -8,6 +8,7 @@ import { TOURNURES, TOURNURE_BY_ID, FAMILIES, FAMILY_NAME, SUJETS } from '../dat
 import { detectTournures, checkTransfo, weekId, drawChallenge, mastery, isAcquired } from '../lib/tournures.js';
 import { countWords, diffDictation } from '../lib/ecoute.js';
 import { speakParts, stopParts, canSpeak } from '../lib/speech.js';
+import { Columns } from '../components/Columns.jsx';
 import { getGeminiKey, correctTournures } from '../lib/gemini.js';
 import { agoDay, dayKey, prettyDay } from '../lib/dates.js';
 import { Icon, Glyph, Lab, Back } from '../components/Icon.jsx';
@@ -130,7 +131,7 @@ function Home() {
       </div>
 
       <div class="section-title"><h2>Répertoire</h2></div>
-      {FAMILIES.map(([fam, label]) => (
+      <Columns weights={FAMILIES.map(([fam]) => 60 + 44 * TOURNURES.filter((t) => t.fam === fam).length)} gap={18}>{FAMILIES.map(([fam, label]) => (
         <div class="tn-fam">
           <div class="eyebrow" style={{ margin: '14px 0 6px' }}>{label}</div>
           <div class="card tn-list">
@@ -164,7 +165,7 @@ function Home() {
             })}
           </div>
         </div>
-      ))}
+      ))}</Columns>
 
       {paras.length > 0 && (
         <>

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, getState, addGammeResult, aiQcmChapter, dropAiQcm, toast } from '../lib/store.js';
 import { buildQcm, qcmNote, qcmChapter, QCM_CHAPTERS, QCM_BILAN } from '../lib/qcm.js';
 import { mathToHtml } from '../components/MathText.jsx';
+import { Tiles } from '../components/Columns.jsx';
 import { Icon, Glyph, Back, Lab } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { mascotSay } from '../components/Mascot.jsx';
@@ -87,7 +88,7 @@ function Hub() {
         <div class="row between" style={{ gap: 12 }}><span class="small"><b>Chronométré</b><br /><span class="tiny muted">{n === 10 ? '15' : '30'} minutes, la copie est ramassée à la fin</span></span><button class={`switch ${chrono ? 'on' : ''}`} aria-label="Chronométré" onClick={() => set('braise-qcm-chrono', !chrono, setChrono)} /></div>
         <div class="row between"><b class="small">Questions</b><div class="seg small-seg">{[10, 20].map((x) => <button class={n === x ? 'on' : ''} onClick={() => set('braise-qcm-n', x, setN)}>{x}</button>)}</div></div>
       </div>
-      <div class="qcm-chapters">
+      <Tiles class="qcm-chapters" min={330}>
         {[...QCM_CHAPTERS, QCM_BILAN].map((c) => {
           const st = stat(c.id);
           return (
@@ -102,12 +103,12 @@ function Hub() {
             </button>
           );
         })}
-      </div>
+      </Tiles>
       {autos.length > 0 && (
         <>
           <div class="section-title"><h2>Tes autres chapitres</h2></div>
           <p class="tiny muted qcm-auto-note">Pas besoin d’attendre le QCM du prof : les questions sont tirées de tes cours importés{hasKey ? ', et Gemini peut écrire un sujet plus varié.' : '. Avec ta clé Gemini (Réglages), il peut aussi en écrire un plus varié.'}</p>
-          <div class="qcm-chapters">
+          <Tiles class="qcm-chapters" min={330}>
             {autos.map((c) => {
               const st = stat(c.id);
               const ready = c.count >= MIN_AUTO;
@@ -141,7 +142,7 @@ function Hub() {
                 </div>
               );
             })}
-          </div>
+          </Tiles>
         </>
       )}
       {hist.length > 0 && (

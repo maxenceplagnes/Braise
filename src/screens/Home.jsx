@@ -16,6 +16,7 @@ import { openSearch } from '../components/Search.jsx';
 import { WeakHome } from './Weak.jsx';
 import { startTour, tourDone } from '../components/Tour.jsx';
 import { useFocus, mmss, remaining } from '../lib/focus.js';
+import { Tiles } from '../components/Columns.jsx';
 import { Icon, Glyph } from '../components/Icon.jsx';
 import { HxPill } from '../components/Hx.jsx';
 import { equipped } from '../lib/shop.js';
@@ -146,7 +147,7 @@ export function Home() {
             {plan.items.length > 0 && (
               <div class="hb" style={{ order: 7 }}>
                 <div class="section-title"><h2>Au programme</h2><span class="small faint">{plan.done}/{plan.total} fait{plan.done > 1 ? 's' : ''}</span></div>
-                <div class="ex-list">
+                <Tiles class="ex-list" min={320}>
                   {plan.items.map(({ ex, done, state }) => {
                     const subj = kv.subjects.find((x) => x.id === ex.subjectId);
                     return (
@@ -162,7 +163,7 @@ export function Home() {
                       </a>
                     );
                   })}
-                </div>
+                </Tiles>
               </div>
             )}
           </div>
@@ -171,7 +172,7 @@ export function Home() {
             {decks.length > 0 && (
               <div class="hb" style={{ order: 3 }}>
                 <div class="section-title"><h2>Cartes du jour</h2><a class="small" href="#/outils">Tous les paquets</a></div>
-                <div class="deck-row">
+                <Tiles class="deck-row" min={170}>
                   {decks.map(({ subj, c }) => (
                     <a class={`deck-chip ${c.todo ? '' : 'done'}`} href={subj.id === 'anglais' ? '#/deck/anglais' : c.todo ? `#/review/${encodeURIComponent(subj.id)}` : `#/deck/${encodeURIComponent(subj.id)}`}>
                       <SubjIco subj={subj} size={36} />
@@ -182,12 +183,26 @@ export function Home() {
                       {c.todo > 0 && <Icon name="play" size={14} fill stroke={0} />}
                     </a>
                   ))}
-                </div>
+                </Tiles>
               </div>
             )}
             <div class="hb" style={{ order: 7 }}><WeakHome /></div>
             <div class="hb desk-block" style={{ order: 8 }}><WeekActivity logs={s.logs} today={today} /></div>
             <div class="hb desk-block" style={{ order: 9 }}><Mastery /></div>
+            {s.news?.articles?.length > 0 && (() => {
+              const done = new Set((kv.colles || []).map((c) => c.articleId));
+              const a = s.news.articles.find((x) => !done.has(x.id)) || s.news.articles[0];
+              return (
+                <div class="hb" style={{ order: 9 }}>
+                  <div class="section-title"><h2>Article du jour</h2><a class="small" href="#/colles?s=anglais">Colles d’anglais</a></div>
+                  <a class="card click art-day" href={`#/colle/${encodeURIComponent(a.id)}`}>
+                    <div class="tiny faint"><Glyph e="🇬🇧" /> {a.source} · {a.words} mots · {Math.max(1, Math.round(a.words / 200))} min</div>
+                    <div class="art-day-t">{a.title}</div>
+                    <div class="small" style={{ color: 'var(--primary)', fontWeight: 800, marginTop: 6 }}>Lire et préparer la colle →</div>
+                  </a>
+                </div>
+              );
+            })()}
           </div>
 
           <aside class="home-side">
@@ -205,20 +220,6 @@ export function Home() {
                   </div>
                   <span class="small" style={{ color: 'var(--primary)', fontWeight: 800 }}>Réviser →</span>
                 </a></div>
-              );
-            })()}
-            {s.news?.articles?.length > 0 && (() => {
-              const done = new Set((kv.colles || []).map((c) => c.articleId));
-              const a = s.news.articles.find((x) => !done.has(x.id)) || s.news.articles[0];
-              return (
-                <div class="hb" style={{ order: 9 }}>
-                  <div class="section-title"><h2>Article du jour</h2><a class="small" href="#/colles?s=anglais">Colles d’anglais</a></div>
-                  <a class="card click art-day" href={`#/colle/${encodeURIComponent(a.id)}`}>
-                    <div class="tiny faint"><Glyph e="🇬🇧" /> {a.source} · {a.words} mots · {Math.max(1, Math.round(a.words / 200))} min</div>
-                    <div class="art-day-t">{a.title}</div>
-                    <div class="small" style={{ color: 'var(--primary)', fontWeight: 800, marginTop: 6 }}>Lire et préparer la colle →</div>
-                  </a>
-                </div>
               );
             })()}
             <div class="hb" style={{ order: 10 }}><QuickLinks /></div>

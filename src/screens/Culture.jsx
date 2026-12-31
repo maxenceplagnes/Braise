@@ -34,7 +34,7 @@ function Hub({ test }) {
   const kv = useStore((s) => s.kv);
   const due = dueCulture(kv).length;
   return (
-    <div class="stack cu-page">
+    <div class="stack cu-page fit">
       <div class="page-head">
         <div>
           <Back href="#/outils?s=francais">Outils de français</Back>
@@ -147,7 +147,7 @@ function Sheet({ w }) {
   const todo = (l) => l.find((x) => x.id !== w.id && !st.has(x.id));
   const at = WORKS.indexOf(w), next = todo(WORKS.slice(at + 1).filter((x) => x.th === w.th)) || todo(WORKS.filter((x) => x.th === w.th)) || todo([...WORKS.slice(at + 1), ...WORKS]);
   return (
-    <div class="stack cu-page">
+    <div class="stack cu-page cu-open">
       <div class="page-head">
         <div>
           {BACK}

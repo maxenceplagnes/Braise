@@ -63,7 +63,7 @@ function Hub() {
 
       <div>
         <div class="section-title"><h2>Format</h2></div>
-        <div class="stack" style={{ gap: 8 }}>
+        <div class="stack fit" style={{ gap: 8 }}>
           {Object.entries(SYN_FORMATS).map(([k, f]) => (
             <button class={`th-mode ${fmt === k ? 'on' : ''}`} onClick={() => pick(k)} aria-pressed={fmt === k}>
               <b>{f.name} · {f.words} mots</b>

@@ -28,6 +28,7 @@ export function Classe({ query }) {
   const members = cls.members?.filter((m) => !(cls.banned || []).includes(m.uid)) || [];
   const unread = tab === 'chat' ? 0 : unreadCount(c).n;
   const presence = usePresence();
+  const wide = useWide(1250);
   const nOn = onlineCount(members.map((m) => m.uid));
   return (
     <div class={`classe ${tab === 'chat' ? 'full' : ''}`}>
@@ -51,12 +52,48 @@ export function Classe({ query }) {
           </button>
         ))}
       </div>
-      {tab === 'chat' && <ChatRoom c={c} />}
+      {tab === 'chat' && <div class="classe-body"><ChatRoom c={c} />{wide && <ClassAside members={members} presence={presence} />}</div>}
       {tab === 'rank' && <Ranking query={query} />}
       {tab === 'games' && <GamesPanel query={query} />}
       {tab === 'members' && <div class="card" style={{ marginTop: 12 }}><MembersPanel /></div>}
       {info && <ClassInfoSheet onClose={() => { setInfo(false); if (wantInfo) navReplace(tab === 'chat' ? '#/classe' : `#/classe?tab=${tab}`); }} />}
     </div>
+  );
+}
+
+/** Fenêtre d'au moins `w` pixels de large (suit le redimensionnement). */
+function useWide(w) {
+  const [on, setOn] = useState(() => window.innerWidth >= w);
+  useEffect(() => { const f = () => setOn(window.innerWidth >= w); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, [w]);
+  return on;
+}
+
+/** Grand écran : à côté de la discussion, le classement de la semaine et la classe (en ligne d'abord). */
+function ClassAside({ members, presence }) {
+  const s = useStore();
+  const me = s.user.uid, key = weekKey(s.today);
+  const all = [{ ...memberData(me, s), uid: me }, ...members.filter((m) => m.uid !== me)];
+  const top = all.filter((m) => m.stats && (m.uid === me || !m.profile?.hidden)).map((m) => ({ m, v: periodOf(m, 'week', key).points || 0 })).filter((r) => r.v > 0).sort((a, b) => b.v - a.v).slice(0, 5);
+  const on = (m) => presence(m.uid).st === 'on' ? 0 : 1;
+  const list = all.sort((a, b) => on(a) - on(b) || String(a.name).localeCompare(String(b.name), 'fr'));
+  const row = (m, end, n) => (
+    <button class={`ca-row ${m.uid === me ? 'me' : ''}`} onClick={() => openProfile(m.uid)}>
+      {n && <span class="rank-n">{n}</span>}
+      <FramedAvatar m={m} size={30} status={presence(m.uid).st} />
+      <span class="grow rank-name"><Name m={m} /></span>{end}
+    </button>
+  );
+  return (
+    <aside class="classe-aside">
+      <section class="card">
+        <div class="row between"><b class="small">Cette semaine</b><a class="tiny ca-more" href="#/classe?tab=rank">Classement</a></div>
+        {top.length ? top.map((r, i) => row(r.m, <b class="small">{r.v.toLocaleString('fr-FR')} pts</b>, i + 1)) : <p class="tiny faint" style={{ margin: '8px 0 0' }}>Personne n’a encore marqué de points. La place est à prendre !</p>}
+      </section>
+      <section class="card">
+        <div class="row between"><b class="small">Membres</b><span class="tiny faint">{list.length}</span></div>
+        {list.map((m) => row(m))}
+      </section>
+    </aside>
   );
 }
 

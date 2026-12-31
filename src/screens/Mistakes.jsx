@@ -54,7 +54,7 @@ export function Mistakes({ query }) {
   ), `Carnet d'erreurs${subj ? ` – ${subjName(subj)}` : ''}`);
 
   return (
-    <div class="stack mk-page">
+    <div class="stack fit mk-page">
       <div class="page-head">
         <div class="grow">
           <Back href="#/stats?tab=weak">Points faibles</Back>
@@ -73,13 +73,13 @@ export function Mistakes({ query }) {
         </div>
       )}
       {ds && open.length > 0 && (
-        <div class="card tint mk-ds">
+        <div class="card tint mk-ds half">
           <b><Glyph e="📅" /> {ds.title || 'DS'} {inDaysLabel(diffDays(s.today, ds.date))}</b>
           <div class="small muted">Relis ces {open.length} erreur{open.length > 1 ? 's' : ''} la veille : chaque erreur évitée, ce sont des points gagnés.</div>
         </div>
       )}
       {freq.length > 0 && !solvedView && (
-        <div class="card">
+        <div class="card half">
           <div class="eyebrow">Tes erreurs les plus fréquentes</div>
           <div class="mk-freq">
             {freq.slice(0, 4).map((f) => (
@@ -101,7 +101,7 @@ export function Mistakes({ query }) {
             : <>Ton carnet est vide. Il se remplit quand tu notes ce qui a coincé après un exercice raté (« Pas trouvé » ou « Avec de l’aide »), quand Gemini relit ta copie, ou à la main.</>}
         </div>
       ) : byChapter(list).map(([k, l]) => (
-        <div class="stack" style={{ gap: 8 }}>
+        <div class="stack fit" style={{ gap: 8 }}>
           <div class="section-title"><h3>{!subj && l[0]?.subjectId ? <span class="faint">{subjName(l[0].subjectId)} · </span> : null}{chName(k)}</h3><span class="tiny faint">{l.length}</span></div>
           {l.map((m) => <MistakeItem m={m} onEdit={() => setEdit(m)} />)}
         </div>

@@ -18,7 +18,7 @@ const LABEL = { maths: 'de maths', physique: 'de physique-chimie', anglais: 'dâ€
 
 export function ToolsLink({ subject }) {
   return (
-    <a class="card click ol-link" href={`#/outils?s=${subject}`}>
+    <a class="card click ol-link half" href={`#/outils?s=${subject}`}>
       <span class="deck-ic big-ic"><Icon name="tools" size={22} /></span>
       <span class="grow" style={{ minWidth: 0 }}>
         <b>Outils {LABEL[subject] || ''}</b>

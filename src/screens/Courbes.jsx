@@ -58,7 +58,7 @@ function CourbesHome() {
   const vsBot = () => setCfg({ ...base(), level: pref.level, players: [{ name: s.user?.name ? me : 'Toi' }, { name: 'Epsi', bot: true }] });
   const local = () => setCfg({ ...base(), players: Array.from({ length: pref.n }, (_, i) => ({ name: (pref.names[i] || '').trim() || `Joueur ${i + 1}` })) });
   return (
-    <div class="cb-page">
+    <div class="cb-page cb-hub">
       <Back href="#/jeux">Jeux</Back>
       <div class="page-head" style={{ marginTop: 4 }}>
         <div>

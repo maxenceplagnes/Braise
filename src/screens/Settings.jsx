@@ -8,6 +8,7 @@ import { syncAvailable } from '../lib/sync.js';
 import { GoogleButton } from './Account.jsx';
 import { openProfile, IdentityEditor } from '../components/Profile.jsx';
 import { Sheet } from '../components/Toasts.jsx';
+import { Tiles } from '../components/Columns.jsx';
 import { Icon, Glyph, Lab, Back } from '../components/Icon.jsx';
 import { InstallPrompt } from '../components/Install.jsx';
 import { APP_VERSION } from '../lib/version.js';
@@ -60,7 +61,7 @@ export function Settings({ query }) {
             <h1>Ton espace</h1>
           </div>
         </div>
-        <div class="set-menu">
+        <Tiles class="set-menu" min={350}>
           {PAGES.map((x) => (
             <a class="card click row set-menu-item" href={`#/settings?p=${x.id}`} data-page={x.id}>
               <span class="ti-ic"><Glyph e={x.icon} /></span>
@@ -68,14 +69,14 @@ export function Settings({ query }) {
               <Icon name="back" size={18} style={{ transform: 'rotate(180deg)' }} />
             </a>
           ))}
-        </div>
-        <div class="set-menu" style={{ marginTop: 18 }}>
+        </Tiles>
+        <Tiles class="set-menu" min={350} style={{ marginTop: 18 }}>
       <a class="card click row pn-link" style={{ gap: 12 }} href="#/pronote"><span class="ti-ic"><Glyph e="🏫" /></span><div class="grow"><b>Pronote</b> <span class="chip new">bêta</span><div class="small muted">Emploi du temps et notes, avec le QR code</div></div></a>
       <a class="card click row pn-link" style={{ gap: 12 }} href="#/ecolle"><span class="ti-ic"><Glyph e="🎤" /></span><div class="grow"><b>e-colle</b> <span class="chip new">bêta</span><div class="small muted">Tes notes de colles, avec les commentaires et ton rang</div></div></a>
       <button class="card click row tour-invite" style={{ gap: 12, width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit' }} onClick={startTour}><span class="ti-ic"><Glyph e="🧭" /></span><div class="grow"><b>Revoir le tutoriel</b><div class="small muted">La visite guidée de toutes les fonctionnalités</div></div><Icon name="play" size={16} fill stroke={0} /></button>
       <a class="card click row fb-link" style={{ gap: 12 }} href="#/avis"><span class="ti-ic"><Glyph e="💬" /></span><div class="grow"><b>Donner mon avis · signaler un bug</b><div class="small muted">Ton message arrive directement chez le créateur d’Epsilon</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
       <a class="card click row" style={{ gap: 12 }} href="#/shop"><img src="./hx-coin.png" width="34" height="34" alt="" /><div class="grow"><b>Boutique</b><div class="small muted">Couleurs, flammes, fonds, titres… avec tes HX</div></div><Icon name="back" size={18} style={{ transform: "rotate(180deg)" }} /></a>
-        </div>
+        </Tiles>
         <p class="tiny faint center" style={{ marginTop: 26 }}><a href="#/nouveautes">Quoi de neuf</a><br />Epsilon · v{APP_VERSION} · fonctionne hors-ligne · aucune donnée envoyée sans connexion à ton compte</p>
       </div>
     );

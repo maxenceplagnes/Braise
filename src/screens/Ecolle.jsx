@@ -31,7 +31,7 @@ export function Ecolle() {
         : ready === false || c.errorCode === 'maj' ? <Update relay={relay} onDone={async () => { let ok = false; try { ok = await relayReady(); } catch { /* relais en panne */ } if (ok) { setReady(true); if (c.acc) syncEcolle({ manual: true }); } return ok; }} />
           : ready === null && !c.acc ? <div class="card small muted" role="status">Vérification du relais…</div>
           : c.acc && !again ? <Connected c={c} /> : <Login c={c} relay={relay} onOld={() => setReady(false)} />}
-      <details class="card small pn-priv">
+      <details class="card small pn-priv" open={window.innerWidth >= 1150}>
         <summary><b>Ce qu’il faut savoir</b></summary>
         <ul>
           <li>Ton mot de passe sert une seule fois, pour ouvrir la connexion. Epsilon ne l’enregistre nulle part.</li>

@@ -8,6 +8,7 @@ import {
 } from '../lib/focus.js';
 import { SOUNDS, MUSICS, previewSound, stopSound, nowPlaying, prepareSound } from '../lib/ambience.js';
 import { addDays } from '../lib/dates.js';
+import { Tiles } from '../components/Columns.jsx';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 
 const PHASE = { work: 'Concentration', break: 'Pause', idle: 'Prêt' };
@@ -272,6 +273,7 @@ export function Focus() {
         </div>
       </div>
       <div class="focus-grid">
+        <div class="focus-left">
         <section class={`card focus-main ${st.phase}`}>
           <div class={`focus-dial ${dim && running ? 'nc-away' : ''}`} ref={dialRef}>
             <Ring value={st.phase === 'idle' ? 0 : 1 - left / total} color={color} />
@@ -303,6 +305,8 @@ export function Focus() {
             </div>
           )}
         </section>
+        <AmbienceCard st={st} />
+        </div>
 
         <aside class="stack focus-side">
           <div class="stats focus-stats">
@@ -328,7 +332,6 @@ export function Focus() {
               <a class="btn outline small" href="#/colles"><Icon name="mic" size={15} /> Préparer une colle</a>
             </div>
           </div>
-          <AmbienceCard st={st} />
           <div class="card set-row" style={{ padding: '12px 16px' }}>
             <div><b class="small">Son à la fin</b><div class="tiny muted">+ notification si Epsilon est en arrière-plan</div></div>
             <button class={`switch ${focusSound() ? 'on' : ''}`} onClick={() => setFocusSound(!focusSound())} aria-label="Son" />
@@ -359,21 +362,21 @@ function AmbienceCard({ st }) {
   return (
     <div class="card amb-card">
       <div class="row between"><b class="small">Musique chill</b>{a.ambience !== 'none' && <span class="tiny faint">{running ? '♪ en cours' : 'pendant les séances'}</span>}</div>
-      <div class="amb-grid music">
+      <Tiles class="amb-grid music" min={150}>
         {MUSICS.map((x) => (
           <button class={`amb-chip amb-music ${a.ambience === x.id ? 'on' : ''}`} onClick={() => choose(x.id)} aria-pressed={a.ambience === x.id} title={x.desc}>
             <span>{x.icon}</span><span class="amb-txt"><span>{x.name}</span><em>{x.desc}</em></span>
           </button>
         ))}
-      </div>
+      </Tiles>
       <b class="small" style={{ display: 'block', marginTop: 12 }}>Ambiance sonore</b>
-      <div class="amb-grid">
+      <Tiles class="amb-grid" min={110}>
         {SOUNDS.map((x) => (
           <button class={`amb-chip ${a.ambience === x.id ? 'on' : ''}`} onClick={() => choose(x.id)} aria-pressed={a.ambience === x.id}>
             <span>{x.icon}</span>{x.name}
           </button>
         ))}
-      </div>
+      </Tiles>
       {a.ambience !== 'none' && (
         <label class="amb-vol">
           <span aria-hidden="true"><Glyph e="🔈" /></span>

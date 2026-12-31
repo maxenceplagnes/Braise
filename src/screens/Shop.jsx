@@ -1,4 +1,5 @@
 // Boutique : dépenser ses HX en éléments cosmétiques.
+import { Tiles } from '../components/Columns.jsx';
 import { Glyph, Back } from '../components/Icon.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import { useStore, buyItem, equipItem, toast } from '../lib/store.js';
@@ -116,7 +117,7 @@ export function Shop() {
       <div class="gold-section">
         <div class="section-title"><h2 class="gold-text">Collection Or ✨</h2><span class="tiny faint">pour les plus assidus</span></div>
         <p class="tiny faint" style={{ margin: '-6px 2px 10px' }}>Des objets dorés, très chers : il faut des semaines de travail régulier pour se les offrir.</p>
-        <div class="shop-grid">{gold.map(tile)}</div>
+        <Tiles class="shop-grid" min={132}>{gold.map(tile)}</Tiles>
       </div>
 
       <SeasonCollection tile={tile} />
@@ -140,7 +141,7 @@ export function Shop() {
           )}
           <div class="section-title"><h2>{cat.name}</h2></div>
           <p class="tiny faint" style={{ margin: '-6px 2px 10px' }}>{cat.desc}</p>
-          <div class="shop-grid">{ITEMS.filter((i) => i.cat === cat.id && !i.gold && !i.season).map(tile)}</div>
+          <Tiles class="shop-grid" min={132}>{ITEMS.filter((i) => i.cat === cat.id && !i.gold && !i.season).map(tile)}</Tiles>
         </div>
       ))}
       {item && (
@@ -191,7 +192,7 @@ function SeasonCollection({ tile }) {
     <div class="season-section" id="shop-season">
       <div class="section-title"><h2>🏆 Collection des saisons</h2><span class="tiny faint">{won}/12 gagnées</span></div>
       <p class="tiny faint" style={{ margin: '-6px 2px 10px' }}>Chaque mois a son cadre et son titre, impossibles à acheter : il faut finir sur le podium de la saison de ta classe. {s.kv.settings.classCode ? '' : 'Rejoins une classe pour participer.'}</p>
-      <div class="season-months">
+      <Tiles class="season-months" min={250}>
         {order.map((c) => {
           const id = String(c.m).padStart(2, '0');
           const fr = ITEMS.find((i) => i.id === `frame:s${id}`), ti = ITEMS.find((i) => i.id === `title:s${id}`);
@@ -202,7 +203,7 @@ function SeasonCollection({ tile }) {
             </div>
           );
         })}
-      </div>
+      </Tiles>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { addDays, parseDay, prettyDay, dayKey } from '../lib/dates.js';
 import { Flame } from '../components/Flame.jsx';
 import { Stars } from '../components/Stars.jsx';
 import { WeakPanel } from './Weak.jsx';
+import { Tiles } from '../components/Columns.jsx';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { ColumnChart, LineChart, SegBar, Legend, DataTable } from '../components/Charts.jsx';
 import { Grades } from './Grades.jsx';
@@ -301,7 +302,7 @@ function Trophies({ s }) {
     <div>
       <div class="sober-hide">
       <div class="section-title" style={{ marginTop: 4 }}><h2>Flammes</h2><span class="small faint">la couleur change avec la série</span></div>
-      <div class="tiers">
+      <Tiles class="tiers" min={150}>
         {FLAME_TIERS.slice(1).map((t) => {
           const got = game.best >= t.min;
           return (
@@ -312,13 +313,13 @@ function Trophies({ s }) {
             </div>
           );
         })}
-      </div>
+      </Tiles>
       <div class="card tint" style={{ marginTop: 14 }}>
         <div class="row"><span style={{ fontSize: 'var(--fs-xl)' }}>❄️</span><div class="small"><b>{game.freezes} gel{game.freezes > 1 ? 's' : ''} de série en réserve</b><div class="muted">Réussir un exercice de difficulté maximale (★★★★★ ou ●●●) en rapporte un, chaque semaine complète aussi (5 max). Ils protègent ta flamme les jours sans travail.</div></div></div>
       </div>
       </div>
       <div class="section-title"><h2>Badges</h2><span class="small faint">{s.badges.length}/{BADGES.length}</span></div>
-      <div class="badges">
+      <Tiles class="badges" min={140}>
         {BADGES.map((b) => {
           const got = s.badges.includes(b.id);
           return (
@@ -329,7 +330,7 @@ function Trophies({ s }) {
             </div>
           );
         })}
-      </div>
+      </Tiles>
     </div>
   );
 }

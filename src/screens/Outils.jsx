@@ -190,7 +190,7 @@ export function Outils({ query, cards = false }) {
       <div class="subtabs colle-tabs ol-tabs" ref={bar}>
         {TOOL_SUBJECTS.map(([id, label]) => <button class={tab === id ? 'on' : ''} onClick={() => go(id)}><SubjIco id={id} />{label}{dueIn(id) > 0 && <span class="ol-tab-n" title="Cartes à revoir">{dueIn(id)}</span>}</button>)}
       </div>
-      <div class="stack" style={{ marginTop: 14 }}>
+      <div class="stack ol-secs" style={{ marginTop: 14 }}>
         {s.kv.subjects.some((x) => decks.includes(x.id)) && (
           <section class="ol-decks">
             <h2 class="ol-h">Cartes de révision</h2>
@@ -198,7 +198,7 @@ export function Outils({ query, cards = false }) {
           </section>
         )}
         {groups.map(([title, list]) => (
-          <section>
+          <section class={list.some((x) => /big/.test(x.cls || '')) ? 'full' : ''} style={{ '--n': list.length }}>
             <h2 class="ol-h">{title}</h2>
             <div class="ol-grid">
               {list.map((x) => (

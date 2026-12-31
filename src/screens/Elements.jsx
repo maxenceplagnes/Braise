@@ -6,6 +6,7 @@ import { useStore, getState, addGammeResult, recordElement } from '../lib/store.
 import { ELEMENTS, FAMILIES, FAMILY, BY_SYM, electronConfig, SCOPES, scopeOf, MNEMOS, COLUMN_FACTS } from '../data/elements.js';
 import { ELEMENT_MODES, pickElements, isMastered, masteryOf } from '../lib/elements.js';
 import { gammesHx } from '../lib/shop.js';
+import { Tiles } from '../components/Columns.jsx';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Confetti } from '../components/Toasts.jsx';
 import { mascotSay } from '../components/Mascot.jsx';
@@ -123,7 +124,7 @@ export function Elements() {
       </div>
 
       <div class="section-title"><h2>S’entraîner</h2><span class="small faint">{sc.name} · 10 questions</span></div>
-      <div class="gm-grid">
+      <Tiles class="gm-grid" min={240}>
         {ELEMENT_MODES.map((m) => (
           <a class="gm-tile" href={m.id === 'pos' ? `#/gammes/placer?scope=${scope}` : `#/gammes/run?src=e:${m.id}:${scope}&n=10`}>
             <span class="gm-ic"><Glyph e={m.icon} /></span>
@@ -131,7 +132,7 @@ export function Elements() {
             <span class="tiny faint">{m.desc}</span>
           </a>
         ))}
-      </div>
+      </Tiles>
 
       <div class="section-title"><h2>Pour retenir</h2></div>
       <div class="card stack el-mnemo" style={{ gap: 10 }}>

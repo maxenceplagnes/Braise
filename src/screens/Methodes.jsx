@@ -7,6 +7,7 @@ import { METHODES, METHODE_BY_ID } from '../data/methodes.js';
 import { normRef } from '../lib/refCards.js';
 import { dayKey } from '../lib/dates.js';
 import { MethodCard, methodTopicsFor, Tx } from '../components/Declic.jsx';
+import { Columns } from '../components/Columns.jsx';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { SubjIco } from '../components/Subject.jsx';
 
@@ -53,6 +54,7 @@ function Hub({ subject: s0 }) {
   const nq = normRef(q);
   const match = (m) => !nq || normRef(`${m[1]} ${m[2]} ${m[3]}`).includes(nq);
   const ordered = [...groups.filter((g) => yours.has(g.topic)), ...groups.filter((g) => !yours.has(g.topic))];
+  const shown = ordered.map((g) => ({ g, list: g.list.filter((x) => match(x)) })).filter((x) => x.list.length);
 
   return (
     <div class="stack">
@@ -96,10 +98,7 @@ function Hub({ subject: s0 }) {
           ))}
         </div>
       )}
-      {ordered.map((g) => {
-        const list = g.list.filter(match);
-        if (!list.length) return null;
-        return (
+      <Columns weights={shown.map(({ list }) => 78 + 48 * list.length)}>{shown.map(({ g, list }) => (
           <div class="card">
             <div class="row between" style={{ gap: 8 }}>
               <h3 style={{ margin: 0 }}>{g.name}</h3>
@@ -107,8 +106,7 @@ function Hub({ subject: s0 }) {
             </div>
             <div style={{ marginTop: 8 }}>{list.map(([id, quand, declic, detail]) => <MethodCard m={{ id: `${subject}:${id}`, subject, quand, declic, detail }} open={!!nq} />)}</div>
           </div>
-        );
-      })}
+      ))}</Columns>
       <p class="tiny faint center">Sur chaque exercice, le bouton « Méthodes déclic » montre celles de son chapitre et te permet de noter le tien.</p>
     </div>
   );
