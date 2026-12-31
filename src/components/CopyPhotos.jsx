@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, uid } from '../lib/db.js';
 import { useStore, toast, addMistake } from '../lib/store.js';
-import { partToPng, isMobile, GEMINI_WEB, copyText, getGeminiKey, checkCopy, copyCheckPrompt } from '../lib/gemini.js';
+import { partToPng, onePng, copyImage, savePng, openGeminiWeb, isMobile, copyText, getGeminiKey, checkCopy, copyCheckPrompt } from '../lib/gemini.js';
 import { mistakeType } from '../lib/mistakes.js';
 import { MathText } from './MathText.jsx';
 import { Crop } from './Crop.jsx';
@@ -187,15 +187,16 @@ function CompareSheet({ ex, list, urls, index, setIndex, onRemove, onClose }) {
         copyText(prompt);
         try { await navigator.share({ files, text: prompt }); } catch (e) { if (e.name !== 'AbortError') throw e; }
       } else {
-        await copyText(prompt);
-        // ordinateur : on télécharge les images, à glisser dans Gemini
-        for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
-        window.open(GEMINI_WEB, '_blank', 'noopener');
-        toast({ icon: '✨', title: 'Consigne copiée', text: 'Colle-la dans Gemini (Ctrl+V), puis glisse l’énoncé et ta copie qui viennent d’être téléchargés.', duration: 7000 });
+        // ordinateur : consigne, énoncé et photos en une seule image, un seul collage
+        const one = await onePng(prompt, files.map((f, i) => ({ title: f.name === 'enonce.png' ? 'Énoncé' : `Ma copie${list.length > 1 ? ` (${i + (ex.statement ? 0 : 1)})` : ''}`, blob: f })));
+        const copied = await copyImage(one);
+        if (!copied) savePng(one, 'ma-copie-gemini.png');
+        openGeminiWeb();
+        toast({ icon: '✨', title: copied ? 'Énoncé et copie copiés ensemble' : 'Image enregistrée', text: `${copied ? 'Colle dans Gemini (Ctrl+V)' : 'Glisse-la dans Gemini'}, puis envoie.`, duration: 7000 });
       }
     } catch (e) {
       console.error(e);
-      toast({ icon: '⚠️', title: 'Partage impossible', text: 'Ouvre Gemini et envoie la photo à la main : la consigne est dans le presse-papiers.' });
+      toast({ icon: '⚠️', title: 'Partage impossible', text: 'Réessaie, ou ouvre Gemini et envoie la photo à la main.' });
     } finally { setSending(false); }
   };
   return (

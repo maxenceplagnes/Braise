@@ -1,6 +1,10 @@
 // Page « Quoi de neuf » : les versions qui changent quelque chose à l'écran, la plus récente d'abord.
 // À compléter à chaque publication (un test vérifie que la version en cours y est).
 export const NEWS = [
+  { v: '1.78', d: '2026-12-31', t: 'Gemini en un seul collage', items: [
+    ['sparkle', 'Sur ordinateur, tout est copié d’un coup', 'La consigne et l’énoncé partent dans une seule image : Ctrl+V dans Gemini, et c’est tout.', '#/session'],
+    ['check', 'Avec une clé Gemini, plus rien à coller', 'Un appui sur le bouton, et la correction s’affiche toute seule dans Epsilon.', '#/settings'],
+  ] },
   { v: '1.77', d: '2026-12-29', t: 'Culture générale', items: [
     ['palette', '175 œuvres à apprendre', 'Livres, films, tableaux, musique : une fiche claire pour chacune, rangée par thème de colle.', '#/culture'],
     ['target', 'Des questions pour les retenir', 'Une œuvre apprise entre dans ton test. Si tu te trompes, elle revient le lendemain.', '#/culture/test'],

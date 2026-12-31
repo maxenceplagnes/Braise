@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'preact/hooks';
 import { useStore, updateSettings, saveSlot, deleteSlot, addSlots, toast, undoable } from '../lib/store.js';
 import { TT_SUBJECTS, TT_KINDS, TT_DAYS, subjectOf, kindOf, slotTitle, weekLetter, hasAB, activeSlots, parseSlotsJson, GEMINI_TT_PROMPT } from '../lib/timetable.js';
 import { addDays, parseDay } from '../lib/dates.js';
-import { getGeminiKey, askGemini, shareToGemini, copyImage, copyText, isMobile, GEMINI_WEB } from '../lib/gemini.js';
+import { getGeminiKey, askGemini, shareToGemini, onePng, copyImage, savePng, openGeminiWeb, isMobile } from '../lib/gemini.js';
 import { loadPdfFromBuffer, renderPage } from '../lib/pdf.js';
 import { Icon, Glyph, Back } from '../components/Icon.jsx';
 import { Sheet } from '../components/Toasts.jsx';
@@ -226,11 +226,13 @@ function ImportSheet({ onClose, hasSlots }) {
       if (r === 'blocked') return setErr('Appuie de nouveau sur le bouton.');
       if (r === 'cancelled') return;
     }
-    const okImg = await copyImage(png, GEMINI_TT_PROMPT);
-    await copyText(GEMINI_TT_PROMPT);
-    const a = document.createElement('a'); a.href = url; a.download = 'emploi-du-temps.png'; a.click();
-    window.open(GEMINI_WEB, '_blank', 'noopener');
-    toast({ icon: '✨', title: 'Gemini s’ouvre', text: `${okImg ? 'L’image est copiée' : 'L’image est téléchargée'} et la consigne aussi : colle-les dans Gemini, puis recopie sa réponse ici.`, duration: 7000 });
+    // consigne et emploi du temps en une seule image : un seul collage
+    let one;
+    try { one = await onePng(GEMINI_TT_PROMPT, [{ title: 'Emploi du temps', blob: png }]); } catch (e) { return setErr(e.message); }
+    const copied = await copyImage(one);
+    if (!copied) savePng(one, 'emploi-du-temps.png');
+    openGeminiWeb();
+    toast({ icon: '✨', title: copied ? 'Tout est copié' : 'Image enregistrée', text: `${copied ? 'Colle dans Gemini (Ctrl+V)' : 'Glisse-la dans Gemini'}, envoie, puis recopie sa réponse ici.`, duration: 7000 });
   };
   const fromPaste = () => { setErr(''); try { setFound(parseSlotsJson(paste)); } catch (e) { setErr(e.message); } };
   const apply = () => {

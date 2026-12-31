@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore, toast } from '../lib/store.js';
 import {
-  geminiPrompt, partToPng, shareToGemini, copyImage, copyText, askGemini, isMobile,
-  getGeminiKey, setGeminiKey, savedAnswer, saveAnswer, deleteAnswer, GEMINI_WEB, AI_STUDIO_KEYS,
+  geminiPrompt, partToPng, onePng, shareToGemini, copyImage, copyText, savePng, openGeminiWeb, askGemini, isMobile,
+  getGeminiKey, setGeminiKey, savedAnswer, saveAnswer, deleteAnswer, AI_STUDIO_KEYS,
 } from '../lib/gemini.js';
 import { Icon } from './Icon.jsx';
 import { Sheet } from './Toasts.jsx';
@@ -20,25 +20,44 @@ export function preparePng(ex) {
   }
   return pngs.get(ex.id);
 }
+// Ordinateur : la consigne et l'énoncé réunis en une image, à coller en une fois.
+const ones = new Map();
+function prepareOne(ex, prompt) {
+  const k = `${ex.id}|${prompt}`;
+  if (!ones.has(k)) {
+    const p = preparePng(ex).then((blob) => onePng(prompt, [{ title: 'Énoncé', blob }]));
+    p.catch(() => ones.delete(k));
+    ones.set(k, p);
+  }
+  return ones.get(k);
+}
+/** Copie le tout puis ouvre Gemini. Renvoie { copied, opened }. */
+async function sendToWeb(ex, prompt) {
+  let png = null;
+  try { png = await prepareOne(ex, prompt); } catch { /* énoncé illisible */ }
+  const copied = png ? await copyImage(png) : false; // avant d'ouvrir l'onglet : la page doit être au premier plan
+  return { copied, opened: openGeminiWeb() };
+}
 const FIRST_KEY = 'braise-gemini-direct';
 const canShareFiles = () => {
   try { return !!navigator.canShare?.({ files: [new File([new Blob(['x'])], 'x.png', { type: 'image/png' })] }); } catch { return false; }
 };
 
 export function GeminiButton({ ex, onOpen, class: cls = '', label = 'Résoudre avec Gemini' }) {
-  const [sheet, setSheet] = useState(null); // null | 'options' | 'first' | 'retry' | 'pc'
+  const [sheet, setSheet] = useState(null); // null | 'options' | 'first' | 'retry' | 'pc' | 'auto'
+  const [sent, setSent] = useState(null); // { copied, opened }
   const [busy, setBusy] = useState(false);
   const ch = useStore((s) => s.library.chapterMap.get(ex?.chapterKey));
-  const hasKey = !!getGeminiKey();
+  const hasKey = !!getGeminiKey(), pc = !isMobile();
+  const prompt = ex ? geminiPrompt(ex, ch) : '';
   useEffect(() => {
     if (!ex?.statement) return undefined;
     // on prépare l'image discrètement, quand l'appli est au repos
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 700));
-    const id = idle(() => preparePng(ex).catch(() => {}));
+    const id = idle(() => (pc ? prepareOne(ex, prompt) : preparePng(ex)).catch(() => {}));
     return () => (window.cancelIdleCallback || clearTimeout)(id);
   }, [ex?.id]);
   if (!ex?.statement) return null;
-  const prompt = geminiPrompt(ex, ch);
 
   const launch = async () => {
     onOpen?.();
@@ -57,15 +76,16 @@ export function GeminiButton({ ex, onOpen, class: cls = '', label = 'Résoudre a
       return;
     }
     if (mobile) { setSheet('options'); return; }
-    // ordinateur : énoncé copié, Gemini s'ouvre dans un nouvel onglet
+    // ordinateur : avec une clé, la correction arrive toute seule dans Epsilon
+    if (hasKey) { setSheet('auto'); return; }
+    await web();
+  };
+  // sinon : consigne et énoncé copiés ensemble, Gemini s'ouvre dans un nouvel onglet
+  const web = async () => {
+    onOpen?.();
     setBusy(true);
-    let png = null;
-    try { png = await preparePng(ex); } catch { /* rien */ }
-    const copied = png ? await copyImage(png, prompt) : false;
-    window.open(GEMINI_WEB, '_blank', 'noopener');
-    setBusy(false);
-    setSheet('pc');
-    if (!copied) toast({ icon: '⚠️', title: 'Copie impossible', text: 'Fais une capture de l’énoncé et colle-la dans Gemini.' });
+    const r = await sendToWeb(ex, prompt);
+    setBusy(false); setSent(r); setSheet('pc');
   };
 
   return (
@@ -73,8 +93,8 @@ export function GeminiButton({ ex, onOpen, class: cls = '', label = 'Résoudre a
       <button class={`btn gemini-btn ${cls}`} onClick={launch} disabled={busy}>
         {busy ? <span class="spinner sm" /> : <Icon name="sparkle" size={17} />} <span class="gem-label">{/Gemini$/.test(label) ? <><span class="gem-pre">{label.replace(/Gemini$/, '')}</span>Gemini</> : label}</span>
       </button>
-      <button class={`btn gemini-more ${cls}`} onClick={() => { onOpen?.(); setSheet('options'); }} title={hasKey ? 'Voir la correction dans Epsilon' : 'Autres options (réponse dans Epsilon, site Gemini)'} aria-label="Autres options Gemini">
-        {hasKey ? <><Icon name="read" size={16} /> <span class="gem-more-t">Dans Epsilon</span></> : <span aria-hidden="true">⋯</span>}
+      <button class={`btn gemini-more ${cls}`} onClick={hasKey && pc ? web : () => { onOpen?.(); setSheet('options'); }} title={hasKey ? (pc ? 'Tout copier et ouvrir le site Gemini' : 'Voir la correction dans Epsilon') : 'Autres options (réponse dans Epsilon, site Gemini)'} aria-label="Autres options Gemini">
+        {hasKey ? <><Icon name={pc ? 'external' : 'read'} size={16} /> <span class="gem-more-t">{pc ? 'Site Gemini' : 'Dans Epsilon'}</span></> : <span aria-hidden="true">⋯</span>}
       </button>
       {sheet === 'first' && <FirstTimeSheet onClose={() => setSheet(null)} onGo={() => { localStorage.setItem(FIRST_KEY, '1'); setSheet(null); launch(); }} />}
       {sheet === 'retry' && (
@@ -84,7 +104,7 @@ export function GeminiButton({ ex, onOpen, class: cls = '', label = 'Résoudre a
           <button class="btn primary big block" onClick={() => { setSheet(null); launch(); }}><Icon name="sparkle" size={17} /> Ouvrir Gemini</button>
         </Sheet>
       )}
-      {(sheet === 'options' || sheet === 'pc') && <GeminiSheet ex={ex} pc={sheet === 'pc'} onClose={() => setSheet(null)} />}
+      {['options', 'pc', 'auto'].includes(sheet) && <GeminiSheet key={sheet} ex={ex} pc={sheet === 'pc'} auto={sheet === 'auto'} sent={sent} onClose={() => setSheet(null)} />}
     </span>
   );
 }
@@ -130,7 +150,7 @@ export function GeminiKeyForm({ onSaved, compact = false }) {
   );
 }
 
-function GeminiSheet({ ex, onClose, pc = false }) {
+function GeminiSheet({ ex, onClose, pc = false, auto = false, sent = null }) {
   const ch = useStore((s) => s.library.chapterMap.get(ex.chapterKey));
   const prompt = geminiPrompt(ex, ch);
   const png = useRef(null);
@@ -139,7 +159,7 @@ function GeminiSheet({ ex, onClose, pc = false }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [setup, setSetup] = useState(false);
-  const [pcSteps, setPcSteps] = useState(pc);
+  const [web, setWeb] = useState(pc ? sent : null); // site Gemini : { copied, opened }
   const [, force] = useState(0);
   const abort = useRef(null);
   const mobile = isMobile();
@@ -150,7 +170,9 @@ function GeminiSheet({ ex, onClose, pc = false }) {
     // on prépare l'image tout de suite : le partage et le presse-papiers doivent
     // partir dans la foulée du clic (sinon le navigateur les bloque)
     preparePng(ex).then((b) => { if (!off) { png.current = b; setReady(true); } }).catch(() => !off && setErr('Impossible de préparer l’énoncé (PDF absent de cet appareil ?).'));
-    savedAnswer(ex.id).then((a) => { if (!off && a) setAnswer(a); });
+    const old = savedAnswer(ex.id).then((a) => { if (!off && a) setAnswer(a); return a; });
+    // demandée depuis le bouton : la correction part sans autre appui (sauf si on l'a déjà)
+    if (auto) Promise.all([old, preparePng(ex)]).then(([a]) => { if (!off && !a) ask(); }).catch(() => {});
     return () => { off = true; abort.current?.abort(); };
   }, [ex.id]);
 
@@ -161,12 +183,16 @@ function GeminiSheet({ ex, onClose, pc = false }) {
     if (!ok) await openWeb();
   };
   const openWeb = async () => {
-    const copied = png.current ? await copyImage(png.current, prompt) : false;
-    window.open(GEMINI_WEB, '_blank', 'noopener');
-    setPcSteps(true);
-    if (!copied) toast({ icon: '⚠️', title: 'Copie impossible', text: 'Fais une capture de l’énoncé et colle-la dans Gemini.' });
+    setWeb(await sendToWeb(ex, prompt));
   };
+  const recopy = async () => {
+    const ok = await copyImage(await prepareOne(ex, prompt)).catch(() => false);
+    setWeb({ ...web, copied: ok });
+    if (ok) toast({ icon: '📋', title: 'Tout est copié', text: 'Colle dans Gemini avec Ctrl+V.' });
+  };
+  const save = async () => { try { savePng(await prepareOne(ex, prompt)); } catch { setErr('Impossible de préparer l’énoncé (PDF absent de cet appareil ?).'); } };
   const ask = async () => {
+    png.current ||= await preparePng(ex).catch(() => null);
     if (!png.current) return;
     setErr(''); setBusy(true); setAnswer({ text: '' });
     abort.current = new AbortController();
@@ -188,14 +214,14 @@ function GeminiSheet({ ex, onClose, pc = false }) {
           <h2 style={{ margin: 0 }}>Résoudre avec Gemini</h2>
         </div>
       </div>
-      {!answer && !pcSteps && (
+      {!answer && !web && !auto && (
         <p class="small muted" style={{ margin: '10px 0' }}>
           Pas de corrigé pour cet exercice. Gemini peut en rédiger un à partir de l’énoncé.
           Cherche d’abord un peu, et garde un œil critique : une IA peut se tromper.
         </p>
       )}
 
-      {answer && (
+      {answer && !web && (
         <div class="gem-answer">
           {answer.text ? <Markdown text={answer.text} /> : <div class="gem-wait"><span class="spinner" /> Gemini réfléchit…</div>}
           {busy && answer.text && <span class="gem-caret" />}
@@ -212,7 +238,7 @@ function GeminiSheet({ ex, onClose, pc = false }) {
       )}
       {err && <div class="warn-card small" style={{ margin: '10px 0' }}>{err}</div>}
 
-      {!answer && !pc && (
+      {!answer && !web && !(auto && !err) && (
         <div class="stack" style={{ gap: 10, marginTop: 6 }}>
           {hasKey ? (
             <button class="btn primary block" disabled={!ready || busy} onClick={ask}><Icon name="sparkle" size={17} /> Voir la correction ici</button>
@@ -234,14 +260,34 @@ function GeminiSheet({ ex, onClose, pc = false }) {
           {mobile && <p class="tiny faint">Choisis « Gemini » dans la liste de partage : l’énoncé et la consigne y sont envoyés.</p>}
         </div>
       )}
-      {pcSteps && (
-        <div class="card tint small" style={{ marginTop: 10 }}>
-          <b>Dans l’onglet Gemini :</b>
-          <ol class="gem-steps">
-            <li>Clique dans la zone de message et colle l’énoncé : <kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>⌘</kbd>+<kbd>V</kbd> sur Mac).</li>
-            <li>Ajoute la consigne : <button class="btn small outline" onClick={async () => { await copyText(prompt); toast({ icon: '📋', title: 'Consigne copiée', text: 'Colle-la dans Gemini.' }); }}><Icon name="copy" size={14} /> Copier la consigne</button></li>
-            <li>Envoie !</li>
-          </ol>
+      {auto && !answer && !err && <div class="gem-wait" style={{ marginTop: 12 }}><span class="spinner" /> Préparation de l’énoncé…</div>}
+      {web && (
+        <div class="stack" style={{ gap: 10, marginTop: 12 }}>
+          <div class="card tint">
+            {web.copied ? (
+              <>
+                <b>La consigne et l’énoncé sont copiés ensemble</b>
+                <p class="small" style={{ margin: '6px 0 0' }}>Dans l’onglet Gemini : <kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>⌘</kbd>+<kbd>V</kbd> sur Mac), puis Envoyer. C’est une seule image : rien d’autre à copier.</p>
+              </>
+            ) : (
+              <>
+                <b>Ton navigateur a refusé la copie</b>
+                <p class="small" style={{ margin: '6px 0 0' }}>Réessaie, ou enregistre l’image (consigne et énoncé) et glisse-la dans Gemini.</p>
+              </>
+            )}
+            <div class="row wrap" style={{ gap: 8, marginTop: 12 }}>
+              <button class="btn small outline" onClick={recopy}><Icon name="copy" size={15} /> {web.copied ? 'Copier de nouveau' : 'Réessayer la copie'}</button>
+              {!web.copied && <button class="btn small outline" onClick={save}><Icon name="download" size={15} /> Enregistrer l’image</button>}
+              <button class={`btn small ${web.opened ? 'outline' : 'primary'}`} onClick={() => setWeb({ ...web, opened: openGeminiWeb() })}><Icon name="external" size={15} /> Ouvrir Gemini</button>
+            </div>
+          </div>
+          {!hasKey && (
+            <details class="card">
+              <summary class="small"><b>Ne plus rien coller du tout</b></summary>
+              <p class="small muted" style={{ margin: '8px 0 0' }}>Avec une clé Gemini gratuite, la correction s’affiche toute seule ici, dès que tu appuies sur le bouton.</p>
+              <GeminiKeyForm onSaved={() => { force((x) => x + 1); if (getGeminiKey()) { setWeb(null); ask(); } }} />
+            </details>
+          )}
         </div>
       )}
       <button class="btn ghost block" style={{ marginTop: 10 }} onClick={onClose}>Fermer</button>

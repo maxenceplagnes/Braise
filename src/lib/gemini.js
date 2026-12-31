@@ -1,7 +1,8 @@
 // « Résoudre avec Gemini » : pour un exercice dont on n'a pas (encore) le corrigé.
 // Trois chemins, au choix de l'élève :
 //  1. ouvrir l'app Gemini (téléphone) en lui partageant l'énoncé en image ;
-//  2. ouvrir gemini.google.com (ordinateur), l'énoncé est copié, on le colle ;
+//  2. ouvrir gemini.google.com (ordinateur) : la consigne et l'énoncé sont copiés
+//     en une seule image, un seul Ctrl+V suffit ;
 //  3. afficher la réponse dans Epsilon, avec SA clé Gemini gratuite (Google AI
 //     Studio). La clé reste sur l'appareil (jamais synchronisée) ; l'énoncé est
 //     alors envoyé directement à Google, sans passer par un autre serveur.
@@ -73,16 +74,67 @@ export async function shareToGemini(png, prompt) {
   }
 }
 
-/** Copie l'image (et la consigne en texte) dans le presse-papiers. */
-export async function copyImage(png, prompt) {
-  try {
-    const item = { 'image/png': png };
-    if (prompt) item['text/plain'] = new Blob([prompt], { type: 'text/plain' });
-    await navigator.clipboard.write([new ClipboardItem(item)]);
-    return true;
-  } catch {
-    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); return true; } catch { return false; }
+/** Coupe un texte en lignes d'au plus `max` de large (`measure` : largeur d'un texte). */
+export function wrapLines(text, measure, max) {
+  const out = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    for (const w of para.split(' ')) {
+      const t = line ? `${line} ${w}` : w;
+      if (line && measure(t) > max) { out.push(line); line = w; } else line = t;
+    }
+    out.push(line);
   }
+  return out;
+}
+
+/**
+ * Consigne (écrite en haut) + images, en une seule image PNG. Un site ne colle
+ * qu'une chose à la fois : le texte ou l'image. Tout mettre dans l'image évite
+ * les allers-retours entre Epsilon et Gemini.
+ * @param images [{ title, blob }]
+ */
+export async function onePng(prompt, images) {
+  const pics = await Promise.all(images.map(async (x) => ({ title: x.title, bmp: await createImageBitmap(x.blob) })));
+  // une photo garde sa finesse (2000 px au plus), et le texte grandit avec l'image
+  const W = Math.min(2000, Math.max(1200, ...pics.map((x) => x.bmp.width + 56))), pad = 28, gap = 26, size = Math.round(W / 50), LH = Math.round(size * 1.4);
+  const font = (b) => `${b ? 'bold ' : ''}${size}px system-ui, "Segoe UI", Arial, sans-serif`;
+  const g0 = document.createElement('canvas').getContext('2d'); g0.font = font();
+  const lines = wrapLines(prompt, (t) => g0.measureText(t).width, W - 2 * pad);
+  for (const x of pics) { x.k = Math.min(1, (W - 2 * pad) / x.bmp.width); x.w = x.bmp.width * x.k; x.h = x.bmp.height * x.k; }
+  const top = pad + LH * (lines.length + 1) + gap;
+  const H = top + pics.reduce((a, x) => a + LH + 8 + x.h + gap, 0);
+  const k = Math.min(1, 12000 / H); // plusieurs photos : on reste sous la taille acceptée partout
+  const out = document.createElement('canvas'); out.width = Math.round(W * k); out.height = Math.round(H * k);
+  const g = out.getContext('2d'); g.scale(k, k);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#eef2fb'; g.fillRect(0, 0, W, top - gap / 2);
+  g.fillStyle = '#10182c'; g.textBaseline = 'top';
+  let y = pad;
+  g.font = font(true); g.fillText('CONSIGNE', pad, y); y += LH;
+  g.font = font(); for (const l of lines) { g.fillText(l, pad, y); y += LH; }
+  y = top;
+  for (const x of pics) {
+    g.fillStyle = '#10182c'; g.font = font(true); g.fillText(x.title.toUpperCase(), pad, y); y += LH + 8;
+    g.drawImage(x.bmp, pad, y, x.w, x.h); y += x.h + gap; x.bmp.close?.();
+  }
+  return new Promise((res, rej) => { out.toBlob((b) => (b ? res(b) : rej(new Error('Image impossible à préparer.'))), 'image/png'); });
+}
+
+/** Copie une image dans le presse-papiers. */
+export async function copyImage(png) {
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); return true; } catch { return false; }
+}
+/** Enregistre une image, quand le navigateur refuse de la copier. */
+export function savePng(png, name = 'exercice-gemini.png') {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(png); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+/** Ouvre Gemini dans un nouvel onglet ; false si le navigateur a bloqué l'ouverture. */
+export function openGeminiWeb() {
+  const w = window.open(GEMINI_WEB, '_blank');
+  if (w) w.opener = null;
+  return !!w;
 }
 export async function copyText(t) {
   try { await navigator.clipboard.writeText(t); return true; } catch { return false; }
