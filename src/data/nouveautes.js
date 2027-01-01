@@ -1,6 +1,9 @@
 // Page « Quoi de neuf » : les versions qui changent quelque chose à l'écran, la plus récente d'abord.
 // À compléter à chaque publication (un test vérifie que la version en cours y est).
 export const NEWS = [
+  { v: '1.82', d: '2027-01-01', t: 'La discussion de classe réparée', items: [
+    ['chat', 'Elle défile de nouveau sur téléphone', 'Tu arrives sur le dernier message, et la zone d’écriture reste toujours à l’écran, même clavier ouvert.', '#/classe'],
+  ] },
   { v: '1.81', d: '2027-01-01', t: 'Des fiches complètes pour chaque œuvre', items: [
     ['book', '260 fiches réécrites en entier', 'Le contexte, l’histoire racontée du début à la fin, l’idée expliquée, un passage à dire en colle et une objection : les 300 œuvres sont au même niveau.', '#/culture'],
     ['palette', 'La carte mène à de vraies fiches', 'Touche n’importe quelle œuvre de la carte : tu la connais assez pour en parler après l’avoir lue.', '#/culture/carte'],

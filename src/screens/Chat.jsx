@@ -74,6 +74,7 @@ export function ChatRoom({ c }) {
   const [below, setBelow] = useState(0);
   const box = useRef(null);
   const atBottom = useRef(true);
+  const boxH = useRef(0);
   const firstUnread = useRef(undefined);
   const lastCount = useRef(0);
   const prevHeight = useRef(null);
@@ -95,11 +96,19 @@ export function ChatRoom({ c }) {
     const mine = grew && msgs[msgs.length - 1]?.by === me;
     if (lastCount.current === 0 && msgs.length) {
       const target = firstUnread.current && el.querySelector(`[data-id="${firstUnread.current}"]`);
-      if (target) el.scrollTop = target.offsetTop - 80; else el.scrollTop = el.scrollHeight;
+      if (target) { el.scrollTop = target.offsetTop - 80; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; } else el.scrollTop = el.scrollHeight;
     } else if (grew && (atBottom.current || mine)) el.scrollTop = el.scrollHeight;
     else if (grew) setBelow((n) => n + (msgs.length - lastCount.current));
     lastCount.current = msgs.length;
   }, [msgs.length, c.ready]);
+
+  // le cadre change de taille (clavier, message épinglé, écran tourné) : si on était en bas, on y reste
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !window.ResizeObserver) return undefined;
+    const ro = new ResizeObserver(() => { boxH.current = el.clientHeight; if (atBottom.current) el.scrollTop = el.scrollHeight; });
+    ro.observe(el); return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     if (atBottom.current && document.visibilityState === 'visible') markRead();
@@ -112,6 +121,7 @@ export function ChatRoom({ c }) {
 
   const onScroll = () => {
     const el = box.current;
+    if (boxH.current && el.clientHeight !== boxH.current) return; // le cadre change de taille : ce n'est pas l'élève qui défile
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     if (atBottom.current) { setBelow(0); markRead(); }
     if (el.scrollTop < 60 && c.hasMore && !c.loadingOlder && msgs.length >= 20) older();
