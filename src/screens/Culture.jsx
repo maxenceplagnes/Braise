@@ -11,6 +11,7 @@ import { CULTURE_QUIZ } from '../data/cultureQuiz.js';
 import { CULTURE_PB, CULTURE_CIT, CULTURE_VOC } from '../data/culturePb.js';
 import { CultureMap } from './CultureMap.jsx';
 import { KINDS, kindOf, tagsOf, learnedCulture, dueCulture, isSolid, makeQuiz, norm, author } from '../lib/culture.js';
+import { useFull } from '../lib/cultureFull.js';
 import { dayKey } from '../lib/dates.js';
 import { plural } from '../lib/recap.js';
 import { Icon, Back } from '../components/Icon.jsx';
@@ -63,7 +64,7 @@ function Row({ w, st }) {
         <b>{w.t}</b>
         <span class="small muted">{author(w)} · {w.d}</span>
       </span>
-      {isSolid(st) ? <span class="lt-pill mint">retenue</span> : st ? <span class="tiny muted">apprise</span> : w.u ? <span class="tiny faint">détaillée</span> : w.x ? <span class="tiny faint">secondaire</span> : null}
+      {isSolid(st) ? <span class="lt-pill mint">retenue</span> : st ? <span class="tiny muted">apprise</span> : w.x ? <span class="tiny faint">secondaire</span> : null}
     </a>
   );
 }
@@ -78,8 +79,8 @@ function Learn({ kv }) {
   const q = norm(f.q.trim()).split(/\s+/).filter(Boolean);
   const filtering = q.length > 0 || f.kind || f.state;
   const shown = (q.length ? WORKS : here).filter((w) => q.every((x) => HAY.get(w.id).includes(x)) && (!f.kind || kindOf(w) === f.kind) && (!f.state || (f.state === 'ok') === st.has(w.id)));
-  // une œuvre proposée par jour : les fiches détaillées d'abord
-  const left = (all ? BONUS : MAIN).filter((w) => !st.has(w.id)), pool = left.some((w) => w.u) ? left.filter((w) => w.u) : left;
+  // une œuvre proposée par jour
+  const full = useFull(), pool = (all ? BONUS : MAIN).filter((w) => !st.has(w.id));
   const idea = pool.length ? pool[[...dayKey()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % pool.length] : null;
   return (
     <>
@@ -91,7 +92,7 @@ function Learn({ kv }) {
             <span class="grow" style={{ minWidth: 0 }}>
               <span class="eyebrow">À découvrir aujourd’hui</span>
               <b>{idea.t}</b>
-              <span class="small muted">{idea.u || idea.o}</span>
+              <span class="small muted">{idea.u || full?.[idea.id]?.u || idea.o}</span>
             </span>
             <Icon name="chevron" size={18} />
           </a>
@@ -144,10 +145,12 @@ function Learn({ kv }) {
 
 /* ---------------------------------------------------------------- fiche */
 const Text = ({ t }) => t.split('\n').map((p) => <p>{p}</p>);
-/** Le contenu d'une fiche, détaillée ou courte. */
+/** Le contenu d'une fiche. Le texte complet arrive à part ; sans lui, on montre la version courte. */
 function Body({ w }) {
-  const parts = w.u
-    ? [['En une phrase', w.u, 'cu-key'], ['Le contexte', w.ctx], [w.hl, w.h], ['L’idée, simplement', w.i], ['À dire en colle', w.dire, 'cu-say'], ['Une objection', w.n]]
+  const full = useFull(), x = w.u ? w : full?.[w.id];
+  if (!x && !full) return <p class="muted cu-wait" role="status">La fiche arrive…</p>;
+  const parts = x
+    ? [['En une phrase', x.u, 'cu-key'], ['Le contexte', x.ctx], [x.hl, x.h], ['L’idée, simplement', x.idee || w.i], ...(w.c ? [['Un détail à citer', w.c]] : []), ['À dire en colle', x.dire, 'cu-say'], ['Une objection', w.n]]
     : [['L’œuvre', w.o], ['L’idée', w.i, 'cu-key'], ['À citer', w.c, 'cu-say'], ['Nuance', w.n]];
   return parts.map(([h, t, cls]) => <section class={`cu-sec ${cls || ''}`}><h3>{h}</h3><Text t={t} /></section>);
 }

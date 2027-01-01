@@ -3515,6 +3515,7 @@ button.cu-th:not(:disabled) { cursor: pointer; }
 .cu-sec p:last-child { margin-bottom: 0; }
 .cu-key p { font-family: var(--serif); font-size: var(--fs-lg); line-height: 1.4; }
 .cu-say { margin-inline: -8px; padding: 12px; border-radius: var(--r-sm); background: var(--primary-soft); }
+.cu-wait { min-height: 60vh; margin: 0; }
 .cu-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 18px; }
 .cu-links { margin-top: 10px; }
 .cu-links a.chip { color: var(--ink); background: var(--primary-soft); text-decoration: none; }

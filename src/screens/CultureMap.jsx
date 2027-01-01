@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'preact/hooks';
 import { useStore } from '../lib/store.js';
 import { MAIN, THEMES, LINKS } from '../data/cultureAll.js';
 import { cultureTree, learnedCulture } from '../lib/culture.js';
+import { useFull } from '../lib/cultureFull.js';
 import { navReplace } from '../lib/nav.js';
 import { layout } from '../lib/mindmap.js';
 import { MapCanvas, saveMapPng } from '../components/MapCanvas.jsx';
@@ -26,6 +27,7 @@ export function CultureMap({ id, from }) {
     return o;
   });
   const [focus, setFocus] = useState(cur ? `s:${cur.id}` : null);
+  useFull(); // les fiches sont prêtes quand on touche une œuvre
   const svgRef = useRef(null), phone = window.innerWidth < 700;
   Object.assign(memo, { open, more, show });
 

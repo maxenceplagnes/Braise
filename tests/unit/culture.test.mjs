@@ -20,6 +20,16 @@ test('fiches : complètes, sans doublon, un thème et des questions pour chacune
   const tile = readFileSync(new URL('../../src/screens/Outils.jsx', import.meta.url), 'utf8'); assert.ok(tile.includes(`${ALL.length} œuvres à apprendre`));
 });
 
+test('fiches : toutes au même niveau de détail, celles du document comme les autres', async () => {
+  const { CULTURE_FULL } = await D('cultureFull'), n = (t) => t.trim().split(/\s+/).length;
+  assert.deepEqual(Object.keys(CULTURE_FULL).sort(), ALL.filter((w) => !w.u).map((w) => w.id).sort());
+  for (const w of ALL) {
+    const x = w.u ? { ...w, idee: w.i } : CULTURE_FULL[w.id];
+    for (const [k, min] of [['u', 7], ['ctx', 35], ['h', 120], ['idee', 45], ['dire', 75]]) assert.ok(n(x[k]) >= min, `${w.id}.${k} : ${n(x[k])} mots`);
+    assert.ok(x.hl && !/["']/.test(Object.values(CULTURE_FULL[w.id] || {}).join('')), w.id);
+  }
+});
+
 test('questions : quatre choix distincts, la bonne réponse dedans, jamais donnée par le texte', () => {
   const kinds = {};
   for (let k = 0; k < 3; k++) for (const w of ALL) {
